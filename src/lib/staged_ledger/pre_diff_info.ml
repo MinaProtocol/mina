@@ -264,8 +264,8 @@ let get_individual_info (type c)
       completed_works ~to_user_command
   in
   let internal_commands =
-    List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
-    @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
+    List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
+    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
   in
   let%map internal_commands_with_statuses =
     Or_error.try_with (fun () ->
@@ -334,8 +334,8 @@ let compute_statuses
     in
     List.map commands ~f:(fun t ->
         Transaction.Command (User_command.forget_check t) )
-    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
     @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
+    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
   in
   let project_transactions_pre_diff_two coinbase_parts
       (p :
