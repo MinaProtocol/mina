@@ -411,6 +411,13 @@ module Make_str (A : Wire_types.Concrete) = struct
     module Action = struct
       [%%versioned
       module Stable = struct
+        module V2 = struct
+          type t = Update_none | Update_one | Update_two_coinbase_in_second
+          [@@deriving equal, sexp, to_yojson]
+
+          let to_latest = Fn.id
+        end
+
         module V1 = struct
           type t =
             | Update_none
@@ -419,7 +426,17 @@ module Make_str (A : Wire_types.Concrete) = struct
             | Update_two_coinbase_in_second
           [@@deriving equal, sexp, to_yojson]
 
-          let to_latest = Fn.id
+          let to_latest : t -> V2.t = function
+            | Update_none ->
+                Update_none
+            | Update_one ->
+                Update_one
+            | Update_two_coinbase_in_second ->
+                Update_two_coinbase_in_second
+            | Update_two_coinbase_in_first ->
+                failwith
+                  "Pending_coinbase.Update.Action: a coinbase in the first of \
+                   two stacks is no longer an action"
         end
       end]
 
@@ -430,20 +447,21 @@ module Make_str (A : Wire_types.Concrete) = struct
             (false, false)
         | Update_one ->
             (true, false)
-        | Update_two_coinbase_in_first ->
-            (false, true)
         | Update_two_coinbase_in_second ->
             (true, true)
 
+      (* [(false, true)] used to mean two stacks with the coinbase in the first
+         of them, which a block whose coinbase is its last transaction cannot
+         produce. [Checked.assert_valid] rules it out in-circuit. *)
       let of_bits = function
         | false, false ->
             Update_none
         | true, false ->
             Update_one
-        | false, true ->
-            Update_two_coinbase_in_first
         | true, true ->
             Update_two_coinbase_in_second
+        | false, true ->
+            failwith "Pending_coinbase.Update.Action: unused bit pattern"
 
       let var_of_t t =
         let x, y = to_bits t in
@@ -457,10 +475,10 @@ module Make_str (A : Wire_types.Concrete) = struct
       module Checked = struct
         let no_update (b0, b1) = Boolean.((not b0) &&& not b1)
 
-        let update_two_stacks_coinbase_in_first (b0, b1) =
-          Boolean.((not b0) &&& b1)
-
         let update_two_stacks_coinbase_in_second (b0, b1) = Boolean.(b0 &&& b1)
+
+        (* Three of the four bit patterns name an action; reject the fourth. *)
+        let assert_valid (b0, b1) = Boolean.Assert.any [ b0; Boolean.not b1 ]
       end
     end
 
@@ -477,11 +495,19 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type t = (Action.Stable.V2.t, Amount.Stable.V1.t) Poly.Stable.V1.t
+        [@@deriving sexp, to_yojson]
+
+        let to_latest = Fn.id
+      end
+
       module V1 = struct
         type t = (Action.Stable.V1.t, Amount.Stable.V1.t) Poly.Stable.V1.t
         [@@deriving sexp, to_yojson]
 
-        let to_latest = Fn.id
+        let to_latest ({ action; coinbase_amount } : t) : V2.t =
+          { action = Action.Stable.V1.to_latest action; coinbase_amount }
       end
     end]
 
@@ -908,16 +934,12 @@ module Make_str (A : Wire_types.Concrete) = struct
           (*Transactions only spill into a second stack when they fill the
             current scan state tree*)
           let%bind two_stacks =
-            let%bind coinbase_in_first =
-              Update.Action.Checked.update_two_stacks_coinbase_in_first action
-            and coinbase_in_second =
-              Update.Action.Checked.update_two_stacks_coinbase_in_second action
-            in
-            Boolean.(coinbase_in_first ||| coinbase_in_second)
+            Update.Action.Checked.update_two_stacks_coinbase_in_second action
           in
           Boolean.Assert.any [ Boolean.not two_stacks; advance ]
         in
         let equal_to_zero x = Amount.(equal_var x (var_of_t zero)) in
+        let%bind () = Update.Action.Checked.assert_valid action in
         let%bind no_update = Update.Action.Checked.no_update action in
         let update_state_stack (stack : Stack.var) =
           let%bind stack_with_state_hash =
@@ -989,12 +1011,9 @@ module Make_str (A : Wire_types.Concrete) = struct
           let%bind add_coinbase =
             Update.Action.Checked.update_two_stacks_coinbase_in_second action
           in
-          let%bind update_state =
-            let%bind update_second_stack =
-              Update.Action.Checked.update_two_stacks_coinbase_in_first action
-            in
-            Boolean.(update_second_stack ||| add_coinbase)
-          in
+          (* The second stack is only touched when the block reaches it, which
+             is exactly when it carries the coinbase. *)
+          let update_state = add_coinbase in
           let%bind stack =
             let%bind stack_with_state =
               Stack.Checked.push_state state_body_hash global_slot stack0
@@ -1783,9 +1802,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             Coinbase.create ~amount:Amount.zero ~receiver:coinbase.receiver
               ~fee_transfer:None ~fee_remainder:Currency.Fee.zero
             |> Or_error.ok_exn
-        | Update_one
-        | Update_two_coinbase_in_first
-        | Update_two_coinbase_in_second ->
+        | Update_one | Update_two_coinbase_in_second ->
             coinbase
       in
       assert (
@@ -1802,7 +1819,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       reject
         ~t:(create_exn' ~depth ~ring_size ())
         ~current:0 ~next:0 ~proof_emitted:false
-        ~action:Update_two_coinbase_in_first
+        ~action:Update_two_coinbase_in_second
 
     let%test_unit "the current stack cannot move onto a live stack" =
       (* Fill every slot, then move on without popping the oldest. *)
