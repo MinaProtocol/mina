@@ -107,7 +107,7 @@ type ('t, 'w) t =
     we simply add one coinbase as part of the second prediff.
 *)
 let create_coinbase coinbase_parts ~(receiver : Public_key.Compressed.t)
-    ~coinbase_amount =
+    ~coinbase_amount ~fee_remainder =
   let open Result.Let_syntax in
   let coinbase_or_error = function
     | Ok x ->
@@ -117,11 +117,15 @@ let create_coinbase coinbase_parts ~(receiver : Public_key.Compressed.t)
   in
   match coinbase_parts with
   | `Zero ->
-      return None
+      if Currency.Fee.equal fee_remainder Currency.Fee.zero then return None
+      else
+        Error
+          (Error.Coinbase_error
+             "A block with no coinbase has no way to pay out its fee excess" )
   | `One x ->
       let%map cb =
         Coinbase.create ~amount:coinbase_amount ~receiver ~fee_transfer:x
-          ~fee_remainder:Currency.Fee.zero
+          ~fee_remainder
         |> coinbase_or_error
       in
       Some cb
@@ -148,14 +152,13 @@ module Transaction_data = struct
 end
 
 module Transaction_data_getter (T : Transaction_snark_work.S) = struct
-  let create_fee_transfers completed_works delta public_key coinbase_fts =
+  let create_fee_transfers completed_works coinbase_fts =
     let open Result.Let_syntax in
     let singles =
-      (if Currency.Fee.(equal zero delta) then [] else [ (public_key, delta) ])
-      @ List.filter_map completed_works ~f:(fun w ->
-            let fee = T.fee w in
-            if Currency.Fee.equal fee Currency.Fee.zero then None
-            else Some (T.prover w, fee) )
+      List.filter_map completed_works ~f:(fun w ->
+          let fee = T.fee w in
+          if Currency.Fee.equal fee Currency.Fee.zero then None
+          else Some (T.prover w, fee) )
     in
     let%bind singles_map =
       Or_error.try_with (fun () ->
@@ -212,12 +215,8 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
       (commands : c list) (completed_works : T.t list) :
       (c Transaction_data.t, Error.t) Result.t =
     let open Result.Let_syntax in
-    let%bind coinbase =
-      O1trace.sync_thread "create_coinbase" (fun () ->
-          create_coinbase coinbase_parts ~receiver ~coinbase_amount )
-    in
     let coinbase_fts =
-      Option.to_list (Option.bind coinbase ~f:(fun cb -> cb.fee_transfer))
+      match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
     in
     let coinbase_work_fees =
       sum_fees ~f:Coinbase.Fee_transfer.fee coinbase_fts |> Or_error.ok_exn
@@ -230,8 +229,13 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
       fee_remainder commands txn_works_others coinbase_work_fees
         ~to_user_command
     in
+    let%bind coinbase =
+      O1trace.sync_thread "create_coinbase" (fun () ->
+          create_coinbase coinbase_parts ~receiver ~coinbase_amount
+            ~fee_remainder:delta )
+    in
     let%map fee_transfers =
-      create_fee_transfers txn_works_others delta receiver coinbase_fts
+      create_fee_transfers txn_works_others coinbase_fts
     in
     { Transaction_data.commands; coinbase; fee_transfers }
 end
