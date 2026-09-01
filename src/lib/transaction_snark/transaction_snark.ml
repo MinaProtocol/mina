@@ -3581,9 +3581,16 @@ module Make_str (A : Wire_types.Concrete) = struct
           ( Currency.Amount.zero
           , Currency.Amount.Signed.magnitude supply_increase )
     in
-    (*The second pass ledger does not move for a transaction union, so a
-      coinbase records the ledger this transition ends at.*)
-    let source_ledger_after_coinbase = source_first_pass_ledger in
+    (*A block's transactions run on the staged ledger the previous block ended
+      with, which is the ledger as of that block's coinbase and is what the
+      protocol state body names. The second pass ledger does not move for a
+      transaction union, so a coinbase records the ledger this transition ends
+      at.*)
+    let source_ledger_after_coinbase =
+      Frozen_ledger_hash.of_ledger_hash
+        (Mina_state.Blockchain_state.staged_ledger_ledger_hash
+           (Mina_state.Protocol_state.Body.blockchain_state state_body) )
+    in
     let source_total_supply_after_coinbase = source_total_currency in
     let is_coinbase =
       match transaction.payload.body.tag with

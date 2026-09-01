@@ -183,6 +183,8 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let consensus_state { Poly.consensus_state; _ } = consensus_state
 
+    let blockchain_state { Poly.blockchain_state; _ } = blockchain_state
+
     let view_checked (t : var) :
         Zkapp_precondition.Protocol_state.View.Checked.t =
       let module C = Consensus.Proof_of_stake.Exported.Consensus_state in
@@ -218,6 +220,9 @@ module Make_str (A : Wire_types.Concrete) = struct
     module For_tests = struct
       let with_consensus_state (t : Value.t) consensus_state =
         { t with consensus_state }
+
+      let with_blockchain_state (t : Value.t) blockchain_state =
+        { t with blockchain_state }
     end
   end
 
