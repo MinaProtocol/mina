@@ -584,7 +584,8 @@ let pending_coinbase_stack_target (t : Mina_transaction.Transaction.Valid.t)
   in
   match t with
   | Coinbase c ->
-      Pending_coinbase.(Stack.push_coinbase c stack_with_state)
+      Pending_coinbase.(
+        Stack.push_coinbase c ~block:Block_commitment.dummy stack_with_state)
   | _ ->
       stack_with_state
 
@@ -665,7 +666,9 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
         (Fee_transfer.receivers ft, pending_coinbase_stack)
     | Coinbase cb ->
         ( Coinbase.accounts_referenced cb
-        , Pending_coinbase.Stack.push_coinbase cb pending_coinbase_stack )
+        , Pending_coinbase.Stack.push_coinbase cb
+            ~block:Pending_coinbase.Block_commitment.dummy
+            pending_coinbase_stack )
   in
   let sok_signer =
     match to_preunion txn_unchecked with

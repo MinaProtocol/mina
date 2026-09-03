@@ -453,7 +453,16 @@ let create_expected_statement ~constraint_constants
     in
     match transaction with
     | Coinbase c ->
-        Pending_coinbase.Stack.push_coinbase c pending_coinbase_with_state
+        let block : Pending_coinbase.Block_commitment.t =
+          { height = statement.target.blockchain_snarked_up_to_height
+          ; staged_ledger_hash =
+              ( statement.target.ledger_after_coinbase
+                :> Snark_params.Tick.Field.t )
+          ; total_supply = statement.target.total_supply_after_coinbase
+          }
+        in
+        Pending_coinbase.Stack.push_coinbase c ~block
+          pending_coinbase_with_state
     | _ ->
         pending_coinbase_with_state
   in

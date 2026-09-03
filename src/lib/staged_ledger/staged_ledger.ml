@@ -595,10 +595,10 @@ module T = struct
     to_staged_ledger_or_error
       (Pending_coinbase.current_stack pending_coinbase_collection)
 
-  let push_coinbase current_stack (t : Transaction.t) =
+  let push_coinbase current_stack ~block (t : Transaction.t) =
     match t with
     | Coinbase c ->
-        Pending_coinbase.Stack.push_coinbase c current_stack
+        Pending_coinbase.Stack.push_coinbase c ~block current_stack
     | _ ->
         current_stack
 
@@ -646,12 +646,11 @@ module T = struct
       O1trace.sync_thread "create_ledger_witness" (fun () ->
           Sparse_ledger.of_ledger_subset_exn ledger accounts_accessed )
     in
-    let pending_coinbase_target =
-      push_coinbase pending_coinbase_stack_state.pc.target txn
-    in
-    let new_init_stack =
-      push_coinbase pending_coinbase_stack_state.init_stack txn
-    in
+    (*A coinbase's push is deferred to the second pass, where the ledger it
+      leaves behind is known. Nothing in the block follows it, so no later
+      transaction reads the value it would have advanced here.*)
+    let pending_coinbase_target = pending_coinbase_stack_state.pc.target in
+    let new_init_stack = pending_coinbase_stack_state.init_stack in
     let%map partially_applied_transaction =
       to_staged_ledger_or_error
         (Ledger.apply_transaction_first_pass ~signature_kind
@@ -738,6 +737,21 @@ module T = struct
       if is_coinbase then Mina_numbers.Length.succ blockchain_length
       else carried.blockchain_snarked_up_to_height
     in
+    (*A coinbase records what its block asserts about itself: its height, the
+      ledger it staged, and the supply it leaves in circulation. Each is the
+      value a register takes at this same coinbase, so the stack binds the
+      registers to what the block claimed.*)
+    let pending_coinbase_stack_target =
+      let block : Pending_coinbase.Block_commitment.t =
+        { height = target_blockchain_snarked_up_to_height
+        ; staged_ledger_hash =
+            (target_ledger_after_coinbase :> Snark_params.Tick.Field.t)
+        ; total_supply = target_total_supply_after_coinbase
+        }
+      in
+      push_coinbase pre_stmt.pending_coinbase_stack_target ~block
+        (Mina_transaction_logic.Transaction_applied.transaction applied_txn)
+    in
     let%map () =
       let actual_status = Ledger.status_of_applied applied_txn in
       if Transaction_status.equal pre_stmt.expected_status actual_status then
@@ -769,7 +783,7 @@ module T = struct
       ; target =
           { first_pass_ledger = pre_stmt.first_pass_ledger_target_hash
           ; second_pass_ledger = second_pass_ledger_target_hash
-          ; pending_coinbase_stack = pre_stmt.pending_coinbase_stack_target
+          ; pending_coinbase_stack = pending_coinbase_stack_target
           ; local_state = empty_local_state
           ; fee_excess = pre_stmt.target_fee_excess
           ; total_currency = target_total_currency
@@ -783,7 +797,8 @@ module T = struct
       ; sok_digest = ()
       }
     in
-    ( Scan_state.Transaction_with_witness.create
+    ( pending_coinbase_stack_target
+    , Scan_state.Transaction_with_witness.create
         ~transaction_with_status:
           (Mina_transaction_logic.Transaction_applied.transaction_with_status
              applied_txn )
@@ -826,12 +841,14 @@ module T = struct
     (List.rev res_rev, pending_coinbase_stack_state.pc.target)
 
   let apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
-      ~init_carried ~blockchain_length ledger state_and_body_hash pre_stmts =
+      ~init_carried ~blockchain_length ~init_pending_coinbase_stack ledger
+      state_and_body_hash pre_stmts =
     let open Deferred.Result.Let_syntax in
     let connecting_ledger = Ledger.merkle_root ledger in
-    let%map res_rev, carried_end =
-      Mina_stdlib.Deferred.Result.List.fold pre_stmts ~init:([], init_carried)
-        ~f:(fun (acc, carried) pre_stmt ->
+    let%map res_rev, carried_end, pending_coinbase_stack =
+      Mina_stdlib.Deferred.Result.List.fold pre_stmts
+        ~init:([], init_carried, init_pending_coinbase_stack)
+        ~f:(fun (acc, carried, _) pre_stmt ->
           let%bind result =
             apply_single_transaction_second_pass ~constraint_constants
               ~connecting_ledger ~global_slot ~blockchain_length ~carried ledger
@@ -839,13 +856,14 @@ module T = struct
             |> Deferred.return
           in
           let%map () = yield () in
-          let txn_with_witness, _ = result in
-          ( result :: acc
+          let pending_coinbase_stack, txn_with_witness, new_accounts = result in
+          ( (txn_with_witness, new_accounts) :: acc
           , Carried_registers.of_registers
               txn_with_witness.Scan_state.Transaction_with_witness.statement
-                .target ) )
+                .target
+          , pending_coinbase_stack ) )
     in
-    (List.rev res_rev, carried_end)
+    (List.rev res_rev, carried_end, pending_coinbase_stack)
 
   let update_ledger_and_get_statements ~constraint_constants ~global_slot
       ~signature_kind ~init_carried ledger current_stack tss current_state_view
@@ -906,14 +924,24 @@ module T = struct
             current_stack2 ts ledger
     in
     let first_pass_ledger_end = Mutable_ledger.merkle_root ledger in
-    let%map txns_with_witnesses, carried_end =
+    let second_has_data = not (List.is_empty pre_stmts2) in
+    let%map txns_with_witnesses, carried_end, pending_coinbase_stack_end =
       apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
         ~init_carried
         ~blockchain_length:
           current_state_view
             .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+        ~init_pending_coinbase_stack:
+          (if second_has_data then updated_stack2 else updated_stack1)
         (Mutable_ledger.unsafe_to_ledger ledger)
         state_and_body_hash (pre_stmts1 @ pre_stmts2)
+    in
+    (*The coinbase is the block's last transaction, so the stack the second
+      pass ends with is the one for whichever partition carries it. The other
+      partition never sees a coinbase, so its first-pass value already stands.*)
+    let updated_stack1, updated_stack2 =
+      if second_has_data then (updated_stack1, pending_coinbase_stack_end)
+      else (pending_coinbase_stack_end, pending_coinbase_stack_end)
     in
     let layers =
       match first with
@@ -2599,7 +2627,7 @@ let%test_module "staged ledger tests" =
               , `Staged_ledger sl'
               , `Accounts_created _
               , `Pending_coinbase_update (advance, pc_update)
-              , `Staged_total_supply _ ) =
+              , `Staged_total_supply staged_total_supply ) =
         match%map
           Sl.apply ~constraint_constants ~global_slot !sl diff' ~logger
             ~verifier ~get_completed_work:(Fn.const None) ~current_state_view
@@ -2614,13 +2642,18 @@ let%test_module "staged ledger tests" =
       let hash = Sl.hash sl' in
       assert (Staged_ledger_hash.equal hash (Sl.hash sl')) ;
       sl := sl' ;
-      (ledger_proof, diff', advance, pc_update, supercharge_coinbase)
+      ( ledger_proof
+      , diff'
+      , advance
+      , pc_update
+      , supercharge_coinbase
+      , staged_total_supply )
 
     let create_and_apply ?(coinbase_receiver = coinbase_receiver)
         ?(winner = self_pk) ~global_slot ~protocol_state_view
         ~state_and_body_hash ~signature_kind sl txns stmt_to_work =
       let open Deferred.Let_syntax in
-      let%map ledger_proof, diff, _, _, _ =
+      let%map ledger_proof, diff, _, _, _, _ =
         create_and_apply_with_state_body_hash ~coinbase_receiver ~winner
           ~current_state_view:protocol_state_view ~global_slot
           ~state_and_body_hash sl txns stmt_to_work ~signature_kind
@@ -4247,8 +4280,9 @@ let%test_module "staged ledger tests" =
                 ledger_init_state cmds iters proofs_available sl test_mask
                 `Many_provers ) )
 
-    let check_pending_coinbase ~supercharge_coinbase proof ~sl_before ~sl_after
-        (_state_hash, state_body_hash) global_slot pc_update =
+    let check_pending_coinbase ~supercharge_coinbase
+        ~(block : Pending_coinbase.Block_commitment.t) proof ~sl_before
+        ~sl_after (_state_hash, state_body_hash) global_slot pc_update =
       let pending_coinbase_before = Sl.pending_coinbase_collection sl_before in
       let pending_coinbase_after = Sl.pending_coinbase_collection sl_after in
       let root_before = Pending_coinbase.merkle_root pending_coinbase_before in
@@ -4285,8 +4319,14 @@ let%test_module "staged ledger tests" =
         in
         Pending_coinbase.Checked.add_coinbase ~constraint_constants
           root_after_popping pc_update_var ~coinbase_receiver
-          ~supercharge_coinbase ~current ~next state_body_hash_var
-          global_slot_var
+          ~supercharge_coinbase ~current ~next
+          ~block:
+            { height = Mina_numbers.Length.Checked.constant block.height
+            ; staged_ledger_hash =
+                Snark_params.Tick.Field.Var.constant block.staged_ledger_hash
+            ; total_supply = Currency.Amount.var_of_t block.total_supply
+            }
+          state_body_hash_var global_slot_var
       in
       let checked_root_after_update =
         let open Snark_params.Tick in
@@ -4344,7 +4384,12 @@ let%test_module "staged ledger tests" =
               ( state_hashes.state_hash
               , state_hashes.state_body_hash |> Option.value_exn )
             in
-            let%map proof, diff, _advance, pc_update, supercharge_coinbase =
+            let%map ( proof
+                    , diff
+                    , _advance
+                    , pc_update
+                    , supercharge_coinbase
+                    , staged_total_supply ) =
               create_and_apply_with_state_body_hash ~current_state_view
                 ~global_slot ~state_and_body_hash ~signature_kind sl
                 cmds_this_iter
@@ -4352,7 +4397,20 @@ let%test_module "staged ledger tests" =
                    (List.take work_list proofs_available_this_iter)
                    provers )
             in
-            check_pending_coinbase proof ~supercharge_coinbase ~sl_before
+            (*What the block's coinbase records about the block, as the
+              blockchain snark would state it.*)
+            let block : Pending_coinbase.Block_commitment.t =
+              { height =
+                  Mina_numbers.Length.succ
+                    current_state_view
+                      .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+              ; staged_ledger_hash =
+                  ( Ledger.merkle_root (Sl.ledger !sl)
+                    :> Snark_params.Tick.Field.t )
+              ; total_supply = staged_total_supply
+              }
+            in
+            check_pending_coinbase proof ~supercharge_coinbase ~block ~sl_before
               ~sl_after:!sl state_and_body_hash global_slot pc_update ;
             let cmds_applied_this_iter =
               List.length @@ Staged_ledger_diff.commands diff

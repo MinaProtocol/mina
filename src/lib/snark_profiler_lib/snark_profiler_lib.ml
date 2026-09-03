@@ -514,7 +514,8 @@ let pending_coinbase_stack_target ~genesis_constants ~constraint_constants
   let target =
     match t with
     | Coinbase c ->
-        Pending_coinbase.(Stack.push_coinbase c stack_with_state)
+        Pending_coinbase.(
+          Stack.push_coinbase c ~block:Block_commitment.dummy stack_with_state)
     | _ ->
         stack_with_state
   in

@@ -382,7 +382,9 @@ let suite () =
         in
         match transaction with
         | Coinbase c ->
-            Pending_coinbase.(Stack.push_coinbase c stack_with_state)
+            Pending_coinbase.(
+              Stack.push_coinbase c ~block:Block_commitment.dummy
+                stack_with_state)
         | _ ->
             stack_with_state
       in

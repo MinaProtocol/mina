@@ -269,11 +269,25 @@ let%snarkydef_ step ~(logger : Logger.t)
     (*new stack or update one*)
     let%map new_root =
       with_label __LOC__ (fun () ->
+          (*The other half of what the coinbase records: the block being
+            produced asserts a height, a staged ledger and a supply, and this
+            is where they are stated. The transaction snark records what its
+            registers say; the two must agree when the stack is popped.*)
+          let inputs = Snark_transition.blockchain_state transition in
           Pending_coinbase.Checked.add_coinbase ~constraint_constants
             root_after_delete
             (Snark_transition.pending_coinbase_update transition)
             ~coinbase_receiver ~supercharge_coinbase
             ~current:current_stack_index ~next:next_stack_index
+            ~block:
+              { height =
+                  Consensus.Data.Consensus_state.blockchain_length_var
+                    consensus_state
+              ; staged_ledger_hash =
+                  Ledger_hash.var_to_hash_packed
+                    inputs.staged_ledger_ledger_hash
+              ; total_supply = inputs.staged_total_supply
+              }
             previous_state_body_hash global_slot )
     in
     (new_root, deleted_stack, no_coinbases_popped)

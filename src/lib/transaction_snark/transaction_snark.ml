@@ -2258,7 +2258,8 @@ module Make_str (A : Wire_types.Concrete) = struct
     let%snarkydef_ apply_tagged_transaction ~signature_kind
         ~(constraint_constants : Genesis_constants.Constraint_constants.t)
         fee_payment_root global_slot pending_coinbase_stack_init
-        pending_coinbase_stack_before pending_coinbase_after state_body
+        pending_coinbase_stack_before pending_coinbase_after
+        ~(block : Pending_coinbase.Block_commitment.var) state_body
         ({ signer; signature; payload; fee_remainder } as txn :
           Transaction_union.var ) =
       let tag = payload.body.tag in
@@ -2415,7 +2416,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               in
               let coinbase = (Account_id.Checked.public_key receiver, minted) in
               let%bind stack' =
-                Pending_coinbase.Stack.Checked.push_coinbase coinbase
+                Pending_coinbase.Stack.Checked.push_coinbase coinbase ~block
                   pending_coinbase_stack_with_state
               in
               Pending_coinbase.Stack.Checked.if_ is_coinbase ~then_:stack'
@@ -3186,7 +3187,18 @@ module Make_str (A : Wire_types.Concrete) = struct
         apply_tagged_transaction ~signature_kind ~constraint_constants
           statement.source.first_pass_ledger global_slot pending_coinbase_init
           statement.source.pending_coinbase_stack
-          statement.target.pending_coinbase_stack state_body t
+          statement.target.pending_coinbase_stack
+          (*What the block claims about itself is what its own registers say
+              at this coinbase, so recording them here is what ties the claim
+              to the transactions the block contains.*)
+          ~block:
+            { height = statement.target.blockchain_snarked_up_to_height
+            ; staged_ledger_hash =
+                Frozen_ledger_hash.var_to_hash_packed
+                  statement.target.ledger_after_coinbase
+            ; total_supply = statement.target.total_supply_after_coinbase
+            }
+          state_body t
       in
       let fee_excess = Amount.Signed.Checked.to_fee fee_excess in
       let is_coinbase =
