@@ -366,7 +366,6 @@ let suite () =
         | _ ->
             failwith "Expected signed user command"
       in
-      let state_body_hash = Mina_state.Protocol_state.Body.hash state_body in
       let sparse_ledger_after, txns_applied =
         Mina_ledger.Sparse_ledger.apply_transactions ~constraint_constants
           ~global_slot:txn_global_slot ~txn_state_view sparse_ledger_before
@@ -374,20 +373,6 @@ let suite () =
         |> Or_error.ok_exn
       in
       let txn_applied = List.hd_exn txns_applied in
-      let coinbase_stack_target =
-        let stack_with_state =
-          Pending_coinbase.Stack.(
-            push_state state_body_hash txn_global_slot
-              Pending_coinbase.Stack.empty)
-        in
-        match transaction with
-        | Coinbase c ->
-            Pending_coinbase.(
-              Stack.push_coinbase c ~block:Block_commitment.dummy
-                stack_with_state)
-        | _ ->
-            stack_with_state
-      in
       let supply_increase =
         Mina_transaction_logic.Transaction_applied.supply_increase
           ~constraint_constants txn_applied
@@ -399,10 +384,7 @@ let suite () =
         ~target_first_pass_ledger:
           (Mina_ledger.Sparse_ledger.merkle_root sparse_ledger_after)
         ~init_stack:Pending_coinbase.Stack.empty
-        ~pending_coinbase_stack_state:
-          { source = Pending_coinbase.Stack.empty
-          ; target = coinbase_stack_target
-          }
+        ~pending_coinbase_stack_source:Pending_coinbase.Stack.empty
         ~supply_increase
         { Transaction_protocol_state.Poly.block_data = state_body
         ; transaction = validated_transaction

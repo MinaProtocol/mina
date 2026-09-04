@@ -101,7 +101,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -114,7 +114,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Signed_command.With_valid_signature.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -128,7 +128,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
