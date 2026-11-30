@@ -55,9 +55,9 @@ let bucketArg =
 let keyId =
           \(repo : DebianRepo)
       ->  merge
-            { Unstable = Some "386E9DAC378726A48ED5CE56ADB30D9ACE02F414"
-            , Nightly = Some "386E9DAC378726A48ED5CE56ADB30D9ACE02F414"
-            , Stable = Some "386E9DAC378726A48ED5CE56ADB30D9ACE02F414"
+            { Unstable = Some "2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8"
+            , Nightly = Some "2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8"
+            , Stable = Some "2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8"
             , O1Test = None Text
             }
             repo

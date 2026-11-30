@@ -580,7 +580,7 @@ In current state of tool we need to perform 6 uploads:
    - amd64 arch
 
 ```
-./buildkite/scripts/release/manager.sh publish --artifacts mina-logproc,mina-daemon,mina-archive,mina-rosetta  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames focal,bullseye,jammy,noble,bookworm --arch amd64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 386E9DAC378726A48ED5CE56ADB30D9ACE02F414
+./buildkite/scripts/release/manager.sh publish --artifacts mina-logproc,mina-daemon,mina-archive,mina-rosetta  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames focal,bullseye,jammy,noble,bookworm --arch amd64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8
 ```
 
 4. Upload debians to unstable.apt.packages.minaprotocol.com for:
@@ -588,7 +588,7 @@ In current state of tool we need to perform 6 uploads:
    - arm64 arch
 
 ```
-./buildkite/scripts/release/manager.sh publish --artifacts mina-logproc,mina-daemon,mina-archive,mina-rosetta  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames noble,bookworm --archs arm64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 386E9DAC378726A48ED5CE56ADB30D9ACE02F414
+./buildkite/scripts/release/manager.sh publish --artifacts mina-logproc,mina-daemon,mina-archive,mina-rosetta  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames noble,bookworm --archs arm64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8
 ```
 
 
@@ -612,11 +612,11 @@ b) arm64
 a) amd64
 
 ```
-./buildkite/scripts/release/manager.sh publish --artifacts mina-archive  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames focal,bullseye,jammy,noble,bookworm --archs amd64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 386E9DAC378726A48ED5CE56ADB30D9ACE02F414
+./buildkite/scripts/release/manager.sh publish --artifacts mina-archive  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames focal,bullseye,jammy,noble,bookworm --archs amd64 --debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8
 ```
 b) arm64
 
 ```
-./buildkite/scripts/release/manager.sh publish --artifacts mina-archive  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames noble,bookworm --archs arm64--debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 386E9DAC378726A48ED5CE56ADB30D9ACE02F414
+./buildkite/scripts/release/manager.sh publish --artifacts mina-archive  --networks devnet --buildkite-build-id 019933f3-00ad-4d7a-8520-ac539e9d9521 --backend hetzner --channel alpha --source-version 3.3.0-alpha1-release-3.3.0-6929a7e --target-version 3.3.0-alpha1-6929a7e --codenames noble,bookworm --archs arm64--debian-repo nightly.apt.packages.minaprotocol.com --only-debians --debian-sign-key 2A4A3C2EA71741282514B3335EFF11C0EF0BEEC8
 ```
 
