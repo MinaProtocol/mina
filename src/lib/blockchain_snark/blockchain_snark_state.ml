@@ -209,6 +209,40 @@ let%snarkydef_ step ~(logger : Logger.t)
     Protocol_state.genesis_state_hash_checked ~state_hash:previous_state_hash
       previous_state
   in
+  let%bind new_pending_coinbase_hash, deleted_stack, no_coinbases_popped =
+    let coinbase_receiver =
+      Consensus.Data.Consensus_state.coinbase_receiver_var consensus_state
+    in
+    let current_stack_index =
+      previous_state |> Protocol_state.blockchain_state
+      |> Blockchain_state.pending_coinbase_stack_index
+    in
+    let next_stack_index =
+      transition |> Snark_transition.blockchain_state
+      |> Blockchain_state.pending_coinbase_stack_index
+    in
+    let%bind root_after_delete, deleted_stack =
+      Pending_coinbase.Checked.pop_coinbases ~constraint_constants
+        prev_pending_coinbase_root ~current:current_stack_index
+        ~proof_emitted:(Boolean.not txn_stmt_ledger_hashes_didn't_change)
+    in
+    (*If snarked ledger hash did not change (no new ledger proof) then pop_coinbases should be a no-op*)
+    let%bind no_coinbases_popped =
+      Pending_coinbase.Hash.equal_var root_after_delete
+        prev_pending_coinbase_root
+    in
+    (*new stack or update one*)
+    let%map new_root =
+      with_label __LOC__ (fun () ->
+          Pending_coinbase.Checked.add_coinbase ~constraint_constants
+            root_after_delete
+            (Snark_transition.pending_coinbase_update transition)
+            ~coinbase_receiver ~supercharge_coinbase
+            ~current:current_stack_index ~next:next_stack_index
+            previous_state_body_hash global_slot )
+    in
+    (new_root, deleted_stack, no_coinbases_popped)
+  in
   let%bind new_state, is_base_case =
     let t =
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
@@ -237,40 +271,6 @@ let%snarkydef_ step ~(logger : Logger.t)
     (t, is_base_case)
   in
   let%bind txn_snark_must_verify, success =
-    let%bind new_pending_coinbase_hash, deleted_stack, no_coinbases_popped =
-      let coinbase_receiver =
-        Consensus.Data.Consensus_state.coinbase_receiver_var consensus_state
-      in
-      let current_stack_index =
-        previous_state |> Protocol_state.blockchain_state
-        |> Blockchain_state.pending_coinbase_stack_index
-      in
-      let next_stack_index =
-        transition |> Snark_transition.blockchain_state
-        |> Blockchain_state.pending_coinbase_stack_index
-      in
-      let%bind root_after_delete, deleted_stack =
-        Pending_coinbase.Checked.pop_coinbases ~constraint_constants
-          prev_pending_coinbase_root ~current:current_stack_index
-          ~proof_emitted:(Boolean.not txn_stmt_ledger_hashes_didn't_change)
-      in
-      (*If snarked ledger hash did not change (no new ledger proof) then pop_coinbases should be a no-op*)
-      let%bind no_coinbases_popped =
-        Pending_coinbase.Hash.equal_var root_after_delete
-          prev_pending_coinbase_root
-      in
-      (*new stack or update one*)
-      let%map new_root =
-        with_label __LOC__ (fun () ->
-            Pending_coinbase.Checked.add_coinbase ~constraint_constants
-              root_after_delete
-              (Snark_transition.pending_coinbase_update transition)
-              ~coinbase_receiver ~supercharge_coinbase
-              ~current:current_stack_index ~next:next_stack_index
-              previous_state_body_hash global_slot )
-      in
-      (new_root, deleted_stack, no_coinbases_popped)
-    in
     let current_ledger_statement =
       (Protocol_state.blockchain_state new_state).ledger_proof_statement
     in
