@@ -357,8 +357,12 @@ let check_coinbase
     , Option.value_map ~default:Staged_ledger_diff.At_most_one.Zero (snd diff)
         ~f:(fun d -> d.coinbase) )
   with
-  | Zero, Zero | Zero, One _ | One _, Zero | Two _, Zero ->
-      Ok ()
+  | Zero, Zero ->
+      Ok (`Zero, `Zero)
+  | Zero, One x ->
+      Ok (`Zero, `One x)
+  | One x, Zero ->
+      Ok (`One x, `Zero)
   | x, y ->
       Error
         (Error.Coinbase_error
@@ -388,23 +392,17 @@ let compute_statuses
     @ List.map coinbases ~f:(fun t -> Transaction.Coinbase t)
     @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
   in
-  let project_transactions_pre_diff_two
+  let project_transactions_pre_diff_two coinbase_parts
       (p :
         (Transaction_snark_work.Checked.t, _) Staged_ledger_diff.Pre_diff_two.t
         ) =
-    let coinbase_parts =
-      match p.coinbase with Zero -> `Zero | One x -> `One x | Two x -> `Two x
-    in
     project_transactions ~coinbase_parts ~commands:p.commands
       ~completed_works:p.completed_works
   in
-  let project_transactions_pre_diff_one
+  let project_transactions_pre_diff_one coinbase_parts
       (p :
         (Transaction_snark_work.Checked.t, _) Staged_ledger_diff.Pre_diff_one.t
         ) =
-    let coinbase_parts =
-      match p.coinbase with Zero -> `Zero | One x -> `One x
-    in
     project_transactions ~coinbase_parts ~commands:p.commands
       ~completed_works:p.completed_works
   in
@@ -426,10 +424,13 @@ let compute_statuses
             Either.Second status )
   in
   let p1, p2 = diff in
+  let%bind coinbase_parts_1, coinbase_parts_2 = check_coinbase diff in
   let%bind num_p1_txns, txns =
-    let%map p1_txns = project_transactions_pre_diff_two p1
+    let%map p1_txns = project_transactions_pre_diff_two coinbase_parts_1 p1
     and p2_txns =
-      Option.value_map ~f:project_transactions_pre_diff_one ~default:(Ok []) p2
+      Option.value_map
+        ~f:(project_transactions_pre_diff_one coinbase_parts_2)
+        ~default:(Ok []) p2
     in
     (List.length p1_txns, p1_txns @ p2_txns)
   in
@@ -475,33 +476,30 @@ let get_impl (type c) ~get_transaction_data
                  constraint_constants.coinbase_amount ) ) )
       ~f:(fun x -> Ok x)
   in
-  let apply_pre_diff_with_at_most_two (t1 : _ Staged_ledger_diff.Pre_diff_two.t)
-      =
-    let coinbase_parts =
-      match t1.coinbase with Zero -> `Zero | One x -> `One x | Two x -> `Two x
-    in
+  let apply_pre_diff_with_at_most_two coinbase_parts
+      (t1 : _ Staged_ledger_diff.Pre_diff_two.t) =
     get_individual_info ~get_transaction_data coinbase_parts
       ~receiver:coinbase_receiver t1.commands t1.completed_works
       ~coinbase_amount ~internal_command_statuses:t1.internal_command_statuses
       ~to_user_command
   in
-  let apply_pre_diff_with_at_most_one (t2 : _ Staged_ledger_diff.Pre_diff_one.t)
-      =
-    let coinbase_added =
-      match t2.coinbase with Zero -> `Zero | One x -> `One x
-    in
-    get_individual_info ~get_transaction_data coinbase_added
+  let apply_pre_diff_with_at_most_one coinbase_parts
+      (t2 : _ Staged_ledger_diff.Pre_diff_one.t) =
+    get_individual_info ~get_transaction_data coinbase_parts
       ~receiver:coinbase_receiver t2.commands t2.completed_works
       ~coinbase_amount ~internal_command_statuses:t2.internal_command_statuses
       ~to_user_command
   in
-  let%bind () = check_coinbase diff in
+  let%bind coinbase_parts_1, coinbase_parts_2 = check_coinbase diff in
   let%bind p1 =
-    apply_pre_diff_with_at_most_two ~constraint_constants (fst diff)
+    apply_pre_diff_with_at_most_two coinbase_parts_1 ~constraint_constants
+      (fst diff)
   in
   let%map p2 =
     Option.value_map
-      ~f:(fun d -> apply_pre_diff_with_at_most_one ~constraint_constants d)
+      ~f:(fun d ->
+        apply_pre_diff_with_at_most_one coinbase_parts_2 ~constraint_constants d
+        )
       (snd diff)
       ~default:
         (Ok { transactions = []; work = []; commands_count = 0; coinbases = [] })
