@@ -2210,11 +2210,6 @@ module T = struct
                    coinbase and create another pre_diff for the slots in the second
                    partiton with the remaining user commands and work *)
                 incr_coinbase_and_compute res `One
-            | 2 ->
-                (* There are two slots which cannot be filled using user
-                   commands, so we split the coinbase into two parts and fill those
-                   two spots *)
-                incr_coinbase_and_compute res `Two
             | _ ->
                 (* Too many slots left in the first partition. Either there
                    wasn't enough work to add transactions or there weren't enough
