@@ -86,6 +86,34 @@ let non_pc_registers_equal_var t1 t2 =
         ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
       |> Impl.Boolean.all )
 
+let statements_connected (s1 : Transaction_snark.Statement.Checked.t)
+    (s2 : Transaction_snark.Statement.Checked.t) =
+  Impl.make_checked (fun () ->
+      let module F = Core_kernel.Field in
+      let ( ! ) eq x1 x2 = Impl.run_checked (eq x1 x2) in
+      let f eq acc field =
+        eq (F.get field s1.target) (F.get field s2.source) :: acc
+      in
+      let ledgers acc _ = acc in
+      let ledgers_connected =
+        Snarked_ledger_state.(
+          valid_ledgers_at_merge_checked
+            (Statement_ledgers.of_statement s1)
+            (Statement_ledgers.of_statement s2))
+      in
+      Registers.Fields.fold ~init:[ ledgers_connected ]
+        ~first_pass_ledger:ledgers ~second_pass_ledger:ledgers
+        ~pending_coinbase_stack:(fun acc _ -> acc)
+        ~local_state:(fun acc field ->
+          Local_state.Checked.equal_ignoring_ledger' (F.get field s1.target)
+            (F.get field s2.source)
+          @ acc )
+        ~fee_excess:(f !Fee_excess.equal_checked)
+        ~total_currency:(f !Currency.Amount.equal_var)
+        ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
+        ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+      |> Impl.Boolean.all )
+
 let txn_statement_ledger_hashes_equal
     (s1 : Transaction_snark.Statement.Checked.t)
     (s2 : Transaction_snark.Statement.Checked.t) =
@@ -301,17 +329,10 @@ let%snarkydef_ step ~(logger : Logger.t)
             ; assert_equal_checked (var_of_t zero) txn_snark.target.fee_excess
             ])
       in
-      let ledger_statement_valid =
-        Impl.make_checked (fun () ->
-            Snarked_ledger_state.(
-              valid_ledgers_at_merge_checked
-                (Statement_ledgers.of_statement previous_ledger_statement)
-                (Statement_ledgers.of_statement current_ledger_statement)) )
-      in
-      (*TODO: Any assertion about the local state and sok digest
-         in the statement required?*)
+      (*TODO: Any assertion about the sok digest in the statement required?*)
       all
-        [ ledger_statement_valid
+        [ statements_connected previous_ledger_statement
+            current_ledger_statement
           (* The proof has to continue the total currency from where consensus
              left it, which is what makes [total_currency] above sound. *)
         ; Currency.Amount.equal_var txn_snark.source.total_currency
