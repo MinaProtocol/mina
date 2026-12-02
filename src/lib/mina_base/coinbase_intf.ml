@@ -52,6 +52,10 @@ module type Full = sig
 
   val fee_remainder : t -> Currency.Fee.t
 
+  (** The total amount credited by the coinbase: the minted [amount] plus the
+      fee excess it discharges. *)
+  val total_credited : t -> Currency.Amount.t Or_error.t
+
   val account_access_statuses :
        t
     -> Transaction_status.t

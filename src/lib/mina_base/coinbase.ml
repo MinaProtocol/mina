@@ -66,6 +66,12 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let fee_remainder t = t.fee_remainder
 
+  let total_credited { amount; fee_remainder; _ } =
+    Option.value_map
+      ~default:(Or_error.error_string "Coinbase amount overflow")
+      ~f:Or_error.return
+      (Currency.Amount.add amount (Currency.Amount.of_fee fee_remainder))
+
   let account_access_statuses t (status : Transaction_status.t) =
     let access_status =
       match status with Applied -> `Accessed | Failed _ -> `Not_accessed
@@ -86,12 +92,16 @@ module Make_str (A : Wire_types.Concrete) = struct
     List.map (account_access_statuses t Transaction_status.Applied)
       ~f:(fun (acct_id, _status) -> acct_id)
 
-  let is_valid { amount; fee_transfer; _ } =
-    match fee_transfer with
-    | None ->
+  (* The fee transfer is paid out of everything the coinbase credits, which
+     includes the fee excess it discharges as well as the minted amount. *)
+  let is_valid ({ fee_transfer; _ } as t) =
+    match (fee_transfer, total_credited t) with
+    | None, Ok _ ->
         true
-    | Some { fee; _ } ->
-        Currency.Amount.(of_fee fee <= amount)
+    | Some { fee; _ }, Ok credited ->
+        Currency.Amount.(of_fee fee <= credited)
+    | _, Error _ ->
+        false
 
   let create ~amount ~receiver ~fee_transfer ~fee_remainder =
     let t = { receiver; amount; fee_transfer; fee_remainder } in
@@ -127,19 +137,26 @@ module Make_str (A : Wire_types.Concrete) = struct
       Ok { receiver; amount; fee_transfer }
     else Or_error.error_string "Coinbase.create: invalid coinbase"
 
-  let expected_supply_increase { receiver = _; amount; fee_transfer; _ } =
+  (* Only the minted [amount] adds to the supply; the fee remainder is currency
+     that already exists, moved out of the unsettled fee excess. *)
+  let expected_supply_increase ({ amount; fee_transfer; _ } as t) =
+    let open Or_error.Let_syntax in
+    let%bind credited = total_credited t in
     match fee_transfer with
     | None ->
         Ok amount
     | Some { fee; _ } ->
-        Currency.Amount.sub amount (Currency.Amount.of_fee fee)
+        Currency.Amount.sub credited (Currency.Amount.of_fee fee)
         |> Option.value_map
              ~f:(fun _ -> Ok amount)
              ~default:(Or_error.error_string "Coinbase underflow")
 
+  (* A coinbase discharges the excess it carries, so its own excess is the
+     negation of that remainder. *)
   let fee_excess t =
-    Or_error.map (expected_supply_increase t) ~f:(fun _increase ->
-        Fee_excess.empty )
+    Or_error.map (expected_supply_increase t)
+      ~f:(fun _increase : Fee_excess.t ->
+        { magnitude = t.fee_remainder; sgn = Sgn.Neg } )
 
   module Gen = struct
     let gen ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
