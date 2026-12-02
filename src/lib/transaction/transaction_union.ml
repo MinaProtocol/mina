@@ -38,7 +38,7 @@ let of_transaction : Signed_command.t Transaction.Poly.t -> t = function
       ; signer
       ; signature
       }
-  | Coinbase { receiver; fee_transfer; amount } ->
+  | Coinbase { receiver; fee_transfer; amount; fee_remainder = _ } ->
       let { Coinbase.Fee_transfer.receiver_pk = other_pk; fee = other_amount } =
         Option.value
           ~default:

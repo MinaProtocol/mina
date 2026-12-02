@@ -5,7 +5,10 @@ open Mina_base_import
 module Wire_types = Mina_wire_types.Mina_base.Coinbase
 
 module Make_sig (A : Wire_types.Types.S) = struct
-  module type S = Coinbase_intf.Full with type Stable.V1.t = A.V1.t
+  module type S =
+    Coinbase_intf.Full
+      with type Stable.V2.t = A.V2.t
+       and type Stable.V1.t = A.V1.t
 end
 
 module Make_str (A : Wire_types.Concrete) = struct
@@ -13,11 +16,12 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   [%%versioned
   module Stable = struct
-    module V1 = struct
-      type t = A.V1.t =
+    module V2 = struct
+      type t = A.V2.t =
         { receiver : Public_key.Compressed.Stable.V1.t
         ; amount : Currency.Amount.Stable.V1.t
         ; fee_transfer : Fee_transfer.Stable.V1.t option
+        ; fee_remainder : Currency.Fee.Stable.V1.t
         }
       [@@deriving sexp, compare, equal, hash, yojson]
 
@@ -26,6 +30,18 @@ module Make_str (A : Wire_types.Concrete) = struct
       let description = "Coinbase"
 
       let version_byte = Base58_check.Version_bytes.coinbase
+    end
+
+    module V1 = struct
+      type t = A.V1.t =
+        { receiver : Public_key.Compressed.Stable.V1.t
+        ; amount : Currency.Amount.Stable.V1.t
+        ; fee_transfer : Fee_transfer.Stable.V1.t option
+        }
+      [@@deriving sexp, compare, equal, hash, yojson]
+
+      let to_latest ({ receiver; amount; fee_transfer } : t) : Latest.t =
+        { receiver; amount; fee_transfer; fee_remainder = Currency.Fee.zero }
     end
   end]
 
@@ -47,6 +63,8 @@ module Make_str (A : Wire_types.Concrete) = struct
   let amount t = t.amount
 
   let fee_transfer t = t.fee_transfer
+
+  let fee_remainder t = t.fee_remainder
 
   let account_access_statuses t (status : Transaction_status.t) =
     let access_status =
@@ -75,8 +93,8 @@ module Make_str (A : Wire_types.Concrete) = struct
     | Some { fee; _ } ->
         Currency.Amount.(of_fee fee <= amount)
 
-  let create ~amount ~receiver ~fee_transfer =
-    let t = { receiver; amount; fee_transfer } in
+  let create ~amount ~receiver ~fee_transfer ~fee_remainder =
+    let t = { receiver; amount; fee_transfer; fee_remainder } in
     if is_valid t then
       let adjusted_fee_transfer =
         Option.bind fee_transfer ~f:(fun fee_transfer ->
@@ -89,9 +107,27 @@ module Make_str (A : Wire_types.Concrete) = struct
       Ok { t with fee_transfer = adjusted_fee_transfer }
     else Or_error.error_string "Coinbase.create: invalid coinbase"
 
-  let create_v1 = create
+  let create_v1 ~amount ~receiver ~fee_transfer : Stable.V1.t Or_error.t =
+    let is_valid =
+      match fee_transfer with
+      | None ->
+          true
+      | Some { Fee_transfer.fee; _ } ->
+          Currency.Amount.(of_fee fee <= amount)
+    in
+    if is_valid then
+      let fee_transfer =
+        Option.bind fee_transfer ~f:(fun fee_transfer ->
+            Option.some_if
+              (not
+                 (Public_key.Compressed.equal receiver
+                    (Fee_transfer.receiver_pk fee_transfer) ) )
+              fee_transfer )
+      in
+      Ok { receiver; amount; fee_transfer }
+    else Or_error.error_string "Coinbase.create: invalid coinbase"
 
-  let expected_supply_increase { receiver = _; amount; fee_transfer } =
+  let expected_supply_increase { receiver = _; amount; fee_transfer; _ } =
     match fee_transfer with
     | None ->
         Ok amount
@@ -145,7 +181,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         | _ ->
             fee_transfer
       in
-      ( { receiver; amount; fee_transfer }
+      ( { receiver; amount; fee_transfer; fee_remainder = Currency.Fee.zero }
       , `Supercharged_coinbase supercharged_coinbase )
 
     let with_random_receivers ~keys ~min_amount ~max_amount ~fee_transfer =
@@ -170,7 +206,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         | _ ->
             fee_transfer
       in
-      { receiver; amount; fee_transfer }
+      { receiver; amount; fee_transfer; fee_remainder = Currency.Fee.zero }
   end
 end
 

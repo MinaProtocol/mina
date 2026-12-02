@@ -249,7 +249,11 @@ let of_transition block tracked_participants
           { acc_transactions with
             fee_transfers = fee_transfers @ acc_transactions.fee_transfers
           }
-      | { data = Coinbase { Coinbase.amount; fee_transfer; receiver }; _ } ->
+      | { data =
+            Coinbase
+              { Coinbase.amount; fee_transfer; receiver; fee_remainder = _ }
+        ; _
+        } ->
           let fee_transfer =
             Option.map
               ~f:(fun ft ->
