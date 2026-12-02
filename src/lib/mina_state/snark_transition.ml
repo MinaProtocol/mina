@@ -59,8 +59,10 @@ Poly.
 
 type value = Value.t
 
+type blockchain_state_var = Blockchain_state.var
+
 type var =
-  ( Blockchain_state.var
+  ( blockchain_state_var
   , Consensus.Data.Consensus_transition.var
   , Pending_coinbase.Update.var )
   Poly.t
