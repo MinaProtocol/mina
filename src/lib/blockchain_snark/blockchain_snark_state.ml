@@ -279,22 +279,32 @@ let%snarkydef_ step ~(logger : Logger.t)
       ~then_:previous_ledger_statement
       ~else_:{ txn_snark with sok_digest = () }
   in
-  let%bind new_state, is_base_case =
+  let%bind is_base_case =
+    Consensus.Data.Consensus_state.is_genesis_state_var consensus_state
+  in
+  let%bind pending_coinbase_hash =
+    if_ is_base_case ~typ:Pending_coinbase.Hash.typ
+      ~then_:prev_pending_coinbase_root ~else_:new_pending_coinbase_hash
+  in
+  let%bind new_state =
+    let transition_blockchain_state =
+      Snark_transition.blockchain_state transition
+    in
     let t =
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
         ~blockchain_state:
-          { (Snark_transition.blockchain_state transition) with
-            genesis_ledger_hash =
+          { transition_blockchain_state with
+            staged_ledger_hash =
+              Staged_ledger_hash.with_pending_coinbase_hash_var
+                transition_blockchain_state.staged_ledger_hash
+                pending_coinbase_hash
+          ; genesis_ledger_hash =
               Blockchain_state.genesis_ledger_hash
                 (Protocol_state.blockchain_state previous_state)
           ; ledger_proof_statement
           }
         ~consensus_state
         ~constants:(Protocol_state.constants previous_state)
-    in
-    let%bind is_base_case =
-      Protocol_state.consensus_state t
-      |> Consensus.Data.Consensus_state.is_genesis_state_var
     in
     let%bind previous_state_hash =
       match constraint_constants.fork with
@@ -310,7 +320,7 @@ let%snarkydef_ step ~(logger : Logger.t)
       let%bind h, _ = Protocol_state.hash_checked t in
       with_label __LOC__ (fun () -> State_hash.assert_equal h new_state_hash)
     in
-    (t, is_base_case)
+    t
   in
   let%bind txn_snark_must_verify, success =
     let current_ledger_statement =
@@ -351,22 +361,12 @@ let%snarkydef_ step ~(logger : Logger.t)
     let%bind nothing_changed =
       Boolean.all [ txn_stmt_ledger_hashes_didn't_change; no_coinbases_popped ]
     in
-    let%bind correct_coinbase_status =
-      let new_root =
-        transition |> Snark_transition.blockchain_state
-        |> Blockchain_state.staged_ledger_hash
-        |> Staged_ledger_hash.pending_coinbase_hash_var
-      in
-      Pending_coinbase.Hash.equal_var new_pending_coinbase_hash new_root
-    in
     let%bind () =
       with_label __LOC__ (fun () ->
           Boolean.Assert.any [ txn_snark_input_correct; nothing_changed ] )
     in
     let transaction_snark_should_verifiy = Boolean.not nothing_changed in
-    let%bind result =
-      Boolean.all [ updated_consensus_state; correct_coinbase_status ]
-    in
+    let result = updated_consensus_state in
     let%map () =
       as_prover
         As_prover.(
@@ -377,22 +377,18 @@ let%snarkydef_ step ~(logger : Logger.t)
             and no_coinbases_popped = read Boolean.typ no_coinbases_popped
             and updated_consensus_state =
               read Boolean.typ updated_consensus_state
-            and correct_coinbase_status =
-              read Boolean.typ correct_coinbase_status
             and result = read Boolean.typ result in
             [%log trace]
               "blockchain snark update success: $result = \
                (transaction_snark_input_correct=$transaction_snark_input_correct \
                ∨ nothing_changed \
                (no_coinbases_popped=$no_coinbases_popped)=$nothing_changed) ∧ \
-               updated_consensus_state=$updated_consensus_state ∧ \
-               correct_coinbase_status=$correct_coinbase_status"
+               updated_consensus_state=$updated_consensus_state"
               ~metadata:
                 [ ( "transaction_snark_input_correct"
                   , `Bool txn_snark_input_correct )
                 ; ("nothing_changed", `Bool nothing_changed)
                 ; ("updated_consensus_state", `Bool updated_consensus_state)
-                ; ("correct_coinbase_status", `Bool correct_coinbase_status)
                 ; ("result", `Bool result)
                 ; ("no_coinbases_popped", `Bool no_coinbases_popped)
                 ]))
