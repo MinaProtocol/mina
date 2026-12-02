@@ -26,7 +26,7 @@ module type S = sig
     -> ( Transaction.Valid.t With_status.t list
          * Transaction_snark_work.t list
          * int
-         * Currency.Amount.t list
+         * Currency.Amount.t option
        , Error.t )
        result
 
@@ -85,7 +85,7 @@ type ('t, 'w) t =
   { transactions : 't list
   ; work : 'w list
   ; commands_count : int
-  ; coinbases : Currency.Amount.t list
+  ; coinbase : Currency.Amount.t option
   }
 
 (*A Coinbase is a single transaction that accommodates the coinbase amount
@@ -117,13 +117,13 @@ let create_coinbase coinbase_parts ~(receiver : Public_key.Compressed.t)
   in
   match coinbase_parts with
   | `Zero ->
-      return []
+      return None
   | `One x ->
       let%map cb =
         Coinbase.create ~amount:coinbase_amount ~receiver ~fee_transfer:x
         |> coinbase_or_error
       in
-      [ cb ]
+      Some cb
 
 let sum_fees xs ~f =
   with_return (fun { return } ->
@@ -141,7 +141,7 @@ let to_staged_ledger_or_error =
 module Transaction_data = struct
   type 'a t =
     { commands : 'a list
-    ; coinbases : Coinbase.t list
+    ; coinbase : Coinbase.t option
     ; fee_transfers : Fee_transfer.t list
     }
 end
@@ -211,12 +211,12 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
       (commands : c list) (completed_works : T.t list) :
       (c Transaction_data.t, Error.t) Result.t =
     let open Result.Let_syntax in
-    let%bind coinbases =
+    let%bind coinbase =
       O1trace.sync_thread "create_coinbase" (fun () ->
           create_coinbase coinbase_parts ~receiver ~coinbase_amount )
     in
     let coinbase_fts =
-      List.concat_map coinbases ~f:(fun cb -> Option.to_list cb.fee_transfer)
+      Option.to_list (Option.bind coinbase ~f:(fun cb -> cb.fee_transfer))
     in
     let coinbase_work_fees =
       sum_fees ~f:Coinbase.Fee_transfer.fee coinbase_fts |> Or_error.ok_exn
@@ -232,7 +232,7 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
     let%map fee_transfers =
       create_fee_transfers txn_works_others delta receiver coinbase_fts
     in
-    { Transaction_data.commands; coinbases; fee_transfers }
+    { Transaction_data.commands; coinbase; fee_transfers }
 end
 
 module Transaction_data_getter_unchecked =
@@ -254,15 +254,12 @@ let get_individual_info (type c)
     ~receiver ~coinbase_amount (commands : c With_status.t list) completed_works
     ~internal_command_statuses ~to_user_command =
   let open Result.Let_syntax in
-  let%bind { Transaction_data.commands
-           ; coinbases = coinbase_parts
-           ; fee_transfers
-           } =
+  let%bind { Transaction_data.commands; coinbase; fee_transfers } =
     get_transaction_data coinbase_parts ~receiver ~coinbase_amount commands
       completed_works ~to_user_command
   in
   let internal_commands =
-    List.map coinbase_parts ~f:(fun t -> Transaction.Coinbase t)
+    List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
     @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
   in
   let%map internal_commands_with_statuses =
@@ -284,8 +281,7 @@ let get_individual_info (type c)
   { transactions
   ; work = completed_works
   ; commands_count = List.length commands
-  ; coinbases =
-      List.map coinbase_parts ~f:(fun Coinbase.{ amount; _ } -> amount)
+  ; coinbase = Option.map coinbase ~f:(fun Coinbase.{ amount; _ } -> amount)
   }
 
 let check_coinbase
@@ -321,7 +317,7 @@ let compute_statuses
   let open Result.Let_syntax in
   (* project transactions into a sequence of transactions *)
   let project_transactions ~coinbase_parts ~commands ~completed_works =
-    let%map { Transaction_data.commands; coinbases; fee_transfers } =
+    let%map { Transaction_data.commands; coinbase; fee_transfers } =
       Transaction_data_getter_checked.get_transaction_data coinbase_parts
         ~receiver:coinbase_receiver ~coinbase_amount commands
         (completed_works : Transaction_snark_work.Checked.t list)
@@ -329,7 +325,7 @@ let compute_statuses
     in
     List.map commands ~f:(fun t ->
         Transaction.Command (User_command.forget_check t) )
-    @ List.map coinbases ~f:(fun t -> Transaction.Coinbase t)
+    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
     @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
   in
   let project_transactions_pre_diff_two coinbase_parts
@@ -437,12 +433,14 @@ let get_impl (type c) ~get_transaction_data
       ~f:(fun d -> apply_pre_diff_with_at_most_one coinbase_parts_2 d)
       (snd diff)
       ~default:
-        (Ok { transactions = []; work = []; commands_count = 0; coinbases = [] })
+        (Ok
+           { transactions = []; work = []; commands_count = 0; coinbase = None }
+        )
   in
   ( p1.transactions @ p2.transactions
   , p1.work @ p2.work
   , p1.commands_count + p2.commands_count
-  , p1.coinbases @ p2.coinbases )
+  , Option.first_some p1.coinbase p2.coinbase )
 
 (* TODO: This is important *)
 let get ~check ~constraint_constants ~coinbase_receiver ~supercharge_coinbase t
