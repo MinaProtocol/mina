@@ -943,10 +943,18 @@ module Make_str (A : Wire_types.Concrete) = struct
             Currency.Amount.Checked.if_ supercharge_coinbase
               ~then_:supercharged_coinbase ~else_:coinbase_amount
           in
-          (*A block's coinbase may not exceed the protocol's amount for the
-            block*)
-          let%bind (_ : Currency.Amount.var) =
-            Currency.Amount.Checked.sub total_coinbase_amount amount
+          (*A block has a coinbase exactly when it has transactions, and that
+            coinbase is for the protocol's whole amount for the block. A block
+            whose coinbase is in the second stack still has one, so this is on
+            [no_update] rather than [no_coinbase].*)
+          let%bind () =
+            with_label __LOC__ (fun () ->
+                let%bind expected_amount =
+                  Currency.Amount.Checked.if_ no_update
+                    ~then_:Currency.Amount.(var_of_t zero)
+                    ~else_:total_coinbase_amount
+                in
+                Currency.Amount.Checked.assert_equal amount expected_amount )
           in
           let%bind no_coinbase_in_this_stack =
             Update.Action.Checked.update_two_stacks_coinbase_in_second action
@@ -1335,6 +1343,26 @@ module Make_str (A : Wire_types.Concrete) = struct
       -> t Or_error.t
   end
 
+  (* [Checked.add_coinbase] requires a block's coinbase to be for the
+     protocol's whole amount, where [Coinbase.Gen.gen] picks any amount up to
+     it; this keeps a generated coinbase's receiver and fee transfer with the
+     whole amount. *)
+  let protocol_coinbase
+      ~(constraint_constants : Genesis_constants.Constraint_constants.t)
+      ~supercharged_coinbase (coinbase : Coinbase.t) =
+    if Amount.equal coinbase.amount Amount.zero then coinbase
+    else
+      let amount =
+        if supercharged_coinbase then
+          Option.value_exn
+            (Currency.Amount.scale constraint_constants.coinbase_amount
+               constraint_constants.supercharged_coinbase_factor )
+        else constraint_constants.coinbase_amount
+      in
+      Coinbase.create ~amount ~receiver:coinbase.receiver
+        ~fee_transfer:coinbase.fee_transfer
+      |> Or_error.ok_exn
+
   let add_coinbase_with_zero_checks (type t)
       (module T : Pending_coinbase_intf with type t = t) (t : t) ~coinbase
       ~state_body_hash ~global_slot =
@@ -1389,6 +1417,10 @@ module Make_str (A : Wire_types.Concrete) = struct
       ~f:(fun ( (coinbase, `Supercharged_coinbase supercharged_coinbase)
               , state_body_hash
               , global_slot ) ->
+        let coinbase =
+          protocol_coinbase ~constraint_constants ~supercharged_coinbase
+            coinbase
+        in
         let amount = coinbase.amount in
         let action =
           Currency.Amount.(
@@ -1466,6 +1498,10 @@ module Make_str (A : Wire_types.Concrete) = struct
               , global_slot ) ->
         let pending_coinbases =
           create ~depth ~ring_size () |> Or_error.ok_exn
+        in
+        let coinbase =
+          protocol_coinbase ~constraint_constants ~supercharged_coinbase
+            coinbase
         in
         let amount = coinbase.amount in
         let action =
@@ -1678,9 +1714,18 @@ module Make_str (A : Wire_types.Concrete) = struct
           run_and_check (handle (fun () -> comp) (unstage (handler t))) )
 
     let block_gen =
-      Quickcheck.Generator.tuple3
-        (Coinbase.Gen.gen ~constraint_constants)
-        State_body_hash.gen Mina_numbers.Global_slot_since_genesis.gen
+      Quickcheck.Generator.map
+        (Quickcheck.Generator.tuple3
+           (Coinbase.Gen.gen ~constraint_constants)
+           State_body_hash.gen Mina_numbers.Global_slot_since_genesis.gen )
+        ~f:(fun ( (coinbase, `Supercharged_coinbase supercharged_coinbase)
+                , state_body_hash
+                , global_slot ) ->
+          ( ( protocol_coinbase ~constraint_constants ~supercharged_coinbase
+                coinbase
+            , `Supercharged_coinbase supercharged_coinbase )
+          , state_body_hash
+          , global_slot ) )
 
     let action_of_coinbase (coinbase : Coinbase.t) =
       if Amount.equal coinbase.amount Amount.zero then Update.Action.Update_none
