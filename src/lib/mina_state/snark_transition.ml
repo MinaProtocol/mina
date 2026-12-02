@@ -18,6 +18,69 @@ module Poly = struct
   end]
 end
 
+module Blockchain_state_inputs = struct
+  module Poly = struct
+    [%%versioned
+    module Stable = struct
+      module V1 = struct
+        type ( 'non_snark_staged_ledger_hash
+             , 'pending_coinbase_stack_index
+             , 'time
+             , 'body_reference )
+             t =
+          { non_snark_staged_ledger_hash : 'non_snark_staged_ledger_hash
+          ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
+          ; timestamp : 'time
+          ; body_reference : 'body_reference
+          }
+        [@@deriving to_yojson, sexp, hlist]
+      end
+    end]
+  end
+
+  module Value = struct
+    [%%versioned
+    module Stable = struct
+      module V1 = struct
+        type t =
+          ( Staged_ledger_hash.Non_snark.Stable.V1.t
+          , Mina_numbers.Index.Stable.V1.t
+          , Block_time.Stable.V1.t
+          , Consensus.Body_reference.Stable.V1.t )
+          Poly.Stable.V1.t
+        [@@deriving sexp, to_yojson]
+
+        let to_latest = Fn.id
+      end
+    end]
+  end
+
+  type var =
+    ( Staged_ledger_hash.Non_snark.var
+    , Mina_numbers.Index.Checked.t
+    , Block_time.Checked.t
+    , Consensus.Body_reference.var )
+    Poly.t
+
+  let typ : (var, Value.t) Snark_params.Tick.Typ.t =
+    Snark_params.Tick.Typ.of_hlistable
+      [ Staged_ledger_hash.Non_snark.typ
+      ; Mina_numbers.Index.typ
+      ; Block_time.Checked.typ
+      ; Consensus.Body_reference.typ
+      ]
+      ~var_to_hlist:Poly.to_hlist ~var_of_hlist:Poly.of_hlist
+      ~value_to_hlist:Poly.to_hlist ~value_of_hlist:Poly.of_hlist
+
+  let of_blockchain_state (t : Blockchain_state.Value.t) : Value.t =
+    { non_snark_staged_ledger_hash =
+        Staged_ledger_hash.non_snark t.staged_ledger_hash
+    ; pending_coinbase_stack_index = t.pending_coinbase_stack_index
+    ; timestamp = t.timestamp
+    ; body_reference = t.body_reference
+    }
+end
+
 module Value = struct
   [%%versioned
   module Stable = struct
