@@ -182,6 +182,8 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   include Hashable.Make (Stable.Latest)
 
+  let non_snark ({ non_snark; _ } : t) = non_snark
+
   let ledger_hash ({ non_snark; _ } : t) = Non_snark.ledger_hash non_snark
 
   let aux_hash ({ non_snark; _ } : t) = Non_snark.aux_hash non_snark
@@ -197,6 +199,9 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let with_pending_coinbase_hash_var (t : var) pending_coinbase_hash : var =
     { t with pending_coinbase_hash }
+
+  let create_var ~non_snark ~pending_coinbase_hash : var =
+    { non_snark; pending_coinbase_hash }
 
   let of_aux_ledger_and_coinbase_hash aux_hash ledger_hash pending_coinbase : t
       =
