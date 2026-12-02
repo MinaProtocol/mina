@@ -111,8 +111,6 @@ module type Full = sig
 
   val pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var
 
-  val with_pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var -> var
-
   val create_var :
        non_snark:Non_snark.var
     -> pending_coinbase_hash:Pending_coinbase.Hash.var

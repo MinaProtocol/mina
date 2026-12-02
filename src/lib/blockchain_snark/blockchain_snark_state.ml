@@ -246,8 +246,8 @@ let%snarkydef_ step ~(logger : Logger.t)
       |> Blockchain_state.pending_coinbase_stack_index
     in
     let next_stack_index =
-      transition |> Snark_transition.blockchain_state
-      |> Blockchain_state.pending_coinbase_stack_index
+      (Snark_transition.blockchain_state transition)
+        .pending_coinbase_stack_index
     in
     let%bind root_after_delete, deleted_stack =
       Pending_coinbase.Checked.pop_coinbases ~constraint_constants
@@ -287,21 +287,27 @@ let%snarkydef_ step ~(logger : Logger.t)
       ~then_:prev_pending_coinbase_root ~else_:new_pending_coinbase_hash
   in
   let%bind new_state =
-    let transition_blockchain_state =
+    let { Snark_transition.Blockchain_state_inputs.Poly
+          .non_snark_staged_ledger_hash
+        ; pending_coinbase_stack_index
+        ; timestamp
+        ; body_reference
+        } =
       Snark_transition.blockchain_state transition
     in
     let t =
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
         ~blockchain_state:
-          { transition_blockchain_state with
-            staged_ledger_hash =
-              Staged_ledger_hash.with_pending_coinbase_hash_var
-                transition_blockchain_state.staged_ledger_hash
-                pending_coinbase_hash
+          { staged_ledger_hash =
+              Staged_ledger_hash.create_var
+                ~non_snark:non_snark_staged_ledger_hash ~pending_coinbase_hash
+          ; pending_coinbase_stack_index
           ; genesis_ledger_hash =
               Blockchain_state.genesis_ledger_hash
                 (Protocol_state.blockchain_state previous_state)
           ; ledger_proof_statement
+          ; timestamp
+          ; body_reference
           }
         ~consensus_state
         ~constants:(Protocol_state.constants previous_state)

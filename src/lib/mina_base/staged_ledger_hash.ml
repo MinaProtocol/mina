@@ -197,9 +197,6 @@ module Make_str (A : Wire_types.Concrete) = struct
   let pending_coinbase_hash_var ({ pending_coinbase_hash; _ } : var) =
     pending_coinbase_hash
 
-  let with_pending_coinbase_hash_var (t : var) pending_coinbase_hash : var =
-    { t with pending_coinbase_hash }
-
   let create_var ~non_snark ~pending_coinbase_hash : var =
     { non_snark; pending_coinbase_hash }
 

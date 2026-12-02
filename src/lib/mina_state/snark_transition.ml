@@ -86,7 +86,7 @@ module Value = struct
   module Stable = struct
     module V3 = struct
       type t =
-        ( Blockchain_state.Value.Stable.V3.t
+        ( Blockchain_state_inputs.Value.Stable.V1.t
         , Consensus.Data.Consensus_transition.Value.Stable.V1.t
         , Pending_coinbase.Update.Stable.V1.t )
         Poly.Stable.V1.t
@@ -106,7 +106,8 @@ module Value = struct
       let to_latest (t : t) : Latest.t =
         { t with
           blockchain_state =
-            Blockchain_state.Value.Stable.V2.to_latest t.blockchain_state
+            Blockchain_state_inputs.of_blockchain_state
+              (Blockchain_state.Value.Stable.V2.to_latest t.blockchain_state)
         }
     end
   end]
@@ -122,7 +123,7 @@ Poly.
 
 type value = Value.t
 
-type blockchain_state_var = Blockchain_state.var
+type blockchain_state_var = Blockchain_state_inputs.var
 
 type var =
   ( blockchain_state_var
@@ -132,7 +133,11 @@ type var =
 
 let create_value ~blockchain_state ~consensus_transition
     ~pending_coinbase_update () : Value.t =
-  { blockchain_state; consensus_transition; pending_coinbase_update }
+  { blockchain_state =
+      Blockchain_state_inputs.of_blockchain_state blockchain_state
+  ; consensus_transition
+  ; pending_coinbase_update
+  }
 
 let genesis ~constraint_constants ~consensus_constants ~genesis_ledger
     ~genesis_body_reference : value =
@@ -141,9 +146,10 @@ let genesis ~constraint_constants ~consensus_constants ~genesis_ledger
   in
   let genesis_ledger = Lazy.force genesis_ledger in
   { Poly.blockchain_state =
-      Blockchain_state.genesis ~constraint_constants ~consensus_constants
-        ~genesis_ledger_hash:(Mina_ledger.Ledger.merkle_root genesis_ledger)
-        ~genesis_total_currency ~genesis_body_reference
+      Blockchain_state_inputs.of_blockchain_state
+        (Blockchain_state.genesis ~constraint_constants ~consensus_constants
+           ~genesis_ledger_hash:(Mina_ledger.Ledger.merkle_root genesis_ledger)
+           ~genesis_total_currency ~genesis_body_reference )
   ; consensus_transition = Consensus.Data.Consensus_transition.genesis
   ; pending_coinbase_update = Pending_coinbase.Update.genesis
   }
@@ -152,7 +158,7 @@ let typ =
   let open Snark_params.Tick.Typ in
   of_hlistable ~var_to_hlist:to_hlist ~var_of_hlist:of_hlist
     ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
-    [ Blockchain_state.typ
+    [ Blockchain_state_inputs.typ
     ; Consensus.Data.Consensus_transition.typ
     ; Pending_coinbase.Update.typ
     ]

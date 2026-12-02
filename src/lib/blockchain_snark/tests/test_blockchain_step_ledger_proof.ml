@@ -67,11 +67,11 @@ let variant_blockchain_state =
   in
   { genesis_bs with ledger_proof_statement = variant_ledger_proof_statement }
 
-let variant_transition : Mina_state.Snark_transition.Value.t =
-  { blockchain_state = variant_blockchain_state
-  ; consensus_transition = Consensus.Data.Consensus_transition.genesis
-  ; pending_coinbase_update = Mina_base.Pending_coinbase.Update.genesis
-  }
+let variant_transition =
+  Mina_state.Snark_transition.create_value
+    ~blockchain_state:variant_blockchain_state
+    ~consensus_transition:Consensus.Data.Consensus_transition.genesis
+    ~pending_coinbase_update:Mina_base.Pending_coinbase.Update.genesis ()
 
 (* A transaction statement matching the previous state. *)
 let matching_txn_snark : Transaction_snark.Statement.With_sok.t =
@@ -98,11 +98,11 @@ let variant_new_state =
       (Mina_state.Protocol_state.consensus_state genesis_protocol_state)
     ~constants:(Mina_state.Protocol_state.constants genesis_protocol_state)
 
-let baseline_transition : Mina_state.Snark_transition.Value.t =
-  { blockchain_state = baseline_blockchain_state
-  ; consensus_transition = Consensus.Data.Consensus_transition.genesis
-  ; pending_coinbase_update = Mina_base.Pending_coinbase.Update.genesis
-  }
+let baseline_transition =
+  Mina_state.Snark_transition.create_value
+    ~blockchain_state:baseline_blockchain_state
+    ~consensus_transition:Consensus.Data.Consensus_transition.genesis
+    ~pending_coinbase_update:Mina_base.Pending_coinbase.Update.genesis ()
 
 (* --- Tests --- *)
 

@@ -97,7 +97,7 @@ module Value : sig
   module Stable : sig
     module V3 : sig
       type t =
-        ( Blockchain_state.Value.Stable.V3.t
+        ( Blockchain_state_inputs.Value.Stable.V1.t
         , Consensus.Data.Consensus_transition.Value.Stable.V1.t
         , Pending_coinbase.Update.Stable.V1.t )
         Poly.Stable.V1.t
@@ -119,7 +119,7 @@ end
 
 type value = Value.t
 
-type blockchain_state_var = Blockchain_state.var
+type blockchain_state_var = Blockchain_state_inputs.var
 
 type var =
   ( blockchain_state_var
