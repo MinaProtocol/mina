@@ -3449,7 +3449,7 @@ let%test_module "staged ledger tests" =
             compute_statuses ~ledger ~coinbase_amount ~global_slot
             @@ ( { completed_works = List.take completed_works job_count1
                  ; commands = List.take txns slots
-                 ; coinbase = Zero
+                 ; coinbase = One None
                  ; internal_command_statuses = []
                  }
                , None )
@@ -3466,7 +3466,7 @@ let%test_module "staged ledger tests" =
                       ( if List.is_empty txns_in_second_diff then []
                       else List.drop completed_works job_count1 )
                   ; commands = txns_in_second_diff
-                  ; coinbase = Zero
+                  ; coinbase = One None
                   ; internal_command_statuses = []
                   } )
       in
@@ -4960,8 +4960,8 @@ let%test_module "staged ledger tests" =
                     Staged_ledger_diff.Pre_diff_with_at_most_two_coinbase.t =
                   { completed_works = []
                   ; commands = cmds
-                  ; coinbase = Zero
-                  ; internal_command_statuses = [ Applied ]
+                  ; coinbase = One None
+                  ; internal_command_statuses = [ Applied; Applied ]
                   }
                 in
                 { diff = (pre_diff, None) }
