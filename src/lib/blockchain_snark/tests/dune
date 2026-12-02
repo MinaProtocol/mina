@@ -1,17 +1,23 @@
 (tests
- (names test_blockchain_step_ledger_proof)
+ (names test_blockchain_step_ledger_proof test_blockchain_step_new_state)
  (libraries
   alcotest
+  blake2
   blockchain_snark
+  block_time
   coda_genesis_ledger
   consensus
   core_kernel
   currency
+  digestif
   genesis_constants
   mina_base
   mina_ledger
+  mina_numbers
   mina_state
+  mina_transaction_logic
   node_config
+  sgn
   snark_params
   staged_ledger_diff
   transaction_snark)
