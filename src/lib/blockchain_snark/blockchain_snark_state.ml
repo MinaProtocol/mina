@@ -243,10 +243,21 @@ let%snarkydef_ step ~(logger : Logger.t)
     in
     (new_root, deleted_stack, no_coinbases_popped)
   in
+  let previous_ledger_statement =
+    (Protocol_state.blockchain_state previous_state).ledger_proof_statement
+  in
+  let%bind ledger_proof_statement =
+    if_ txn_stmt_ledger_hashes_didn't_change ~typ:Snarked_ledger_state.typ
+      ~then_:previous_ledger_statement
+      ~else_:{ txn_snark with sok_digest = () }
+  in
   let%bind new_state, is_base_case =
     let t =
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
-        ~blockchain_state:(Snark_transition.blockchain_state transition)
+        ~blockchain_state:
+          { (Snark_transition.blockchain_state transition) with
+            ledger_proof_statement
+          }
         ~consensus_state
         ~constants:(Protocol_state.constants previous_state)
     in
@@ -273,9 +284,6 @@ let%snarkydef_ step ~(logger : Logger.t)
   let%bind txn_snark_must_verify, success =
     let current_ledger_statement =
       (Protocol_state.blockchain_state new_state).ledger_proof_statement
-    in
-    let previous_ledger_statement =
-      (Protocol_state.blockchain_state previous_state).ledger_proof_statement
     in
     let pending_coinbase_source_stack =
       Pending_coinbase.Stack.Checked.create_with deleted_stack
@@ -330,16 +338,6 @@ let%snarkydef_ step ~(logger : Logger.t)
     let%bind () =
       with_label __LOC__ (fun () ->
           Boolean.Assert.any [ txn_snark_input_correct; nothing_changed ] )
-    in
-    let%bind () =
-      (* Structural consistency constraint on the step transition. *)
-      let%bind ledger_statements_equal =
-        txn_statement_ledger_hashes_equal previous_ledger_statement
-          current_ledger_statement
-      in
-      with_label __LOC__ (fun () ->
-          Boolean.Assert.any
-            [ Boolean.not nothing_changed; ledger_statements_equal ] )
     in
     let transaction_snark_should_verifiy = Boolean.not nothing_changed in
     let%bind result =
