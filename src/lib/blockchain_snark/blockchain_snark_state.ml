@@ -284,7 +284,10 @@ let%snarkydef_ step ~(logger : Logger.t)
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
         ~blockchain_state:
           { (Snark_transition.blockchain_state transition) with
-            ledger_proof_statement
+            genesis_ledger_hash =
+              Blockchain_state.genesis_ledger_hash
+                (Protocol_state.blockchain_state previous_state)
+          ; ledger_proof_statement
           }
         ~consensus_state
         ~constants:(Protocol_state.constants previous_state)
