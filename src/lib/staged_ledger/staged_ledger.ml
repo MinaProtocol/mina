@@ -1519,7 +1519,7 @@ module T = struct
                  were discarded. *)
         ; completed_work : Transaction_snark_work.Checked.t list
               (* Discarded work bundles, most recently discarded first. This is
-                 the order in which [incr_coinbase_part_by] takes them back. *)
+                 the order in which [incr_coinbase] takes them back. *)
         }
 
       let add_user_command t uc =
@@ -1970,52 +1970,45 @@ module T = struct
       let cw_count = t.completed_work_count in
       cw_count > 0 && cw_count >= slots
 
-    let incr_coinbase_part_by ~constraint_constants t count =
+    let incr_coinbase ~constraint_constants t =
       let open Or_error.Let_syntax in
       let incr = function
         | Staged_ledger_diff.At_most_two.Zero ->
             Ok (Staged_ledger_diff.At_most_two.One None)
-        | One None ->
-            Ok (Two None)
-        | One (Some ft) ->
-            Ok (Two (Some (ft, None)))
         | _ ->
-            Or_error.error_string "Coinbase count cannot be more than two"
+            Or_error.error_string "Coinbase count cannot be more than one"
       in
-      let by_one res =
-        let res' =
-          match res.discarded.completed_work with
-          (* Add one from the discarded list to [completed_work_rev] and then
-             select a work from [completed_work_rev] except the one already used *)
-          | w :: rem_work ->
-              let%map coinbase = incr res.coinbase in
-              let res' =
-                { res with
-                  completed_work_rev = w :: res.completed_work_rev
-                ; completed_work_count = res.completed_work_count + 1
-                ; discarded = { res.discarded with completed_work = rem_work }
-                ; coinbase
-                }
-              in
-              reselect_coinbase_work ~constraint_constants res'
-          | [] ->
-              let%bind coinbase = incr res.coinbase in
-              let res = { res with coinbase } in
-              if work_done res then Ok res
-              else
-                Or_error.error_string
-                  "Could not increment coinbase transaction count because of \
-                   insufficient work"
-        in
-        match res' with
-        | Ok res'' ->
-            res''
-        | Error e ->
-            [%log' error t.logger] "Error when increasing coinbase: $error"
-              ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
-            res
+      let res' =
+        match t.discarded.completed_work with
+        (* Add one from the discarded list to [completed_work_rev] and then
+           select a work from [completed_work_rev] except the one already used *)
+        | w :: rem_work ->
+            let%map coinbase = incr t.coinbase in
+            let res' =
+              { t with
+                completed_work_rev = w :: t.completed_work_rev
+              ; completed_work_count = t.completed_work_count + 1
+              ; discarded = { t.discarded with completed_work = rem_work }
+              ; coinbase
+              }
+            in
+            reselect_coinbase_work ~constraint_constants res'
+        | [] ->
+            let%bind coinbase = incr t.coinbase in
+            let res = { t with coinbase } in
+            if work_done res then Ok res
+            else
+              Or_error.error_string
+                "Could not increment coinbase transaction count because of \
+                 insufficient work"
       in
-      match count with `One -> by_one t | `Two -> by_one (by_one t)
+      match res' with
+      | Ok res'' ->
+          res''
+      | Error e ->
+          [%log' error t.logger] "Error when increasing coinbase: $error"
+            ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+          t
   end
 
   let rec check_constraints_and_update ~constraint_constants
@@ -2165,10 +2158,8 @@ module T = struct
             partitions.first ~add_coinbase:false logger
             ~is_coinbase_receiver_new ~supercharge_coinbase `First
         in
-        let incr_coinbase_and_compute res count =
-          let new_res =
-            Resources.incr_coinbase_part_by ~constraint_constants res count
-          in
+        let incr_coinbase_and_compute res =
+          let new_res = Resources.incr_coinbase ~constraint_constants res in
           if Resources.space_available new_res then
             (* All slots could not be filled either because of budget
                constraints or not enough work done. Don't create the second
@@ -2209,7 +2200,7 @@ module T = struct
                 (* There's a slot available in the first partition, fill it with
                    coinbase and create another pre_diff for the slots in the second
                    partiton with the remaining user commands and work *)
-                incr_coinbase_and_compute res `One
+                incr_coinbase_and_compute res
             | _ ->
                 (* Too many slots left in the first partition. Either there
                    wasn't enough work to add transactions or there weren't enough
