@@ -3481,6 +3481,53 @@ let%test_module "staged ledger tests" =
               (*Note: if this fails, try increasing the number of trials to get a diff that does fail*)
               assert checked ) )
 
+    let%test_unit "A diff that splits its coinbase is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
+        ~f:(fun (ledger_init_state, _cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, current_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let state_hashes =
+                Mina_state.Protocol_state.hashes current_state
+              in
+              let diff =
+                Staged_ledger_diff.forget
+                  { diff =
+                      ( { completed_works = []
+                        ; commands = []
+                        ; coinbase = Two None
+                        ; internal_command_statuses =
+                            [ Transaction_status.Applied; Applied ]
+                        }
+                      , None )
+                  }
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view
+                  ~state_and_body_hash:
+                    ( state_hashes.state_hash
+                    , state_hashes.state_body_hash |> Option.value_exn )
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error
+                  (Sl.Staged_ledger_error.Pre_diff
+                    (Pre_diff_info.Error.Coinbase_error _) ) ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected a coinbase error, got %{sexp: \
+                      Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith "A diff that splits its coinbase was accepted" ) )
+
     let%test_unit "Provers can't pay the account creation fee" =
       let signature_kind = Mina_signature_kind.Testnet in
       let no_work_included (diff : Staged_ledger_diff.t) =
