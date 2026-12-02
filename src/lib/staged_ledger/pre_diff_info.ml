@@ -534,10 +534,10 @@ module V3 = struct
       in
       let%bind cb1 =
         coinbase_or_error
-          (Coinbase.create ~amount:amt ~receiver ~fee_transfer:ft1)
+          (Coinbase.create_v1 ~amount:amt ~receiver ~fee_transfer:ft1)
       in
       let%map cb2 =
-        Coinbase.create ~amount:rem_coinbase ~receiver ~fee_transfer:ft2
+        Coinbase.create_v1 ~amount:rem_coinbase ~receiver ~fee_transfer:ft2
         |> coinbase_or_error
       in
       [ cb1; cb2 ]
@@ -547,7 +547,7 @@ module V3 = struct
         return []
     | `One x ->
         let%map cb =
-          Coinbase.create ~amount:coinbase_amount ~receiver ~fee_transfer:x
+          Coinbase.create_v1 ~amount:coinbase_amount ~receiver ~fee_transfer:x
           |> coinbase_or_error
         in
         [ cb ]
