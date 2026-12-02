@@ -507,7 +507,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
              (Time.Span.scale
                 (Time.Span.of_ms
                    (Float.of_int
-                      (Network.constraint_constants network)
+                      (Network.genesis_constants network).protocol
                         .block_window_duration_ms ) )
                 10.0 )
          in

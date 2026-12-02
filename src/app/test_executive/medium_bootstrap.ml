@@ -86,7 +86,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       section_hard "network is fully connected after one node was restarted"
         (assert_peers_stay_completely_connected ~logger
            ~block_window_duration_ms:
-             (Network.constraint_constants network).block_window_duration_ms
+             (Network.genesis_constants network).protocol
+               .block_window_duration_ms
            (Core.String.Map.data all_mina_nodes) )
     in
     let%bind () =
@@ -117,6 +118,6 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     section_hard "network is fully connected after one node was restarted"
       (assert_peers_stay_completely_connected ~logger
          ~block_window_duration_ms:
-           (Network.constraint_constants network).block_window_duration_ms
+           (Network.genesis_constants network).protocol.block_window_duration_ms
          (Core.String.Map.data all_mina_nodes) )
 end
