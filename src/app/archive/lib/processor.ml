@@ -2389,7 +2389,8 @@ module Internal_command = struct
             ; hash =
                 internal_cmd.hash
                 |> txn_hash_to_base58_check ~v1_transaction_hash
-            ; fee_remainder = None
+            ; fee_remainder =
+                Option.map internal_cmd.fee_remainder ~f:Currency.Fee.to_string
             }
 end
 
@@ -3651,7 +3652,7 @@ module Block = struct
       ; hash
       ; receiver_id = find_public_key_id c.receiver
       ; fee = Currency.Fee.to_string c.fee
-      ; fee_remainder = None
+      ; fee_remainder = Option.map c.fee_remainder ~f:Currency.Fee.to_string
       }
     in
 
@@ -4277,6 +4278,7 @@ module Block = struct
                    ; command_type
                    ; fee = _
                    ; receiver = _
+                   ; fee_remainder = _
                    }
                  ->
                 { Block_and_internal_command.block_id =
