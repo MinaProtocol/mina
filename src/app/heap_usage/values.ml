@@ -290,6 +290,8 @@ let protocol_state =
         "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
         "pending_coinbase_hash": "2n1wauVtowJ7AK4VM77uePevFi9VawJjpdx8Ld8f9PNDwrMBFRCQ"
       },
+      "staged_total_supply": "1014488754000001000",
+      "pending_coinbase_stack_index": "0",
       "genesis_ledger_hash": "jxx14ajKiweveJ7iAxtzTiLfAm3KXj5Y4MMvkbLc2qhi2LYnzLS",
       "ledger_proof_statement": {
         "source": {
@@ -333,7 +335,8 @@ let protocol_state =
           },
           "total_currency": "1014480845000001000",
           "ledger_after_coinbase": "jw8by1TB1dqKwsj5NnPBZXiYnb291qe952gA7dhoeDo1VbzAAnB",
-          "total_supply_after_coinbase": "1014480845000001000"
+          "total_supply_after_coinbase": "1014480845000001000",
+          "blockchain_snarked_up_to_height": "1653"
         },
         "target": {
           "first_pass_ledger": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
@@ -376,7 +379,8 @@ let protocol_state =
           },
           "total_currency": "1014488754000001000",
           "ledger_after_coinbase": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
-          "total_supply_after_coinbase": "1014488754000001000"
+          "total_supply_after_coinbase": "1014488754000001000",
+          "blockchain_snarked_up_to_height": "1654"
         },
         "connecting_ledger_left": "jxmWGjNGaQNfoSuCfKamSGASFso7Xvbcqzzn1E3aA9iwwPV77Zq",
         "connecting_ledger_right": "jwGo7QJzxT2STkRzevRYQ1d79WAzYsFSgEFpSZZwcdptR7BWbZ7",
