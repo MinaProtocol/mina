@@ -681,6 +681,7 @@ module Genesis_proof = struct
         ~genesis_epoch_data:
           (Consensus.Genesis_data.Epoch.to_hashed genesis_epoch_data)
         ~constraint_constants:light_proof.constraint_constants
+        ~fork:light_proof.genesis_constants.fork
         ~consensus_constants:light_proof.consensus_constants
         ~genesis_body_reference:light_proof.genesis_body_reference
     in
@@ -804,15 +805,6 @@ let light_proof_from_runtime_config ~logger ~cli_proof_level
       ; Some compiled_proof_level
       ]
   in
-  let constraint_constants =
-    match config.proof with
-    | None ->
-        [%log info] "Using the compiled constraint constants" ;
-        constraint_constants
-    | Some config ->
-        [%log info] "Using the constraint constants from the configuration file" ;
-        make_constraint_constants ~default:constraint_constants config
-  in
   let%bind () =
     match (proof_level, compiled_proof_level) with
     | _, Full | (Check | No_check), _ ->
@@ -833,6 +825,16 @@ let light_proof_from_runtime_config ~logger ~cli_proof_level
   let%map genesis_constants =
     Deferred.return
     @@ make_genesis_constants ~logger ~default:genesis_constants config
+  in
+  let constraint_constants =
+    match config.proof with
+    | None ->
+        [%log info] "Using the compiled constraint constants" ;
+        constraint_constants
+    | Some _ ->
+        [%log info] "Using the constraint constants from the configuration file" ;
+        make_constraint_constants ~default:constraint_constants
+          ~protocol_constants:genesis_constants.protocol config
   in
   let consensus_constants =
     Consensus.Constants.create ~constraint_constants
