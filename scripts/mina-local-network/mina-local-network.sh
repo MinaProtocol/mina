@@ -803,7 +803,7 @@ if [ ! -d "${ROOT}" ]; then
     FILE=$(find "${ROOT}/offline_fish_keys" -mindepth 1 -maxdepth 1 -type f | head -n 1)
     OWNER=$(stat -c "%U" "${FILE}")
 
-    if [ "${FILE}" != "${OWNER}" ]; then
+    if [ "${OWNER}" != "$(id -un)" ]; then
       # Check if sudo command exists
       if command -v sudo >/dev/null 2>&1; then
         SUDO_CMD="sudo"
