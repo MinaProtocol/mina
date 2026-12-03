@@ -136,6 +136,35 @@ let to_input
      ; packed (Mina_base.Util.field_of_bool will_succeed, 1)
     |]
 
+let to_input_v1
+    ({ stack_frame
+     ; call_stack
+     ; transaction_commitment
+     ; full_transaction_commitment
+     ; excess
+     ; supply_increase
+     ; ledger
+     ; success
+     ; account_update_index
+     ; failure_status_tbl = _
+     ; will_succeed
+     } :
+      Stable.V1.t ) =
+  let open Random_oracle.Input.Chunked in
+  let open Pickles.Impls.Step in
+  Array.reduce_exn ~f:append
+    [| field (stack_frame :> Field.Constant.t)
+     ; field (call_stack :> Field.Constant.t)
+     ; field transaction_commitment
+     ; field full_transaction_commitment
+     ; Amount.Signed.to_input excess
+     ; Amount.Signed.to_input supply_increase
+     ; Ledger_hash.to_input ledger
+     ; Mina_numbers.Index.to_input account_update_index
+     ; packed (Mina_base.Util.field_of_bool success, 1)
+     ; packed (Mina_base.Util.field_of_bool will_succeed, 1)
+    |]
+
 module Checked = struct
   open Impl
 

@@ -55,7 +55,7 @@ module Stable = struct
         [| Frozen_ledger_hash.to_input first_pass_ledger
          ; Frozen_ledger_hash.to_input second_pass_ledger
          ; Pending_coinbase.Stack.to_input pending_coinbase_stack
-         ; Local_state.to_input local_state
+         ; Local_state.to_input_v1 local_state
         |]
   end
 end]
