@@ -5,7 +5,7 @@ TOTAL_BLOCKS=${TOTAL_BLOCKS:-25}
 
 # PostgreSQL configuration
 PG_USER=${PG_USER:-postgres}
-PG_PW=${PG_PW:-postgres}
+export PG_PW=${PG_PW:-postgres}
 PG_DB=${PG_DB:-archive}
 PG_HOST=${PG_HOST:-localhost}
 PG_PORT=${PG_PORT:-5432}
