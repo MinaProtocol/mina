@@ -227,6 +227,7 @@ module Values (S : Sample) = struct
     ; nonce = account_nonce ()
     ; receipt_chain_hash = receipt_chain_hash ()
     ; delegate = Some (public_key ())
+    ; is_staking = true
     ; voting_for = state_hash ()
     ; timing =
         Mina_base.Account.Timing.Timed

@@ -212,6 +212,7 @@ module Poly = struct
            , 'nonce
            , 'receipt_chain_hash
            , 'delegate
+           , 'bool
            , 'state_hash
            , 'timing
            , 'permissions
@@ -224,6 +225,7 @@ module Poly = struct
         ; nonce : 'nonce
         ; receipt_chain_hash : 'receipt_chain_hash
         ; delegate : 'delegate
+        ; is_staking : 'bool
         ; voting_for : 'state_hash
         ; timing : 'timing
         ; permissions : 'permissions
@@ -266,6 +268,7 @@ module Binable_arg = struct
         ; nonce : Nonce.Stable.V1.t
         ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
         ; delegate : Public_key.Compressed.Stable.V1.t option
+        ; is_staking : bool
         ; voting_for : State_hash.Stable.V1.t
         ; timing : Timing.Stable.V2.t
         ; permissions : Permissions.Stable.V2.t
@@ -315,6 +318,7 @@ module Binable_arg = struct
         ; nonce
         ; receipt_chain_hash
         ; delegate
+        ; is_staking = true
         ; voting_for
         ; timing
         ; permissions
@@ -339,6 +343,7 @@ module Stable = struct
       ; nonce : Nonce.Stable.V1.t
       ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
       ; delegate : Public_key.Compressed.Stable.V1.t option
+      ; is_staking : bool
       ; voting_for : State_hash.Stable.V1.t
       ; timing : Timing.Stable.V2.t
       ; permissions : Permissions.Stable.V2.t
@@ -406,6 +411,7 @@ let to_poly
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -418,6 +424,7 @@ let to_poly
   ; nonce
   ; receipt_chain_hash
   ; delegate
+  ; is_staking
   ; voting_for
   ; timing
   ; permissions
@@ -432,6 +439,7 @@ let of_poly
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -444,6 +452,7 @@ let of_poly
   ; nonce
   ; receipt_chain_hash
   ; delegate
+  ; is_staking
   ; voting_for
   ; timing
   ; permissions
@@ -473,6 +482,7 @@ let initialize account_id : t =
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
   ; permissions = Permissions.user_default
@@ -496,6 +506,7 @@ let to_input (t : t) =
     ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
     ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
     ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+    ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
     ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
     ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
     ~permissions:(f Permissions.to_input)
@@ -515,6 +526,7 @@ type var =
   , Nonce.Checked.t
   , Receipt.Chain_hash.var
   , Public_key.Compressed.var
+  , Boolean.var
   , State_hash.var
   , Timing.var
   , Permissions.Checked.t
@@ -537,6 +549,7 @@ let typ' zkapp =
         ~back:(fun delegate ->
           if Public_key.Compressed.(equal empty) delegate then None
           else Some delegate )
+    ; Boolean.typ
     ; State_hash.typ
     ; Timing.typ
     ; Permissions.typ
@@ -568,6 +581,7 @@ let var_of_t
      ; nonce
      ; receipt_chain_hash
      ; delegate
+     ; is_staking
      ; voting_for
      ; timing
      ; permissions
@@ -581,6 +595,7 @@ let var_of_t
   ; nonce = Nonce.Checked.constant nonce
   ; receipt_chain_hash = Receipt.Chain_hash.var_of_t receipt_chain_hash
   ; delegate = Public_key.Compressed.var_of_t (delegate_opt delegate)
+  ; is_staking = Boolean.var_of_value is_staking
   ; voting_for = State_hash.var_of_t voting_for
   ; timing = Timing.var_of_t timing
   ; permissions = Permissions.Checked.constant permissions
@@ -597,6 +612,7 @@ module Checked = struct
       , Nonce.Checked.t
       , Receipt.Chain_hash.var
       , Public_key.Compressed.var
+      , Boolean.var
       , State_hash.var
       , Timing.var
       , Permissions.Checked.t
@@ -623,6 +639,8 @@ module Checked = struct
          ~balance:(f Balance.var_to_input) ~nonce:(f Nonce.Checked.to_input)
          ~receipt_chain_hash:(f Receipt.Chain_hash.var_to_input)
          ~delegate:(f Public_key.Compressed.Checked.to_input)
+         ~is_staking:
+           (f (fun (b : Boolean.var) -> packed ((b :> Field.Var.t), 1)))
          ~voting_for:(f State_hash.var_to_input)
          ~timing:(f Timing.var_to_input) )
 
@@ -743,6 +761,7 @@ let empty =
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate = None
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
   ; permissions = Permissions.user_default
@@ -768,6 +787,7 @@ let create account_id balance =
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
   ; permissions = Permissions.user_default
@@ -796,6 +816,7 @@ let create_timed account_id balance ~initial_minimum_balance ~cliff_time
       ; nonce = Nonce.zero
       ; receipt_chain_hash = Receipt.Chain_hash.empty
       ; delegate
+      ; is_staking = true
       ; voting_for = State_hash.dummy
       ; zkapp = None
       ; permissions = Permissions.user_default
@@ -1153,7 +1174,7 @@ let deriver obj =
        ~token_id:!.Token_id.deriver ~token_symbol:!.string ~balance:!.balance
        ~nonce:!.uint32 ~receipt_chain_hash:!.receipt_chain_hash
        ~delegate:!.(option ~js_type:Or_undefined (public_key @@ o ()))
-       ~voting_for:!.field ~timing:!.Timing.deriver
+       ~is_staking:!.bool ~voting_for:!.field ~timing:!.Timing.deriver
        ~permissions:!.Permissions.deriver
        ~zkapp:!.(option ~js_type:Or_undefined (Zkapp_account.deriver @@ o ()))
        obj
@@ -1175,6 +1196,7 @@ module Hardfork = struct
     ; nonce : Nonce.Stable.Latest.t
     ; receipt_chain_hash : Receipt.Chain_hash.Stable.Latest.t
     ; delegate : Public_key.Compressed.Stable.Latest.t option
+    ; is_staking : bool
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
     ; permissions : Permissions.Stable.Latest.t
@@ -1192,6 +1214,7 @@ module Hardfork = struct
        ; nonce
        ; receipt_chain_hash
        ; delegate
+       ; is_staking
        ; voting_for
        ; timing
        ; permissions
@@ -1205,6 +1228,7 @@ module Hardfork = struct
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -1221,6 +1245,7 @@ module Hardfork = struct
          ; nonce
          ; receipt_chain_hash
          ; delegate
+         ; is_staking
          ; voting_for
          ; timing
          ; permissions
@@ -1236,6 +1261,7 @@ module Hardfork = struct
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -1262,6 +1288,7 @@ module Hardfork = struct
       ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
       ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+      ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
       ~permissions:(f Permissions.to_input)
@@ -1288,6 +1315,7 @@ module Unstable = struct
     ; nonce : Nonce.Stable.Latest.t
     ; receipt_chain_hash : Receipt.Chain_hash.Stable.Latest.t
     ; delegate : Public_key.Compressed.Stable.Latest.t option
+    ; is_staking : bool
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
     ; permissions : Permissions.Stable.Latest.t
@@ -1307,6 +1335,7 @@ module Unstable = struct
     ; nonce = Nonce.zero
     ; receipt_chain_hash = Receipt.Chain_hash.empty
     ; delegate = None
+    ; is_staking = true
     ; voting_for = State_hash.dummy
     ; timing = Timing.Untimed
     ; permissions = Permissions.user_default
@@ -1328,6 +1357,7 @@ module Unstable = struct
       ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
       ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+      ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
       ~permissions:(f Permissions.to_input) ~unstable_field:(f Nonce.to_input)
@@ -1347,6 +1377,7 @@ module Unstable = struct
     ; nonce = account.nonce
     ; receipt_chain_hash = account.receipt_chain_hash
     ; delegate = account.delegate
+    ; is_staking = account.is_staking
     ; voting_for = account.voting_for
     ; timing = account.timing
     ; permissions = account.permissions
