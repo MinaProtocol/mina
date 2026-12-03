@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 
 set -euo pipefail
+# Give up if the chain reaches this height without meeting the conditions
+# below
 TOTAL_BLOCKS=${TOTAL_BLOCKS:-25}
+# The chain is cut at the first block by which it holds this many user
+# commands, as the Rosetta indexer test pages through up to 70 of them, and
+# some snark work paid by fee transfers
+MIN_USER_COMMANDS=${MIN_USER_COMMANDS:-70}
 
 # PostgreSQL configuration
 PG_USER=${PG_USER:-postgres}
@@ -211,29 +217,87 @@ stop_network() {
 
 trap stop_network EXIT
 
-# stop mina-local-network once enough blocks have been produced
+SNARK_FEE_RECEIVER=$(cat "${NETWORK_ROOT}/snark_coordinator_keys/snark_coordinator_account.pub")
+
+psql_archive() {
+  PGPASSWORD="${PG_PW}" \
+    psql -U "$PG_USER" -h "$PG_HOST" -p "$PG_PORT" "$PG_DB" -v ON_ERROR_STOP=1 "$@"
+}
+
+# Print 'id|height|global slot' of the block at which to cut the chain ending
+# at the highest block, or nothing if that chain doesn't meet the conditions
+# yet
+cut_block() {
+  psql_archive -t -A <<EOF 2>/dev/null || true
+WITH RECURSIVE chain AS (
+  (SELECT id, parent_id, height, global_slot_since_genesis FROM blocks
+   ORDER BY height DESC, global_slot_since_genesis DESC LIMIT 1)
+  UNION ALL
+  SELECT b.id, b.parent_id, b.height, b.global_slot_since_genesis
+  FROM blocks b JOIN chain c ON b.id = c.parent_id
+), totals AS (
+  SELECT c.id, c.height, c.global_slot_since_genesis,
+    SUM((SELECT COUNT(*) FROM blocks_user_commands bu WHERE bu.block_id = c.id))
+      OVER (ORDER BY c.height) AS user_commands,
+    SUM((SELECT COUNT(*) FROM blocks_internal_commands bi
+         JOIN internal_commands ic ON ic.id = bi.internal_command_id
+         JOIN public_keys pk ON pk.id = ic.receiver_id
+         WHERE bi.block_id = c.id AND pk.value = '${SNARK_FEE_RECEIVER}'))
+      OVER (ORDER BY c.height) AS snark_fees
+  FROM chain c
+)
+SELECT id || '|' || height || '|' || global_slot_since_genesis FROM totals
+WHERE user_commands >= ${MIN_USER_COMMANDS} AND snark_fees > 0
+ORDER BY height LIMIT 1
+EOF
+}
+
+# Stop the network once two blocks have been built on top of the cut
 while true; do
   sleep 10s
   # psql outputs "    " until there are blocks in the db, the +0 defaults that to 0
-  BLOCKS="$((
-    $(PGPASSWORD="${PG_PW}" \
-      psql -U "$PG_USER" -h "$PG_HOST" -p "$PG_PORT" "$PG_DB" \
-      -t \
-      -c "select MAX(height) from blocks" 2>/dev/null) + 0
-  ))"
-  echo "Generated ${BLOCKS}/${TOTAL_BLOCKS} blocks"
-  if [ "${BLOCKS}" -ge "${TOTAL_BLOCKS}" ] ; then
-    stop_network
-    wait "${NETWORK_PID}" || true
+  BLOCKS="$(( $(psql_archive -t -c "select MAX(height) from blocks" 2>/dev/null || true) + 0 ))"
+  CUT=$(cut_block)
+  echo "Generated ${BLOCKS} blocks, cut at: ${CUT:-not yet}"
+  if [ -n "${CUT}" ] && [ "${BLOCKS}" -ge $(( $(echo "${CUT}" | cut -d'|' -f2) + 2 )) ]; then
     break
   fi
+  if [ "${BLOCKS}" -ge "${TOTAL_BLOCKS}" ]; then
+    echo "Reached ${TOTAL_BLOCKS} blocks without ${MIN_USER_COMMANDS} user commands and snark work"
+    exit 1
+  fi
 done
+stop_network
+wait "${NETWORK_PID}" || true
 
 # Stop the processes the network leaves behind, such as the archive node,
 # which would otherwise keep the database in use
 pkill -f -- "--config-file ${NETWORK_ROOT}/daemon.json" || true
 pkill -f -- "--root ${NETWORK_ROOT}" || true
 sleep 5
+
+IFS='|' read -r CUT_ID CUT_HEIGHT CUT_SLOT <<< "$(cut_block)"
+echo "Removing the blocks after block ${CUT_ID}, at height ${CUT_HEIGHT}"
+psql_archive <<EOF
+BEGIN;
+CREATE TEMP TABLE removed AS SELECT id FROM blocks
+  WHERE height > ${CUT_HEIGHT}
+     OR global_slot_since_genesis > ${CUT_SLOT}
+     OR (height = ${CUT_HEIGHT} AND id <> ${CUT_ID});
+DELETE FROM blocks_user_commands WHERE block_id IN (SELECT id FROM removed);
+DELETE FROM blocks_zkapp_commands WHERE block_id IN (SELECT id FROM removed);
+DELETE FROM blocks_internal_commands WHERE block_id IN (SELECT id FROM removed);
+DELETE FROM accounts_accessed WHERE block_id IN (SELECT id FROM removed);
+DELETE FROM accounts_created WHERE block_id IN (SELECT id FROM removed);
+DELETE FROM blocks WHERE id IN (SELECT id FROM removed);
+DELETE FROM user_commands
+  WHERE id NOT IN (SELECT user_command_id FROM blocks_user_commands);
+DELETE FROM zkapp_commands
+  WHERE id NOT IN (SELECT zkapp_command_id FROM blocks_zkapp_commands);
+DELETE FROM internal_commands
+  WHERE id NOT IN (SELECT internal_command_id FROM blocks_internal_commands);
+COMMIT;
+EOF
 
 echo "Converting canonical blocks"
 source ./src/test/archive/sample_db/convert_chain_to_canonical.sh "$PG_URI"
