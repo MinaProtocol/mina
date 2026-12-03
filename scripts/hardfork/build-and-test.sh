@@ -63,8 +63,10 @@ TEST_COMMIT="$(git rev-parse HEAD)"
 
 if [ -n "${BUILDKITE:-}" ]; then
   # This is a CI run, ensure the toolchain image has everything we want.
+  set +u
   # shellcheck disable=SC1090
   source ~/.profile
+  set -u
 
   pip3 install --user --break-system-packages \
     -r scripts/mina-local-network/requirements.txt
