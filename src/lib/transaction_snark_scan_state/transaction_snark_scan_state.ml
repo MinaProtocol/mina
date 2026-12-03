@@ -1037,23 +1037,47 @@ let latest_ledger_proof_and_txs' t =
   in
   (proof, txns)
 
+(*A block's coinbase is its last transaction, so a block that contains one is
+  wholly within the range being replayed. The ledger recorded as of the latest
+  coinbase is therefore the ledger after the last such block, and the trailing
+  transactions of a block the range cuts in half are not part of it. They are
+  replayed on the next round, when they arrive as that round's previous
+  incomplete transactions.*)
+let block_contains_coinbase (block : _ Transactions_ordered.Poly.t) =
+  List.exists block.first_pass ~f:(fun (txn : Transaction_with_witness.t) ->
+      match txn.transaction_with_status.data with
+      | Mina_transaction.Transaction.Coinbase _ ->
+          true
+      | _ ->
+          false )
+
+let up_to_last_coinbase ordered_txns =
+  List.rev ordered_txns
+  |> List.drop_while ~f:(fun block -> not (block_contains_coinbase block))
+  |> List.rev
+
+let after_last_coinbase ordered_txns =
+  List.rev ordered_txns
+  |> List.take_while ~f:(fun block -> not (block_contains_coinbase block))
+  |> List.rev
+
+(*What a range leaves outstanding relative to the ledger as of its latest
+  coinbase is the blocks after that coinbase, which it covers but does not
+  finalise. The last block it does finalise has both of its passes applied by
+  the range's replay, so nothing of that block is outstanding.*)
+let outstanding_after_last_coinbase txns_per_block =
+  match after_last_coinbase txns_per_block with
+  | [] ->
+      ([], `Border_block_continued_in_the_next_tree false)
+  | unfinalised ->
+      ( List.concat_map unfinalised ~f:(fun block ->
+            block.Transactions_ordered.Poly.first_pass )
+      , `Border_block_continued_in_the_next_tree true )
+
 let incomplete_txns_from_recent_proof_tree t =
   let open Option.Let_syntax in
   let%map proof, txns_per_block = latest_ledger_proof_and_txs' t in
-  let txns =
-    match List.last txns_per_block with
-    | None ->
-        ([], `Border_block_continued_in_the_next_tree false)
-    | Some txns_in_last_block ->
-        (*First pass ledger is considered as the snarked ledger, so any account update whether completed in the same tree or not should be included in the next tree *)
-        if not (List.is_empty txns_in_last_block.second_pass) then
-          ( txns_in_last_block.second_pass
-          , `Border_block_continued_in_the_next_tree false )
-        else
-          ( txns_in_last_block.current_incomplete
-          , `Border_block_continued_in_the_next_tree true )
-  in
-  (proof, txns)
+  (proof, outstanding_after_last_coinbase txns_per_block)
 
 (** The registers that the scan state currently ends at: the target of the most
     recently enqueued transaction, or of the last emitted proof if nothing is
@@ -1101,25 +1125,6 @@ let staged_transactions t =
         :: txns
   in
   List.concat txns
-
-(*A block's coinbase is its last transaction, so a block that contains one is
-  wholly within the range being replayed. The ledger recorded as of the latest
-  coinbase is therefore the ledger after the last such block, and the trailing
-  transactions of a block the range cuts in half are not part of it. They are
-  replayed on the next round, when they arrive as that round's previous
-  incomplete transactions.*)
-let block_contains_coinbase (block : _ Transactions_ordered.Poly.t) =
-  List.exists block.first_pass ~f:(fun (txn : Transaction_with_witness.t) ->
-      match txn.transaction_with_status.data with
-      | Mina_transaction.Transaction.Coinbase _ ->
-          true
-      | _ ->
-          false )
-
-let up_to_last_coinbase ordered_txns =
-  List.rev ordered_txns
-  |> List.drop_while ~f:(fun block -> not (block_contains_coinbase block))
-  |> List.rev
 
 (* written in continuation passing style so that implementation can be used both sync and async *)
 let apply_ordered_txns_stepwise ?(stop_at_last_coinbase = false) ordered_txns
@@ -1348,18 +1353,6 @@ let get_staged_ledger_in_layers_async ?(async_batch_size = 10) ~ledger
         }
         :: txns
   in
-  let incomplete_in_next_tree txns_per_block =
-    match List.last txns_per_block with
-    | None ->
-        ([], `Border_block_continued_in_the_next_tree false)
-    | Some (txns_in_last_block : _ Transactions_ordered.Poly.t) ->
-        if not (List.is_empty txns_in_last_block.second_pass) then
-          ( txns_in_last_block.second_pass
-          , `Border_block_continued_in_the_next_tree false )
-        else
-          ( txns_in_last_block.current_incomplete
-          , `Border_block_continued_in_the_next_tree true )
-  in
   let apply ?stop_at_last_coinbase txns_per_block ledger =
     apply_ordered_txns_async ?stop_at_last_coinbase txns_per_block
       ~async_batch_size ~ledger ~get_protocol_state ~apply_first_pass
@@ -1399,7 +1392,7 @@ let get_staged_ledger_in_layers_async ?(async_batch_size = 10) ~ledger
                     [%sexp_of: Ledger_hash.t * Frozen_ledger_hash.t] ) )
         in
         ( end_layer ()
-        , incomplete_in_next_tree txns_per_block
+        , outstanding_after_last_coinbase txns_per_block
         , Some first_pass_ledger_hash ) )
   in
   (*With nothing pending past the last complete tree, that tree's last block
