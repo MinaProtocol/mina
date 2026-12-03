@@ -31,7 +31,7 @@ module Zkapp_command_segment_witness : sig
             , Kimchi_backend.Pasta.Basic.Fp.Stable.V1.t
             , Mina_numbers.Index.Stable.V1.t
             , Transaction_status.Failure.Collection.Stable.V1.t )
-            Mina_transaction_logic.Zkapp_command_logic.Local_state.Stable.V1.t
+            Mina_transaction_logic.Zkapp_command_logic.Local_state.Stable.V2.t
         ; start_zkapp_command :
             ( Zkapp_command.Stable.V2.t
             , Kimchi_backend.Pasta.Basic.Fp.Stable.V1.t

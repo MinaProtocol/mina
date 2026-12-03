@@ -119,7 +119,7 @@ module Value = struct
       type t =
         ( Staged_ledger_hash.Stable.V2.t
         , Frozen_ledger_hash.Stable.V1.t
-        , Local_state.Stable.V1.t
+        , Local_state.Stable.V2.t
         , Block_time.Stable.V1.t
         , Consensus.Body_reference.Stable.V1.t
         , Amount.Stable.V1.t

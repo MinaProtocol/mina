@@ -1949,6 +1949,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                 statement.source.local_state.full_transaction_commitment
             ; excess = statement.source.local_state.excess
             ; supply_increase = statement.source.local_state.supply_increase
+            ; active_stake_increase =
+                statement.source.local_state.active_stake_increase
             ; ledger =
                 ( statement.source.local_state.ledger
                 , V.create (fun () -> !witness.local_state_init.ledger) )

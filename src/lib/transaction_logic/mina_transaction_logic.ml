@@ -1661,6 +1661,7 @@ module Make (L : Ledger_intf.S) :
         ; full_transaction_commitment = Inputs.Transaction_commitment.empty
         ; excess = Currency.Amount.(Signed.of_unsigned zero)
         ; supply_increase = Currency.Amount.(Signed.of_unsigned zero)
+        ; active_stake_increase = Currency.Amount.(Signed.of_unsigned zero)
         ; ledger = L.empty ~depth:0 ()
         ; success = true
         ; account_update_index = Inputs.Index.zero

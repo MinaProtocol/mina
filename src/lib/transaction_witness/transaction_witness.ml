@@ -32,7 +32,7 @@ module Zkapp_command_segment_witness = struct
             , Kimchi_backend.Pasta.Basic.Fp.Stable.V1.t
             , Mina_numbers.Index.Stable.V1.t
             , Transaction_status.Failure.Collection.Stable.V1.t )
-            Mina_transaction_logic.Zkapp_command_logic.Local_state.Stable.V1.t
+            Mina_transaction_logic.Zkapp_command_logic.Local_state.Stable.V2.t
         ; start_zkapp_command :
             ( Zkapp_command.Stable.V2.t
             , Kimchi_backend.Pasta.Basic.Fp.Stable.V1.t
@@ -97,9 +97,11 @@ module Zkapp_command_segment_witness = struct
         { global_first_pass_ledger = to_latest_ledger global_first_pass_ledger
         ; global_second_pass_ledger = to_latest_ledger global_second_pass_ledger
         ; local_state_init =
-            { local_state_init with
-              ledger = to_latest_ledger local_state_init.ledger
-            }
+            Mina_transaction_logic.Zkapp_command_logic.Local_state.of_v1
+              ~active_stake_increase:Amount.Signed.zero
+              { local_state_init with
+                ledger = to_latest_ledger local_state_init.ledger
+              }
         ; start_zkapp_command
         ; state_body =
             Mina_state.Protocol_state.Body.Value.Stable.V3.to_latest state_body
