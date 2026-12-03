@@ -1,51 +1,51 @@
 {
   "genesis": {
-    "genesis_state_timestamp": "2025-11-23T16:43:38+0100"
+    "genesis_state_timestamp": "2026-12-03 13:00:51+00:00"
   },
   "ledger": {
     "name": "release",
-    "num_accounts": 250,
+    "num_accounts": 7,
     "accounts": [
       {
-        "pk": "B62qqaES4tiDsvzRW4sZ89M3JSuTG3Qk2WpRMhS78w6ToDDAVJrRCZq",
+        "pk": "B62qrZqMVsim6x3ogxz2oxiUjGqmGNeRHRLnFjaKtvi4epXUmB9HH5i",
         "sk": null,
         "balance": "5.000000000",
         "delegate": null
       },
       {
-        "pk": "B62qmmBab8MbaqgM8oXzzuda4weFpfjV9scHBDWnehdxngkqCpoTfch",
+        "pk": "B62qksm7WzuzqJeMiSNyFMDfKxcNz6vJ8GEEh2Fv1RDS47M2tvNsynp",
         "sk": null,
         "balance": "65500.000000000",
-        "delegate": "B62qrCV2xfWipHVW7KvdKSqXVqbTJLs4oNGhuDp8Ag34vy57mN4pcEi"
+        "delegate": "B62qpAzbMQTGNtAwrUhwPt9iHzF6zc7pZPtU4vsPU3etjUrhaiMMswn"
       },
       {
-        "pk": "B62qrCV2xfWipHVW7KvdKSqXVqbTJLs4oNGhuDp8Ag34vy57mN4pcEi",
+        "pk": "B62qpAzbMQTGNtAwrUhwPt9iHzF6zc7pZPtU4vsPU3etjUrhaiMMswn",
         "sk": null,
         "delegate": null,
         "balance": "500.000000000"
       },
       {
-        "pk": "B62qrrop16eMgHfQYSjryYvqW8EPDttxG7HVjHMBy1j14s2GnK6Gw8q",
+        "pk": "B62qpKBqhzT96ZPCtaR6R81VUZ7MTkRc1VHfZy5HL1ehBFuEZete2j9",
         "sk": null,
         "balance": "11550000.000000000",
-        "delegate": "B62qrhZ9j56NuJefZeGADuBsMvLNkyiJC6u2G88SUUz8uEbqNW3AEDv"
+        "delegate": "B62qkwBowG9Mtvca6qxvniKk2BvZz1rYYt2nc7DEsBaze1hX4K6SRej"
       },
       {
-        "pk": "B62qrhZ9j56NuJefZeGADuBsMvLNkyiJC6u2G88SUUz8uEbqNW3AEDv",
+        "pk": "B62qkwBowG9Mtvca6qxvniKk2BvZz1rYYt2nc7DEsBaze1hX4K6SRej",
         "sk": null,
-        "balance": "0.000000000",
+        "balance": "499.000000000",
         "delegate": null
       },
       {
-        "pk": "B62qn1f2PoDgffHMTMohmM22GZPHBDqy9BENuVKRP3T7MedVqK5PRHG",
+        "pk": "B62qpYSnwhJ1KoxQtS7zuFQ7fcvSnSnAgY2UfuXFspVa4PGJhB8avzA",
         "sk": null,
         "balance": "11550000.000000000",
-        "delegate": "B62qrtTgyssCJFm7Z44Hs99vDuLCmm7xZF6jbGf7xkmMg8mx4cXHZGA"
+        "delegate": "B62qrbvDP6g9j8kihkFjfEJBKKiCDrCw8eUmPbm7z8VfxjxijT9nVae"
       },
       {
-        "pk": "B62qrtTgyssCJFm7Z44Hs99vDuLCmm7xZF6jbGf7xkmMg8mx4cXHZGA",
+        "pk": "B62qrbvDP6g9j8kihkFjfEJBKKiCDrCw8eUmPbm7z8VfxjxijT9nVae",
         "sk": null,
-        "balance": "0.000000000",
+        "balance": "499.000000000",
         "delegate": null
       }
     ]
