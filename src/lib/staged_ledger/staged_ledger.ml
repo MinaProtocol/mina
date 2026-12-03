@@ -3638,6 +3638,27 @@ let%test_module "staged ledger tests" =
                     "A diff with a coinbase in the first partition and \
                      transactions in the second was accepted" ) )
 
+    let%test_unit "Consecutive split blocks with zkApps on both sides replay \
+                   into the snarked ledger" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      (* capacity 8. B1 = 5 zkApps + cb (6 slots). B2 = 4 zkApps + cb, split
+         2 | 3. B3 = 6 zkApps + cb, split 5 | 2. Then 1-zkApp blocks until
+         proofs are emitted for trees 1..3. *)
+      let iters =
+        [ Some 5; Some 4; Some 6 ] @ List.init 60 ~f:(fun _ -> Some 1)
+      in
+      let num_zkapps =
+        List.fold iters ~init:0 ~f:(fun acc x -> acc + Option.value_exn x)
+      in
+      Quickcheck.test ~trials:1 (gen_zkapps ~num_zkapps iters)
+        ~f:(fun (ledger, zkapps, iters) ->
+          async_with_given_ledger ledger (fun ~snarked_ledger sl test_mask ->
+              let account_ids = ledger_account_ids ledger in
+              test_simple ~global_slot:1 ~signature_kind account_ids zkapps
+                iters sl ~check_snarked_ledger_transition:true test_mask
+                ~snarked_ledger `One_prover
+                (stmt_to_work_zero_fee ~prover:snark_worker_pk) ) )
+
     let%test_unit "A diff that splits its coinbase is rejected" =
       let signature_kind = Mina_signature_kind.Testnet in
       Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
