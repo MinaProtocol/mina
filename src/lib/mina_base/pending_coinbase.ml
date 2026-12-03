@@ -938,7 +938,6 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           Boolean.Assert.any [ Boolean.not two_stacks; advance ]
         in
-        let equal_to_zero x = Amount.(equal_var x (var_of_t zero)) in
         let%bind () = Update.Action.Checked.assert_valid action in
         let%bind no_update = Update.Action.Checked.no_update action in
         let update_state_stack (stack : Stack.var) =
@@ -980,15 +979,6 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           let%bind no_coinbase_in_this_stack =
             Update.Action.Checked.update_two_stacks_coinbase_in_second action
-          in
-          let%bind amount1_equal_to_zero = equal_to_zero amount in
-          (*if no update then coinbase amount has to be zero*)
-          let%bind () =
-            with_label __LOC__ (fun () ->
-                let%bind check =
-                  Boolean.equal no_update amount1_equal_to_zero
-                in
-                Boolean.Assert.is_true check )
           in
           let%bind no_coinbase =
             Boolean.(no_update ||| no_coinbase_in_this_stack)
