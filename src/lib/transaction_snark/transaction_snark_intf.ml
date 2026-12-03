@@ -101,7 +101,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -114,7 +114,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Signed_command.With_valid_signature.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -128,7 +128,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -229,6 +229,7 @@ module type Full = sig
     -> total_currency:Currency.Amount.t
     -> ledger_after_coinbase:Frozen_ledger_hash.t
     -> total_supply_after_coinbase:Currency.Amount.t
+    -> blockchain_snarked_up_to_height:Mina_numbers.Length.t
     -> ( [ `Pending_coinbase_init_stack of Pending_coinbase.Stack.t ]
        * [ `Pending_coinbase_of_statement of Pending_coinbase_stack_state.t ]
        * [ `Ledger of Mina_ledger.Ledger.t

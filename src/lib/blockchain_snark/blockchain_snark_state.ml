@@ -84,6 +84,36 @@ let non_pc_registers_equal_var t1 t2 =
         ~total_currency:(f !Currency.Amount.equal_var)
         ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
         ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+        ~blockchain_snarked_up_to_height:(f !Mina_numbers.Length.Checked.equal)
+      |> Impl.Boolean.all )
+
+let statements_connected (s1 : Transaction_snark.Statement.Checked.t)
+    (s2 : Transaction_snark.Statement.Checked.t) =
+  Impl.make_checked (fun () ->
+      let module F = Core_kernel.Field in
+      let ( ! ) eq x1 x2 = Impl.run_checked (eq x1 x2) in
+      let f eq acc field =
+        eq (F.get field s1.target) (F.get field s2.source) :: acc
+      in
+      let ledgers acc _ = acc in
+      let ledgers_connected =
+        Snarked_ledger_state.(
+          valid_ledgers_at_merge_checked
+            (Statement_ledgers.of_statement s1)
+            (Statement_ledgers.of_statement s2))
+      in
+      Registers.Fields.fold ~init:[ ledgers_connected ]
+        ~first_pass_ledger:ledgers ~second_pass_ledger:ledgers
+        ~pending_coinbase_stack:(fun acc _ -> acc)
+        ~local_state:(fun acc field ->
+          Local_state.Checked.equal_ignoring_ledger' (F.get field s1.target)
+            (F.get field s2.source)
+          @ acc )
+        ~fee_excess:(f !Fee_excess.equal_checked)
+        ~total_currency:(f !Currency.Amount.equal_var)
+        ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
+        ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+        ~blockchain_snarked_up_to_height:(f !Mina_numbers.Length.Checked.equal)
       |> Impl.Boolean.all )
 
 let txn_statement_ledger_hashes_equal
@@ -183,9 +213,14 @@ let%snarkydef_ step ~(logger : Logger.t)
   let%bind total_currency =
     (* The total currency only moves when the txn statement represents a new
        ledger transition; the transaction snark is what proves the new value
-       follows from the old one, so consensus no longer accumulates it. *)
+       follows from the old one, so consensus no longer accumulates it.
+
+       It is the supply as of the latest coinbase, to match the ledger the
+       protocol surfaces: an epoch ledger and its total currency have to
+       describe the same state. *)
     Currency.Amount.Checked.if_ txn_stmt_ledger_hashes_didn't_change
-      ~then_:previous_total_currency ~else_:txn_snark.target.total_currency
+      ~then_:previous_total_currency
+      ~else_:txn_snark.target.total_supply_after_coinbase
   in
   let%bind `Success updated_consensus_state, consensus_state =
     with_label __LOC__ (fun () ->
@@ -209,16 +244,98 @@ let%snarkydef_ step ~(logger : Logger.t)
     Protocol_state.genesis_state_hash_checked ~state_hash:previous_state_hash
       previous_state
   in
-  let%bind new_state, is_base_case =
+  let%bind new_pending_coinbase_hash, deleted_stack, no_coinbases_popped =
+    let coinbase_receiver =
+      Consensus.Data.Consensus_state.coinbase_receiver_var consensus_state
+    in
+    let current_stack_index =
+      previous_state |> Protocol_state.blockchain_state
+      |> Blockchain_state.pending_coinbase_stack_index
+    in
+    let next_stack_index =
+      (Snark_transition.blockchain_state transition)
+        .pending_coinbase_stack_index
+    in
+    let%bind root_after_delete, deleted_stack =
+      Pending_coinbase.Checked.pop_coinbases ~constraint_constants
+        prev_pending_coinbase_root ~current:current_stack_index
+        ~proof_emitted:(Boolean.not txn_stmt_ledger_hashes_didn't_change)
+    in
+    (*If snarked ledger hash did not change (no new ledger proof) then pop_coinbases should be a no-op*)
+    let%bind no_coinbases_popped =
+      Pending_coinbase.Hash.equal_var root_after_delete
+        prev_pending_coinbase_root
+    in
+    (*new stack or update one*)
+    let%map new_root =
+      with_label __LOC__ (fun () ->
+          (*The other half of what the coinbase records: the block being
+            produced asserts a height, a staged ledger and a supply, and this
+            is where they are stated. The transaction snark records what its
+            registers say; the two must agree when the stack is popped.*)
+          let inputs = Snark_transition.blockchain_state transition in
+          Pending_coinbase.Checked.add_coinbase ~constraint_constants
+            root_after_delete
+            (Snark_transition.pending_coinbase_update transition)
+            ~coinbase_receiver ~supercharge_coinbase
+            ~current:current_stack_index ~next:next_stack_index
+            ~block:
+              { height =
+                  Consensus.Data.Consensus_state.blockchain_length_var
+                    consensus_state
+              ; staged_ledger_hash =
+                  Ledger_hash.var_to_hash_packed
+                    inputs.staged_ledger_ledger_hash
+              ; total_supply = inputs.staged_total_supply
+              }
+            previous_state_body_hash global_slot )
+    in
+    (new_root, deleted_stack, no_coinbases_popped)
+  in
+  let previous_ledger_statement =
+    (Protocol_state.blockchain_state previous_state).ledger_proof_statement
+  in
+  let%bind ledger_proof_statement =
+    if_ txn_stmt_ledger_hashes_didn't_change ~typ:Snarked_ledger_state.typ
+      ~then_:previous_ledger_statement
+      ~else_:{ txn_snark with sok_digest = () }
+  in
+  let%bind is_base_case =
+    Consensus.Data.Consensus_state.is_genesis_state_var consensus_state
+  in
+  let%bind pending_coinbase_hash =
+    if_ is_base_case ~typ:Pending_coinbase.Hash.typ
+      ~then_:prev_pending_coinbase_root ~else_:new_pending_coinbase_hash
+  in
+  let%bind new_state =
+    let { Snark_transition.Blockchain_state_inputs.Poly
+          .non_snark_staged_ledger_hash
+        ; staged_ledger_ledger_hash
+        ; staged_total_supply
+        ; pending_coinbase_stack_index
+        ; timestamp
+        ; body_reference
+        } =
+      Snark_transition.blockchain_state transition
+    in
     let t =
       Protocol_state.create_var ~previous_state_hash ~genesis_state_hash
-        ~blockchain_state:(Snark_transition.blockchain_state transition)
+        ~blockchain_state:
+          { staged_ledger_hash =
+              Staged_ledger_hash.create_var
+                ~non_snark:non_snark_staged_ledger_hash
+                ~ledger_hash:staged_ledger_ledger_hash ~pending_coinbase_hash
+          ; staged_total_supply
+          ; pending_coinbase_stack_index
+          ; genesis_ledger_hash =
+              Blockchain_state.genesis_ledger_hash
+                (Protocol_state.blockchain_state previous_state)
+          ; ledger_proof_statement
+          ; timestamp
+          ; body_reference
+          }
         ~consensus_state
         ~constants:(Protocol_state.constants previous_state)
-    in
-    let%bind is_base_case =
-      Protocol_state.consensus_state t
-      |> Consensus.Data.Consensus_state.is_genesis_state_var
     in
     let%bind previous_state_hash =
       let%bind base_case_previous_state_hash =
@@ -238,70 +355,24 @@ let%snarkydef_ step ~(logger : Logger.t)
       let%bind h, _ = Protocol_state.hash_checked t in
       with_label __LOC__ (fun () -> State_hash.assert_equal h new_state_hash)
     in
-    (t, is_base_case)
+    t
   in
   let%bind txn_snark_must_verify, success =
-    let%bind new_pending_coinbase_hash, deleted_stack, no_coinbases_popped =
-      let coinbase_receiver =
-        Consensus.Data.Consensus_state.coinbase_receiver_var consensus_state
-      in
-      let%bind root_after_delete, deleted_stack =
-        Pending_coinbase.Checked.pop_coinbases ~constraint_constants
-          prev_pending_coinbase_root
-          ~proof_emitted:(Boolean.not txn_stmt_ledger_hashes_didn't_change)
-      in
-      (*If snarked ledger hash did not change (no new ledger proof) then pop_coinbases should be a no-op*)
-      let%bind no_coinbases_popped =
-        Pending_coinbase.Hash.equal_var root_after_delete
-          prev_pending_coinbase_root
-      in
-      (*new stack or update one*)
-      let%map new_root =
-        with_label __LOC__ (fun () ->
-            Pending_coinbase.Checked.add_coinbase ~constraint_constants
-              root_after_delete
-              (Snark_transition.pending_coinbase_update transition)
-              ~coinbase_receiver ~supercharge_coinbase previous_state_body_hash
-              global_slot )
-      in
-      (new_root, deleted_stack, no_coinbases_popped)
-    in
     let current_ledger_statement =
       (Protocol_state.blockchain_state new_state).ledger_proof_statement
-    in
-    let previous_ledger_statement =
-      (Protocol_state.blockchain_state previous_state).ledger_proof_statement
     in
     let pending_coinbase_source_stack =
       Pending_coinbase.Stack.Checked.create_with deleted_stack
     in
     let%bind txn_snark_input_correct =
       let open Checked in
-      let%bind () =
-        (* The fee excess is carried in the registers, so a ledger proof that
-           settles all of the fees it collects starts and ends at zero. This is
-           the same requirement as the previous accumulated excess being zero,
-           given that the scan state's excess starts at zero. *)
-        Fee_excess.(
-          Checked.all_unit
-            [ assert_equal_checked (var_of_t zero) txn_snark.source.fee_excess
-            ; assert_equal_checked (var_of_t zero) txn_snark.target.fee_excess
-            ])
-      in
-      let ledger_statement_valid =
-        Impl.make_checked (fun () ->
-            Snarked_ledger_state.(
-              valid_ledgers_at_merge_checked
-                (Statement_ledgers.of_statement previous_ledger_statement)
-                (Statement_ledgers.of_statement current_ledger_statement)) )
-      in
-      (*TODO: Any assertion about the local state and sok digest
-         in the statement required?*)
+      (*TODO: Any assertion about the sok digest in the statement required?*)
       all
-        [ ledger_statement_valid
+        [ statements_connected previous_ledger_statement
+            current_ledger_statement
           (* The proof has to continue the total currency from where consensus
              left it, which is what makes [total_currency] above sound. *)
-        ; Currency.Amount.equal_var txn_snark.source.total_currency
+        ; Currency.Amount.equal_var txn_snark.source.total_supply_after_coinbase
             previous_total_currency
         ; Pending_coinbase.Stack.equal_var
             txn_snark.source.pending_coinbase_stack
@@ -314,32 +385,12 @@ let%snarkydef_ step ~(logger : Logger.t)
     let%bind nothing_changed =
       Boolean.all [ txn_stmt_ledger_hashes_didn't_change; no_coinbases_popped ]
     in
-    let%bind correct_coinbase_status =
-      let new_root =
-        transition |> Snark_transition.blockchain_state
-        |> Blockchain_state.staged_ledger_hash
-        |> Staged_ledger_hash.pending_coinbase_hash_var
-      in
-      Pending_coinbase.Hash.equal_var new_pending_coinbase_hash new_root
-    in
     let%bind () =
       with_label __LOC__ (fun () ->
           Boolean.Assert.any [ txn_snark_input_correct; nothing_changed ] )
     in
-    let%bind () =
-      (* Structural consistency constraint on the step transition. *)
-      let%bind ledger_statements_equal =
-        txn_statement_ledger_hashes_equal previous_ledger_statement
-          current_ledger_statement
-      in
-      with_label __LOC__ (fun () ->
-          Boolean.Assert.any
-            [ Boolean.not nothing_changed; ledger_statements_equal ] )
-    in
     let transaction_snark_should_verifiy = Boolean.not nothing_changed in
-    let%bind result =
-      Boolean.all [ updated_consensus_state; correct_coinbase_status ]
-    in
+    let result = updated_consensus_state in
     let%map () =
       as_prover
         As_prover.(
@@ -350,22 +401,18 @@ let%snarkydef_ step ~(logger : Logger.t)
             and no_coinbases_popped = read Boolean.typ no_coinbases_popped
             and updated_consensus_state =
               read Boolean.typ updated_consensus_state
-            and correct_coinbase_status =
-              read Boolean.typ correct_coinbase_status
             and result = read Boolean.typ result in
             [%log trace]
               "blockchain snark update success: $result = \
                (transaction_snark_input_correct=$transaction_snark_input_correct \
                ∨ nothing_changed \
                (no_coinbases_popped=$no_coinbases_popped)=$nothing_changed) ∧ \
-               updated_consensus_state=$updated_consensus_state ∧ \
-               correct_coinbase_status=$correct_coinbase_status"
+               updated_consensus_state=$updated_consensus_state"
               ~metadata:
                 [ ( "transaction_snark_input_correct"
                   , `Bool txn_snark_input_correct )
                 ; ("nothing_changed", `Bool nothing_changed)
                 ; ("updated_consensus_state", `Bool updated_consensus_state)
-                ; ("correct_coinbase_status", `Bool correct_coinbase_status)
                 ; ("result", `Bool result)
                 ; ("no_coinbases_popped", `Bool no_coinbases_popped)
                 ]))

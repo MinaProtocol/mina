@@ -169,6 +169,7 @@ module Snark_work = struct
           Mina_state.Snarked_ledger_state.genesis
             ~genesis_ledger_hash:other_ledger_hash
             ~genesis_total_currency:Currency.Amount.zero
+            ~genesis_height:Mina_numbers.Length.zero
         in
         let statement =
           { statement with
@@ -182,7 +183,7 @@ module Snark_work = struct
         Staged_ledger_hash.of_aux_ledger_and_coinbase_hash
           (Staged_ledger_hash.Aux_hash.of_bytes (String.make 32 '\000'))
           ledger_hash
-          (Pending_coinbase.create ~depth:3 () |> Or_error.ok_exn)
+          (Pending_coinbase.create ~depth:3 ~ring_size:8 () |> Or_error.ok_exn)
 
       let%test "work on the submitted block is accepted" =
         check_belongs_to_block

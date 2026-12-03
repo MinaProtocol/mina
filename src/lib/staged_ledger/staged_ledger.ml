@@ -280,12 +280,14 @@ module T = struct
       { total_currency : Currency.Amount.t
       ; ledger_after_coinbase : Frozen_ledger_hash.t
       ; total_supply_after_coinbase : Currency.Amount.t
+      ; blockchain_snarked_up_to_height : Mina_numbers.Length.t
       }
 
     let of_registers (r : Mina_state.Registers.Value.t) =
       { total_currency = r.total_currency
       ; ledger_after_coinbase = r.ledger_after_coinbase
       ; total_supply_after_coinbase = r.total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height = r.blockchain_snarked_up_to_height
       }
   end
 
@@ -304,6 +306,8 @@ module T = struct
       ; total_currency = carried_end.total_currency
       ; ledger_after_coinbase = carried_end.ledger_after_coinbase
       ; total_supply_after_coinbase = carried_end.total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height =
+          carried_end.blockchain_snarked_up_to_height
       }
     in
     let statement_check = `Partial in
@@ -330,6 +334,19 @@ module T = struct
           ledger and what the caller already has is right.*)
         default
 
+  (* The stack of the newest scan state tree that holds transactions. When the
+     scan state has just allocated a tree, that tree's stack is still empty
+     and the previous one is the newest with transactions. *)
+  let newest_pending_coinbase_stack ~constraint_constants ~scan_state
+      pending_coinbase_collection =
+    if Scan_state.next_on_new_tree scan_state then
+      Pending_coinbase.previous_stack
+        ~ring_size:
+          (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+             constraint_constants )
+        pending_coinbase_collection
+    else Pending_coinbase.current_stack pending_coinbase_collection
+
   let of_scan_state_and_ledger ~logger
       ~(constraint_constants : Genesis_constants.Constraint_constants.t)
       ~verifier ~last_proof_statement ~ledger ~scan_state
@@ -344,7 +361,7 @@ module T = struct
       }
     in
     let%bind pending_coinbase_stack =
-      Pending_coinbase.latest_stack ~is_new_stack:false
+      newest_pending_coinbase_stack ~constraint_constants ~scan_state
         pending_coinbase_collection
       |> Deferred.return
     in
@@ -358,13 +375,16 @@ module T = struct
           (let ({ total_currency
                 ; ledger_after_coinbase
                 ; total_supply_after_coinbase
+                ; blockchain_snarked_up_to_height
                 }
                  : Carried_registers.t ) =
              scan_state_carried_registers scan_state
                ~default:
                  (Option.value_map last_proof_statement
                     ~default:
-                      { Carried_registers.total_currency = Currency.Amount.zero
+                      { Carried_registers.blockchain_snarked_up_to_height =
+                          Mina_numbers.Length.zero
+                      ; total_currency = Currency.Amount.zero
                       ; ledger_after_coinbase = first_pass_ledger_target
                       ; total_supply_after_coinbase = Currency.Amount.zero
                       } ~f:(fun (stmt : Transaction_snark.Statement.t) ->
@@ -375,6 +395,7 @@ module T = struct
            ; total_currency
            ; ledger_after_coinbase
            ; total_supply_after_coinbase
+           ; blockchain_snarked_up_to_height
            ; first_pass_ledger = first_pass_ledger_target
            ; second_pass_ledger =
                Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
@@ -390,7 +411,7 @@ module T = struct
     let open Deferred.Or_error.Let_syntax in
     (* TODO consider removing the invariants check *)
     let%bind pending_coinbase_stack =
-      Pending_coinbase.latest_stack ~is_new_stack:false
+      newest_pending_coinbase_stack ~constraint_constants ~scan_state
         pending_coinbase_collection
       |> Deferred.return
     in
@@ -403,13 +424,16 @@ module T = struct
           (let ({ total_currency
                 ; ledger_after_coinbase
                 ; total_supply_after_coinbase
+                ; blockchain_snarked_up_to_height
                 }
                  : Carried_registers.t ) =
              scan_state_carried_registers scan_state
                ~default:
                  (Option.value_map last_proof_statement
                     ~default:
-                      { Carried_registers.total_currency = Currency.Amount.zero
+                      { Carried_registers.blockchain_snarked_up_to_height =
+                          Mina_numbers.Length.zero
+                      ; total_currency = Currency.Amount.zero
                       ; ledger_after_coinbase = first_pass_ledger_target
                       ; total_supply_after_coinbase = Currency.Amount.zero
                       } ~f:(fun (stmt : Transaction_snark.Statement.t) ->
@@ -420,6 +444,7 @@ module T = struct
            ; total_currency
            ; ledger_after_coinbase
            ; total_supply_after_coinbase
+           ; blockchain_snarked_up_to_height
            ; first_pass_ledger = first_pass_ledger_target
            ; second_pass_ledger =
                Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
@@ -442,15 +467,6 @@ module T = struct
       Ledger.apply_transaction_first_pass ~signature_kind ~constraint_constants
     in
     let apply_second_pass = Ledger.apply_transaction_second_pass in
-    let apply_first_pass_sparse_ledger ~global_slot ~txn_state_view
-        sparse_ledger txn =
-      let open Or_error.Let_syntax in
-      let%map _ledger, partial_txn =
-        Mina_ledger.Sparse_ledger.apply_transaction_first_pass
-          ~constraint_constants ~global_slot ~txn_state_view sparse_ledger txn
-      in
-      partial_txn
-    in
     let base = Immutable_ledger.unsafe_of_ledger snarked_ledger in
     let layer = ref (Mutable_ledger.create ~parent:base) in
     let snarked_ledgers_below = ref [ base ] in
@@ -465,8 +481,7 @@ module T = struct
         ~async_batch_size:transaction_application_scheduler_batch_size
         ~ledger:(Mutable_ledger.unsafe_to_ledger !layer)
         ~end_layer ~get_protocol_state:get_state ~apply_first_pass
-        ~apply_second_pass ~apply_first_pass_sparse_ledger ~signature_kind
-        scan_state
+        ~apply_second_pass ~signature_kind scan_state
     in
     let ledger =
       Immutable_ledger.unsafe_to_ledger
@@ -550,7 +565,11 @@ module T = struct
     ; constraint_constants
     ; pending_coinbase_collection =
         Pending_coinbase.create
-          ~depth:constraint_constants.pending_coinbase_depth ()
+          ~depth:constraint_constants.pending_coinbase_depth
+          ~ring_size:
+            (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+               constraint_constants )
+          ()
         |> Or_error.ok_exn
     ; snarked_ledgers_below = []
     }
@@ -572,14 +591,14 @@ module T = struct
                | Some res ->
                    res ) ) )
 
-  let working_stack pending_coinbase_collection ~is_new_stack =
+  let working_stack pending_coinbase_collection =
     to_staged_ledger_or_error
-      (Pending_coinbase.latest_stack pending_coinbase_collection ~is_new_stack)
+      (Pending_coinbase.current_stack pending_coinbase_collection)
 
-  let push_coinbase current_stack (t : Transaction.t) =
+  let push_coinbase current_stack ~block (t : Transaction.t) =
     match t with
     | Coinbase c ->
-        Pending_coinbase.Stack.push_coinbase c current_stack
+        Pending_coinbase.Stack.push_coinbase c ~block current_stack
     | _ ->
         current_stack
 
@@ -627,12 +646,11 @@ module T = struct
       O1trace.sync_thread "create_ledger_witness" (fun () ->
           Sparse_ledger.of_ledger_subset_exn ledger accounts_accessed )
     in
-    let pending_coinbase_target =
-      push_coinbase pending_coinbase_stack_state.pc.target txn
-    in
-    let new_init_stack =
-      push_coinbase pending_coinbase_stack_state.init_stack txn
-    in
+    (*A coinbase's push is deferred to the second pass, where the ledger it
+      leaves behind is known. Nothing in the block follows it, so no later
+      transaction reads the value it would have advanced here.*)
+    let pending_coinbase_target = pending_coinbase_stack_state.pc.target in
+    let new_init_stack = pending_coinbase_stack_state.init_stack in
     let%map partially_applied_transaction =
       to_staged_ledger_or_error
         (Ledger.apply_transaction_first_pass ~signature_kind
@@ -658,7 +676,8 @@ module T = struct
 
   let apply_single_transaction_second_pass ~constraint_constants
       ~connecting_ledger ledger state_and_body_hash ~global_slot
-      ~(carried : Carried_registers.t) (pre_stmt : Pre_statement.t) =
+      ~blockchain_length ~(carried : Carried_registers.t)
+      (pre_stmt : Pre_statement.t) =
     let open Result.Let_syntax in
     let empty_local_state = Mina_state.Local_state.empty () in
     let second_pass_ledger_source_hash = Ledger.merkle_root ledger in
@@ -711,6 +730,28 @@ module T = struct
       if is_coinbase then target_total_currency
       else carried.total_supply_after_coinbase
     in
+    (*The height a coinbase records is the one of the block it ends, so the
+      snarked state says how far the chain it covers reaches. That is one
+      beyond the protocol state the block was built on.*)
+    let target_blockchain_snarked_up_to_height =
+      if is_coinbase then Mina_numbers.Length.succ blockchain_length
+      else carried.blockchain_snarked_up_to_height
+    in
+    (*A coinbase records what its block asserts about itself: its height, the
+      ledger it staged, and the supply it leaves in circulation. Each is the
+      value a register takes at this same coinbase, so the stack binds the
+      registers to what the block claimed.*)
+    let pending_coinbase_stack_target =
+      let block : Pending_coinbase.Block_commitment.t =
+        { height = target_blockchain_snarked_up_to_height
+        ; staged_ledger_hash =
+            (target_ledger_after_coinbase :> Snark_params.Tick.Field.t)
+        ; total_supply = target_total_supply_after_coinbase
+        }
+      in
+      push_coinbase pre_stmt.pending_coinbase_stack_target ~block
+        (Mina_transaction_logic.Transaction_applied.transaction applied_txn)
+    in
     let%map () =
       let actual_status = Ledger.status_of_applied applied_txn in
       if Transaction_status.equal pre_stmt.expected_status actual_status then
@@ -736,23 +777,28 @@ module T = struct
           ; total_currency = carried.total_currency
           ; ledger_after_coinbase = carried.ledger_after_coinbase
           ; total_supply_after_coinbase = carried.total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              carried.blockchain_snarked_up_to_height
           }
       ; target =
           { first_pass_ledger = pre_stmt.first_pass_ledger_target_hash
           ; second_pass_ledger = second_pass_ledger_target_hash
-          ; pending_coinbase_stack = pre_stmt.pending_coinbase_stack_target
+          ; pending_coinbase_stack = pending_coinbase_stack_target
           ; local_state = empty_local_state
           ; fee_excess = pre_stmt.target_fee_excess
           ; total_currency = target_total_currency
           ; ledger_after_coinbase = target_ledger_after_coinbase
           ; total_supply_after_coinbase = target_total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              target_blockchain_snarked_up_to_height
           }
       ; connecting_ledger_left = connecting_ledger
       ; connecting_ledger_right = connecting_ledger
       ; sok_digest = ()
       }
     in
-    ( Scan_state.Transaction_with_witness.create
+    ( pending_coinbase_stack_target
+    , Scan_state.Transaction_with_witness.create
         ~transaction_with_status:
           (Mina_transaction_logic.Transaction_applied.transaction_with_status
              applied_txn )
@@ -795,26 +841,29 @@ module T = struct
     (List.rev res_rev, pending_coinbase_stack_state.pc.target)
 
   let apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
-      ~init_carried ledger state_and_body_hash pre_stmts =
+      ~init_carried ~blockchain_length ~init_pending_coinbase_stack ledger
+      state_and_body_hash pre_stmts =
     let open Deferred.Result.Let_syntax in
     let connecting_ledger = Ledger.merkle_root ledger in
-    let%map res_rev, carried_end =
-      Mina_stdlib.Deferred.Result.List.fold pre_stmts ~init:([], init_carried)
-        ~f:(fun (acc, carried) pre_stmt ->
+    let%map res_rev, carried_end, pending_coinbase_stack =
+      Mina_stdlib.Deferred.Result.List.fold pre_stmts
+        ~init:([], init_carried, init_pending_coinbase_stack)
+        ~f:(fun (acc, carried, _) pre_stmt ->
           let%bind result =
             apply_single_transaction_second_pass ~constraint_constants
-              ~connecting_ledger ~global_slot ~carried ledger
+              ~connecting_ledger ~global_slot ~blockchain_length ~carried ledger
               state_and_body_hash pre_stmt
             |> Deferred.return
           in
           let%map () = yield () in
-          let txn_with_witness, _ = result in
-          ( result :: acc
+          let pending_coinbase_stack, txn_with_witness, new_accounts = result in
+          ( (txn_with_witness, new_accounts) :: acc
           , Carried_registers.of_registers
               txn_with_witness.Scan_state.Transaction_with_witness.statement
-                .target ) )
+                .target
+          , pending_coinbase_stack ) )
     in
-    (List.rev res_rev, carried_end)
+    (List.rev res_rev, carried_end, pending_coinbase_stack)
 
   let update_ledger_and_get_statements ~constraint_constants ~global_slot
       ~signature_kind ~init_carried ledger current_stack tss current_state_view
@@ -837,9 +886,8 @@ module T = struct
         init_pending_coinbase_stack_state ts current_state_view
     in
     (*The excess a partition ends with is the one the next partition starts
-      from. Both are zero in practice, since [check_zero_fee_excess] requires
-      each partition's transactions to settle their own fees, but the excess is
-      threaded rather than assumed.*)
+      from. A block that spans the boundary leaves a non-zero excess behind it,
+      to be settled by the coinbase in the partition that follows.*)
     let end_fee_excess pre_stmts ~default =
       Option.value_map (List.last pre_stmts) ~default
         ~f:(fun (p : Pre_statement.t) -> p.target_fee_excess)
@@ -847,38 +895,70 @@ module T = struct
     let yield =
       yield_result_every ~n:transaction_application_scheduler_batch_size
     in
+    (*If the block completes a tree, the tree's proof targets the ledger as of
+      its latest coinbase. A coinbase is a block's last transaction, so that is
+      the ledger before this block when its coinbase falls in the next tree,
+      and the ledger after it otherwise.*)
+    let coinbase_in_next_tree =
+      match ts_opt with Some (_ :: _) -> true | Some [] | None -> false
+    in
+    let first, ledger =
+      if coinbase_in_next_tree then
+        let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+        (Some first, Mutable_ledger.create ~parent:first)
+      else (None, ledger)
+    in
     let%bind pre_stmts1, updated_stack1 =
       apply_first_pass ~yield ~signature_kind ~init_fee_excess:Fee_excess.zero
         current_stack ts ledger
     in
-    let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
-    let ledger = Mutable_ledger.create ~parent:first in
     let%bind pre_stmts2, updated_stack2 =
       match ts_opt with
       | None ->
           return ([], updated_stack1)
       | Some ts ->
-          let current_stack2 =
-            Pending_coinbase.Stack.create_with current_stack
-          in
+          let current_stack2 = Pending_coinbase.Stack.empty in
           apply_first_pass ~yield ~signature_kind
             ~init_fee_excess:
               (end_fee_excess pre_stmts1 ~default:Fee_excess.zero)
             current_stack2 ts ledger
     in
     let first_pass_ledger_end = Mutable_ledger.merkle_root ledger in
-    let%map txns_with_witnesses, carried_end =
+    let second_has_data = not (List.is_empty pre_stmts2) in
+    let%map txns_with_witnesses, carried_end, pending_coinbase_stack_end =
       apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
         ~init_carried
+        ~blockchain_length:
+          current_state_view
+            .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+        ~init_pending_coinbase_stack:
+          (if second_has_data then updated_stack2 else updated_stack1)
         (Mutable_ledger.unsafe_to_ledger ledger)
         state_and_body_hash (pre_stmts1 @ pre_stmts2)
+    in
+    (*The coinbase is the block's last transaction, so the stack the second
+      pass ends with is the one for whichever partition carries it. The other
+      partition never sees a coinbase, so its first-pass value already stands.*)
+    let updated_stack1, updated_stack2 =
+      if second_has_data then (updated_stack1, pending_coinbase_stack_end)
+      else (pending_coinbase_stack_end, pending_coinbase_stack_end)
+    in
+    let layers =
+      match first with
+      | Some first ->
+          (first, Mutable_ledger.freeze ~loc:__LOC__ ledger)
+      | None ->
+          let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+          ( first
+          , Mutable_ledger.freeze ~loc:__LOC__
+              (Mutable_ledger.create ~parent:first) )
     in
     ( txns_with_witnesses
     , updated_stack1
     , updated_stack2
     , first_pass_ledger_end
     , carried_end
-    , (first, Mutable_ledger.freeze ~loc:__LOC__ ledger) )
+    , layers )
 
   (** Checks if the work has already been verified before by the snark pool logic *)
   let work_already_verified_check ~get_completed_work jobs work =
@@ -1000,16 +1080,16 @@ module T = struct
       if Fee_excess.is_zero fee_excess then Ok ()
       else Error (Non_zero_fee_excess (slots, txns))
     in
-    let%bind () = check (List.take data (fst partitions.first)) partitions in
-    Option.value_map ~default:(Result.return ())
-      ~f:(fun _ -> check (List.drop data (fst partitions.first)) partitions)
-      partitions.second
+    (*A block settles its own fees: the coinbase that ends it pays out whatever
+      its transaction fees did not spend on provers. That is a property of the
+      block, not of either side of a scan state boundary the block happens to
+      span, so it is checked across the whole of the diff.*)
+    check data partitions
 
   let update_coinbase_stack_and_get_data_impl ~logger ~constraint_constants
       ~global_slot ~first_partition_slots:slots ~no_second_partition
-      ~is_new_stack ~signature_kind ~init_carried ledger
-      pending_coinbase_collection transactions current_state_view
-      state_and_body_hash =
+      ~signature_kind ~init_carried ledger pending_coinbase_collection
+      transactions current_state_view state_and_body_hash =
     let open Deferred.Result.Let_syntax in
     let coinbase_exists txns =
       List.fold_until ~init:false txns
@@ -1023,11 +1103,10 @@ module T = struct
     in
     if no_second_partition then (
       (*Single partition:
-        1.Check if a new stack is required and get a working stack [working_stack]
+        1.Get the working stack [working_stack], the current one
         2.create data for enqueuing onto the scan state *)
       let%bind working_stack =
-        working_stack pending_coinbase_collection ~is_new_stack
-        |> Deferred.return
+        working_stack pending_coinbase_collection |> Deferred.return
       in
       [%log internal] "Update_ledger_and_get_statements"
         ~metadata:[ ("partition", `String "single") ] ;
@@ -1038,13 +1117,15 @@ module T = struct
           (transactions, None) current_state_view state_and_body_hash
       in
       [%log internal] "Update_ledger_and_get_statements_done" ;
+      (*Filling the current tree allocates the next one*)
+      let advance = List.length data >= slots in
       [%log internal] "Update_coinbase_stack_done"
         ~metadata:
-          [ ("is_new_stack", `Bool is_new_stack)
+          [ ("advance", `Bool advance)
           ; ("transactions_len", `Int (List.length transactions))
           ; ("data_len", `Int (List.length data))
           ] ;
-      ( is_new_stack
+      ( advance
       , data
       , Pending_coinbase.Update.Action.Update_one
       , `Update_one updated_stack
@@ -1059,23 +1140,22 @@ module T = struct
         3. get a new stack for the second partition because the second set of
            transactions would start from the begining of the next tree in the
            scan_state
-        4. Initialize the new stack with the state from the first stack
+        4. The new stack is freshly allocated, so it starts empty
         5. get the second set of scan_state data[data2]*)
       let txns_for_partition1 = List.take transactions slots in
       let coinbase_in_first_partition = coinbase_exists txns_for_partition1 in
       let%bind working_stack1 =
-        working_stack pending_coinbase_collection ~is_new_stack:false
-        |> Deferred.return
+        working_stack pending_coinbase_collection |> Deferred.return
       in
       let txns_for_partition2 = List.drop transactions slots in
       [%log internal] "Update_ledger_and_get_statements"
         ~metadata:[ ("partition", `String "both") ] ;
-      let%map ( data
-              , updated_stack1
-              , updated_stack2
-              , first_pass_ledger_end
-              , carried_end
-              , ledger ) =
+      let%bind ( data
+               , updated_stack1
+               , updated_stack2
+               , first_pass_ledger_end
+               , carried_end
+               , ledger ) =
         update_ledger_and_get_statements ~constraint_constants ~global_slot
           ~signature_kind ~init_carried ledger working_stack1
           (txns_for_partition1, Some txns_for_partition2)
@@ -1083,38 +1163,49 @@ module T = struct
       in
       [%log internal] "Update_ledger_and_get_statements_done" ;
       let second_has_data = List.length txns_for_partition2 > 0 in
-      let pending_coinbase_action, stack_update =
+      (*Filling the current tree allocates the next one*)
+      let advance = List.length data >= slots in
+      let%map pending_coinbase_action, stack_update =
         match (coinbase_in_first_partition, second_has_data) with
         | true, true ->
-            ( Pending_coinbase.Update.Action.Update_two_coinbase_in_first
-            , `Update_two (updated_stack1, updated_stack2) )
-        (* updated_stack2 does not have coinbase and but has the state from the
-           previous stack *)
+            (* The coinbase is a block's last transaction, so a diff that puts
+               one in the first partition while the second still has
+               transactions of its own is malformed. There is no longer an
+               action that describes it. *)
+            Deferred.Result.fail
+              (Staged_ledger_error.Unexpected
+                 (Error.of_string
+                    "Coinbase in the first partition, but the second partition \
+                     has transactions" ) )
         | true, false ->
             (* updated_stack1 has some new coinbase but parition 2 has no
                data and so we have only one stack to update *)
-            (Update_one, `Update_one updated_stack1)
+            Deferred.Result.return
+              ( Pending_coinbase.Update.Action.Update_one
+              , `Update_one updated_stack1 )
         | false, true ->
             (* updated_stack1 just has the new state. [updated stack2] might
                have coinbase, definitely has some data and therefore will have a
                non-dummy state. *)
-            ( Update_two_coinbase_in_second
-            , `Update_two (updated_stack1, updated_stack2) )
+            Deferred.Result.return
+              ( Pending_coinbase.Update.Action.Update_two_coinbase_in_second
+              , `Update_two (updated_stack1, updated_stack2) )
         | false, false ->
             (* a diff consists of only non-coinbase transactions. This is
                currently not possible because a diff will have a coinbase at the
                very least, so don't update anything? *)
-            (Update_none, `Update_none)
+            Deferred.Result.return
+              (Pending_coinbase.Update.Action.Update_none, `Update_none)
       in
       [%log internal] "Update_coinbase_stack_done"
         ~metadata:
-          [ ("is_new_stack", `Bool false)
+          [ ("advance", `Bool advance)
           ; ("coinbase_in_first_partition", `Bool coinbase_in_first_partition)
           ; ("second_has_data", `Bool second_has_data)
           ; ("txns_for_partition1_len", `Int (List.length txns_for_partition1))
           ; ("txns_for_partition2_len", `Int (List.length txns_for_partition2))
           ] ;
-      ( false
+      ( advance
       , data
       , pending_coinbase_action
       , stack_update
@@ -1132,7 +1223,10 @@ module T = struct
     let init_carried =
       scan_state_carried_registers scan_state
         ~default:
-          { Carried_registers.total_currency =
+          { Carried_registers.blockchain_snarked_up_to_height =
+              current_state_view
+                .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+          ; total_currency =
               current_state_view
                 .Zkapp_precondition.Protocol_state.Poly.total_currency
           ; ledger_after_coinbase =
@@ -1146,13 +1240,12 @@ module T = struct
     let { Scan_state.Space_partition.first = slots, _; second } =
       Scan_state.partition_if_overflowing scan_state
     in
-    let is_new_stack = Scan_state.next_on_new_tree scan_state in
     if not @@ List.is_empty transactions then
       update_coinbase_stack_and_get_data_impl ~logger ~constraint_constants
         ~global_slot ~first_partition_slots:slots
-        ~no_second_partition:(Option.is_none second) ~is_new_stack
-        ~signature_kind ~init_carried ledger pending_coinbase_collection
-        transactions current_state_view state_and_body_hash
+        ~no_second_partition:(Option.is_none second) ~signature_kind
+        ~init_carried ledger pending_coinbase_collection transactions
+        current_state_view state_and_body_hash
     else (
       [%log internal] "Update_coinbase_stack_done" ;
       let first_pass_ledger_end = Mutable_ledger.merkle_root ledger in
@@ -1170,17 +1263,18 @@ module T = struct
            , `Carried_end init_carried
            , (first, rest) ) ) )
 
-  (* Update the pending_coinbase tree with the updated/new stack and delete the
-     oldest stack if a proof was emitted *)
-  let update_pending_coinbase_collection ~depth pending_coinbase_collection
-      stack_update ~is_new_stack ~ledger_proof =
+  (* Update the pending_coinbase tree with the updated current stack, delete the
+     oldest stack if a proof was emitted, and allocate the next stack if the
+     current scan state tree was filled *)
+  let update_pending_coinbase_collection ~ring_size pending_coinbase_collection
+      stack_update ~advance ~ledger_proof =
     let open Result.Let_syntax in
     (* Deleting oldest stack if proof emitted *)
     let%bind pending_coinbase_collection_updated1 =
       match ledger_proof with
       | Some proof ->
           let%bind oldest_stack, pending_coinbase_collection_updated1 =
-            Pending_coinbase.remove_coinbase_stack ~depth
+            Pending_coinbase.remove_coinbase_stack ~ring_size
               pending_coinbase_collection
             |> to_staged_ledger_or_error
           in
@@ -1202,38 +1296,37 @@ module T = struct
       | None ->
           Ok pending_coinbase_collection
     in
-    (* Updating the latest stack and/or adding a new one *)
-    match stack_update with
-    | `Update_none ->
-        Ok pending_coinbase_collection_updated1
-    | `Update_one stack1 ->
-        Pending_coinbase.update_coinbase_stack ~depth
-          pending_coinbase_collection_updated1 stack1 ~is_new_stack
-        |> to_staged_ledger_or_error
-    | `Update_two (stack1, stack2) ->
-        (* The case when some of the transactions go into the old tree and
-           remaining on to the new tree *)
-        let%bind update1 =
-          Pending_coinbase.update_coinbase_stack ~depth
-            pending_coinbase_collection_updated1 stack1 ~is_new_stack:false
+    (* Updating the current stack *)
+    let%bind pending_coinbase_collection_updated2 =
+      match stack_update with
+      | `Update_none ->
+          Ok pending_coinbase_collection_updated1
+      | `Update_one stack1 | `Update_two (stack1, _) ->
+          Pending_coinbase.update_current_stack
+            pending_coinbase_collection_updated1 stack1
           |> to_staged_ledger_or_error
-        in
-        Pending_coinbase.update_coinbase_stack ~depth update1 stack2
-          ~is_new_stack:true
+    in
+    (* Allocating the next stack, and filling it with the transactions that
+       went into the new tree *)
+    let%bind pending_coinbase_collection_updated3 =
+      if advance then
+        Pending_coinbase.advance ~ring_size pending_coinbase_collection_updated2
         |> to_staged_ledger_or_error
+      else Ok pending_coinbase_collection_updated2
+    in
+    match stack_update with
+    | `Update_two (_, stack2) ->
+        Pending_coinbase.update_current_stack
+          pending_coinbase_collection_updated3 stack2
+        |> to_staged_ledger_or_error
+    | `Update_none | `Update_one _ ->
+        Ok pending_coinbase_collection_updated3
 
   let coinbase_for_blockchain_snark = function
-    | [] ->
-        Ok Currency.Amount.zero
-    | [ amount ] ->
-        Ok amount
-    | [ amount1; _ ] ->
-        Ok amount1
-    | _ ->
-        Error
-          (Staged_ledger_error.Pre_diff
-             (Pre_diff_info.Error.Coinbase_error "More than two coinbase parts")
-          )
+    | None ->
+        Currency.Amount.zero
+    | Some amount ->
+        amount
 
   let apply_diff ?(skip_verification = false) ~logger ~constraint_constants
       ~global_slot ~current_state_view ~state_and_body_hash ~log_prefix
@@ -1250,7 +1343,7 @@ module T = struct
     let new_ledger =
       Mutable_ledger.create ~parent:(Immutable_ledger.unsafe_of_ledger t.ledger)
     in
-    let transactions, works, commands_count, coinbases = pre_diff_info in
+    let transactions, works, commands_count, coinbase = pre_diff_info in
     let accounts_accessed =
       List.fold_left ~init:Account_id.Set.empty transactions ~f:(fun set txn ->
           Account_id.Set.(
@@ -1284,12 +1377,12 @@ module T = struct
         [ ("transactions", `Int (List.length transactions))
         ; ("works", `Int (List.length works))
         ; ("commands_count", `Int commands_count)
-        ; ("coinbases", `Int (List.length coinbases))
+        ; ("coinbases", `Int (if Option.is_some coinbase then 1 else 0))
         ; ("spots_available", `Int spots_available)
         ; ("proofs_waiting", `Int proofs_waiting)
         ; ("max_throughput", `Int max_throughput)
         ] ;
-    let%bind ( is_new_stack
+    let%bind ( advance
              , data
              , stack_update_in_snark
              , stack_update
@@ -1376,18 +1469,18 @@ module T = struct
     let%bind updated_pending_coinbase_collection' =
       O1trace.thread "update_pending_coinbase_collection" (fun () ->
           update_pending_coinbase_collection
-            ~depth:t.constraint_constants.pending_coinbase_depth
-            t.pending_coinbase_collection stack_update ~is_new_stack
+            ~ring_size:
+              (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+                 t.constraint_constants )
+            t.pending_coinbase_collection stack_update ~advance
             ~ledger_proof:res_opt
           |> Deferred.return )
     in
     let%bind () = yield_result () in
-    let%bind coinbase_amount =
-      Deferred.return (coinbase_for_blockchain_snark coinbases)
-    in
+    let coinbase_amount = coinbase_for_blockchain_snark coinbase in
     let%bind latest_pending_coinbase_stack =
-      Pending_coinbase.latest_stack ~is_new_stack:false
-        updated_pending_coinbase_collection'
+      newest_pending_coinbase_stack ~constraint_constants:t.constraint_constants
+        ~scan_state:scan_state' updated_pending_coinbase_collection'
       |> to_staged_ledger_or_error |> Deferred.return
     in
     let%bind () = yield_result () in
@@ -1409,7 +1502,7 @@ module T = struct
     [%log debug]
       ~metadata:
         [ ("user_command_count", `Int commands_count)
-        ; ("coinbase_count", `Int (List.length coinbases))
+        ; ("coinbase_count", `Int (if Option.is_some coinbase then 1 else 0))
         ; ("spots_available", `Int spots_available)
         ; ("proof_bundles_waiting", `Int proofs_waiting)
         ; ("work_count", `Int (List.length works))
@@ -1432,10 +1525,15 @@ module T = struct
     , `Staged_ledger new_staged_ledger
     , `Accounts_created accounts_created
     , `Pending_coinbase_update
-        ( is_new_stack
+        ( advance
         , { Pending_coinbase.Update.Poly.action = stack_update_in_snark
           ; coinbase_amount
-          } ) )
+          } )
+      (*The supply the block leaves in circulation, taken from the register the
+        coinbase set rather than recomputed: the block's protocol state has to
+        claim the same value the coinbase recorded.*)
+    , `Staged_total_supply
+        carried_end.Carried_registers.total_supply_after_coinbase )
 
   let update_metrics (t : t) (witness : Staged_ledger_diff.t) =
     let open Or_error.Let_syntax in
@@ -1512,7 +1610,7 @@ module T = struct
     in
     let apply_diff_start_time = Core.Time.now () in
     [%log internal] "Apply_diff" ;
-    let%map ((_, `Staged_ledger new_staged_ledger, _, _) as res) =
+    let%map ((_, `Staged_ledger new_staged_ledger, _, _, _) as res) =
       apply_diff
         ~skip_verification:
           ([%equal: [ `All | `Proofs ] option] skip_verification (Some `All))
@@ -1564,7 +1662,7 @@ module T = struct
                  were discarded. *)
         ; completed_work : Transaction_snark_work.Checked.t list
               (* Discarded work bundles, most recently discarded first. This is
-                 the order in which [incr_coinbase_part_by] takes them back. *)
+                 the order in which [incr_coinbase] takes them back. *)
         }
 
       let add_user_command t uc =
@@ -1594,7 +1692,7 @@ module T = struct
       ; other_prover_fees : Fee.t Or_error.t
             (*fees in [fee_transfers] owed to provers other than [receiver_pk]*)
       ; add_coinbase : bool
-      ; coinbase : Coinbase.Fee_transfer.t Staged_ledger_diff.At_most_two.t
+      ; coinbase : Coinbase.Fee_transfer.t Staged_ledger_diff.At_most_one.t
       ; supercharge_coinbase : bool
       ; receiver_pk : Public_key.Compressed.t
       ; budget : Fee.t Or_error.t
@@ -1629,10 +1727,10 @@ module T = struct
 
     let coinbase_work
         ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-        ?(is_two = false) (works : Transaction_snark_work.Checked.t list)
+        (works : Transaction_snark_work.Checked.t list)
         ~is_coinbase_receiver_new ~supercharge_coinbase =
       let open Option.Let_syntax in
-      let min1, min2 = cheapest_two_work works in
+      let min1, _min2 = cheapest_two_work works in
       let diff ws ws' =
         List.filter ws ~f:(fun w ->
             List.mem ws'
@@ -1653,61 +1751,14 @@ module T = struct
         else Some coinbase_amount
       in
       let stmt = Transaction_snark_work.Checked.statement in
-      if is_two then
-        match (min1, min2) with
-        | None, _ ->
-            None
-        | Some w, None ->
-            if Amount.(of_fee (Transaction_snark_work.Checked.fee w) <= budget)
-            then
-              let cb =
-                Staged_ledger_diff.At_most_two.Two
-                  (Option.map (coinbase_ft w) ~f:(fun ft -> (ft, None)))
-              in
-              Some (cb, diff works [ stmt w ])
-            else
-              let cb = Staged_ledger_diff.At_most_two.Two None in
-              Some (cb, works)
-        | Some w1, Some w2 ->
-            let%map sum =
-              Fee.add
-                (Transaction_snark_work.Checked.fee w1)
-                (Transaction_snark_work.Checked.fee w2)
-            in
-            if Amount.(of_fee sum <= budget) then
-              let cb =
-                Staged_ledger_diff.At_most_two.Two
-                  (Option.map (coinbase_ft w1) ~f:(fun ft ->
-                       (ft, coinbase_ft w2) ) )
-                (* Why add work without checking if work constraints are
-                   satisfied? If we reach here then it means that we are trying to
-                   fill the last two slots of the tree with coinbase trnasactions
-                   and if there's any work in [works] then that has to be included,
-                   either in the coinbase or as fee transfers that gets paid by
-                   the transaction fees. So having it as coinbase ft will at least
-                   reduce the slots occupied by fee transfers *)
-              in
-              (cb, diff works [ stmt w1; stmt w2 ])
-            else if
-              Amount.(of_fee (Transaction_snark_work.Checked.fee w1) <= budget)
-            then
-              let cb =
-                Staged_ledger_diff.At_most_two.Two
-                  (Option.map (coinbase_ft w1) ~f:(fun ft -> (ft, None)))
-              in
-              (cb, diff works [ stmt w1 ])
-            else
-              let cb = Staged_ledger_diff.At_most_two.Two None in
-              (cb, works)
-      else
-        Option.map min1 ~f:(fun w ->
-            if Amount.(of_fee (Transaction_snark_work.Checked.fee w) <= budget)
-            then
-              let cb = Staged_ledger_diff.At_most_two.One (coinbase_ft w) in
-              (cb, diff works [ stmt w ])
-            else
-              let cb = Staged_ledger_diff.At_most_two.One None in
-              (cb, works) )
+      Option.map min1 ~f:(fun w ->
+          if Amount.(of_fee (Transaction_snark_work.Checked.fee w) <= budget)
+          then
+            let cb = Staged_ledger_diff.At_most_one.One (coinbase_ft w) in
+            (cb, diff works [ stmt w ])
+          else
+            let cb = Staged_ledger_diff.At_most_one.One None in
+            (cb, works) )
 
     let cw_unchecked work = List.map work ~f:Transaction_snark_work.forget
 
@@ -1824,7 +1875,7 @@ module T = struct
     let reselect_coinbase_work ~constraint_constants t =
       let coinbase, rem_cw =
         match t.coinbase with
-        | Staged_ledger_diff.At_most_two.Zero ->
+        | Staged_ledger_diff.At_most_one.Zero ->
             (t.coinbase, t.completed_work_rev)
         | One _ -> (
             match
@@ -1836,19 +1887,6 @@ module T = struct
                 (One None, t.completed_work_rev)
             | Some (ft, rem_cw) ->
                 (ft, rem_cw) )
-        | Two _ -> (
-            match
-              coinbase_work ~constraint_constants t.completed_work_rev
-                ~is_two:true
-                ~is_coinbase_receiver_new:t.is_coinbase_receiver_new
-                ~supercharge_coinbase:t.supercharge_coinbase
-            with
-            | None ->
-                (Two None, t.completed_work_rev)
-                (* Check for work constraint will be done in
-                   [check_constraints_and_update] *)
-            | Some (fts', rem_cw) ->
-                (fts', rem_cw) )
       in
       let singles = singles_of_remaining_work rem_cw in
       let fee_transfers =
@@ -1869,22 +1907,15 @@ module T = struct
 
     let coinbase_added t =
       match t.coinbase with
-      | Staged_ledger_diff.At_most_two.Zero ->
+      | Staged_ledger_diff.At_most_one.Zero ->
           0
       | One _ ->
           1
-      | Two _ ->
-          2
 
     let slots_occupied t =
-      let fee_for_self =
-        match t.budget with
-        | Error _ ->
-            0
-        | Ok b ->
-            if Fee.(b > Fee.zero) then 1 else 0
-      in
-      let total_fee_transfer_pks = t.other_prover_count + fee_for_self in
+      (* The receiver's own share of the transaction fees is paid by the
+         coinbase, so it costs no slot of its own. *)
+      let total_fee_transfer_pks = t.other_prover_count in
       t.commands_count + ((total_fee_transfer_pks + 1) / 2) + coinbase_added t
 
     let space_available res =
@@ -1954,18 +1985,12 @@ module T = struct
           { new_t with budget = updated_budget }
         in
         match t.coinbase with
-        | Staged_ledger_diff.At_most_two.Zero ->
+        | Staged_ledger_diff.At_most_one.Zero ->
             t
         | One None ->
-            { t with coinbase = Staged_ledger_diff.At_most_two.Zero }
-        | Two None ->
-            { t with coinbase = One None }
-        | Two (Some (ft, None)) ->
-            { t with coinbase = One (Some ft) }
+            { t with coinbase = Staged_ledger_diff.At_most_one.Zero }
         | One (Some ft) ->
             update_fee_transfers t ft Zero
-        | Two (Some (ft1, Some ft2)) ->
-            update_fee_transfers t ft2 (One (Some ft1))
       in
       match t.commands_rev with
       | [] ->
@@ -2015,52 +2040,45 @@ module T = struct
       let cw_count = t.completed_work_count in
       cw_count > 0 && cw_count >= slots
 
-    let incr_coinbase_part_by ~constraint_constants t count =
+    let incr_coinbase ~constraint_constants t =
       let open Or_error.Let_syntax in
       let incr = function
-        | Staged_ledger_diff.At_most_two.Zero ->
-            Ok (Staged_ledger_diff.At_most_two.One None)
-        | One None ->
-            Ok (Two None)
-        | One (Some ft) ->
-            Ok (Two (Some (ft, None)))
-        | _ ->
-            Or_error.error_string "Coinbase count cannot be more than two"
+        | Staged_ledger_diff.At_most_one.Zero ->
+            Ok (Staged_ledger_diff.At_most_one.One None)
+        | One _ ->
+            Or_error.error_string "Coinbase count cannot be more than one"
       in
-      let by_one res =
-        let res' =
-          match res.discarded.completed_work with
-          (* Add one from the discarded list to [completed_work_rev] and then
-             select a work from [completed_work_rev] except the one already used *)
-          | w :: rem_work ->
-              let%map coinbase = incr res.coinbase in
-              let res' =
-                { res with
-                  completed_work_rev = w :: res.completed_work_rev
-                ; completed_work_count = res.completed_work_count + 1
-                ; discarded = { res.discarded with completed_work = rem_work }
-                ; coinbase
-                }
-              in
-              reselect_coinbase_work ~constraint_constants res'
-          | [] ->
-              let%bind coinbase = incr res.coinbase in
-              let res = { res with coinbase } in
-              if work_done res then Ok res
-              else
-                Or_error.error_string
-                  "Could not increment coinbase transaction count because of \
-                   insufficient work"
-        in
-        match res' with
-        | Ok res'' ->
-            res''
-        | Error e ->
-            [%log' error t.logger] "Error when increasing coinbase: $error"
-              ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
-            res
+      let res' =
+        match t.discarded.completed_work with
+        (* Add one from the discarded list to [completed_work_rev] and then
+           select a work from [completed_work_rev] except the one already used *)
+        | w :: rem_work ->
+            let%map coinbase = incr t.coinbase in
+            let res' =
+              { t with
+                completed_work_rev = w :: t.completed_work_rev
+              ; completed_work_count = t.completed_work_count + 1
+              ; discarded = { t.discarded with completed_work = rem_work }
+              ; coinbase
+              }
+            in
+            reselect_coinbase_work ~constraint_constants res'
+        | [] ->
+            let%bind coinbase = incr t.coinbase in
+            let res = { t with coinbase } in
+            if work_done res then Ok res
+            else
+              Or_error.error_string
+                "Could not increment coinbase transaction count because of \
+                 insufficient work"
       in
-      match count with `One -> by_one t | `Two -> by_one (by_one t)
+      match res' with
+      | Ok res'' ->
+          res''
+      | Error e ->
+          [%log' error t.logger] "Error when increasing coinbase: $error"
+            ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+          t
   end
 
   let rec check_constraints_and_update ~constraint_constants
@@ -2137,21 +2155,10 @@ module T = struct
         , User_command.Valid.t )
         Staged_ledger_diff.Pre_diff_one.t =
       O1trace.sync_thread "create_staged_ledger_pre_diff_with_one" (fun () ->
-          let to_at_most_one = function
-            | Staged_ledger_diff.At_most_two.Zero ->
-                Staged_ledger_diff.At_most_one.Zero
-            | One x ->
-                One x
-            | _ ->
-                [%log error]
-                  "Error creating staged ledger diff: Should have at most one \
-                   coinbase in the second pre_diff" ;
-                Zero
-          in
           (* We have to reverse here because we only know they work in THIS order *)
           { Staged_ledger_diff.Pre_diff_one.commands = List.rev res.commands_rev
           ; completed_works = List.rev res.completed_work_rev
-          ; coinbase = to_at_most_one res.coinbase
+          ; coinbase = res.coinbase
           ; internal_command_statuses =
               [] (*updated later based on application result*)
           } )
@@ -2163,7 +2170,12 @@ module T = struct
       (* We have to reverse here because we only know they work in THIS order *)
       { commands = List.rev res.commands_rev
       ; completed_works = List.rev res.completed_work_rev
-      ; coinbase = res.coinbase
+      ; coinbase =
+          ( match res.coinbase with
+          | Zero ->
+              Staged_ledger_diff.At_most_two.Zero
+          | One x ->
+              One x )
       ; internal_command_statuses =
           [] (*updated later based on application result*)
       }
@@ -2210,10 +2222,8 @@ module T = struct
             partitions.first ~add_coinbase:false logger
             ~is_coinbase_receiver_new ~supercharge_coinbase `First
         in
-        let incr_coinbase_and_compute res count =
-          let new_res =
-            Resources.incr_coinbase_part_by ~constraint_constants res count
-          in
+        let incr_coinbase_and_compute res =
+          let new_res = Resources.incr_coinbase ~constraint_constants res in
           if Resources.space_available new_res then
             (* All slots could not be filled either because of budget
                constraints or not enough work done. Don't create the second
@@ -2254,12 +2264,7 @@ module T = struct
                 (* There's a slot available in the first partition, fill it with
                    coinbase and create another pre_diff for the slots in the second
                    partiton with the remaining user commands and work *)
-                incr_coinbase_and_compute res `One
-            | 2 ->
-                (* There are two slots which cannot be filled using user
-                   commands, so we split the coinbase into two parts and fill those
-                   two spots *)
-                incr_coinbase_and_compute res `Two
+                incr_coinbase_and_compute res
             | _ ->
                 (* Too many slots left in the first partition. Either there
                    wasn't enough work to add transactions or there weren't enough
@@ -2621,7 +2626,8 @@ let%test_module "staged ledger tests" =
       let%map ( `Ledger_proof ledger_proof
               , `Staged_ledger sl'
               , `Accounts_created _
-              , `Pending_coinbase_update (is_new_stack, pc_update) ) =
+              , `Pending_coinbase_update (advance, pc_update)
+              , `Staged_total_supply staged_total_supply ) =
         match%map
           Sl.apply ~constraint_constants ~global_slot !sl diff' ~logger
             ~verifier ~get_completed_work:(Fn.const None) ~current_state_view
@@ -2636,13 +2642,18 @@ let%test_module "staged ledger tests" =
       let hash = Sl.hash sl' in
       assert (Staged_ledger_hash.equal hash (Sl.hash sl')) ;
       sl := sl' ;
-      (ledger_proof, diff', is_new_stack, pc_update, supercharge_coinbase)
+      ( ledger_proof
+      , diff'
+      , advance
+      , pc_update
+      , supercharge_coinbase
+      , staged_total_supply )
 
     let create_and_apply ?(coinbase_receiver = coinbase_receiver)
         ?(winner = self_pk) ~global_slot ~protocol_state_view
         ~state_and_body_hash ~signature_kind sl txns stmt_to_work =
       let open Deferred.Let_syntax in
-      let%map ledger_proof, diff, _, _, _ =
+      let%map ledger_proof, diff, _, _, _, _ =
         create_and_apply_with_state_body_hash ~coinbase_receiver ~winner
           ~current_state_view:protocol_state_view ~global_slot
           ~state_and_body_hash sl txns stmt_to_work ~signature_kind
@@ -2870,17 +2881,6 @@ let%test_module "staged ledger tests" =
       |> Sequence.to_list
 
     (* Fee excess at top level ledger proofs should always be zero *)
-    let assert_fee_excess : Ledger_proof.Cached.t option -> unit =
-     fun proof_opt ->
-      let source_fee_excess, target_fee_excess =
-        Option.value_map ~default:(Fee_excess.zero, Fee_excess.zero) proof_opt
-          ~f:(fun proof ->
-            let stmt = Ledger_proof.Cached.statement proof in
-            (stmt.source.fee_excess, stmt.target.fee_excess) )
-      in
-      assert (Fee_excess.is_zero source_fee_excess) ;
-      assert (Fee_excess.is_zero target_fee_excess)
-
     let transaction_capacity =
       Int.pow 2 constraint_constants.transaction_capacity_log_2
 
@@ -2996,15 +2996,6 @@ let%test_module "staged ledger tests" =
                   ~constraint_constants
               in
               let apply_second_pass = Ledger.apply_transaction_second_pass in
-              let apply_first_pass_sparse_ledger ~global_slot ~txn_state_view
-                  sparse_ledger txn =
-                let%map.Or_error _ledger, partial_txn =
-                  Mina_ledger.Sparse_ledger.apply_transaction_first_pass
-                    ~constraint_constants ~global_slot ~txn_state_view
-                    sparse_ledger txn
-                in
-                partial_txn
-              in
               let get_state state_hash =
                 Ok (State_hash.Table.find_exn state_tbl state_hash)
               in
@@ -3015,13 +3006,12 @@ let%test_module "staged ledger tests" =
                     let%map res =
                       Sl.Scan_state.get_snarked_ledger_async
                         ~ledger:snarked_ledger ~get_protocol_state:get_state
-                        ~apply_first_pass ~apply_second_pass
-                        ~apply_first_pass_sparse_ledger ~signature_kind
+                        ~apply_first_pass ~apply_second_pass ~signature_kind
                         !sl.scan_state
                     in
                     let target_snarked_ledger =
-                      let stmt = Ledger_proof.Cached.statement proof in
-                      stmt.target.first_pass_ledger
+                      Mina_state.Snarked_ledger_state.snarked_ledger_hash
+                        (Ledger_proof.Cached.statement proof)
                     in
                     [%test_eq: Ledger_hash.t] target_snarked_ledger
                       (Ledger.merkle_root snarked_ledger) ;
@@ -3069,7 +3059,6 @@ let%test_module "staged ledger tests" =
                 ~f:(fun _ -> proof_count + 1)
                 ledger_proof
             in
-            assert_fee_excess ledger_proof ;
             let cmds_applied_this_iter =
               List.length @@ Staged_ledger_diff.commands diff
             in
@@ -3510,40 +3499,38 @@ let%test_module "staged ledger tests" =
           in
           Staged_ledger_diff.forget { diff } )
 
-    let%test_unit "Invalid diff test: check zero fee excess for partitions" =
+    let%test_unit "A diff can leave fees for its coinbase in the next tree" =
       let signature_kind = Mina_signature_kind.Testnet in
-      let create_diff_with_non_zero_fee_excess ~ledger ~coinbase_amount
-          ~global_slot txns completed_works
-          (partition : Sl.Scan_state.Space_partition.t) : Staged_ledger_diff.t =
-        (*With exact number of user commands in partition.first, the fee transfers that settle the fee_excess would be added to the next tree causing a non-zero fee excess*)
+      let create_diff_spanning_partitions ~ledger ~coinbase_amount ~global_slot
+          txns completed_works (partition : Sl.Scan_state.Space_partition.t) :
+          Staged_ledger_diff.t * bool =
         let slots, job_count1 = partition.first in
         match partition.second with
         | None ->
-            compute_statuses ~ledger ~coinbase_amount ~global_slot
-            @@ ( { completed_works = List.take completed_works job_count1
-                 ; commands = List.take txns slots
-                 ; coinbase = Zero
-                 ; internal_command_statuses = []
-                 }
-               , None )
+            ( compute_statuses ~ledger ~coinbase_amount ~global_slot
+              @@ ( { completed_works = List.take completed_works job_count1
+                   ; commands = List.take txns (slots / 2)
+                   ; coinbase = One None
+                   ; internal_command_statuses = []
+                   }
+                 , None )
+            , false )
         | Some (_, _) ->
-            let txns_in_second_diff = List.drop txns slots in
-            compute_statuses ~ledger ~coinbase_amount ~global_slot
-              ( { completed_works = List.take completed_works job_count1
-                ; commands = List.take txns slots
-                ; coinbase = Zero
-                ; internal_command_statuses = []
-                }
-              , Some
-                  { completed_works =
-                      ( if List.is_empty txns_in_second_diff then []
-                      else List.drop completed_works job_count1 )
-                  ; commands = txns_in_second_diff
+            ( compute_statuses ~ledger ~coinbase_amount ~global_slot
+                ( { completed_works = List.take completed_works job_count1
+                  ; commands = List.take txns slots
                   ; coinbase = Zero
                   ; internal_command_statuses = []
-                  } )
+                  }
+                , Some
+                    { completed_works = List.drop completed_works job_count1
+                    ; commands = []
+                    ; coinbase = One None
+                    ; internal_command_statuses = []
+                    } )
+            , true )
       in
-      let empty_diff = Staged_ledger_diff.empty_diff in
+      let spanned = ref false in
       Quickcheck.test
         Quickcheck.Generator.(
           tuple2 (gen_at_capacity ~signature_kind) small_positive_int)
@@ -3579,9 +3566,8 @@ let%test_module "staged ledger tests" =
                     let global_slot =
                       Mina_numbers.Global_slot_since_genesis.of_int global_slot
                     in
-                    let diff =
-                      create_diff_with_non_zero_fee_excess
-                        ~ledger:(Sl.ledger !sl)
+                    let diff, spans_partitions =
+                      create_diff_spanning_partitions ~ledger:(Sl.ledger !sl)
                         ~coinbase_amount:constraint_constants.coinbase_amount
                         ~global_slot cmds_this_iter work_done partitions
                     in
@@ -3601,28 +3587,244 @@ let%test_module "staged ledger tests" =
                         ~coinbase_receiver ~supercharge_coinbase:true
                         ~zkapp_cmd_limit_hardcap ~signature_kind
                     in
-                    let checked', diff' =
-                      match apply_res with
-                      | Error (Sl.Staged_ledger_error.Non_zero_fee_excess _) ->
-                          (true, empty_diff)
-                      | Error err ->
-                          failwith
-                          @@ sprintf
-                               !"Expecting Non-zero-fee-excess error, got \
-                                 %{sexp: Sl.Staged_ledger_error.t}"
-                               err
-                      | Ok
-                          ( `Ledger_proof _ledger_proof
-                          , `Staged_ledger sl'
-                          , `Accounts_created _
-                          , `Pending_coinbase_update _ ) ->
-                          sl := sl' ;
-                          (false, diff)
-                    in
-                    return (diff', checked || checked') )
+                    match apply_res with
+                    | Error err ->
+                        failwith
+                        @@ sprintf
+                             !"Expecting the diff to be accepted, got %{sexp: \
+                               Sl.Staged_ledger_error.t}"
+                             err
+                    | Ok
+                        ( `Ledger_proof _ledger_proof
+                        , `Staged_ledger sl'
+                        , `Accounts_created _
+                        , `Pending_coinbase_update _
+                        , `Staged_total_supply _ ) ->
+                        sl := sl' ;
+                        return (diff, checked || spans_partitions) )
               in
-              (*Note: if this fails, try increasing the number of trials to get a diff that does fail*)
-              assert checked ) )
+              spanned := !spanned || checked ) ) ;
+      (*Note: if this fails, try increasing the number of trials to get a diff that spans both partitions*)
+      assert !spanned
+
+    let%test_unit "A coinbase in the first partition with transactions in the \
+                   second is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
+        ~f:(fun (ledger_init_state, cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let state_for slot =
+                let global_slot =
+                  Mina_numbers.Global_slot_since_genesis.of_int slot
+                in
+                let current_state, current_view =
+                  dummy_state_and_view ~global_slot ()
+                in
+                let hashes = Mina_state.Protocol_state.hashes current_state in
+                ( global_slot
+                , current_view
+                , (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+                )
+              in
+              (* Apply single-command blocks until the next diff spans two
+                 scan state trees. *)
+              let rec fill slot cmds =
+                if
+                  Option.is_some
+                    (Sl.Scan_state.partition_if_overflowing !sl.scan_state)
+                      .second
+                then return (slot, cmds)
+                else
+                  let global_slot, current_view, state_and_body_hash =
+                    state_for slot
+                  in
+                  let%bind _proof, diff =
+                    create_and_apply ~global_slot
+                      ~protocol_state_view:current_view ~state_and_body_hash
+                      ~signature_kind sl
+                      (Sequence.of_list (List.take cmds 1))
+                      stmt_to_work_random_prover
+                  in
+                  fill (slot + 1)
+                    (List.drop cmds
+                       (List.length (Staged_ledger_diff.commands diff)) )
+              in
+              let%bind slot, cmds = fill 1 cmds in
+              let { Sl.Scan_state.Space_partition.first = slots, job_count1; _ }
+                  =
+                Sl.Scan_state.partition_if_overflowing !sl.scan_state
+              in
+              let work_done =
+                List.map
+                  (Sl.Scan_state.work_statements_for_new_diff !sl.scan_state)
+                  ~f:(fun stmts ->
+                    Transaction_snark_work.Checked.create_unsafe
+                      { fee = Fee.zero
+                      ; proofs =
+                          proofs ~fee:Fee.zero ~prover:snark_worker_pk stmts
+                      ; prover = snark_worker_pk
+                      } )
+              in
+              let global_slot, current_view, state_and_body_hash =
+                state_for slot
+              in
+              (* The first partition is filled by commands and the coinbase,
+                 and the second still has a command of its own. *)
+              let diff =
+                compute_statuses ~ledger:(Sl.ledger !sl)
+                  ~coinbase_amount:constraint_constants.coinbase_amount
+                  ~global_slot
+                  ( { completed_works = List.take work_done job_count1
+                    ; commands = List.take cmds (slots - 1)
+                    ; coinbase = One None
+                    ; internal_command_statuses = []
+                    }
+                  , Some
+                      { completed_works = List.drop work_done job_count1
+                      ; commands = List.take (List.drop cmds (slots - 1)) 1
+                      ; coinbase = Zero
+                      ; internal_command_statuses = []
+                      } )
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view ~state_and_body_hash
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error (Sl.Staged_ledger_error.Unexpected e)
+                when String.is_substring (Error.to_string_hum e)
+                       ~substring:"Coinbase in the first partition" ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected the coinbase in the first partition to be \
+                      rejected, got %{sexp: Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith
+                    "A diff with a coinbase in the first partition and \
+                     transactions in the second was accepted" ) )
+
+    let%test_unit "Consecutive split blocks with zkApps on both sides replay \
+                   into the snarked ledger" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      (* capacity 8. B1 = 5 zkApps + cb (6 slots). B2 = 4 zkApps + cb, split
+         2 | 3. B3 = 6 zkApps + cb, split 5 | 2. Then 1-zkApp blocks until
+         proofs are emitted for trees 1..3. *)
+      let iters =
+        [ Some 5; Some 4; Some 6 ] @ List.init 60 ~f:(fun _ -> Some 1)
+      in
+      let num_zkapps =
+        List.fold iters ~init:0 ~f:(fun acc x -> acc + Option.value_exn x)
+      in
+      Quickcheck.test ~trials:1 (gen_zkapps ~num_zkapps iters)
+        ~f:(fun (ledger, zkapps, iters) ->
+          async_with_given_ledger ledger (fun ~snarked_ledger sl test_mask ->
+              let account_ids = ledger_account_ids ledger in
+              test_simple ~global_slot:1 ~signature_kind account_ids zkapps
+                iters sl ~check_snarked_ledger_transition:true test_mask
+                ~snarked_ledger `One_prover
+                (stmt_to_work_zero_fee ~prover:snark_worker_pk) ) )
+
+    let%test_unit "A diff that splits its coinbase is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
+        ~f:(fun (ledger_init_state, _cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, current_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let state_hashes =
+                Mina_state.Protocol_state.hashes current_state
+              in
+              let diff =
+                Staged_ledger_diff.forget
+                  { diff =
+                      ( { completed_works = []
+                        ; commands = []
+                        ; coinbase = Two None
+                        ; internal_command_statuses =
+                            [ Transaction_status.Applied; Applied ]
+                        }
+                      , None )
+                  }
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view
+                  ~state_and_body_hash:
+                    ( state_hashes.state_hash
+                    , state_hashes.state_body_hash |> Option.value_exn )
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error
+                  (Sl.Staged_ledger_error.Pre_diff
+                    (Pre_diff_info.Error.Coinbase_error _) ) ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected a coinbase error, got %{sexp: \
+                      Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith "A diff that splits its coinbase was accepted" ) )
+
+    let%test_unit "A diff with commands and no coinbase is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
+        ~f:(fun (ledger_init_state, cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, current_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let state_hashes =
+                Mina_state.Protocol_state.hashes current_state
+              in
+              let diff =
+                Staged_ledger_diff.forget
+                  { diff =
+                      ( { completed_works = []
+                        ; commands =
+                            [ { With_status.data = List.hd_exn cmds
+                              ; status = Transaction_status.Applied
+                              }
+                            ]
+                        ; coinbase = Zero
+                        ; internal_command_statuses = [ Applied ]
+                        }
+                      , None )
+                  }
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view
+                  ~state_and_body_hash:
+                    ( state_hashes.state_hash
+                    , state_hashes.state_body_hash |> Option.value_exn )
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error
+                  (Sl.Staged_ledger_error.Pre_diff
+                    (Pre_diff_info.Error.Coinbase_error _) ) ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected a coinbase error, got %{sexp: \
+                      Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith "A diff with commands and no coinbase was accepted" ) )
 
     let%test_unit "Provers can't pay the account creation fee" =
       let signature_kind = Mina_signature_kind.Testnet in
@@ -3744,7 +3946,7 @@ let%test_module "staged ledger tests" =
               ( state_hashes.state_hash
               , state_hashes.state_body_hash |> Option.value_exn )
             in
-            let%map proof, diff =
+            let%map _proof, diff =
               create_and_apply ~global_slot ~state_and_body_hash
                 ~protocol_state_view:current_state_view ~signature_kind sl
                 cmds_this_iter
@@ -3752,7 +3954,6 @@ let%test_module "staged ledger tests" =
                    (List.take work_list proofs_available_this_iter)
                    provers )
             in
-            assert_fee_excess proof ;
             let cmds_applied_this_iter =
               List.length @@ Staged_ledger_diff.commands diff
             in
@@ -4079,12 +4280,22 @@ let%test_module "staged ledger tests" =
                 ledger_init_state cmds iters proofs_available sl test_mask
                 `Many_provers ) )
 
-    let check_pending_coinbase ~supercharge_coinbase proof ~sl_before ~sl_after
-        (_state_hash, state_body_hash) global_slot pc_update ~is_new_stack =
+    let check_pending_coinbase ~supercharge_coinbase
+        ~(block : Pending_coinbase.Block_commitment.t) proof ~sl_before
+        ~sl_after (_state_hash, state_body_hash) global_slot pc_update =
       let pending_coinbase_before = Sl.pending_coinbase_collection sl_before in
+      let pending_coinbase_after = Sl.pending_coinbase_collection sl_after in
       let root_before = Pending_coinbase.merkle_root pending_coinbase_before in
       let unchecked_root_after =
-        Pending_coinbase.merkle_root (Sl.pending_coinbase_collection sl_after)
+        Pending_coinbase.merkle_root pending_coinbase_after
+      in
+      let current =
+        Mina_numbers.Index.Checked.constant
+          (Pending_coinbase.current_index pending_coinbase_before)
+      in
+      let next =
+        Mina_numbers.Index.Checked.constant
+          (Pending_coinbase.current_index pending_coinbase_after)
       in
       let f_pop_and_add () =
         let open Snark_params.Tick in
@@ -4093,7 +4304,7 @@ let%test_module "staged ledger tests" =
           if Option.is_some proof then Boolean.true_ else Boolean.false_
         in
         let%bind root_after_popping, _deleted_stack =
-          Pending_coinbase.Checked.pop_coinbases ~constraint_constants
+          Pending_coinbase.Checked.pop_coinbases ~constraint_constants ~current
             ~proof_emitted
             (Hash.var_of_t root_before)
         in
@@ -4108,17 +4319,21 @@ let%test_module "staged ledger tests" =
         in
         Pending_coinbase.Checked.add_coinbase ~constraint_constants
           root_after_popping pc_update_var ~coinbase_receiver
-          ~supercharge_coinbase state_body_hash_var global_slot_var
+          ~supercharge_coinbase ~current ~next
+          ~block:
+            { height = Mina_numbers.Length.Checked.constant block.height
+            ; staged_ledger_hash =
+                Snark_params.Tick.Field.Var.constant block.staged_ledger_hash
+            ; total_supply = Currency.Amount.var_of_t block.total_supply
+            }
+          state_body_hash_var global_slot_var
       in
       let checked_root_after_update =
         let open Snark_params.Tick in
         let open Pending_coinbase in
         let comp =
           let%map result =
-            handle f_pop_and_add
-              (unstage
-                 (handler ~depth:constraint_constants.pending_coinbase_depth
-                    pending_coinbase_before ~is_new_stack ) )
+            handle f_pop_and_add (unstage (handler pending_coinbase_before))
           in
           As_prover.read Hash.typ result
         in
@@ -4169,7 +4384,12 @@ let%test_module "staged ledger tests" =
               ( state_hashes.state_hash
               , state_hashes.state_body_hash |> Option.value_exn )
             in
-            let%map proof, diff, is_new_stack, pc_update, supercharge_coinbase =
+            let%map ( proof
+                    , diff
+                    , _advance
+                    , pc_update
+                    , supercharge_coinbase
+                    , staged_total_supply ) =
               create_and_apply_with_state_body_hash ~current_state_view
                 ~global_slot ~state_and_body_hash ~signature_kind sl
                 cmds_this_iter
@@ -4177,10 +4397,21 @@ let%test_module "staged ledger tests" =
                    (List.take work_list proofs_available_this_iter)
                    provers )
             in
-            check_pending_coinbase proof ~supercharge_coinbase ~sl_before
-              ~sl_after:!sl state_and_body_hash global_slot pc_update
-              ~is_new_stack ;
-            assert_fee_excess proof ;
+            (*What the block's coinbase records about the block, as the
+              blockchain snark would state it.*)
+            let block : Pending_coinbase.Block_commitment.t =
+              { height =
+                  Mina_numbers.Length.succ
+                    current_state_view
+                      .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+              ; staged_ledger_hash =
+                  ( Ledger.merkle_root (Sl.ledger !sl)
+                    :> Snark_params.Tick.Field.t )
+              ; total_supply = staged_total_supply
+              }
+            in
+            check_pending_coinbase proof ~supercharge_coinbase ~block ~sl_before
+              ~sl_after:!sl state_and_body_hash global_slot pc_update ;
             let cmds_applied_this_iter =
               List.length @@ Staged_ledger_diff.commands diff
             in
@@ -4980,7 +5211,7 @@ let%test_module "staged ledger tests" =
                     Staged_ledger_diff.Pre_diff_with_at_most_two_coinbase.t =
                   { completed_works = []
                   ; commands = cmds
-                  ; coinbase = Zero
+                  ; coinbase = One None
                   ; internal_command_statuses = [ Applied ]
                   }
                 in

@@ -16,15 +16,17 @@ let sample_block_sexp =
      (blockchain_state
       ((staged_ledger_hash
         ((non_snark
-          ((ledger_hash
-            10297043144660004309489759582880215541987388636599529407662487573918152643431)
-           (aux_hash
+          ((aux_hash
              "\140\134\163\169\168\189\198\251\199\017\029\149\027\201\171\196\236\214Ko3g>\221\169E\
             \n\184bF\206#")
            (pending_coinbase_aux
             "\147\141\184\201\248,\140\181\141?>\244\253%\0006\164\141&\167\018u=/\222Z\189\003\168\\\171\244")))
+         (ledger_hash
+          10297043144660004309489759582880215541987388636599529407662487573918152643431)
          (pending_coinbase_hash
           5047055522714573962451932445720607459327212603444463294362216371066600674316)))
+       (staged_total_supply 10016120000000000)
+       (pending_coinbase_stack_index 0)
        (genesis_ledger_hash
         4958998934359971061501155897206360741418847934692582646141869034661458403276)
        (ledger_proof_statement
@@ -54,7 +56,8 @@ let sample_block_sexp =
            (total_currency 10016120000000000)
            (ledger_after_coinbase
             4958998934359971061501155897206360741418847934692582646141869034661458403276)
-           (total_supply_after_coinbase 10016120000000000)))
+           (total_supply_after_coinbase 10016120000000000)
+           (blockchain_snarked_up_to_height 0)))
          (target
           ((first_pass_ledger
             4958998934359971061501155897206360741418847934692582646141869034661458403276)
@@ -81,7 +84,8 @@ let sample_block_sexp =
            (total_currency 10016120000000000)
            (ledger_after_coinbase
             4958998934359971061501155897206360741418847934692582646141869034661458403276)
-           (total_supply_after_coinbase 10016120000000000)))
+           (total_supply_after_coinbase 10016120000000000)
+           (blockchain_snarked_up_to_height 0)))
          (connecting_ledger_left
           4958998934359971061501155897206360741418847934692582646141869034661458403276)
          (connecting_ledger_right
@@ -503,12 +507,14 @@ let sample_block_json =
         "blockchain_state": {
           "staged_ledger_hash": {
             "non_snark": {
-              "ledger_hash": "jwtL47nyjgCexDufj4YvsvG3CnQTUoFx3DWqw9agMYbABy4mGyf",
               "aux_hash": "VHK1wNNNStDStffTw4WUKsA7XpWHUAgZqqE6hwyE5jPejatdqy",
               "pending_coinbase_aux": "XH9htC21tQMDKM6hhATkQjecZPRUGpofWATXPkjB5QKxpTBv7H"
             },
+            "ledger_hash": "jwtL47nyjgCexDufj4YvsvG3CnQTUoFx3DWqw9agMYbABy4mGyf",
             "pending_coinbase_hash": "2mzcFr5TxgWNmHe2dBbvGZRqSGLjx8vRxAZJL3nDdM1gHEBD3YYo"
           },
+          "staged_total_supply": "10016120000000000",
+          "pending_coinbase_stack_index": "0",
           "genesis_ledger_hash": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
           "ledger_proof_statement": {
             "source": {
@@ -552,7 +558,8 @@ let sample_block_json =
               },
               "total_currency": "10016120000000000",
               "ledger_after_coinbase": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
-              "total_supply_after_coinbase": "10016120000000000"
+              "total_supply_after_coinbase": "10016120000000000",
+              "blockchain_snarked_up_to_height": "0"
             },
             "target": {
               "first_pass_ledger": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
@@ -595,7 +602,8 @@ let sample_block_json =
               },
               "total_currency": "10016120000000000",
               "ledger_after_coinbase": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
-              "total_supply_after_coinbase": "10016120000000000"
+              "total_supply_after_coinbase": "10016120000000000",
+              "blockchain_snarked_up_to_height": "0"
             },
             "connecting_ledger_left": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
             "connecting_ledger_right": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",

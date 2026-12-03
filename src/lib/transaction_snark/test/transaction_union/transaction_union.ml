@@ -46,7 +46,7 @@ let suite () =
 
     let of_user_command' ?(source_fee_excess = Fee_excess.zero)
         ?(source_total_currency = Currency.Amount.zero)
-        ?source_ledger_after_coinbase
+        ?source_ledger_after_coinbase ?source_blockchain_snarked_up_to_height
         ?(source_total_supply_after_coinbase = Currency.Amount.zero)
         (sok_digest : Sok_message.Digest.t) ledger
         (user_command : Signed_command.With_valid_signature.t) init_stack
@@ -69,9 +69,21 @@ let suite () =
       in
       let user_command_supply_increase = Currency.Amount.Signed.zero in
       (*These fixtures only build signed-command statements, never coinbases,
-        so the post-coinbase state passes straight through.*)
+        so the post-coinbase state passes straight through. Its default is the
+        ledger the protocol state body names, which is the one a block's
+        transactions run on.*)
+      (*A carried register: it only moves at a coinbase, so a caller chaining
+        statements passes the value the previous one ended with.*)
+      let source_blockchain_snarked_up_to_height =
+        Option.value source_blockchain_snarked_up_to_height
+          ~default:(Mina_state.Protocol_state.Body.blockchain_length state_body)
+      in
       let source_ledger_after_coinbase =
-        Option.value source_ledger_after_coinbase ~default:source
+        Option.value source_ledger_after_coinbase
+          ~default:
+            (Frozen_ledger_hash.of_ledger_hash
+               (Mina_state.Blockchain_state.staged_ledger_ledger_hash
+                  (Mina_state.Protocol_state.Body.blockchain_state state_body) ) )
       in
       let target_total_currency =
         match
@@ -104,7 +116,11 @@ let suite () =
               ~target_ledger_after_coinbase:source_ledger_after_coinbase
               ~source_total_supply_after_coinbase
               ~target_total_supply_after_coinbase:
-                source_total_supply_after_coinbase ~pending_coinbase_stack_state
+                source_total_supply_after_coinbase
+              ~source_blockchain_snarked_up_to_height
+              ~target_blockchain_snarked_up_to_height:
+                source_blockchain_snarked_up_to_height
+              ~pending_coinbase_stack_state
           in
           T.of_user_command ~init_stack ~statement user_command_in_block handler )
 
@@ -132,6 +148,7 @@ let suite () =
             (Some
                (Coinbase.Fee_transfer.create ~receiver_pk:other
                   ~fee:U.constraint_constants.account_creation_fee ) )
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       let transaction = Mina_transaction.Transaction.Coinbase cb in
@@ -140,10 +157,6 @@ let suite () =
           Pending_coinbase.Stack.(
             push_state state_body_hash global_slot pending_coinbase_init)
         else pending_coinbase_init
-      in
-      let pending_coinbase_stack_target =
-        U.pending_coinbase_stack_target transaction U.genesis_state_body_hash
-          Mina_numbers.Global_slot_since_genesis.zero pending_coinbase_init
       in
       let txn_in_block =
         { Transaction_protocol_state.Poly.transaction
@@ -187,9 +200,7 @@ let suite () =
             ~target_first_pass_ledger:
               (Sparse_ledger.merkle_root sparse_ledger_after)
             ~init_stack:pending_coinbase_init
-            ~pending_coinbase_stack_state:
-              { source = source_stack; target = pending_coinbase_stack_target }
-            ~supply_increase )
+            ~pending_coinbase_stack_source:source_stack ~supply_increase )
 
     let () =
       test "coinbase with new state body hash"
@@ -266,7 +277,9 @@ let suite () =
                 ~constraint_constants ~sok_message
                 ~source_first_pass_ledger:(Ledger.merkle_root ledger)
                 ~target_first_pass_ledger ~init_stack:pending_coinbase_stack
-                ~pending_coinbase_stack_state
+                ~pending_coinbase_stack_source:
+                  pending_coinbase_stack_state
+                    .Transaction_snark.Pending_coinbase_stack_state.source
                 ~supply_increase:user_command_supply_increase
                 { transaction = t1
                 ; block_data = state_body
@@ -404,6 +417,7 @@ let suite () =
                         ~amount:(Currency.Amount.of_nanomina_int_exn reward)
                         ~receiver:receiver.account.public_key
                         ~fee_transfer:(List.hd fts)
+                        ~fee_remainder:Currency.Fee.zero
                       |> Or_error.ok_exn
                     in
                     (Option.value ~default:[] (List.tl fts), cb :: cbs) )
@@ -572,6 +586,8 @@ let suite () =
                   ~source_total_currency:stmt12.target.total_currency
                   ~source_ledger_after_coinbase:
                     stmt12.target.ledger_after_coinbase
+                  ~source_blockchain_snarked_up_to_height:
+                    stmt12.target.blockchain_snarked_up_to_height
                   ~source_total_supply_after_coinbase:
                     stmt12.target.total_supply_after_coinbase sok_digest ledger
                   t2 pending_coinbase_stack_state2.init_stack
@@ -1219,10 +1235,12 @@ let suite () =
             ( Coinbase.create
                 ~amount:(Currency.Amount.of_mina_int_exn 10)
                 ~receiver:receivers.(1) ~fee_transfer:(Some ft)
+                ~fee_remainder:Currency.Fee.zero
               |> Or_error.ok_exn
             , Coinbase.create
                 ~amount:(Currency.Amount.of_mina_int_exn 10)
                 ~receiver:receivers.(1) ~fee_transfer:None
+                ~fee_remainder:Currency.Fee.zero
               |> Or_error.ok_exn )
           in
           let transactions : Mina_transaction.Transaction.Valid.t list =
@@ -1620,6 +1638,7 @@ let suite () =
       let coinbase1 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:spec.receiver ~fee in
         Coinbase.create ~amount ~receiver:snapp_pk ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union ?expected_failure ledger
@@ -1628,6 +1647,7 @@ let suite () =
       let coinbase2 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:snapp_pk ~fee in
         Coinbase.create ~amount ~receiver:spec.receiver ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union ?expected_failure ledger
@@ -1641,6 +1661,7 @@ let suite () =
       let coinbase3 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:snapp_pk ~fee in
         Coinbase.create ~amount ~receiver:snapp_pk2 ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union

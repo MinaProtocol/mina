@@ -77,6 +77,13 @@ module Assert_equal5V2
     (W : V2S5 with type ('a, 'b, 'c, 'd, 'e) V2.t = ('a, 'b, 'c, 'd, 'e) O.V2.t) =
 struct end
 
+module Assert_equal6V2
+    (O : V2S6)
+    (W : V2S6
+           with type ('a, 'b, 'c, 'd, 'e, 'f) V2.t =
+             ('a, 'b, 'c, 'd, 'e, 'f) O.V2.t) =
+struct end
+
 module Assert_equal8V1
     (O : V1S8)
     (W : V1S8
@@ -254,7 +261,7 @@ module Mina_base = struct
   include Assert_equal0V2 (O.Fee_transfer.Stable) (W.Fee_transfer)
   include
     Assert_equal0V1 (O.Coinbase_fee_transfer.Stable) (W.Coinbase_fee_transfer)
-  include Assert_equal0V1 (O.Coinbase.Stable) (W.Coinbase)
+  include Assert_equal0V2 (O.Coinbase.Stable) (W.Coinbase)
   include Assert_equal2V1 (O.With_stack_hash.Stable) (W.With_stack_hash)
   include
     Assert_equal3V1
@@ -310,7 +317,7 @@ module Mina_base = struct
       (O.Staged_ledger_hash.Pending_coinbase_aux.Stable)
       (W.Staged_ledger_hash.Pending_coinbase_aux)
   include Assert_equal0V1 (O.Epoch_seed.Stable) (W.Epoch_seed)
-  include Assert_equal0V1 (O.Staged_ledger_hash.Stable) (W.Staged_ledger_hash)
+  include Assert_equal0V2 (O.Staged_ledger_hash.Stable) (W.Staged_ledger_hash)
   include
     Assert_equal0V2
       (O.Protocol_constants_checked.Value.Stable)
@@ -328,13 +335,13 @@ end
 module Mina_transaction = struct
   module O = Mina_transaction.Transaction
   module W = WT.Mina_transaction
-  include Assert_equal1V2 (O.Poly.Stable) (W.Poly)
+  include Assert_equal1V3 (O.Poly.Stable) (W.Poly)
 end
 
 module Mina_state = struct
   module O = Mina_state
   module W = WT.Mina_state
-  include Assert_equal5V2 (O.Registers.Stable) (W.Registers)
+  include Assert_equal6V2 (O.Registers.Stable) (W.Registers)
   include Assert_equal0V1 (O.Local_state.Stable) (W.Local_state)
   include
     Assert_equal0V3 (O.Blockchain_state.Value.Stable) (W.Blockchain_state.Value)

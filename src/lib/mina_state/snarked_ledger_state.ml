@@ -16,14 +16,16 @@ module Make_sig (A : Wire_types.Types.S) = struct
                 , 'pending_coinbase
                 , 'fee_excess
                 , 'sok_digest
-                , 'local_state )
+                , 'local_state
+                , 'length )
                 Poly.Stable.V3.t =
         ( 'ledger_hash
         , 'amount
         , 'pending_coinbase
         , 'fee_excess
         , 'sok_digest
-        , 'local_state )
+        , 'local_state
+        , 'length )
         A.Poly.V3.t
        and type ( 'ledger_hash
                 , 'amount
@@ -123,28 +125,32 @@ module Make_str (A : Wire_types.Concrete) = struct
              , 'pending_coinbase
              , 'fee_excess
              , 'sok_digest
-             , 'local_state )
+             , 'local_state
+             , 'length )
              t =
               ( 'ledger_hash
               , 'amount
               , 'pending_coinbase
               , 'fee_excess
               , 'sok_digest
-              , 'local_state )
+              , 'local_state
+              , 'length )
               A.Poly.V3.t =
           { source :
               ( 'ledger_hash
               , 'pending_coinbase
               , 'local_state
               , 'fee_excess
-              , 'amount )
+              , 'amount
+              , 'length )
               Registers.Stable.V2.t
           ; target :
               ( 'ledger_hash
               , 'pending_coinbase
               , 'local_state
               , 'fee_excess
-              , 'amount )
+              , 'amount
+              , 'length )
               Registers.Stable.V2.t
           ; connecting_ledger_left : 'ledger_hash
           ; connecting_ledger_right : 'ledger_hash
@@ -191,11 +197,12 @@ module Make_str (A : Wire_types.Concrete) = struct
     let with_empty_local_state ~source_total_currency ~target_total_currency
         ~source_ledger_after_coinbase ~target_ledger_after_coinbase
         ~source_total_supply_after_coinbase ~target_total_supply_after_coinbase
-        ~source_fee_excess ~target_fee_excess ~sok_digest
-        ~source_first_pass_ledger ~target_first_pass_ledger
-        ~source_second_pass_ledger ~target_second_pass_ledger
-        ~connecting_ledger_left ~connecting_ledger_right
-        ~pending_coinbase_stack_state : _ t =
+        ~source_blockchain_snarked_up_to_height
+        ~target_blockchain_snarked_up_to_height ~source_fee_excess
+        ~target_fee_excess ~sok_digest ~source_first_pass_ledger
+        ~target_first_pass_ledger ~source_second_pass_ledger
+        ~target_second_pass_ledger ~connecting_ledger_left
+        ~connecting_ledger_right ~pending_coinbase_stack_state : _ t =
       { sok_digest
       ; connecting_ledger_left
       ; connecting_ledger_right
@@ -209,6 +216,8 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; total_currency = source_total_currency
           ; ledger_after_coinbase = source_ledger_after_coinbase
           ; total_supply_after_coinbase = source_total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              source_blockchain_snarked_up_to_height
           }
       ; target =
           { first_pass_ledger = target_first_pass_ledger
@@ -219,11 +228,13 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; total_currency = target_total_currency
           ; ledger_after_coinbase = target_ledger_after_coinbase
           ; total_supply_after_coinbase = target_total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              target_blockchain_snarked_up_to_height
           }
       }
 
     let typ ledger_hash amount pending_coinbase fee_excess sok_digest
-        local_state_typ =
+        local_state_typ length =
       let registers =
         (* NB: [Registers]'s field accessors would shadow [fee_excess] here, so
            the hlist functions are named explicitly rather than opened. *)
@@ -236,6 +247,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; amount
           ; ledger_hash
           ; amount
+          ; length
           ]
           ~var_to_hlist:Registers.to_hlist ~var_of_hlist:Registers.of_hlist
           ~value_to_hlist:Registers.to_hlist ~value_of_hlist:Registers.of_hlist
@@ -257,7 +269,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         , Pending_coinbase.Stack_versioned.Stable.V1.t
         , Fee_excess.Stable.V2.t
         , unit
-        , Local_state.Stable.V1.t )
+        , Local_state.Stable.V1.t
+        , Mina_numbers.Length.Stable.V1.t )
         Poly.Stable.V3.t
       [@@deriving compare, equal, hash, sexp, yojson]
 
@@ -310,15 +323,17 @@ module Make_str (A : Wire_types.Concrete) = struct
     , Pending_coinbase.Stack.var
     , Fee_excess.var
     , unit
-    , Local_state.Checked.t )
+    , Local_state.Checked.t
+    , Mina_numbers.Length.Checked.t )
     Poly.t
 
   let typ : (var, t) Tick.Typ.t =
     Poly.typ Frozen_ledger_hash.typ Currency.Amount.typ
       Pending_coinbase.Stack.typ Fee_excess.typ Tick.Typ.unit Local_state.typ
+      Mina_numbers.Length.typ
 
   type display =
-    (string, string, string, string, unit, Local_state.display) Poly.t
+    (string, string, string, string, unit, Local_state.display, string) Poly.t
 
   let display (t : t) : display =
     let display_ledger_hash t =
@@ -339,6 +354,8 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; total_supply_after_coinbase =
           Currency.Amount.to_yojson t.total_supply_after_coinbase
           |> Yojson.Safe.to_string
+      ; blockchain_snarked_up_to_height =
+          Mina_numbers.Length.to_string t.blockchain_snarked_up_to_height
       }
     in
     { Poly.source = display_register t.source
@@ -348,7 +365,7 @@ module Make_str (A : Wire_types.Concrete) = struct
     ; sok_digest = ()
     }
 
-  let genesis ~genesis_ledger_hash ~genesis_total_currency : t =
+  let genesis ~genesis_ledger_hash ~genesis_total_currency ~genesis_height : t =
     let registers =
       { Registers.first_pass_ledger = genesis_ledger_hash
       ; second_pass_ledger = genesis_ledger_hash
@@ -358,6 +375,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; total_currency = genesis_total_currency
       ; ledger_after_coinbase = genesis_ledger_hash
       ; total_supply_after_coinbase = genesis_total_currency
+      ; blockchain_snarked_up_to_height = genesis_height
       }
     in
     { source = registers
@@ -443,7 +461,8 @@ module Make_str (A : Wire_types.Concrete) = struct
           , Pending_coinbase.Stack_versioned.Stable.V1.t
           , Fee_excess.Stable.V2.t
           , Sok_message.Digest.Stable.V1.t
-          , Local_state.Stable.V1.t )
+          , Local_state.Stable.V1.t
+          , Mina_numbers.Length.Stable.V1.t )
           Poly.Stable.V3.t
         [@@deriving compare, equal, hash, sexp, yojson]
 
@@ -469,7 +488,14 @@ module Make_str (A : Wire_types.Concrete) = struct
     end]
 
     type display =
-      (string, string, string, string, string, Local_state.display) Poly.t
+      ( string
+      , string
+      , string
+      , string
+      , string
+      , Local_state.display
+      , string )
+      Poly.t
 
     let display (t : t) : display =
       let display_without_sok = display { t with sok_digest = () } in
@@ -478,9 +504,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           Sok_message.Digest.to_yojson t.sok_digest |> Yojson.Safe.to_string
       }
 
-    let genesis ~genesis_ledger_hash ~genesis_total_currency : t =
+    let genesis ~genesis_ledger_hash ~genesis_total_currency ~genesis_height : t
+        =
       let genesis_without_sok =
-        genesis ~genesis_ledger_hash ~genesis_total_currency
+        genesis ~genesis_ledger_hash ~genesis_total_currency ~genesis_height
       in
       { genesis_without_sok with sok_digest = Sok_message.Digest.default }
 
@@ -490,13 +517,14 @@ module Make_str (A : Wire_types.Concrete) = struct
       , Pending_coinbase.Stack.var
       , Fee_excess.var
       , Sok_message.Digest.Checked.t
-      , Local_state.Checked.t )
+      , Local_state.Checked.t
+      , Mina_numbers.Length.Checked.t )
       Poly.t
 
     let typ : (var, t) Tick.Typ.t =
       Poly.typ Frozen_ledger_hash.typ Currency.Amount.typ
         Pending_coinbase.Stack.typ Fee_excess.typ Sok_message.Digest.typ
-        Local_state.typ
+        Local_state.typ Mina_numbers.Length.typ
 
     let to_field_elements =
       let (Typ { value_to_fields; _ }) = typ in
@@ -614,7 +642,11 @@ module Make_str (A : Wire_types.Concrete) = struct
       }
   end
 
-  let snarked_ledger_hash (t : _ Poly.t) = Registers.first_pass_ledger t.target
+  (*The ledger the protocol surfaces is the one recorded as of the latest
+    coinbase, which is a block boundary, rather than the first pass ledger,
+    which is wherever the scan state's chunk happened to end.*)
+  let snarked_ledger_hash (t : _ Poly.t) =
+    Registers.ledger_after_coinbase t.target
 
   let validate_ledgers_at_merge (type a error bool)
       (module L : Ledger_hash_intf
@@ -750,7 +782,9 @@ module Make_str (A : Wire_types.Concrete) = struct
         ( Frozen_ledger_hash.equal s1.target.ledger_after_coinbase
             s2.source.ledger_after_coinbase
         && Currency.Amount.equal s1.target.total_supply_after_coinbase
-             s2.source.total_supply_after_coinbase )
+             s2.source.total_supply_after_coinbase
+        && Mina_numbers.Length.equal s1.target.blockchain_snarked_up_to_height
+             s2.source.blockchain_snarked_up_to_height )
     in
     ( { source = s1.source
       ; target = s2.target

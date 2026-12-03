@@ -90,7 +90,7 @@ let generate_protocol_state_stub ~consensus_constants ~constraint_constants
 
 let apply_txs ~transfer_parties_get_actions_events ~action_elements
     ~event_elements ~constraint_constants ~fork ~first_partition_slots
-    ~no_new_stack ~has_second_partition ~num_txs ~prev_protocol_state
+    ~has_second_partition ~num_txs ~prev_protocol_state
     ~(keypair : Signature_lib.Keypair.t) ~i ledger =
   let init_nonce =
     let account_id = Account_id.of_public_key keypair.public_key in
@@ -137,6 +137,9 @@ let apply_txs ~transfer_parties_get_actions_events ~action_elements
   let zkapps = List.init num_txs ~f:(Fn.compose mk_tx' to_nonce) in
   let pending_coinbase =
     Pending_coinbase.create ~depth:constraint_constants.pending_coinbase_depth
+      ~ring_size:
+        (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+           constraint_constants )
       ()
     |> Or_error.ok_exn
   in
@@ -157,14 +160,15 @@ let apply_txs ~transfer_parties_get_actions_events ~action_elements
   let start = Time.now () in
   match%map
     Staged_ledger.Test_helpers.update_coinbase_stack_and_get_data_impl
-      ~first_partition_slots ~is_new_stack:(not no_new_stack)
-      ~no_second_partition:(not has_second_partition) ~constraint_constants
-      ~logger ~global_slot ~signature_kind:Mina_signature_kind.Testnet
+      ~first_partition_slots ~no_second_partition:(not has_second_partition)
+      ~constraint_constants ~logger ~global_slot
+      ~signature_kind:Mina_signature_kind.Testnet
       ~init_carried:
         { Staged_ledger.Carried_registers.total_currency = Currency.Amount.zero
         ; ledger_after_coinbase =
             Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
         ; total_supply_after_coinbase = Currency.Amount.zero
+        ; blockchain_snarked_up_to_height = Mina_numbers.Length.zero
         }
       (Mina_ledger.Mutable_ledger.unsafe_of_ledger ledger)
       pending_coinbase zkapps' prev_state_view
@@ -188,9 +192,9 @@ let apply_txs ~transfer_parties_get_actions_events ~action_elements
       exit 1
 
 let test ~privkey_path ~ledger_path ?prev_block_path ~first_partition_slots
-    ~no_new_stack ~has_second_partition ~num_txs_per_round ~rounds ~no_masks
-    ~max_depth ~tracing ~transfer_parties_get_actions_events num_txs_final
-    ~benchmark ~(genesis_constants : Genesis_constants.t)
+    ~has_second_partition ~num_txs_per_round ~rounds ~no_masks ~max_depth
+    ~tracing ~transfer_parties_get_actions_events num_txs_final ~benchmark
+    ~(genesis_constants : Genesis_constants.t)
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
   O1trace.thread "mina"
   @@ fun () ->
@@ -233,8 +237,7 @@ let test ~privkey_path ~ledger_path ?prev_block_path ~first_partition_slots
   in
   let apply =
     apply_txs ~constraint_constants ~fork:genesis_constants.fork
-      ~first_partition_slots ~no_new_stack ~has_second_partition
-      ~prev_protocol_state ~keypair
+      ~first_partition_slots ~has_second_partition ~prev_protocol_state ~keypair
   in
   let mask_handler ledger =
     if no_masks then Fn.const ledger

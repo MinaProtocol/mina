@@ -2309,19 +2309,24 @@ end
 
 module Internal_command = struct
   type t =
-    { command_type : string; receiver_id : int; fee : string; hash : string }
+    { command_type : string
+    ; receiver_id : int
+    ; fee : string
+    ; hash : string
+    ; fee_remainder : string option
+    }
   [@@deriving hlist, fields]
 
   let typ =
     Mina_caqti.Type_spec.custom_type ~to_hlist ~of_hlist
-      Caqti_type.[ string; int; string; string ]
+      Caqti_type.[ string; int; string; string; option string ]
 
   let table_name = "internal_commands"
 
   let insert_sql =
     {sql| INSERT INTO internal_commands
-           (command_type, receiver_id, fee, hash)
-          VALUES (?::internal_command_type, ?, ?, ?)
+           (command_type, receiver_id, fee, hash, fee_remainder)
+          VALUES (?::internal_command_type, ?, ?, ?, ?)
           ON CONFLICT (hash, command_type)
           DO UPDATE SET hash = EXCLUDED.hash,
             command_type = EXCLUDED.command_type
@@ -2384,6 +2389,8 @@ module Internal_command = struct
             ; hash =
                 internal_cmd.hash
                 |> txn_hash_to_base58_check ~v1_transaction_hash
+            ; fee_remainder =
+                Option.map internal_cmd.fee_remainder ~f:Currency.Fee.to_string
             }
 end
 
@@ -2403,9 +2410,9 @@ module Fee_transfer = struct
   let typ =
     let encode t =
       let kind = Kind.to_string t.kind in
-      Ok (kind, t.receiver_id, t.fee, t.hash)
+      Ok (kind, t.receiver_id, t.fee, t.hash, None)
     in
-    let decode (kind, receiver_id, fee, hash) =
+    let decode (kind, receiver_id, fee, hash, (_ : int64 option)) =
       let open Result.Let_syntax in
       let%bind kind =
         match kind with
@@ -2418,7 +2425,7 @@ module Fee_transfer = struct
       in
       Ok { kind; receiver_id; fee; hash }
     in
-    let rep = Caqti_type.(t4 string int int64 string) in
+    let rep = Caqti_type.(t5 string int int64 string (option int64)) in
     Caqti_type.custom ~encode ~decode rep
 
   let add_if_doesn't_exist =
@@ -2453,18 +2460,29 @@ module Fee_transfer = struct
 end
 
 module Coinbase = struct
-  type t = { receiver_id : int; amount : int64; hash : string }
+  type t =
+    { receiver_id : int; amount : int64; hash : string; fee_remainder : int64 }
 
   let coinbase_command_type = "coinbase"
 
   let typ =
     let encode t =
-      Ok (coinbase_command_type, t.receiver_id, t.amount, t.hash)
+      Ok
+        ( coinbase_command_type
+        , t.receiver_id
+        , t.amount
+        , t.hash
+        , Some t.fee_remainder )
     in
-    let decode (_, receiver_id, amount, hash) =
-      Ok { receiver_id; amount; hash }
+    let decode (_, receiver_id, amount, hash, fee_remainder) =
+      Ok
+        { receiver_id
+        ; amount
+        ; hash
+        ; fee_remainder = Option.value fee_remainder ~default:0L
+        }
     in
-    let rep = Caqti_type.(t4 string int int64 string) in
+    let rep = Caqti_type.(t5 string int int64 string (option int64)) in
     Caqti_type.custom ~encode ~decode rep
 
   let add_if_doesn't_exist =
@@ -2493,6 +2511,9 @@ module Coinbase = struct
             ; hash =
                 transaction_hash
                 |> txn_hash_to_base58_check ~v1_transaction_hash
+            ; fee_remainder =
+                Coinbase.fee_remainder t |> Currency.Fee.to_uint64
+                |> Unsigned.UInt64.to_int64
             }
 end
 
@@ -3631,6 +3652,7 @@ module Block = struct
       ; hash
       ; receiver_id = find_public_key_id c.receiver
       ; fee = Currency.Fee.to_string c.fee
+      ; fee_remainder = Option.map c.fee_remainder ~f:Currency.Fee.to_string
       }
     in
 
@@ -4256,6 +4278,7 @@ module Block = struct
                    ; command_type
                    ; fee = _
                    ; receiver = _
+                   ; fee_remainder = _
                    }
                  ->
                 { Block_and_internal_command.block_id =

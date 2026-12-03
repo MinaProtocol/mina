@@ -98,13 +98,6 @@ module Scan_state : sig
          (   Ledger.t
           -> Ledger.Transaction_partially_applied.t
           -> Mina_transaction_logic.Transaction_applied.t Or_error.t )
-    -> apply_first_pass_sparse_ledger:
-         (   global_slot:Mina_numbers.Global_slot_since_genesis.t
-          -> txn_state_view:Mina_base.Zkapp_precondition.Protocol_state.View.t
-          -> Mina_ledger.Sparse_ledger.t
-          -> Mina_transaction.Transaction.t
-          -> Mina_ledger.Sparse_ledger.T.Transaction_partially_applied.t
-             Or_error.t )
     -> signature_kind:Mina_signature_kind.t
     -> t
     -> unit Deferred.Or_error.t
@@ -192,6 +185,7 @@ val apply :
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 
@@ -211,6 +205,7 @@ val apply_diff_unchecked :
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 
@@ -322,6 +317,7 @@ module Carried_registers : sig
     { total_currency : Currency.Amount.t
     ; ledger_after_coinbase : Frozen_ledger_hash.t
     ; total_supply_after_coinbase : Currency.Amount.t
+    ; blockchain_snarked_up_to_height : Mina_numbers.Length.t
     }
 end
 
@@ -347,7 +343,6 @@ module Test_helpers : sig
     -> global_slot:Mina_numbers.Global_slot_since_genesis.t
     -> first_partition_slots:int
     -> no_second_partition:bool
-    -> is_new_stack:bool
     -> signature_kind:Mina_signature_kind.t
     -> init_carried:Carried_registers.t
     -> Mina_ledger.Mutable_ledger.t

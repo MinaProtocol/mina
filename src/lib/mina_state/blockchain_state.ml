@@ -15,7 +15,9 @@ module Poly = struct
            , 'signed_amount
            , 'pending_coinbase_stack
            , 'fee_excess
-           , 'sok_digest )
+           , 'sok_digest
+           , 'pending_coinbase_stack_index
+           , 'length )
            t =
             ( 'staged_ledger_hash
             , 'snarked_ledger_hash
@@ -25,9 +27,18 @@ module Poly = struct
             , 'signed_amount
             , 'pending_coinbase_stack
             , 'fee_excess
-            , 'sok_digest )
+            , 'sok_digest
+            , 'pending_coinbase_stack_index
+            , 'length )
             Mina_wire_types.Mina_state.Blockchain_state.Poly.V3.t =
         { staged_ledger_hash : 'staged_ledger_hash
+              (* The supply the staged ledger this block produced leaves in
+                 circulation. Distinct from consensus's [total_currency], which
+                 is the supply of the *snarked* ledger and lags by everything
+                 in the scan state; that one, not this, is what stake
+                 fractions are measured against. *)
+        ; staged_total_supply : 'signed_amount
+        ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
         ; genesis_ledger_hash : 'snarked_ledger_hash
         ; ledger_proof_statement :
             ( 'snarked_ledger_hash
@@ -35,7 +46,8 @@ module Poly = struct
             , 'pending_coinbase_stack
             , 'fee_excess
             , 'sok_digest
-            , 'local_state )
+            , 'local_state
+            , 'length )
             Snarked_ledger_state.Poly.Stable.V3.t
         ; timestamp : 'time
         ; body_reference : 'body_reference
@@ -85,6 +97,8 @@ end
 [%%define_locally
 Poly.
   ( staged_ledger_hash
+  , staged_total_supply
+  , pending_coinbase_stack_index
   , genesis_ledger_hash
   , timestamp
   , body_reference
@@ -103,7 +117,7 @@ module Value = struct
   module Stable = struct
     module V3 = struct
       type t =
-        ( Staged_ledger_hash.Stable.V1.t
+        ( Staged_ledger_hash.Stable.V2.t
         , Frozen_ledger_hash.Stable.V1.t
         , Local_state.Stable.V1.t
         , Block_time.Stable.V1.t
@@ -111,7 +125,9 @@ module Value = struct
         , Amount.Stable.V1.t
         , Pending_coinbase.Stack_versioned.Stable.V1.t
         , Fee_excess.Stable.V2.t
-        , unit )
+        , unit
+        , Mina_numbers.Index.Stable.V1.t
+        , Mina_numbers.Length.Stable.V1.t )
         Poly.Stable.V3.t
       [@@deriving sexp, equal, compare, hash, yojson]
 
@@ -140,10 +156,16 @@ module Value = struct
            ; body_reference
            } :
             t ) : Latest.t =
-        { staged_ledger_hash
+        let ledger_proof_statement =
+          Snarked_ledger_state.Stable.V2.to_latest ledger_proof_statement
+        in
+        { staged_ledger_hash =
+            Staged_ledger_hash.Stable.V1.to_latest staged_ledger_hash
+        ; staged_total_supply =
+            ledger_proof_statement.target.total_supply_after_coinbase
+        ; pending_coinbase_stack_index = Mina_numbers.Index.zero
         ; genesis_ledger_hash
-        ; ledger_proof_statement =
-            Snarked_ledger_state.Stable.V2.to_latest ledger_proof_statement
+        ; ledger_proof_statement
         ; timestamp
         ; body_reference
         }
@@ -158,7 +180,7 @@ module Value = struct
             t ) =
         let open Random_oracle.Input.Chunked in
         List.reduce_exn ~f:append
-          [ Staged_ledger_hash.to_input staged_ledger_hash
+          [ Staged_ledger_hash.Stable.V1.to_input staged_ledger_hash
           ; Frozen_ledger_hash.to_input genesis_ledger_hash
           ; Snarked_ledger_state.Stable.V2.to_input ledger_proof_statement
           ; Block_time.to_input timestamp
@@ -177,12 +199,20 @@ type var =
   , Currency.Amount.var
   , Pending_coinbase.Stack.var
   , Fee_excess.var
-  , unit )
+  , unit
+  , Mina_numbers.Index.Checked.t
+  , Mina_numbers.Length.Checked.t )
   Poly.t
 
-let create_value ~staged_ledger_hash ~genesis_ledger_hash ~timestamp
+let staged_ledger_ledger_hash (t : Value.t) =
+  Staged_ledger_hash.ledger_hash t.staged_ledger_hash
+
+let create_value ~staged_ledger_hash ~staged_total_supply
+    ~pending_coinbase_stack_index ~genesis_ledger_hash ~timestamp
     ~body_reference ~ledger_proof_statement =
   { Poly.staged_ledger_hash
+  ; staged_total_supply
+  ; pending_coinbase_stack_index
   ; timestamp
   ; genesis_ledger_hash
   ; body_reference
@@ -192,6 +222,8 @@ let create_value ~staged_ledger_hash ~genesis_ledger_hash ~timestamp
 let typ : (var, Value.t) Typ.t =
   Typ.of_hlistable
     [ Staged_ledger_hash.typ
+    ; Currency.Amount.typ
+    ; Mina_numbers.Index.typ
     ; Frozen_ledger_hash.typ
     ; Snarked_ledger_state.typ
     ; Block_time.Checked.typ
@@ -204,6 +236,8 @@ module Impl = Pickles.Impls.Step
 
 let var_to_input
     ({ staged_ledger_hash
+     ; staged_total_supply
+     ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; timestamp
      ; body_reference
@@ -217,6 +251,8 @@ let var_to_input
   in
   List.reduce_exn ~f:append
     [ Staged_ledger_hash.var_to_input staged_ledger_hash
+    ; Currency.Amount.var_to_input staged_total_supply
+    ; Mina_numbers.Index.Checked.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.var_to_input genesis_ledger_hash
     ; ledger_proof_statement
     ; Block_time.Checked.to_input timestamp
@@ -225,6 +261,8 @@ let var_to_input
 
 let to_input
     ({ staged_ledger_hash
+     ; staged_total_supply
+     ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; timestamp
      ; body_reference
@@ -234,6 +272,8 @@ let to_input
   let open Random_oracle.Input.Chunked in
   List.reduce_exn ~f:append
     [ Staged_ledger_hash.to_input staged_ledger_hash
+    ; Currency.Amount.to_input staged_total_supply
+    ; Mina_numbers.Index.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.to_input genesis_ledger_hash
     ; Snarked_ledger_state.to_input ledger_proof_statement
     ; Block_time.to_input timestamp
@@ -244,13 +284,23 @@ let set_timestamp t timestamp = { t with Poly.timestamp }
 
 let negative_one
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-    ~(consensus_constants : Consensus.Constants.t) ~genesis_ledger_hash
+    ~(consensus_constants : Consensus.Constants.t)
+    ~(fork : Genesis_constants.Fork_constants.t option) ~genesis_ledger_hash
     ~genesis_total_currency ~genesis_body_reference : Value.t =
   { staged_ledger_hash =
       Staged_ledger_hash.genesis ~constraint_constants ~genesis_ledger_hash
+      (*Nothing is staged at genesis, so the staged supply is the snarked one.*)
+  ; staged_total_supply = genesis_total_currency
+  ; pending_coinbase_stack_index = Mina_numbers.Index.zero
   ; genesis_ledger_hash
   ; ledger_proof_statement =
       Snarked_ledger_state.genesis ~genesis_ledger_hash ~genesis_total_currency
+        ~genesis_height:
+          (*The genesis block's height, which follows the fork point's, if
+            any: the genesis ledger is that block's ledger.*)
+          (Mina_numbers.Length.succ
+             (Option.value_map fork ~default:Mina_numbers.Length.zero
+                ~f:(fun { blockchain_length; _ } -> blockchain_length) ) )
   ; timestamp = consensus_constants.genesis_state_timestamp
   ; body_reference = genesis_body_reference
   }
@@ -267,12 +317,16 @@ type display =
   , string
   , string
   , string
-  , unit )
+  , unit
+  , string
+  , string )
   Poly.t
 [@@deriving yojson]
 
 let display
     ({ staged_ledger_hash
+     ; staged_total_supply
+     ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; ledger_proof_statement
      ; timestamp
@@ -282,6 +336,9 @@ let display
   { Poly.staged_ledger_hash =
       Visualization.display_prefix_of_string @@ Ledger_hash.to_base58_check
       @@ Staged_ledger_hash.ledger_hash staged_ledger_hash
+  ; staged_total_supply = Currency.Amount.to_string staged_total_supply
+  ; pending_coinbase_stack_index =
+      Mina_numbers.Index.to_string pending_coinbase_stack_index
   ; genesis_ledger_hash =
       Visualization.display_prefix_of_string
       @@ Frozen_ledger_hash.to_base58_check @@ genesis_ledger_hash

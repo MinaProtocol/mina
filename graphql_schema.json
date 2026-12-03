@@ -11694,6 +11694,23 @@
               },
               "isDeprecated": false,
               "deprecationReason": null
+            },
+            {
+              "name": "blockchainSnarkedUpToHeight",
+              "description":
+                "Height of the chain the transaction snark covers, as of the most recent coinbase. A block at or below this height that is connected to the tip has a staged ledger the snark has already accounted for.",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "Length",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
             }
           ],
           "inputFields": null,
@@ -11934,6 +11951,23 @@
                 "ofType": {
                   "kind": "SCALAR",
                   "name": "PendingCoinbaseHash",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "pendingCoinbaseStackIndex",
+              "description":
+                "Ring slot of the pending coinbase stack for the newest scan state tree",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "UInt32",
                   "ofType": null
                 }
               },
