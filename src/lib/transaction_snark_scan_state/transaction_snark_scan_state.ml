@@ -1102,8 +1102,27 @@ let staged_transactions t =
   in
   List.concat txns
 
+(*A block's coinbase is its last transaction, so a block that contains one is
+  wholly within the range being replayed. The ledger recorded as of the latest
+  coinbase is therefore the ledger after the last such block, and the trailing
+  transactions of a block the range cuts in half are not part of it. They are
+  replayed on the next round, when they arrive as that round's previous
+  incomplete transactions.*)
+let block_contains_coinbase (block : _ Transactions_ordered.Poly.t) =
+  List.exists block.first_pass ~f:(fun (txn : Transaction_with_witness.t) ->
+      match txn.transaction_with_status.data with
+      | Mina_transaction.Transaction.Coinbase _ ->
+          true
+      | _ ->
+          false )
+
+let up_to_last_coinbase ordered_txns =
+  List.rev ordered_txns
+  |> List.drop_while ~f:(fun block -> not (block_contains_coinbase block))
+  |> List.rev
+
 (* written in continuation passing style so that implementation can be used both sync and async *)
-let apply_ordered_txns_stepwise ?(stop_at_first_pass = false) ordered_txns
+let apply_ordered_txns_stepwise ?(stop_at_last_coinbase = false) ordered_txns
     ~ledger ~get_protocol_state ~apply_first_pass ~apply_second_pass =
   let open Or_error.Let_syntax in
   let module Previous_incomplete_txns = struct
@@ -1190,15 +1209,6 @@ let apply_ordered_txns_stepwise ?(stop_at_first_pass = false) ordered_txns
         apply_previous_incomplete_txns
           ~k:(fun () -> Ok (`Complete first_pass_ledger_hash))
           previous_incomplete
-    | [ txns_per_block ] when stop_at_first_pass ->
-        (*Last block; don't apply second pass. This is for snarked ledgers which are first pass ledgers*)
-        apply_txns_first_pass txns_per_block.first_pass
-          ~k:(fun first_pass_ledger_hash _partially_applied_txns ->
-            (*Skip previous_incomplete: If there are previous_incomplete txns
-              then there’d be at least two sets of txns_per_block and the
-              previous_incomplete txns will be applied when processing the first
-              set. The subsequent sets shouldn’t have any previous-incomplete.*)
-            apply_txns (Unapplied []) [] ~first_pass_ledger_hash ~signature_kind )
     | txns_per_block :: ordered_txns' ->
         (*Apply first pass of a blocks transactions either new or continued from previous tree*)
         apply_txns_first_pass txns_per_block.first_pass
@@ -1231,6 +1241,10 @@ let apply_ordered_txns_stepwise ?(stop_at_first_pass = false) ordered_txns
                   apply_txns (Partially_applied partially_applied_txns)
                     ordered_txns' ~first_pass_ledger_hash ~signature_kind ) )
   in
+  let ordered_txns =
+    if stop_at_last_coinbase then up_to_last_coinbase ordered_txns
+    else ordered_txns
+  in
   let previous_incomplete =
     Option.value_map (List.hd ordered_txns)
       ~default:(Previous_incomplete_txns.Unapplied [])
@@ -1244,7 +1258,7 @@ let apply_ordered_txns_stepwise ?(stop_at_first_pass = false) ordered_txns
   in
   apply_txns previous_incomplete ordered_txns ~first_pass_ledger_hash
 
-let apply_ordered_txns_async ?stop_at_first_pass ordered_txns
+let apply_ordered_txns_async ?stop_at_last_coinbase ordered_txns
     ?(async_batch_size = 10) ~ledger ~get_protocol_state ~apply_first_pass
     ~apply_second_pass ~signature_kind =
   let open Deferred.Result.Let_syntax in
@@ -1263,7 +1277,7 @@ let apply_ordered_txns_async ?stop_at_first_pass ordered_txns
         Deferred.return (Error err)
   in
   run
-  @@ apply_ordered_txns_stepwise ?stop_at_first_pass ordered_txns ~ledger
+  @@ apply_ordered_txns_stepwise ?stop_at_last_coinbase ordered_txns ~ledger
        ~get_protocol_state ~apply_first_pass ~apply_second_pass ~signature_kind
 
 let get_snarked_ledger_async ?async_batch_size ~ledger ~get_protocol_state
@@ -1272,7 +1286,7 @@ let get_snarked_ledger_async ?async_batch_size ~ledger ~get_protocol_state
   | None ->
       Deferred.Or_error.errorf "No transactions found"
   | Some (_, txns_per_block) ->
-      apply_ordered_txns_async ~stop_at_first_pass:true txns_per_block
+      apply_ordered_txns_async ~stop_at_last_coinbase:true txns_per_block
         ?async_batch_size ~ledger ~get_protocol_state ~apply_first_pass
         ~apply_second_pass ~signature_kind
       |> Deferred.Or_error.ignore_m
@@ -1330,12 +1344,12 @@ let get_staged_ledger_in_layers_async ?(async_batch_size = 10) ~ledger
           ( txns_in_last_block.current_incomplete
           , `Border_block_continued_in_the_next_tree true )
   in
-  let apply ?stop_at_first_pass txns_per_block ledger =
-    apply_ordered_txns_async ?stop_at_first_pass txns_per_block
+  let apply ?stop_at_last_coinbase txns_per_block ledger =
+    apply_ordered_txns_async ?stop_at_last_coinbase txns_per_block
       ~async_batch_size ~ledger ~get_protocol_state ~apply_first_pass
       ~apply_second_pass ~signature_kind
   in
-  let%bind ledger, incomplete =
+  let%bind ledger, incomplete, last_first_pass_ledger_hash =
     Deferred.Or_error.List.fold
       (List.filter completed_trees ~f:(Fn.non List.is_empty))
       ~init:
@@ -1343,15 +1357,17 @@ let get_staged_ledger_in_layers_async ?(async_batch_size = 10) ~ledger
         , Option.value_map
             ~default:([], `Border_block_continued_in_the_next_tree false)
             (incomplete_txns_from_recent_proof_tree t)
-            ~f:snd )
-      ~f:(fun (ledger, incomplete) tree ->
+            ~f:snd
+        , None )
+      ~f:(fun (ledger, incomplete, _) tree ->
         let txns_per_block = txns_per_block incomplete tree in
-        let%bind (`First_pass_ledger_hash hash) =
-          apply ~stop_at_first_pass:true txns_per_block ledger
+        let%bind first_pass_ledger_hash =
+          apply ~stop_at_last_coinbase:true txns_per_block ledger
         in
+        let hash = Ledger.merkle_root ledger in
         let expected =
           (List.last_exn tree).Transaction_with_witness.statement.target
-            .first_pass_ledger
+            .ledger_after_coinbase
         in
         let%map () =
           Deferred.return
@@ -1366,9 +1382,20 @@ let get_staged_ledger_in_layers_async ?(async_batch_size = 10) ~ledger
                     (hash, expected)
                     [%sexp_of: Ledger_hash.t * Frozen_ledger_hash.t] ) )
         in
-        (end_layer (), incomplete_in_next_tree txns_per_block) )
+        ( end_layer ()
+        , incomplete_in_next_tree txns_per_block
+        , Some first_pass_ledger_hash ) )
   in
-  apply (txns_per_block incomplete current_tree) ledger
+  (*With nothing pending past the last complete tree, that tree's last block
+    is the last one applied, and the first pass ledger is where its first
+    pass ended, before its second pass.*)
+  match
+    (txns_per_block incomplete current_tree, last_first_pass_ledger_hash)
+  with
+  | [], Some first_pass_ledger_hash ->
+      return first_pass_ledger_hash
+  | txns_per_block, _ ->
+      apply txns_per_block ledger
 
 let free_space t = Parallel_scan.free_space t.scan_state
 
