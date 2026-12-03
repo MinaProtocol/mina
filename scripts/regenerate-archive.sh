@@ -18,7 +18,7 @@ PROFILE=devnet
 # deleted and recreated.
 NETWORK_ROOT=${NETWORK_ROOT:-${HOME}/.mina-network}
 
-PROOF_LEVEL=${PROOF_LEVEL:-full}
+PROOF_LEVEL=${PROOF_LEVEL:-check}
 ARCHIVE_SERVER_PORT=${ARCHIVE_SERVER_PORT:-3086}
 
 # First ports of the network's nodes. Shift these to run alongside another
@@ -76,7 +76,7 @@ NETWORK_ARGS=(
     -pu "${PG_USER}"
     -pd "${PG_DB}"
     -ppw "${PG_PW}"
-    --override-slot-time 30000
+    --override-slot-time 15000
 )
 
 # Write the network's keys and config, without starting it
