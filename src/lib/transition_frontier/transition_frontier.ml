@@ -38,8 +38,11 @@ let rejected_blocks = Queue.create ()
 
 let validated_blocks = Queue.create ()
 
+module Generation = Unique_id.Int ()
+
 type t =
   { logger : Logger.t
+  ; generation : Generation.t
   ; verifier : Verifier.t
   ; consensus_local_state : Consensus.Data.Local_state.t
   ; mutable catchup_tree : Full_catchup_tree.t option
@@ -53,6 +56,8 @@ type t =
   ; mutable closing : bool
   ; closed : unit Ivar.t
   }
+
+let generation t = t.generation
 
 let catchup_tree t = t.catchup_tree
 
@@ -172,6 +177,7 @@ let load_from_persistence_and_start ~context:(module Context : CONTEXT)
                  (Persistent_frontier.Database.Error.not_found_message err) ) )
   in
   { logger
+  ; generation = Generation.create ()
   ; catchup_tree = None
   ; verifier
   ; consensus_local_state
@@ -398,6 +404,7 @@ let load ?(retry_with_fresh_db = true) ?max_frontier_depth ?set_best_tip
  * because their lifecycle is longer than the transition frontier's *)
 let close ~loc
     ( { logger
+      ; generation = _
       ; verifier = _
       ; consensus_local_state = _
       ; catchup_tree = _
@@ -448,6 +455,10 @@ let add_breadcrumb_reporting_root_exn t breadcrumb =
   Internal_tracing.with_state_hash state_hash
   @@ fun () ->
   let logger = t.logger in
+  if t.closing then
+    failwithf
+      !"Adding breadcrumb %{sexp: State_hash.t} to a frontier that is closing"
+      state_hash () ;
   [%log internal] "Add_breadcrumb_to_frontier" ;
   [%log internal] "Calculate_diffs" ;
   let diffs = Full_frontier.calculate_diffs t.full_frontier breadcrumb in
@@ -657,10 +668,12 @@ module For_tests = struct
           ~staged_ledger:genesis_staged_ledger ~just_emitted_a_proof:false
           ~transition_receipt_time ~accounts_created:[] )
 
+  let temp_root_dir = Full_frontier.For_tests.temp_root_dir
+
   let gen_persistence ?(logger = Logger.null ()) ~verifier
       ~(precomputed_values : Precomputed_values.t) () =
     let open Core in
-    let root_dir = "/tmp/coda_unit_test" in
+    let root_dir = Lazy.force temp_root_dir in
     Quickcheck.Generator.create (fun ~size:_ ~random:_ ->
         let uuid = Uuid_unix.create () in
         let temp_dir = root_dir ^/ Uuid.to_string uuid in
@@ -743,7 +756,7 @@ module For_tests = struct
       Option.value trust_system ~default:(Trust_system.null ())
     in
     let epoch_ledger_location =
-      Filename.temp_dir_name ^/ "epoch_ledger"
+      Lazy.force temp_root_dir ^/ "epoch_ledger"
       ^ (Uuid_unix.create () |> Uuid.to_string)
     in
     let consensus_local_state =

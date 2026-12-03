@@ -55,6 +55,13 @@ type Structured_log_events.t += Persisted_frontier_dropped
 
 val max_catchup_chunk_length : int
 
+(** Identifies one frontier among those a daemon creates, for work that must
+    be applied only to the frontier it was done against. *)
+module Generation : Core_kernel.Unique_id.Id
+
+(** This frontier's generation, distinct from every other frontier's. *)
+val generation : t -> Generation.t
+
 (** The catchup tree attached to the frontier, if any. *)
 val catchup_tree : t -> Full_catchup_tree.t option
 
@@ -91,6 +98,10 @@ val close : loc:string -> t -> unit Deferred.t
 
 val closed : t -> unit Deferred.t
 
+(** Add a breadcrumb, and make any root transition that is then due. Raises
+    if the frontier has started closing, before changing anything: closing
+    detaches the breadcrumbs' masks, and a root transition on a closing
+    frontier could rotate the epoch ledgers that the next frontier uses. *)
 val add_breadcrumb_exn : t -> Breadcrumb.t -> unit Deferred.t
 
 (** A root transition applied while adding a breadcrumb. The previous root
@@ -144,6 +155,8 @@ module For_tests : sig
     -> precomputed_values:Precomputed_values.t
     -> unit
     -> Breadcrumb.t Quickcheck.Generator.t
+
+  val temp_root_dir : string Lazy.t
 
   val gen_persistence :
        ?logger:Logger.t
