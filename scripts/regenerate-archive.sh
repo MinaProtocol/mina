@@ -87,6 +87,12 @@ while true; do
   fi
 done
 
+# Stop the processes the network leaves behind, such as the archive node,
+# which would otherwise keep the database in use
+pkill -f -- "--config-file ${NETWORK_ROOT}/daemon.json" || true
+pkill -f -- "--root ${NETWORK_ROOT}" || true
+sleep 5
+
 echo "Converting canonical blocks"
 source ./src/test/archive/sample_db/convert_chain_to_canonical.sh "$PG_URI"
 
