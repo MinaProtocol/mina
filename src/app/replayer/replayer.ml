@@ -390,9 +390,13 @@ let internal_cmds_to_transaction ~logger ~pool (ic : Sql.Internal_command.t)
               ic.global_slot_since_genesis ic.sequence_no
               ic.secondary_sequence_no ;
           let%map receiver = Load_data.pk_of_id pool ic.receiver_id in
+          let fee_remainder =
+            Option.value_map ic.fee_remainder ~default:Currency.Fee.zero
+              ~f:(fun fee_remainder ->
+                Currency.Fee.of_uint64 (Unsigned.UInt64.of_int64 fee_remainder) )
+          in
           match
-            Coinbase.create ~amount ~receiver ~fee_transfer
-              ~fee_remainder:Currency.Fee.zero
+            Coinbase.create ~amount ~receiver ~fee_transfer ~fee_remainder
           with
           | Ok cb ->
               (Some (Mina_transaction.Transaction.Coinbase cb), ics)
