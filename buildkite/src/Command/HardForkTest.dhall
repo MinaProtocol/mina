@@ -2,11 +2,7 @@ let B = ../External/Buildkite.dhall
 
 let B/SoftFail = B.definitions/commandStep/properties/soft_fail/Type
 
-let Cmd = ../Lib/Cmds.dhall
-
 let Command = ./Base.dhall
-
-let ContainerImages = ../Constants/ContainerImages.dhall
 
 let Docker = ../Command/Docker/Type.dhall
 
@@ -21,6 +17,8 @@ let Pipeline = ../Pipeline/Dsl.dhall
 let PipelineScope = ../Pipeline/Scope.dhall
 
 let PipelineTag = ../Pipeline/Tag.dhall
+
+let RunInToolchain = ./RunInToolchain.dhall
 
 let S = ../Lib/SelectFiles.dhall
 
@@ -66,14 +64,12 @@ in  { pipeline =
                 [ Command.build
                     Command.Config::{
                     , commands =
-                      [ Cmd.runInDocker
-                          Cmd.Docker::{
-                          , image = ContainerImages.nixos
-                          , privileged = True
-                          , useBash = False
+                        RunInToolchain.runInToolchain
+                          RunInToolchain.Config::{
+                          , submodules = True
+                          , innerScript =
+                              "./scripts/hardfork/build-and-test.sh " ++ extraArgs
                           }
-                          ("./scripts/hardfork/build-and-test.sh " ++ extraArgs)
-                      ]
                     , label = label
                     , key = key
                     , target = Size.Integration
