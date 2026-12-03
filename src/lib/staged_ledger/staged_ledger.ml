@@ -3536,6 +3536,107 @@ let%test_module "staged ledger tests" =
       (*Note: if this fails, try increasing the number of trials to get a diff that spans both partitions*)
       assert !spanned
 
+    let%test_unit "A coinbase in the first partition with transactions in the \
+                   second is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
+        ~f:(fun (ledger_init_state, cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let state_for slot =
+                let global_slot =
+                  Mina_numbers.Global_slot_since_genesis.of_int slot
+                in
+                let current_state, current_view =
+                  dummy_state_and_view ~global_slot ()
+                in
+                let hashes = Mina_state.Protocol_state.hashes current_state in
+                ( global_slot
+                , current_view
+                , (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+                )
+              in
+              (* Apply single-command blocks until the next diff spans two
+                 scan state trees. *)
+              let rec fill slot cmds =
+                if
+                  Option.is_some
+                    (Sl.Scan_state.partition_if_overflowing !sl.scan_state)
+                      .second
+                then return (slot, cmds)
+                else
+                  let global_slot, current_view, state_and_body_hash =
+                    state_for slot
+                  in
+                  let%bind _proof, diff =
+                    create_and_apply ~global_slot
+                      ~protocol_state_view:current_view ~state_and_body_hash
+                      ~signature_kind sl
+                      (Sequence.of_list (List.take cmds 1))
+                      stmt_to_work_random_prover
+                  in
+                  fill (slot + 1)
+                    (List.drop cmds
+                       (List.length (Staged_ledger_diff.commands diff)) )
+              in
+              let%bind slot, cmds = fill 1 cmds in
+              let { Sl.Scan_state.Space_partition.first = slots, job_count1; _ }
+                  =
+                Sl.Scan_state.partition_if_overflowing !sl.scan_state
+              in
+              let work_done =
+                List.map
+                  (Sl.Scan_state.work_statements_for_new_diff !sl.scan_state)
+                  ~f:(fun stmts ->
+                    Transaction_snark_work.Checked.create_unsafe
+                      { fee = Fee.zero
+                      ; proofs =
+                          proofs ~fee:Fee.zero ~prover:snark_worker_pk stmts
+                      ; prover = snark_worker_pk
+                      } )
+              in
+              let global_slot, current_view, state_and_body_hash =
+                state_for slot
+              in
+              (* The first partition is filled by commands and the coinbase,
+                 and the second still has a command of its own. *)
+              let diff =
+                compute_statuses ~ledger:(Sl.ledger !sl)
+                  ~coinbase_amount:constraint_constants.coinbase_amount
+                  ~global_slot
+                  ( { completed_works = List.take work_done job_count1
+                    ; commands = List.take cmds (slots - 1)
+                    ; coinbase = One None
+                    ; internal_command_statuses = []
+                    }
+                  , Some
+                      { completed_works = List.drop work_done job_count1
+                      ; commands = List.take (List.drop cmds (slots - 1)) 1
+                      ; coinbase = Zero
+                      ; internal_command_statuses = []
+                      } )
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view ~state_and_body_hash
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error (Sl.Staged_ledger_error.Unexpected e)
+                when String.is_substring (Error.to_string_hum e)
+                       ~substring:"Coinbase in the first partition" ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected the coinbase in the first partition to be \
+                      rejected, got %{sexp: Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith
+                    "A diff with a coinbase in the first partition and \
+                     transactions in the second was accepted" ) )
+
     let%test_unit "A diff that splits its coinbase is rejected" =
       let signature_kind = Mina_signature_kind.Testnet in
       Quickcheck.test (gen_at_capacity ~signature_kind) ~trials:1
