@@ -64,7 +64,8 @@ in  { pipeline =
                           RunInToolchain.Config::{
                           , submodules = True
                           , innerScript =
-                              "./scripts/hardfork/build-and-test.sh " ++ extraArgs
+                                  "./scripts/hardfork/build-and-test.sh "
+                              ++  extraArgs
                           }
                     , label = label
                     , key = key
