@@ -121,9 +121,9 @@ CREATE TABLE public.account_identifiers (
     public_key_id integer NOT NULL,
     token_id integer NOT NULL
 );
-ALTER TABLE ONLY public.account_identifiers ALTER COLUMN id SET (pg_attver=97225520);
-ALTER TABLE ONLY public.account_identifiers ALTER COLUMN public_key_id SET (pg_attver=97225520);
-ALTER TABLE ONLY public.account_identifiers ALTER COLUMN token_id SET (pg_attver=97225520);
+ALTER TABLE ONLY public.account_identifiers ALTER COLUMN id SET (pg_attver=125733848);
+ALTER TABLE ONLY public.account_identifiers ALTER COLUMN public_key_id SET (pg_attver=125733848);
+ALTER TABLE ONLY public.account_identifiers ALTER COLUMN token_id SET (pg_attver=125733848);
 
 
 ALTER TABLE public.account_identifiers OWNER TO postgres;
@@ -168,18 +168,18 @@ CREATE TABLE public.accounts_accessed (
     permissions_id integer NOT NULL,
     zkapp_id integer
 );
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN ledger_index SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN block_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN account_identifier_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN token_symbol_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN balance SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN nonce SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN receipt_chain_hash SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN delegate_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN voting_for_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN timing_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN permissions_id SET (pg_attver=98683568);
-ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN zkapp_id SET (pg_attver=98683568);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN ledger_index SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN block_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN account_identifier_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN token_symbol_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN balance SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN nonce SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN receipt_chain_hash SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN delegate_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN voting_for_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN timing_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN permissions_id SET (pg_attver=125776040);
+ALTER TABLE ONLY public.accounts_accessed ALTER COLUMN zkapp_id SET (pg_attver=125776040);
 
 
 ALTER TABLE public.accounts_accessed OWNER TO postgres;
@@ -193,9 +193,9 @@ CREATE TABLE public.accounts_created (
     account_identifier_id integer NOT NULL,
     creation_fee text NOT NULL
 );
-ALTER TABLE ONLY public.accounts_created ALTER COLUMN block_id SET (pg_attver=98742896);
-ALTER TABLE ONLY public.accounts_created ALTER COLUMN account_identifier_id SET (pg_attver=98742896);
-ALTER TABLE ONLY public.accounts_created ALTER COLUMN creation_fee SET (pg_attver=98742896);
+ALTER TABLE ONLY public.accounts_created ALTER COLUMN block_id SET (pg_attver=125812312);
+ALTER TABLE ONLY public.accounts_created ALTER COLUMN account_identifier_id SET (pg_attver=125812312);
+ALTER TABLE ONLY public.accounts_created ALTER COLUMN creation_fee SET (pg_attver=125812312);
 
 
 ALTER TABLE public.accounts_created OWNER TO postgres;
@@ -227,27 +227,27 @@ CREATE TABLE public.blocks (
     "timestamp" text NOT NULL,
     chain_status public.chain_status_type NOT NULL
 );
-ALTER TABLE ONLY public.blocks ALTER COLUMN id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN state_hash SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN parent_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN parent_hash SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN creator_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN block_winner_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN last_vrf_output SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN snarked_ledger_hash_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN staking_epoch_data_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN next_epoch_data_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN min_window_density SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN sub_window_densities SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN total_currency SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN ledger_hash SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN height SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN global_slot_since_hard_fork SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN global_slot_since_genesis SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN protocol_version_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN proposed_protocol_version_id SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN "timestamp" SET (pg_attver=98616064);
-ALTER TABLE ONLY public.blocks ALTER COLUMN chain_status SET (pg_attver=98616064);
+ALTER TABLE ONLY public.blocks ALTER COLUMN id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN state_hash SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN parent_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN parent_hash SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN creator_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN block_winner_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN last_vrf_output SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN snarked_ledger_hash_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN staking_epoch_data_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN next_epoch_data_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN min_window_density SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN sub_window_densities SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN total_currency SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN ledger_hash SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN height SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN global_slot_since_hard_fork SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN global_slot_since_genesis SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN protocol_version_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN proposed_protocol_version_id SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN "timestamp" SET (pg_attver=125824712);
+ALTER TABLE ONLY public.blocks ALTER COLUMN chain_status SET (pg_attver=125824712);
 
 
 ALTER TABLE public.blocks OWNER TO postgres;
@@ -286,12 +286,12 @@ CREATE TABLE public.blocks_internal_commands (
     status public.transaction_status NOT NULL,
     failure_reason text
 );
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN block_id SET (pg_attver=98801608);
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN internal_command_id SET (pg_attver=98801608);
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN sequence_no SET (pg_attver=98801608);
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN secondary_sequence_no SET (pg_attver=98801608);
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN status SET (pg_attver=98801608);
-ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN failure_reason SET (pg_attver=98801608);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN block_id SET (pg_attver=125860424);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN internal_command_id SET (pg_attver=125860424);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN sequence_no SET (pg_attver=125860424);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN secondary_sequence_no SET (pg_attver=125860424);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN status SET (pg_attver=125860424);
+ALTER TABLE ONLY public.blocks_internal_commands ALTER COLUMN failure_reason SET (pg_attver=125860424);
 
 
 ALTER TABLE public.blocks_internal_commands OWNER TO postgres;
@@ -307,11 +307,11 @@ CREATE TABLE public.blocks_user_commands (
     status public.transaction_status NOT NULL,
     failure_reason text
 );
-ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN block_id SET (pg_attver=98770344);
-ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN user_command_id SET (pg_attver=98770344);
-ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN sequence_no SET (pg_attver=98770344);
-ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN status SET (pg_attver=98770344);
-ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN failure_reason SET (pg_attver=98770344);
+ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN block_id SET (pg_attver=125874392);
+ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN user_command_id SET (pg_attver=125874392);
+ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN sequence_no SET (pg_attver=125874392);
+ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN status SET (pg_attver=125874392);
+ALTER TABLE ONLY public.blocks_user_commands ALTER COLUMN failure_reason SET (pg_attver=125874392);
 
 
 ALTER TABLE public.blocks_user_commands OWNER TO postgres;
@@ -327,11 +327,11 @@ CREATE TABLE public.blocks_zkapp_commands (
     status public.transaction_status NOT NULL,
     failure_reasons_ids integer[]
 );
-ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN block_id SET (pg_attver=98837952);
-ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN zkapp_command_id SET (pg_attver=98837952);
-ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN sequence_no SET (pg_attver=98837952);
-ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN status SET (pg_attver=98837952);
-ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN failure_reasons_ids SET (pg_attver=98837952);
+ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN block_id SET (pg_attver=125897200);
+ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN zkapp_command_id SET (pg_attver=125897200);
+ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN sequence_no SET (pg_attver=125897200);
+ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN status SET (pg_attver=125897200);
+ALTER TABLE ONLY public.blocks_zkapp_commands ALTER COLUMN failure_reasons_ids SET (pg_attver=125897200);
 
 
 ALTER TABLE public.blocks_zkapp_commands OWNER TO postgres;
@@ -349,13 +349,13 @@ CREATE TABLE public.epoch_data (
     lock_checkpoint text NOT NULL,
     epoch_length bigint NOT NULL
 );
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN id SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN seed SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN ledger_hash_id SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN total_currency SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN start_checkpoint SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN lock_checkpoint SET (pg_attver=98557016);
-ALTER TABLE ONLY public.epoch_data ALTER COLUMN epoch_length SET (pg_attver=98557016);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN id SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN seed SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN ledger_hash_id SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN total_currency SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN start_checkpoint SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN lock_checkpoint SET (pg_attver=125911008);
+ALTER TABLE ONLY public.epoch_data ALTER COLUMN epoch_length SET (pg_attver=125911008);
 
 
 ALTER TABLE public.epoch_data OWNER TO postgres;
@@ -398,16 +398,16 @@ CREATE TABLE public.genesis_accounts (
     vesting_period bigint,
     vesting_increment text
 );
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN genesis_height SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN public_key SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN token SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN balance SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN nonce SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN initial_minimum_balance SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN cliff_time SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN cliff_amount SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN vesting_period SET (pg_attver=98868760);
-ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN vesting_increment SET (pg_attver=98868760);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN genesis_height SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN public_key SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN token SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN balance SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN nonce SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN initial_minimum_balance SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN cliff_time SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN cliff_amount SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN vesting_period SET (pg_attver=125934936);
+ALTER TABLE ONLY public.genesis_accounts ALTER COLUMN vesting_increment SET (pg_attver=125934936);
 
 
 ALTER TABLE public.genesis_accounts OWNER TO postgres;
@@ -423,11 +423,11 @@ CREATE TABLE public.internal_commands (
     fee text NOT NULL,
     hash text NOT NULL
 );
-ALTER TABLE ONLY public.internal_commands ALTER COLUMN id SET (pg_attver=97365376);
-ALTER TABLE ONLY public.internal_commands ALTER COLUMN command_type SET (pg_attver=97365376);
-ALTER TABLE ONLY public.internal_commands ALTER COLUMN receiver_id SET (pg_attver=97365376);
-ALTER TABLE ONLY public.internal_commands ALTER COLUMN fee SET (pg_attver=97365376);
-ALTER TABLE ONLY public.internal_commands ALTER COLUMN hash SET (pg_attver=97365376);
+ALTER TABLE ONLY public.internal_commands ALTER COLUMN id SET (pg_attver=125950776);
+ALTER TABLE ONLY public.internal_commands ALTER COLUMN command_type SET (pg_attver=125950776);
+ALTER TABLE ONLY public.internal_commands ALTER COLUMN receiver_id SET (pg_attver=125950776);
+ALTER TABLE ONLY public.internal_commands ALTER COLUMN fee SET (pg_attver=125950776);
+ALTER TABLE ONLY public.internal_commands ALTER COLUMN hash SET (pg_attver=125950776);
 
 
 ALTER TABLE public.internal_commands OWNER TO postgres;
@@ -464,10 +464,10 @@ CREATE TABLE public.protocol_versions (
     network integer NOT NULL,
     patch integer NOT NULL
 );
-ALTER TABLE ONLY public.protocol_versions ALTER COLUMN id SET (pg_attver=98588008);
-ALTER TABLE ONLY public.protocol_versions ALTER COLUMN transaction SET (pg_attver=98588008);
-ALTER TABLE ONLY public.protocol_versions ALTER COLUMN network SET (pg_attver=98588008);
-ALTER TABLE ONLY public.protocol_versions ALTER COLUMN patch SET (pg_attver=98588008);
+ALTER TABLE ONLY public.protocol_versions ALTER COLUMN id SET (pg_attver=125968832);
+ALTER TABLE ONLY public.protocol_versions ALTER COLUMN transaction SET (pg_attver=125968832);
+ALTER TABLE ONLY public.protocol_versions ALTER COLUMN network SET (pg_attver=125968832);
+ALTER TABLE ONLY public.protocol_versions ALTER COLUMN patch SET (pg_attver=125968832);
 
 
 ALTER TABLE public.protocol_versions OWNER TO postgres;
@@ -502,8 +502,8 @@ CREATE TABLE public.public_keys (
     id integer NOT NULL,
     value text NOT NULL
 );
-ALTER TABLE ONLY public.public_keys ALTER COLUMN id SET (pg_attver=97064384);
-ALTER TABLE ONLY public.public_keys ALTER COLUMN value SET (pg_attver=97064384);
+ALTER TABLE ONLY public.public_keys ALTER COLUMN id SET (pg_attver=125979536);
+ALTER TABLE ONLY public.public_keys ALTER COLUMN value SET (pg_attver=125979536);
 
 
 ALTER TABLE public.public_keys OWNER TO postgres;
@@ -538,8 +538,8 @@ CREATE TABLE public.snarked_ledger_hashes (
     id integer NOT NULL,
     value text NOT NULL
 );
-ALTER TABLE ONLY public.snarked_ledger_hashes ALTER COLUMN id SET (pg_attver=97277544);
-ALTER TABLE ONLY public.snarked_ledger_hashes ALTER COLUMN value SET (pg_attver=97277544);
+ALTER TABLE ONLY public.snarked_ledger_hashes ALTER COLUMN id SET (pg_attver=125996184);
+ALTER TABLE ONLY public.snarked_ledger_hashes ALTER COLUMN value SET (pg_attver=125996184);
 
 
 ALTER TABLE public.snarked_ledger_hashes OWNER TO postgres;
@@ -579,13 +579,13 @@ CREATE TABLE public.timing_info (
     vesting_period bigint NOT NULL,
     vesting_increment text NOT NULL
 );
-ALTER TABLE ONLY public.timing_info ALTER COLUMN id SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN account_identifier_id SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN initial_minimum_balance SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN cliff_time SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN cliff_amount SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN vesting_period SET (pg_attver=97250840);
-ALTER TABLE ONLY public.timing_info ALTER COLUMN vesting_increment SET (pg_attver=97250840);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN id SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN account_identifier_id SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN initial_minimum_balance SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN cliff_time SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN cliff_amount SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN vesting_period SET (pg_attver=126017696);
+ALTER TABLE ONLY public.timing_info ALTER COLUMN vesting_increment SET (pg_attver=126017696);
 
 
 ALTER TABLE public.timing_info OWNER TO postgres;
@@ -620,8 +620,8 @@ CREATE TABLE public.token_symbols (
     id integer NOT NULL,
     value bytea NOT NULL
 );
-ALTER TABLE ONLY public.token_symbols ALTER COLUMN id SET (pg_attver=97185600);
-ALTER TABLE ONLY public.token_symbols ALTER COLUMN value SET (pg_attver=97185600);
+ALTER TABLE ONLY public.token_symbols ALTER COLUMN id SET (pg_attver=126037008);
+ALTER TABLE ONLY public.token_symbols ALTER COLUMN value SET (pg_attver=126037008);
 
 
 ALTER TABLE public.token_symbols OWNER TO postgres;
@@ -658,10 +658,10 @@ CREATE TABLE public.tokens (
     owner_public_key_id integer,
     owner_token_id integer
 );
-ALTER TABLE ONLY public.tokens ALTER COLUMN id SET (pg_attver=97141920);
-ALTER TABLE ONLY public.tokens ALTER COLUMN value SET (pg_attver=97141920);
-ALTER TABLE ONLY public.tokens ALTER COLUMN owner_public_key_id SET (pg_attver=97141920);
-ALTER TABLE ONLY public.tokens ALTER COLUMN owner_token_id SET (pg_attver=97141920);
+ALTER TABLE ONLY public.tokens ALTER COLUMN id SET (pg_attver=126054960);
+ALTER TABLE ONLY public.tokens ALTER COLUMN value SET (pg_attver=126054960);
+ALTER TABLE ONLY public.tokens ALTER COLUMN owner_public_key_id SET (pg_attver=126054960);
+ALTER TABLE ONLY public.tokens ALTER COLUMN owner_token_id SET (pg_attver=126054960);
 
 
 ALTER TABLE public.tokens OWNER TO postgres;
@@ -705,17 +705,17 @@ CREATE TABLE public.user_commands (
     memo text NOT NULL,
     hash text NOT NULL
 );
-ALTER TABLE ONLY public.user_commands ALTER COLUMN id SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN command_type SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN fee_payer_id SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN source_id SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN receiver_id SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN nonce SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN amount SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN fee SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN valid_until SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN memo SET (pg_attver=97304456);
-ALTER TABLE ONLY public.user_commands ALTER COLUMN hash SET (pg_attver=97304456);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN id SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN command_type SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN fee_payer_id SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN source_id SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN receiver_id SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN nonce SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN amount SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN fee SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN valid_until SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN memo SET (pg_attver=126072136);
+ALTER TABLE ONLY public.user_commands ALTER COLUMN hash SET (pg_attver=126072136);
 
 
 ALTER TABLE public.user_commands OWNER TO postgres;
@@ -750,8 +750,8 @@ CREATE TABLE public.voting_for (
     id integer NOT NULL,
     value text NOT NULL
 );
-ALTER TABLE ONLY public.voting_for ALTER COLUMN id SET (pg_attver=97393664);
-ALTER TABLE ONLY public.voting_for ALTER COLUMN value SET (pg_attver=97393664);
+ALTER TABLE ONLY public.voting_for ALTER COLUMN id SET (pg_attver=126105040);
+ALTER TABLE ONLY public.voting_for ALTER COLUMN value SET (pg_attver=126105040);
 
 
 ALTER TABLE public.voting_for OWNER TO postgres;
@@ -793,15 +793,15 @@ CREATE TABLE public.zkapp_account_precondition (
     proved_state boolean,
     is_new boolean
 );
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN balance_id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN nonce_id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN receipt_chain_hash SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN delegate_id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN state_id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN action_state_id SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN proved_state SET (pg_attver=98109216);
-ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN is_new SET (pg_attver=98109216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN balance_id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN nonce_id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN receipt_chain_hash SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN delegate_id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN state_id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN action_state_id SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN proved_state SET (pg_attver=126121216);
+ALTER TABLE ONLY public.zkapp_account_precondition ALTER COLUMN is_new SET (pg_attver=126121216);
 
 
 ALTER TABLE public.zkapp_account_precondition OWNER TO postgres;
@@ -836,8 +836,8 @@ CREATE TABLE public.zkapp_account_update (
     id integer NOT NULL,
     body_id integer NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_account_update ALTER COLUMN id SET (pg_attver=98486864);
-ALTER TABLE ONLY public.zkapp_account_update ALTER COLUMN body_id SET (pg_attver=98486864);
+ALTER TABLE ONLY public.zkapp_account_update ALTER COLUMN id SET (pg_attver=126141072);
+ALTER TABLE ONLY public.zkapp_account_update ALTER COLUMN body_id SET (pg_attver=126141072);
 
 
 ALTER TABLE public.zkapp_account_update OWNER TO postgres;
@@ -865,23 +865,23 @@ CREATE TABLE public.zkapp_account_update_body (
     authorization_kind public.authorization_kind_type NOT NULL,
     verification_key_hash_id integer
 );
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN account_identifier_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN update_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN balance_change SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN increment_nonce SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN events_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN actions_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN call_data_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN call_depth SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_network_precondition_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_account_precondition_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_valid_while_precondition_id SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN use_full_commitment SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN implicit_account_creation_fee SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN may_use_token SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN authorization_kind SET (pg_attver=98421888);
-ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN verification_key_hash_id SET (pg_attver=98421888);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN account_identifier_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN update_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN balance_change SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN increment_nonce SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN events_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN actions_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN call_data_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN call_depth SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_network_precondition_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_account_precondition_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN zkapp_valid_while_precondition_id SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN use_full_commitment SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN implicit_account_creation_fee SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN may_use_token SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN authorization_kind SET (pg_attver=126146368);
+ALTER TABLE ONLY public.zkapp_account_update_body ALTER COLUMN verification_key_hash_id SET (pg_attver=126146368);
 
 
 ALTER TABLE public.zkapp_account_update_body OWNER TO postgres;
@@ -917,9 +917,9 @@ CREATE TABLE public.zkapp_account_update_failures (
     index integer NOT NULL,
     failures text[] NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN id SET (pg_attver=98504504);
-ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN index SET (pg_attver=98504504);
-ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN failures SET (pg_attver=98504504);
+ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN id SET (pg_attver=126172248);
+ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN index SET (pg_attver=126172248);
+ALTER TABLE ONLY public.zkapp_account_update_failures ALTER COLUMN failures SET (pg_attver=126172248);
 
 
 ALTER TABLE public.zkapp_account_update_failures OWNER TO postgres;
@@ -982,14 +982,14 @@ CREATE TABLE public.zkapp_accounts (
     proved_state boolean NOT NULL,
     zkapp_uri_id integer NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN id SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN app_state_id SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN verification_key_id SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN zkapp_version SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN action_state_id SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN last_action_slot SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN proved_state SET (pg_attver=98175808);
-ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN zkapp_uri_id SET (pg_attver=98175808);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN id SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN app_state_id SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN verification_key_id SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN zkapp_version SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN action_state_id SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN last_action_slot SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN proved_state SET (pg_attver=126196096);
+ALTER TABLE ONLY public.zkapp_accounts ALTER COLUMN zkapp_uri_id SET (pg_attver=126196096);
 
 
 ALTER TABLE public.zkapp_accounts OWNER TO postgres;
@@ -1028,12 +1028,12 @@ CREATE TABLE public.zkapp_action_states (
     element3 integer NOT NULL,
     element4 integer NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN id SET (pg_attver=97815304);
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element0 SET (pg_attver=97815304);
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element1 SET (pg_attver=97815304);
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element2 SET (pg_attver=97815304);
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element3 SET (pg_attver=97815304);
-ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element4 SET (pg_attver=97815304);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN id SET (pg_attver=126209568);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element0 SET (pg_attver=126209568);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element1 SET (pg_attver=126209568);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element2 SET (pg_attver=126209568);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element3 SET (pg_attver=126209568);
+ALTER TABLE ONLY public.zkapp_action_states ALTER COLUMN element4 SET (pg_attver=126209568);
 
 
 ALTER TABLE public.zkapp_action_states OWNER TO postgres;
@@ -1069,9 +1069,9 @@ CREATE TABLE public.zkapp_amount_bounds (
     amount_lower_bound text NOT NULL,
     amount_upper_bound text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN id SET (pg_attver=98245696);
-ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN amount_lower_bound SET (pg_attver=98245696);
-ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN amount_upper_bound SET (pg_attver=98245696);
+ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN id SET (pg_attver=126222048);
+ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN amount_lower_bound SET (pg_attver=126222048);
+ALTER TABLE ONLY public.zkapp_amount_bounds ALTER COLUMN amount_upper_bound SET (pg_attver=126222048);
 
 
 ALTER TABLE public.zkapp_amount_bounds OWNER TO postgres;
@@ -1107,9 +1107,9 @@ CREATE TABLE public.zkapp_balance_bounds (
     balance_lower_bound text NOT NULL,
     balance_upper_bound text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN id SET (pg_attver=98058440);
-ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN balance_lower_bound SET (pg_attver=98058440);
-ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN balance_upper_bound SET (pg_attver=98058440);
+ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN id SET (pg_attver=126238944);
+ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN balance_lower_bound SET (pg_attver=126238944);
+ALTER TABLE ONLY public.zkapp_balance_bounds ALTER COLUMN balance_upper_bound SET (pg_attver=126238944);
 
 
 ALTER TABLE public.zkapp_balance_bounds OWNER TO postgres;
@@ -1147,11 +1147,11 @@ CREATE TABLE public.zkapp_commands (
     memo text NOT NULL,
     hash text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN id SET (pg_attver=98528464);
-ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN zkapp_fee_payer_body_id SET (pg_attver=98528464);
-ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN zkapp_account_updates_ids SET (pg_attver=98528464);
-ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN memo SET (pg_attver=98528464);
-ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN hash SET (pg_attver=98528464);
+ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN id SET (pg_attver=126263888);
+ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN zkapp_fee_payer_body_id SET (pg_attver=126263888);
+ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN zkapp_account_updates_ids SET (pg_attver=126263888);
+ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN memo SET (pg_attver=126263888);
+ALTER TABLE ONLY public.zkapp_commands ALTER COLUMN hash SET (pg_attver=126263888);
 
 
 ALTER TABLE public.zkapp_commands OWNER TO postgres;
@@ -1190,12 +1190,12 @@ CREATE TABLE public.zkapp_epoch_data (
     lock_checkpoint text,
     epoch_length_id integer
 );
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN id SET (pg_attver=98306096);
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_ledger_id SET (pg_attver=98306096);
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_seed SET (pg_attver=98306096);
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN start_checkpoint SET (pg_attver=98306096);
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN lock_checkpoint SET (pg_attver=98306096);
-ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_length_id SET (pg_attver=98306096);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN id SET (pg_attver=126286960);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_ledger_id SET (pg_attver=126286960);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_seed SET (pg_attver=126286960);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN start_checkpoint SET (pg_attver=126286960);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN lock_checkpoint SET (pg_attver=126286960);
+ALTER TABLE ONLY public.zkapp_epoch_data ALTER COLUMN epoch_length_id SET (pg_attver=126286960);
 
 
 ALTER TABLE public.zkapp_epoch_data OWNER TO postgres;
@@ -1231,9 +1231,9 @@ CREATE TABLE public.zkapp_epoch_ledger (
     hash_id integer,
     total_currency_id integer
 );
-ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN id SET (pg_attver=98279296);
-ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN hash_id SET (pg_attver=98279296);
-ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN total_currency_id SET (pg_attver=98279296);
+ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN id SET (pg_attver=126305248);
+ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN hash_id SET (pg_attver=126305248);
+ALTER TABLE ONLY public.zkapp_epoch_ledger ALTER COLUMN total_currency_id SET (pg_attver=126305248);
 
 
 ALTER TABLE public.zkapp_epoch_ledger OWNER TO postgres;
@@ -1268,8 +1268,8 @@ CREATE TABLE public.zkapp_events (
     id integer NOT NULL,
     element_ids integer[] NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_events ALTER COLUMN id SET (pg_attver=97856384);
-ALTER TABLE ONLY public.zkapp_events ALTER COLUMN element_ids SET (pg_attver=97856384);
+ALTER TABLE ONLY public.zkapp_events ALTER COLUMN id SET (pg_attver=126315376);
+ALTER TABLE ONLY public.zkapp_events ALTER COLUMN element_ids SET (pg_attver=126315376);
 
 
 ALTER TABLE public.zkapp_events OWNER TO postgres;
@@ -1307,11 +1307,11 @@ CREATE TABLE public.zkapp_fee_payer_body (
     valid_until bigint,
     nonce bigint NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN id SET (pg_attver=98384632);
-ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN public_key_id SET (pg_attver=98384632);
-ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN fee SET (pg_attver=98384632);
-ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN valid_until SET (pg_attver=98384632);
-ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN nonce SET (pg_attver=98384632);
+ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN id SET (pg_attver=126331512);
+ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN public_key_id SET (pg_attver=126331512);
+ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN fee SET (pg_attver=126331512);
+ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN valid_until SET (pg_attver=126331512);
+ALTER TABLE ONLY public.zkapp_fee_payer_body ALTER COLUMN nonce SET (pg_attver=126331512);
 
 
 ALTER TABLE public.zkapp_fee_payer_body OWNER TO postgres;
@@ -1346,8 +1346,8 @@ CREATE TABLE public.zkapp_field (
     id integer NOT NULL,
     field text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_field ALTER COLUMN id SET (pg_attver=97426640);
-ALTER TABLE ONLY public.zkapp_field ALTER COLUMN field SET (pg_attver=97426640);
+ALTER TABLE ONLY public.zkapp_field ALTER COLUMN id SET (pg_attver=126349144);
+ALTER TABLE ONLY public.zkapp_field ALTER COLUMN field SET (pg_attver=126349144);
 
 
 ALTER TABLE public.zkapp_field OWNER TO postgres;
@@ -1360,8 +1360,8 @@ CREATE TABLE public.zkapp_field_array (
     id integer NOT NULL,
     element_ids integer[] NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_field_array ALTER COLUMN id SET (pg_attver=97454416);
-ALTER TABLE ONLY public.zkapp_field_array ALTER COLUMN element_ids SET (pg_attver=97454416);
+ALTER TABLE ONLY public.zkapp_field_array ALTER COLUMN id SET (pg_attver=126361064);
+ALTER TABLE ONLY public.zkapp_field_array ALTER COLUMN element_ids SET (pg_attver=126361064);
 
 
 ALTER TABLE public.zkapp_field_array OWNER TO postgres;
@@ -1419,9 +1419,9 @@ CREATE TABLE public.zkapp_global_slot_bounds (
     global_slot_lower_bound bigint NOT NULL,
     global_slot_upper_bound bigint NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN id SET (pg_attver=98265760);
-ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN global_slot_lower_bound SET (pg_attver=98265760);
-ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN global_slot_upper_bound SET (pg_attver=98265760);
+ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN id SET (pg_attver=126389096);
+ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN global_slot_lower_bound SET (pg_attver=126389096);
+ALTER TABLE ONLY public.zkapp_global_slot_bounds ALTER COLUMN global_slot_upper_bound SET (pg_attver=126389096);
 
 
 ALTER TABLE public.zkapp_global_slot_bounds OWNER TO postgres;
@@ -1457,9 +1457,9 @@ CREATE TABLE public.zkapp_length_bounds (
     length_lower_bound bigint NOT NULL,
     length_upper_bound bigint NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN id SET (pg_attver=98232184);
-ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN length_lower_bound SET (pg_attver=98232184);
-ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN length_upper_bound SET (pg_attver=98232184);
+ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN id SET (pg_attver=126399576);
+ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN length_lower_bound SET (pg_attver=126399576);
+ALTER TABLE ONLY public.zkapp_length_bounds ALTER COLUMN length_upper_bound SET (pg_attver=126399576);
 
 
 ALTER TABLE public.zkapp_length_bounds OWNER TO postgres;
@@ -1500,14 +1500,14 @@ CREATE TABLE public.zkapp_network_precondition (
     staking_epoch_data_id integer,
     next_epoch_data_id integer
 );
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN snarked_ledger_hash_id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN blockchain_length_id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN min_window_density_id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN total_currency_id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN global_slot_since_genesis SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN staking_epoch_data_id SET (pg_attver=98337448);
-ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN next_epoch_data_id SET (pg_attver=98337448);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN snarked_ledger_hash_id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN blockchain_length_id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN min_window_density_id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN total_currency_id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN global_slot_since_genesis SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN staking_epoch_data_id SET (pg_attver=126410904);
+ALTER TABLE ONLY public.zkapp_network_precondition ALTER COLUMN next_epoch_data_id SET (pg_attver=126410904);
 
 
 ALTER TABLE public.zkapp_network_precondition OWNER TO postgres;
@@ -1543,9 +1543,9 @@ CREATE TABLE public.zkapp_nonce_bounds (
     nonce_lower_bound bigint NOT NULL,
     nonce_upper_bound bigint NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN id SET (pg_attver=98079632);
-ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN nonce_lower_bound SET (pg_attver=98079632);
-ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN nonce_upper_bound SET (pg_attver=98079632);
+ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN id SET (pg_attver=126424160);
+ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN nonce_lower_bound SET (pg_attver=126424160);
+ALTER TABLE ONLY public.zkapp_nonce_bounds ALTER COLUMN nonce_upper_bound SET (pg_attver=126424160);
 
 
 ALTER TABLE public.zkapp_nonce_bounds OWNER TO postgres;
@@ -1593,21 +1593,21 @@ CREATE TABLE public.zkapp_permissions (
     set_voting_for public.zkapp_auth_required_type NOT NULL,
     set_timing public.zkapp_auth_required_type NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN id SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN edit_state SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN send SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN receive SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN access SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_delegate SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_permissions SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_verification_key_auth SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_verification_key_txn_version SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_zkapp_uri SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN edit_action_state SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_token_symbol SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN increment_nonce SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_voting_for SET (pg_attver=97931992);
-ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_timing SET (pg_attver=97931992);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN id SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN edit_state SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN send SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN receive SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN access SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_delegate SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_permissions SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_verification_key_auth SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_verification_key_txn_version SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_zkapp_uri SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN edit_action_state SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_token_symbol SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN increment_nonce SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_voting_for SET (pg_attver=126442128);
+ALTER TABLE ONLY public.zkapp_permissions ALTER COLUMN set_timing SET (pg_attver=126442128);
 
 
 ALTER TABLE public.zkapp_permissions OWNER TO postgres;
@@ -1673,39 +1673,39 @@ CREATE TABLE public.zkapp_states (
     element30 integer NOT NULL,
     element31 integer NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN id SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element0 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element1 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element2 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element3 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element4 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element5 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element6 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element7 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element8 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element9 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element10 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element11 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element12 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element13 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element14 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element15 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element16 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element17 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element18 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element19 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element20 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element21 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element22 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element23 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element24 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element25 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element26 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element27 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element28 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element29 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element30 SET (pg_attver=97642536);
-ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element31 SET (pg_attver=97642536);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN id SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element0 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element1 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element2 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element3 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element4 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element5 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element6 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element7 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element8 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element9 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element10 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element11 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element12 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element13 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element14 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element15 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element16 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element17 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element18 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element19 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element20 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element21 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element22 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element23 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element24 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element25 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element26 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element27 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element28 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element29 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element30 SET (pg_attver=126470240);
+ALTER TABLE ONLY public.zkapp_states ALTER COLUMN element31 SET (pg_attver=126470240);
 
 
 ALTER TABLE public.zkapp_states OWNER TO postgres;
@@ -1771,39 +1771,39 @@ CREATE TABLE public.zkapp_states_nullable (
     element30 integer,
     element31 integer
 );
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN id SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element0 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element1 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element2 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element3 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element4 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element5 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element6 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element7 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element8 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element9 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element10 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element11 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element12 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element13 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element14 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element15 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element16 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element17 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element18 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element19 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element20 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element21 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element22 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element23 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element24 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element25 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element26 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element27 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element28 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element29 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element30 SET (pg_attver=97474312);
-ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element31 SET (pg_attver=97474312);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN id SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element0 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element1 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element2 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element3 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element4 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element5 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element6 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element7 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element8 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element9 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element10 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element11 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element12 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element13 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element14 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element15 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element16 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element17 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element18 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element19 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element20 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element21 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element22 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element23 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element24 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element25 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element26 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element27 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element28 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element29 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element30 SET (pg_attver=126506392);
+ALTER TABLE ONLY public.zkapp_states_nullable ALTER COLUMN element31 SET (pg_attver=126506392);
 
 
 ALTER TABLE public.zkapp_states_nullable OWNER TO postgres;
@@ -1842,12 +1842,12 @@ CREATE TABLE public.zkapp_timing_info (
     vesting_period bigint NOT NULL,
     vesting_increment text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN id SET (pg_attver=97953144);
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN initial_minimum_balance SET (pg_attver=97953144);
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN cliff_time SET (pg_attver=97953144);
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN cliff_amount SET (pg_attver=97953144);
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN vesting_period SET (pg_attver=97953144);
-ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN vesting_increment SET (pg_attver=97953144);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN id SET (pg_attver=126543080);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN initial_minimum_balance SET (pg_attver=126543080);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN cliff_time SET (pg_attver=126543080);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN cliff_amount SET (pg_attver=126543080);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN vesting_period SET (pg_attver=126543080);
+ALTER TABLE ONLY public.zkapp_timing_info ALTER COLUMN vesting_increment SET (pg_attver=126543080);
 
 
 ALTER TABLE public.zkapp_timing_info OWNER TO postgres;
@@ -1883,9 +1883,9 @@ CREATE TABLE public.zkapp_token_id_bounds (
     token_id_lower_bound text NOT NULL,
     token_id_upper_bound text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN id SET (pg_attver=98208304);
-ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN token_id_lower_bound SET (pg_attver=98208304);
-ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN token_id_upper_bound SET (pg_attver=98208304);
+ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN id SET (pg_attver=126561440);
+ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN token_id_lower_bound SET (pg_attver=126561440);
+ALTER TABLE ONLY public.zkapp_token_id_bounds ALTER COLUMN token_id_upper_bound SET (pg_attver=126561440);
 
 
 ALTER TABLE public.zkapp_token_id_bounds OWNER TO postgres;
@@ -1927,15 +1927,15 @@ CREATE TABLE public.zkapp_updates (
     timing_id integer,
     voting_for_id integer
 );
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN app_state_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN delegate_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN verification_key_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN permissions_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN zkapp_uri_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN token_symbol_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN timing_id SET (pg_attver=98000080);
-ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN voting_for_id SET (pg_attver=98000080);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN app_state_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN delegate_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN verification_key_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN permissions_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN zkapp_uri_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN token_symbol_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN timing_id SET (pg_attver=126586480);
+ALTER TABLE ONLY public.zkapp_updates ALTER COLUMN voting_for_id SET (pg_attver=126586480);
 
 
 ALTER TABLE public.zkapp_updates OWNER TO postgres;
@@ -1970,8 +1970,8 @@ CREATE TABLE public.zkapp_uris (
     id integer NOT NULL,
     value bytea NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_uris ALTER COLUMN id SET (pg_attver=97974176);
-ALTER TABLE ONLY public.zkapp_uris ALTER COLUMN value SET (pg_attver=97974176);
+ALTER TABLE ONLY public.zkapp_uris ALTER COLUMN id SET (pg_attver=126600512);
+ALTER TABLE ONLY public.zkapp_uris ALTER COLUMN value SET (pg_attver=126600512);
 
 
 ALTER TABLE public.zkapp_uris OWNER TO postgres;
@@ -2006,8 +2006,8 @@ CREATE TABLE public.zkapp_verification_key_hashes (
     id integer NOT NULL,
     value text NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_verification_key_hashes ALTER COLUMN id SET (pg_attver=97875952);
-ALTER TABLE ONLY public.zkapp_verification_key_hashes ALTER COLUMN value SET (pg_attver=97875952);
+ALTER TABLE ONLY public.zkapp_verification_key_hashes ALTER COLUMN id SET (pg_attver=126616536);
+ALTER TABLE ONLY public.zkapp_verification_key_hashes ALTER COLUMN value SET (pg_attver=126616536);
 
 
 ALTER TABLE public.zkapp_verification_key_hashes OWNER TO postgres;
@@ -2043,9 +2043,9 @@ CREATE TABLE public.zkapp_verification_keys (
     verification_key text NOT NULL,
     hash_id integer NOT NULL
 );
-ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN id SET (pg_attver=97898456);
-ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN verification_key SET (pg_attver=97898456);
-ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN hash_id SET (pg_attver=97898456);
+ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN id SET (pg_attver=126632808);
+ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN verification_key SET (pg_attver=126632808);
+ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN hash_id SET (pg_attver=126632808);
 
 
 ALTER TABLE public.zkapp_verification_keys OWNER TO postgres;
@@ -2359,9 +2359,9 @@ ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN id SET DEFAULT next
 COPY public.account_identifiers (id, public_key_id, token_id) FROM stdin;
 1	2	1
 2	3	1
-3	4	1
-4	5	1
-5	6	1
+3	5	1
+4	6	1
+5	4	1
 6	7	1
 7	8	1
 8	1	1
@@ -2374,93 +2374,36 @@ COPY public.account_identifiers (id, public_key_id, token_id) FROM stdin;
 --
 
 COPY public.accounts_accessed (ledger_index, block_id, account_identifier_id, token_symbol_id, balance, nonce, receipt_chain_hash, delegate_id, voting_for_id, timing_id, permissions_id, zkapp_id) FROM stdin;
-3	1	1	1	500000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	1	1	\N
-7	1	2	1	499000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	3	1	2	1	\N
-5	1	3	1	499000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-1	1	4	1	5000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	5	1	4	1	\N
-4	1	5	1	11550000000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
-2	1	6	1	65500000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	6	1	\N
-6	1	7	1	11550000000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	3	1	7	1	\N
+5	1	1	1	499000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	1	1	\N
+6	1	2	1	11550000000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	2	1	\N
+4	1	3	1	11550000000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	3	1	\N
+1	1	4	1	5000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	6	1	4	1	\N
+7	1	5	1	499000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+2	1	6	1	65500000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	6	1	\N
+3	1	7	1	500000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	7	1	\N
 0	1	8	1	1000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	1	1	8	1	\N
-5	2	3	1	859000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-5	3	3	1	1219000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-5	4	3	1	1579000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-7	5	2	1	859000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	3	1	2	1	\N
-5	6	3	1	1939000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-7	7	2	1	498500000000	2	2n1RrzzgsnJ3xC3VT41aAxA39MJPZC47mYCzwk2hq1gNW5ZKSLwn	3	1	2	1	\N
-5	7	3	1	2309500000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	7	7	1	11549990000000000	2	2n1om4TXV9U4zcGaaRHAthD6PWVy56uHxM4idNDXQ74cvMA73SvX	3	1	7	1	\N
-7	8	2	1	869000000000	2	2n1RrzzgsnJ3xC3VT41aAxA39MJPZC47mYCzwk2hq1gNW5ZKSLwn	3	1	2	1	\N
-6	8	7	1	11549990000000000	2	2n1om4TXV9U4zcGaaRHAthD6PWVy56uHxM4idNDXQ74cvMA73SvX	3	1	7	1	\N
-7	9	2	1	498000000000	4	2n24ArEhb8RbVuWUV9Aw5hUsuamKR1xFmypjQZVkb19awq5kA3zd	3	1	2	1	\N
-5	9	3	1	2690000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	9	7	1	11549970000000000	6	2mzvdFaGusvm4BL82yimojv9Aiq6UfsCZwAFXY6JXpZmJaB4DKik	3	1	7	1	\N
-7	10	2	1	878500000000	4	2n24ArEhb8RbVuWUV9Aw5hUsuamKR1xFmypjQZVkb19awq5kA3zd	3	1	2	1	\N
-6	10	7	1	11549970000000000	6	2mzvdFaGusvm4BL82yimojv9Aiq6UfsCZwAFXY6JXpZmJaB4DKik	3	1	7	1	\N
-7	11	2	1	908000000000	9	2mzaJPw49uEYkNh1oMHpUnV7qrPfkwxLzo6hMGP7KLtB2tcq8c8t	3	1	2	1	\N
-6	11	7	1	11549920000000000	16	2n1VcB7apdi8VABsmHjAJckdBWPPso8LX4gLeGSTQLW7kZn8U2k5	3	1	7	1	\N
-7	12	2	1	496750000000	9	2mzaJPw49uEYkNh1oMHpUnV7qrPfkwxLzo6hMGP7KLtB2tcq8c8t	3	1	2	1	\N
-5	12	3	1	3101250000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	12	7	1	11549920000000000	16	2n1VcB7apdi8VABsmHjAJckdBWPPso8LX4gLeGSTQLW7kZn8U2k5	3	1	7	1	\N
-7	13	2	1	876750000000	11	2n1umk1eXsFxt3j8jRd7qXYaSzXhpP64cP4HoQ39THUmgbQ8bM2i	3	1	2	1	\N
-6	13	7	1	11549900000000000	20	2mztpAa6gijNT1NeQVzQaHY9hAo55UcULDEMYMprVwCA2WQMMRew	3	1	7	1	\N
-7	14	2	1	496250000000	11	2n1umk1eXsFxt3j8jRd7qXYaSzXhpP64cP4HoQ39THUmgbQ8bM2i	3	1	2	1	\N
-5	14	3	1	3481750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	14	7	1	11549900000000000	20	2mztpAa6gijNT1NeQVzQaHY9hAo55UcULDEMYMprVwCA2WQMMRew	3	1	7	1	\N
-7	15	2	1	495500000000	14	2n1f9eWF4Hxcdb577nrVdbrdiLV9HUKQiwSb31dJJVSDsUngyfS2	3	1	2	1	\N
-5	15	3	1	3872500000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	15	7	1	11549870000000000	26	2n25oGpqFPCMbmkcmWS7125AZxBCYasJJWjfwiP47oydSG8N3Fq8	3	1	7	1	\N
-7	16	2	1	880500000000	16	2n2EzG6BA4MLXY4pEq5HizUyxzqXEbJrSwjdwoqbgpZeb6WNKtnR	3	1	2	1	\N
-6	16	7	1	11549845000000000	31	2n29FFNkhEzxF89RN7MTqQNdTLzSwjHEmuXFzw6fRJARQDfV3qcC	3	1	7	1	\N
-7	17	2	1	1285500000000	21	2mzfGvCqwtGAP2UPo28mp5SQohG4tETmUHWe7jb6Vpe1ZY5cDqWQ	3	1	2	1	\N
-6	17	7	1	11549800000000000	40	2n1AG4B4sPdU1d3rhoL1645KE3xDKiWoGEUKnLuVWdsyctYBDUp9	3	1	7	1	\N
-7	18	2	1	1282000000000	35	2mzXnDxKdXqpgKfxniJd5EMWPaYR5Ypoq2KLr3F9Ta6nKVqGmDUs	3	1	2	1	\N
-5	18	3	1	4296000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	18	7	1	11549740000000000	52	2n1jZjBXMYay7iLuCo3sJW1Xjz8Fdxq3rzppEW4bHECUh7Q84B6C	3	1	7	1	\N
-7	19	2	1	1705500000000	35	2mzXnDxKdXqpgKfxniJd5EMWPaYR5Ypoq2KLr3F9Ta6nKVqGmDUs	3	1	2	1	\N
-6	19	7	1	11549740000000000	52	2n1jZjBXMYay7iLuCo3sJW1Xjz8Fdxq3rzppEW4bHECUh7Q84B6C	3	1	7	1	\N
-7	20	2	1	1705000000000	37	2mzhSZse6ozvXXpLzWANAFSAEAMWdZjMB5KRdwNrzGvwhNFkwpge	3	1	2	1	\N
-5	20	3	1	4293000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	20	7	1	11549680000000000	64	2n2MYC3bXGV6itsVjYagEhxuYLL1bHtL8A9Qw7VFCQ31gdqu5GmG	3	1	7	1	\N
-7	21	2	1	2125000000000	40	2mzusaMocERoYW8onbYC6fAxQzvJDiMe14Ms4JDP7ETVrq31GXRn	3	1	2	1	\N
-6	21	7	1	11549620000000000	76	2mzsDebD62Qpd2NN5NLW6MR66LCJ4otKQyVmSzM9PkxcxsvNNtd1	3	1	7	1	\N
-7	22	2	1	1704250000000	40	2mzusaMocERoYW8onbYC6fAxQzvJDiMe14Ms4JDP7ETVrq31GXRn	3	1	2	1	\N
-5	22	3	1	4713750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	22	7	1	11549620000000000	76	2mzsDebD62Qpd2NN5NLW6MR66LCJ4otKQyVmSzM9PkxcxsvNNtd1	3	1	7	1	\N
-7	23	2	1	1703750000000	42	2n1pexmF8r8Qh5H5XvCWWPnutJEnY2pRwibVuzXTcwTvwCoTiMEA	3	1	2	1	\N
-5	23	3	1	5104250000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	23	7	1	11549590000000000	82	2n1gX6rNaG1Pmebp2PXqrsu7yoGHKm3C71F4ZbefWhFTYbsXgRuw	3	1	7	1	\N
-7	24	2	1	1703250000000	44	2n1GJZWzymctyUdBYMK5nGADKZwojL2raNDxNksXWRvUDQ1FVMMk	3	1	2	1	\N
-5	24	3	1	5484750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	24	7	1	11549570000000000	86	2n17NoR7tVNA7qGEKXe2x4Bk1M5y1ZE3SDMhHS5DcBPiSwQoHmc8	3	1	7	1	\N
-7	25	2	1	2083750000000	44	2n1GJZWzymctyUdBYMK5nGADKZwojL2raNDxNksXWRvUDQ1FVMMk	3	1	2	1	\N
-6	25	7	1	11549570000000000	86	2n17NoR7tVNA7qGEKXe2x4Bk1M5y1ZE3SDMhHS5DcBPiSwQoHmc8	3	1	7	1	\N
-7	26	2	1	2083250000000	46	2mzenVx9KMNbsxBCM1Y18DSfup86LWfBdEzxb6wiF3JjaUdF5HWu	3	1	2	1	\N
-5	26	3	1	5484750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	26	7	1	11549550000000000	90	2mzWnGUvK9FVMHZqAXU1fkgbkChPpV5c7r3Gt8TqMJKLJgGEFCsT	3	1	7	1	\N
-7	27	2	1	2463250000000	48	2mzhDBbou6Ua7L9fRFTctCDGrhjgC43bcRcki1hoK7vrPBVVYS3i	3	1	2	1	\N
-6	27	7	1	11549530000000000	94	2mzqd63u15dhD6uMQZ3pg6pLFErXDdrkWqHKULja9iGXRAAdoq7h	3	1	7	1	\N
-7	28	2	1	2843250000000	50	2n1zeQMfQEXXGbaZL1qan1fVPoTDq4wYmXAdVsg5kBbQMpVzwxY9	3	1	2	1	\N
-6	28	7	1	11549510000000000	98	2n1JpRvfEmaqhjtPoqcj4WpixiDZDiS8Ee8GPVNfoFZUDjiMXZgB	3	1	7	1	\N
-7	29	2	1	2462750000000	50	2n1zeQMfQEXXGbaZL1qan1fVPoTDq4wYmXAdVsg5kBbQMpVzwxY9	3	1	2	1	\N
-5	29	3	1	5865250000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	29	7	1	11549510000000000	98	2n1JpRvfEmaqhjtPoqcj4WpixiDZDiS8Ee8GPVNfoFZUDjiMXZgB	3	1	7	1	\N
-7	30	2	1	2462250000000	52	2mznPibxCXbKtGbNt2yzwnjETVBuPJSKQnvoCWwNdgtcsm4YLeGX	3	1	2	1	\N
-5	30	3	1	6245750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	30	7	1	11549490000000000	102	2mzuaoi4ddpHAvKResrL9CjoijxRhTVa7U4sTEehSjB6RcBLRHjd	3	1	7	1	\N
-7	31	2	1	2842750000000	52	2mznPibxCXbKtGbNt2yzwnjETVBuPJSKQnvoCWwNdgtcsm4YLeGX	3	1	2	1	\N
-6	31	7	1	11549490000000000	102	2mzuaoi4ddpHAvKResrL9CjoijxRhTVa7U4sTEehSjB6RcBLRHjd	3	1	7	1	\N
-7	32	2	1	3242750000000	56	2n1LQ5if6wiQmMMAsVrBqhGybU49hfGompPgmncHpfikrzNJM6rC	3	1	2	1	\N
-6	32	7	1	11549450000000000	110	2mzbT5bWtiPDAiM2xmTQdA3RfrjofrLgnCtiYfN74v9jGQWNkwDt	3	1	7	1	\N
-7	33	2	1	3242000000000	59	2n1y874DkXvHJimW6uf3NdFne1ATqFZDZsRXV3oCTqcxFY8akviu	3	1	2	1	\N
-5	33	3	1	6256000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	33	7	1	11549420000000000	116	2n1rHtyMB2bswEXmdFZ9eDCbonduPrRR2apfDxVXph3SRDoMtYCG	3	1	7	1	\N
-7	34	2	1	3241500000000	61	2mzszuPJMUYjNdRb53gUu8SAbqWBstVL614ryPHA6Vbgx5VJKkAT	3	1	2	1	\N
-5	34	3	1	6636500000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	34	7	1	11549400000000000	120	2n1EyqcrBJbEb6kXEBKW6xcHWizZ1dkaov2xT9XEW9fyiYE41uaP	3	1	7	1	\N
-7	35	2	1	3240750000000	64	2mzbHzAiZkgu9oayVqfhatH7EJa4g428BDzbPGifPVo4wTKAdRTA	3	1	2	1	\N
-5	35	3	1	7022250000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	3	1	\N
-6	35	7	1	11549375000000000	125	2mzbPijQbQoHRQBwbj3nxtX7ik62mFMFiquhQUXaSycjCNGjt5kP	3	1	7	1	\N
+6	2	2	1	11549995000000000	1	2mzduwWBzByXPeUq1LBFMkZeZeeGhaNoc5S1LZ5f5atMHjzaquNo	4	1	2	1	\N
+7	2	5	1	864000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+6	3	2	1	11549935000000000	13	2mzaitkjJzwtXxkCRqfTGBhcTuRmGUUbN7aSjcPqEsZYnmXS7FHq	4	1	2	1	\N
+7	3	5	1	1287750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+2	3	6	1	65481250000000	15	2n2CVLaKA7SQ9WBeuYDvXMsXP22nnM5Sup2Qon7DGA88CR5GsAtH	8	1	6	1	\N
+3	3	7	1	515000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	7	1	\N
+6	4	2	1	11549875000000000	25	2n2SMep6aXSwBma1r8sZrxWdazh6EpKupN2g2ffcrwkGNp6puCKf	4	1	2	1	\N
+7	4	5	1	1712250000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+2	4	6	1	65458750000000	33	2n1SvMUm7ZnfLHNUftAkHKBwFD6DyaQZgRhKBkosQDg1kBbJHeFQ	8	1	6	1	\N
+3	4	7	1	533000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	7	1	\N
+5	5	1	1	859000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	1	1	\N
+6	6	2	1	11549815000000000	37	2n1ippV6XMru35ZkvpbckAgwz5EZZPr4E9PWb3okwKwqSMRJ1r4R	4	1	2	1	\N
+7	6	5	1	2136750000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+2	6	6	1	65436250000000	51	2mzoqePxDxjyqbh7UwrwhuVFA5EqzazqkkgiroabBrmGywZ9sGFi	8	1	6	1	\N
+3	6	7	1	551000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	7	1	\N
+5	7	1	1	858999000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	2	1	1	1	\N
+1	7	4	1	5001000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	6	1	4	1	\N
+6	9	2	1	11549795000000000	41	2n2EDxA4wokNMDv6fhfefXcJ1mPE21wyFtveg2g3t7njvQVppgHU	4	1	2	1	\N
+1	9	4	1	5017000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	6	1	4	1	\N
+7	9	5	1	2523234000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	4	1	5	1	\N
+2	9	6	1	65403750000000	77	2n1JCbMqv2uCHE7E4XXLxVUNDQujt91P1Y5RVUcwTCfLAA3qte3p	8	1	6	1	\N
+3	9	7	1	577000000000	0	2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe	8	1	7	1	\N
 \.
 
 
@@ -2477,41 +2420,14 @@ COPY public.accounts_created (block_id, account_identifier_id, creation_fee) FRO
 --
 
 COPY public.blocks (id, state_hash, parent_id, parent_hash, creator_id, block_winner_id, last_vrf_output, snarked_ledger_hash_id, staking_epoch_data_id, next_epoch_data_id, min_window_density, sub_window_densities, total_currency, ledger_hash, height, global_slot_since_hard_fork, global_slot_since_genesis, protocol_version_id, proposed_protocol_version_id, "timestamp", chain_status) FROM stdin;
-5	3NKqj9QzZRKZEkohPB9Wp3JxPC6u9NWopeMNxAEAP2vMVjzgdayo	4	3NKDdjh9AedCk96X1y9ZiDE2MTYGz4uUTBL5buHGW9QSeS9pMZ57	3	8	odAIRoxrHLlbDVvdRPeMZab25JJzalEnQnr15yYtMgE=	1	1	6	77	{3,2,7,7,7,7,7,7,7,7,7}	23167003000001000	jx15bRXzzARyLjrtSL34JcM4mv1urMyq4WqJ9GwysPx9sHreCia	5	8	8	1	2	1796300722000	orphaned
-8	3NKeCpSK3oY3RjVkQ3d4dw2ALsBnD5PRvdrdwxpU3eruEivtM8pZ	6	3NKv66BP6Fr1UN8jcmNnh96J3MVhs5h8m5pMLvetYbCMAQAUfbEM	3	8	ZrA5oTEdPML5RcSQAOz-NF2CZYng65S6u0uG06SUcgs=	1	1	9	77	{3,3,7,7,7,7,7,7,7,7,7}	23167003000001000	jxUu7PJQQuxK9MYBvETPWsgGNZXRVe2YSyTHV1kMUuHEY1A3Meq	6	9	9	1	2	1796300737000	orphaned
-10	3NKhkLkBRo4NuXRAp594PcteHZNdtDu7vronwkwZ54vrQ7mmMjMT	7	3NLQewh8JL2jL1LckA4Xsvgc9NS3FUzuy175LEMGPLrck2dAnskH	3	8	QxcgsE7yKGyjb8oTPGIYQJFM0I2wsryjQS6fDCi8UwY=	1	1	11	77	{3,4,7,7,7,7,7,7,7,7,7}	23167003000001000	jxhNoFYY9fgTJkr7Mr3xUr8sAN2hvhGcR4BYMx26Lf5irxXwPKY	7	10	10	1	2	1796300752000	orphaned
-11	3NL6RVK5vtc7GSz8i8cJ6MF8DSaGdmTrHFvVwsmrAEmEf9HVC7B5	9	3NL49gTWTg8NBn2SpWTdx6qjYXYsmTfAnYowJCYgRCFbyFLpZesK	3	8	rL2XDnUhXdzSsdscjWBzUB9mG2rG4vjjBcupYBb4QAQ=	1	1	12	77	{3,5,7,7,7,7,7,7,7,7,7}	23167003000001000	jxz18sPyMawcgMUVC4K4vQiN5ti6ZwyqpDi9G3pPv7KtjUHZtgc	8	12	12	1	2	1796300782000	orphaned
-13	3NK2zk3piV2SVJmrx3KFuUr4Qa2foxnZzwzkvk3yuuxssDfuQ4pP	12	3NKRFJeSR8qaMJdMqaGChETNCMFiGfLvgZ9rMpXWypWW1Xd4LKSC	3	8	3GXt-R5oYrvR18Audfha2gUBg3SQwNQYZEVHTQlGEQ8=	1	1	14	77	{3,6,7,7,7,7,7,7,7,7,7}	23167003000001000	jxsx9w1Bozct4xN8dh262MGCi2xg2NdQQK71gCd6XXBa36knFXo	9	13	13	1	2	1796300797000	orphaned
-16	3NL3RNfU6Y6QrMRHH7YdWfhoiGFnvnqpWhxgCqaNSTHKQUFbGmUA	15	3NKVYS4KEwnM11ArBqtXcbpar5UY7nhA6H8C86bZGNasi5Teci9T	3	8	i34j2ohlH2TlhC5DRaCwLXqf31OLnHLBWi52c-fZQQc=	1	1	17	77	{3,6,2,7,7,7,7,7,7,7,7}	23167003000001000	jxMgVKN6bUP18AwCG23qZFL5mWXf1hzEW6f6L3rpmRz6zRgWgTX	11	15	15	1	2	1796300827000	canonical
-15	3NKVYS4KEwnM11ArBqtXcbpar5UY7nhA6H8C86bZGNasi5Teci9T	14	3NKKLEBKZmqBLzZ5sVsvZL3RwS4GWVFREPmWq4jzQz8EBxAsCWGM	4	6	U0e1QcLUSafYpfu7-jSu0KeACqb3qH3MV7WFk-4dlQw=	1	1	16	77	{3,6,1,7,7,7,7,7,7,7,7}	23167003000001000	jxBxwYCnb7wNmTXVsz4gjsrJuh1SkESEV6rKwo3muCwtWaNbsbS	10	14	14	1	2	1796300812000	canonical
-14	3NKKLEBKZmqBLzZ5sVsvZL3RwS4GWVFREPmWq4jzQz8EBxAsCWGM	12	3NKRFJeSR8qaMJdMqaGChETNCMFiGfLvgZ9rMpXWypWW1Xd4LKSC	4	6	1AW8AwHYD3FLFvwKE4DqQzbjCuUwTtSltgFJPH4N3AY=	1	1	15	77	{3,6,7,7,7,7,7,7,7,7,7}	23167003000001000	jxWGTcuZ6Hm91q71AGsiUnH8phmeWjKcs5iDaUGYZBNew4ipaVV	9	13	13	1	2	1796300797000	canonical
-12	3NKRFJeSR8qaMJdMqaGChETNCMFiGfLvgZ9rMpXWypWW1Xd4LKSC	9	3NL49gTWTg8NBn2SpWTdx6qjYXYsmTfAnYowJCYgRCFbyFLpZesK	4	6	fkZumGuTyWluafu2VV-IM4wKKjlmWEgzxV_IrcA8iAE=	1	1	13	77	{3,5,7,7,7,7,7,7,7,7,7}	23167003000001000	jwU8hhaC9b562nKPSQqa4EFjxPEtzYxfYdJNMt1jBSMHFvYpexL	8	12	12	1	2	1796300782000	canonical
-9	3NL49gTWTg8NBn2SpWTdx6qjYXYsmTfAnYowJCYgRCFbyFLpZesK	7	3NLQewh8JL2jL1LckA4Xsvgc9NS3FUzuy175LEMGPLrck2dAnskH	4	6	pHjVQKmNEA_W_RE_iy-iN61IHxwWl46js6A9dTy80A0=	1	1	10	77	{3,4,7,7,7,7,7,7,7,7,7}	23167003000001000	jxeCGsCPnJjJ9W1RUtfzRKY3TJ9GQxtpVNTNMRc7ud16dtUhg1o	7	10	10	1	2	1796300752000	canonical
-7	3NLQewh8JL2jL1LckA4Xsvgc9NS3FUzuy175LEMGPLrck2dAnskH	6	3NKv66BP6Fr1UN8jcmNnh96J3MVhs5h8m5pMLvetYbCMAQAUfbEM	4	6	wwNo99EnVbdPh0piiXw9SojcB8g7EuUHTeVh5DaUpww=	1	1	8	77	{3,3,7,7,7,7,7,7,7,7,7}	23167003000001000	jwF8MvP5BwpcbMh5vLh6ie9HyQZdRRvMwWpkJoNbyvJdUJs1vRS	6	9	9	1	2	1796300737000	canonical
-6	3NKv66BP6Fr1UN8jcmNnh96J3MVhs5h8m5pMLvetYbCMAQAUfbEM	4	3NKDdjh9AedCk96X1y9ZiDE2MTYGz4uUTBL5buHGW9QSeS9pMZ57	4	6	nA1j_Zmwi1Or1rYUclUX_9DuDyyw1EWN9GxtRut2bwo=	1	1	7	77	{3,2,7,7,7,7,7,7,7,7,7}	23167003000001000	jwggVmuMkN3bSQx33YkyVgmeVQczsrfpRKqAygKF6sUz8ZBNEMj	5	8	8	1	2	1796300722000	canonical
-4	3NKDdjh9AedCk96X1y9ZiDE2MTYGz4uUTBL5buHGW9QSeS9pMZ57	3	3NLLB8jdsrWZr8ZiRsJHjGkgABzMojwp7SPPSWQEZ2iDh93bPRUW	4	6	KpXJ4jfmdsTgZXsFhgiJESkUje2ADj1mHwRXze1ACA4=	1	1	5	77	{3,1,7,7,7,7,7,7,7,7,7}	23167003000001000	jxoakGAd9a9cmMmTVog1Wajt23e68ddAQRYSaEiNzinrSyJf8vB	4	7	7	1	2	1796300707000	canonical
-3	3NLLB8jdsrWZr8ZiRsJHjGkgABzMojwp7SPPSWQEZ2iDh93bPRUW	2	3NLmWMMYeojxR3gUyvouiJRMmTM6mjYmCvCBbXo9su38YVyJDZvQ	4	6	hFPZV2g2f5SU3QnB5-Juwfe5bt5vkZcYFppdoiWqnwg=	1	1	4	77	{3,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jxpmZchXypfMAhxGVWa1NwM8HbVs7NczRSC3EdX3hwrVMTvQFee	3	5	5	1	2	1796300677000	canonical
-2	3NLmWMMYeojxR3gUyvouiJRMmTM6mjYmCvCBbXo9su38YVyJDZvQ	1	3NKrHjCkRBn5f4QkMdZ6gWf9Rs1piukbzUJ86LPhN9bSrWvV7iF3	4	6	o9beGs14281Q4xsKLQIWY9UXqN0m2RgzNUsXl54NXwU=	1	1	3	77	{2,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jxk2Hfega5qen3p2JTYKxNoRYpu8wVTuFpzxS1YUqizF3jXNSCb	2	4	4	1	2	1796300662000	canonical
-1	3NKrHjCkRBn5f4QkMdZ6gWf9Rs1piukbzUJ86LPhN9bSrWvV7iF3	\N	3NL3XjAWeUxbRuPKQzBm9atkFewr2bJ8rypukjx1CqFwFyr7y5Bc	1	1	39cyg4ZmMtnb_aFUIerNAoAJV8qtkfOpq0zFzPspjgM=	1	1	2	77	{1,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jxhUqYbAxknuvpit9snSk6P8xfuTdLd7Tsj6rAbVXhzW6nFBaVY	1	0	0	1	\N	1796300602000	canonical
-18	3NKvt8w4tRFM11o1egFaN4zndjuuk32hdovbTbFLNwY1JdfvGSgu	17	3NKjmdiFrXhiJfCKpbzEBdRyAknyrYdAr4tbsVZvuunvGgmwBBgW	4	6	RFleN4bCKlQyCWxiT0c61GTcwZjUP4V463mWrUV18wI=	1	1	19	77	{3,6,3,1,7,7,7,7,7,7,7}	23167003000001000	jx7dRGQTPP7txLQPSYucZtwDh2pEda8D2d1CstGpZff3jyVTsN2	13	22	22	1	2	1796300932000	orphaned
-21	3NKzgarhhtRmy1ywv5E4m5MQkRXge1PUvmeB4f2o4hqdqGvbjdRZ	20	3NKqVU5Sa6Ch5DR2qbSQ4EACU4fSSAKbjTd343BsWS4brnZY8zpv	3	8	LpotjLS48RvKy9Q9eR-trCe91Bx_-f7TG06V3Pr3YAM=	1	1	22	77	{3,6,3,3,7,7,7,7,7,7,7}	23167003000001000	jxiZazuzChDxHSe3P5gonKTDKBSs2VyWoKBzrhVuLv1q5otNGoh	15	24	24	1	2	1796300962000	orphaned
-24	3NLJFmJdHR6P5mSeSDBvNNsvwL1t2DmaBGxu2LKqoCDvpYYWZidM	23	3NKyC9yDYN9cjN9k3mBCcJnAVBoSiMUHzX81Ew63DyUB1kD17kTX	4	6	6WcqpIiCAW5ufUgB3KSuLCWM_1_C9RFOjJ_Zw_aZywQ=	1	1	25	77	{3,6,3,5,7,7,7,7,7,7,7}	23167003000001000	jwN183HBDJuomZ52ca4daFvPPEoXYBMbSU7zDruwGxoi2V6nmAM	17	26	26	1	2	1796300992000	orphaned
-28	3NKqiEaSND1MK9KY4hejrYFoWk3E8nwH1Mp5RETg4CugMqwXkGrF	27	3NL74q2cTRGc6SDAM5qB3Qyie4UEnq1ZgNnAM2rgTX3Uyhsgoyv9	3	8	3F26_Xjvt4hNLmZd341aLxdowVMy6tXcYw22P7s_CwU=	1	1	29	77	{3,6,3,6,2,7,7,7,7,7,7}	23167003000001000	jwpVG5kpPSWMFZQdXRitFhz2BuP9mt4y9kWH8CafsuMz2Q56P7w	20	29	29	1	2	1796301037000	orphaned
-30	3NLmFtTxpB5Tx7KfHtfpRHnG38779551SfbLAYRZR5hY7QETkHGp	29	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	4	6	ymHnHhCDB3sTTcpDfzbvfSMUU-rb7tMjsQE9-2-r6wM=	1	1	31	77	{3,6,3,6,3,7,7,7,7,7,7}	23167003000001000	jx6UeZymxqf8hNmwsT22WSZx76sGgDe4u8AK7Qjxx5XeoeYk5BD	21	30	30	1	2	1796301052000	orphaned
-32	3NLmDtV6XZtSUxN4eANT95DXvXZgS1AZJrEGgQVK2eYkLRdRguA8	31	3NKEVhFjqJR6hPRQccH9FChfqJd2FzhXv2sUFgJcC2JsK8jfKDja	3	8	sLC0xKNunjmedhjZGVBf0xcBtepwKs07YG_QLq0DOQc=	1	1	33	77	{3,6,3,6,4,7,7,7,7,7,7}	23167003000001000	jxQvQPAqwwCn5zRmgiZmWBwguyqHBUkSMFvfwjubj6itiqmZ4wr	22	32	32	1	2	1796301082000	canonical
-31	3NKEVhFjqJR6hPRQccH9FChfqJd2FzhXv2sUFgJcC2JsK8jfKDja	29	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	3	8	kIOjY2nRQ-3zdLcgrpALcmFWuHBLOFUVye--l0CPvAs=	1	1	32	77	{3,6,3,6,3,7,7,7,7,7,7}	23167003000001000	jwfGqMWuRHUnPKs2fjkJQqbcPyokhFaRuHaGiRWFsqhdPrzzGeu	21	30	30	1	2	1796301052000	canonical
-29	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	27	3NL74q2cTRGc6SDAM5qB3Qyie4UEnq1ZgNnAM2rgTX3Uyhsgoyv9	4	6	qDcS4g9BrUw3MDapLBob9WTleYxf6e2TQ7s_FKLFPAA=	1	1	30	77	{3,6,3,6,2,7,7,7,7,7,7}	23167003000001000	jxidvhUrWqhC8D9DKjaiBGXcccVjRRoKY56iaW7dB6JZNkTJEZv	20	29	29	1	2	1796301037000	canonical
-27	3NL74q2cTRGc6SDAM5qB3Qyie4UEnq1ZgNnAM2rgTX3Uyhsgoyv9	26	3NLkUz7PEs51843wRBWSDNLHNp7HKWo2KNim7ZVym6qRz5xA83oF	3	8	YE1zwL6I3GBYR6wO8JkKHTLkvrIRXDzzqrbi-dbuKAA=	1	1	28	77	{3,6,3,6,1,7,7,7,7,7,7}	23167003000001000	jxZavPGZfcbSZSVbdK7xUZpsoWj1EEaKvdTBQBhT1AE6Tarywd7	19	28	28	1	2	1796301022000	canonical
-26	3NLkUz7PEs51843wRBWSDNLHNp7HKWo2KNim7ZVym6qRz5xA83oF	25	3NKK3ZNxtJx9cpdF2R8h843piGsYUoMPd2mvocHhN48JPn7pL821	4	6	CjXOrS4atmhYJJk_3vrhMSJTgyQ7W1IWJ4nxZSwNUg0=	1	1	27	77	{3,6,3,6,7,7,7,7,7,7,7}	23167003000001000	jxRhVnZygb8CVgo39NTDkDxHEGR2qw11nCmxrzyNgTSySNLjUh2	18	27	27	1	2	1796301007000	canonical
-25	3NKK3ZNxtJx9cpdF2R8h843piGsYUoMPd2mvocHhN48JPn7pL821	23	3NKyC9yDYN9cjN9k3mBCcJnAVBoSiMUHzX81Ew63DyUB1kD17kTX	3	8	ygLFh-mgbXqFbGmaDIQkuz0N1R_H5ttLGufUF0BtUQs=	1	1	26	77	{3,6,3,5,7,7,7,7,7,7,7}	23167003000001000	jxD7Yx8zCqcZmZq76BQqosYkMoNAKsTpMdBgQBeEQYQnjmFrubN	17	26	26	1	2	1796300992000	canonical
-23	3NKyC9yDYN9cjN9k3mBCcJnAVBoSiMUHzX81Ew63DyUB1kD17kTX	22	3NLDo2wEB9y6nvFr4m3rxr2Rb3GvG9EdWLFzVH2BJBTjxUTjmTS8	4	6	nAmbudiNDkapRvNpHe4akohg-AcPoga_A679kPwRyAk=	1	1	24	77	{3,6,3,4,7,7,7,7,7,7,7}	23167003000001000	jwAFtLgZtieCxqvCuN6qLgPMDcTnGjZvs7PyCZrmQWA1vazQ2Ha	16	25	25	1	2	1796300977000	canonical
-22	3NLDo2wEB9y6nvFr4m3rxr2Rb3GvG9EdWLFzVH2BJBTjxUTjmTS8	20	3NKqVU5Sa6Ch5DR2qbSQ4EACU4fSSAKbjTd343BsWS4brnZY8zpv	4	6	G-lWiUZXKn1Jeu1hYv3Z_1h14yggUl-DuTDlLyxWzgw=	1	1	23	77	{3,6,3,3,7,7,7,7,7,7,7}	23167003000001000	jxCscopqLLfachdRWudneSc7DdvCQDA3yJfSDt4mrT18WH13kdk	15	24	24	1	2	1796300962000	canonical
-20	3NKqVU5Sa6Ch5DR2qbSQ4EACU4fSSAKbjTd343BsWS4brnZY8zpv	19	3NKjnY3kqfw3RCPM896DVt6hbR4ydiZyDG7Chx5DvQqCeSPnagLn	4	6	SZqwWsUNbdk427olOBWMdn41LQ2kx4NVnxrhWZV2tAY=	1	1	21	77	{3,6,3,2,7,7,7,7,7,7,7}	23167003000001000	jxuv2qxHgQQkRgrQmP9wb7yAjNZT5nYtNPhpSJzQTMojfcCEP5q	14	23	23	1	2	1796300947000	canonical
-19	3NKjnY3kqfw3RCPM896DVt6hbR4ydiZyDG7Chx5DvQqCeSPnagLn	17	3NKjmdiFrXhiJfCKpbzEBdRyAknyrYdAr4tbsVZvuunvGgmwBBgW	3	8	ois25odvQC_3KvenR3hDveEGI2ZmP9hxZsaFzvh_uw0=	1	1	20	77	{3,6,3,1,7,7,7,7,7,7,7}	23167003000001000	jy2iPfCD8Anjf3aG9v3trs2VnTYXvnrcRmaWCyzwg5fswkeiNLF	13	22	22	1	2	1796300932000	canonical
-17	3NKjmdiFrXhiJfCKpbzEBdRyAknyrYdAr4tbsVZvuunvGgmwBBgW	16	3NL3RNfU6Y6QrMRHH7YdWfhoiGFnvnqpWhxgCqaNSTHKQUFbGmUA	3	8	N1gBh-u561WS8RVMkl32lwK04TUWuvjzewG9bQ9jcQc=	1	1	18	77	{3,6,3,7,7,7,7,7,7,7,7}	23167003000001000	jwW6SQ5ax4vrf6Pqhoj9RsvHyfDFagPZ9Wg4tTRMddd75TFUcbR	12	17	17	1	2	1796300857000	canonical
-34	3NKaRtYVkYgkZJEiw8qVJ2Yh42VFTpUd64DGDLgm5evXomqqn7Rz	33	3NKA8B8UNnxdqDZ1LffLZPUsgwXTnkEQZ8TLF9tRn9ts5piANNy3	4	6	ZoDrywxNcK6rDjEDsWxBOywjaMOfqqMPV2RZ5aC4tAk=	1	1	35	77	{3,6,3,6,6,7,7,7,7,7,7}	23167003000001000	jwbqrFDeYV4pKHEqmgveM9e55kQB4482QyRKmBP5MSJegooeXMX	24	34	34	1	2	1796301112000	orphaned
-35	3NLHZ2MrzEswq5AGyQnWsdJFL4wTcHNMLXGEA9ncqXd7sQiVnr62	34	3NKaRtYVkYgkZJEiw8qVJ2Yh42VFTpUd64DGDLgm5evXomqqn7Rz	4	6	2Sd6kaF9RVghtQbTazq90b6T_Ttu9Gkvlb00rcDtSw8=	1	1	36	77	{3,6,3,6,6,1,7,7,7,7,7}	23167003000001000	jwrSXssFuz89qVkGJnDxeAjB7579R8Y1ERZz1joX2ymxSzC45Cx	25	35	35	1	2	1796301127000	canonical
-33	3NKA8B8UNnxdqDZ1LffLZPUsgwXTnkEQZ8TLF9tRn9ts5piANNy3	32	3NLmDtV6XZtSUxN4eANT95DXvXZgS1AZJrEGgQVK2eYkLRdRguA8	4	6	HzTvsWpP2VLNDuYYV0eJJjkRkXRW-NODEBze2TybWg8=	1	1	34	77	{3,6,3,6,5,7,7,7,7,7,7}	23167003000001000	jwAyj2qQswYWrj99HxfkrdMqa6MXRJ7zrycudbk3qUKi9hTm211	23	33	33	1	2	1796301097000	canonical
+5	3NKCMQCooCK4Z2A3nJuNF1ZA4NQxmfzpDe36fvsiRk2fSqAB4wtV	4	3NKBrwokAxKWeqdBv72Vm4bhrDbvaeNNohXFKrFf2HXVMjFqFuZH	2	5	IQuKZq0RGil3wSUigRU0Wwx5XS6vgQA-q3pvj8ZpNwk=	1	1	6	77	{5,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jweJoSisPXghe7tubYknQW5qFr8xBmL6QXT5X1EZfyhdLZ5pNqW	5	6	6	1	2	1796302941000	orphaned
+9	3NKHFGPbMqM9i5VCBiS9F1gbY3Q5qoowKwcMCxc8Y8bKrPL6QBWa	7	3NLVsg3FFDi7SCccmakAs25wFYAiYk897afkinJv18dJ2EobjW2F	4	3	ePsRtndNTBMtTTwp1ZJ_cB1HPOIEyGY-PjFGGavHKAw=	1	1	10	77	{5,2,7,7,7,7,7,7,7,7,7}	23167003000001000	jxM1x4sLFpVKvzpqUKMbdo29na5n5t1YEAw4VzR8YHxUDUZombe	7	8	8	1	2	1796302971000	canonical
+7	3NLVsg3FFDi7SCccmakAs25wFYAiYk897afkinJv18dJ2EobjW2F	6	3NLnobBWaZDyF19SC2pZAJfNq5CMQ4CapLHuJcWM2cMviUPaMGJQ	2	5	FGkOpPEDtLXGxgbQOTOXeFpF85nMKdaNAokUHwXhRg0=	1	1	8	77	{5,1,7,7,7,7,7,7,7,7,7}	23167003000001000	jwShXyUkYakAa2UKkhuBSNSQXa3CHoB3iaPNmmuhZ1m97AGfeRu	6	7	7	1	2	1796302956000	canonical
+6	3NLnobBWaZDyF19SC2pZAJfNq5CMQ4CapLHuJcWM2cMviUPaMGJQ	4	3NKBrwokAxKWeqdBv72Vm4bhrDbvaeNNohXFKrFf2HXVMjFqFuZH	4	3	DejZE9IpfohbE0gmLaVPfEacHP75SdwmJJoWn_4k_wA=	1	1	7	77	{5,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jxihizaSB3T6HWPe9PD52wDEt3ydyFyqJBuc8ZN3yF8tQ7Dr7G4	5	6	6	1	2	1796302941000	canonical
+4	3NKBrwokAxKWeqdBv72Vm4bhrDbvaeNNohXFKrFf2HXVMjFqFuZH	3	3NKxoRjBpdqrGAyRkHA6aWW79aeHSTyfuwTjMBM8SGtE62NsviPP	4	3	n7suD-Z9mPkAN-xW2WqRAsRzXL6fntvpWY_-XaorYAw=	1	1	5	77	{4,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jwkbGizfLpWCeZfKuS4mAz4T67YRJ8FgbyxuEH7Gmr2eCRzCUa3	4	4	4	1	2	1796302911000	canonical
+3	3NKxoRjBpdqrGAyRkHA6aWW79aeHSTyfuwTjMBM8SGtE62NsviPP	2	3NLamrWvCnrvjjyfxxBZwsJprxCYkksq8Jx3KGB4kh8FWMU1PTao	4	3	oUDM3QwJS0aaWUQM-m0CcEv_fl7zEc_4v4WeVQPiugQ=	1	1	4	77	{3,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jxJe8uSjvMjCgvFY7f83eQtUmnBNxwFV3HSv8tBkTkztAzMgFP6	3	3	3	1	2	1796302896000	canonical
+2	3NLamrWvCnrvjjyfxxBZwsJprxCYkksq8Jx3KGB4kh8FWMU1PTao	1	3NKzsCNFLNgemtCHkdDKRBX4Evasg2LzLvELAqY3diFGzKsLPCsv	4	3	aZzECBSGgL0SbUp6_1N3dkK1Duhg6gmu9ykDAuXa2QI=	1	1	3	77	{2,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jx7WFEd98Qd48RpyF9XapSQSEzU9KbnXr4phTeWKNekUfC9wg77	2	2	2	1	2	1796302881000	canonical
+1	3NKzsCNFLNgemtCHkdDKRBX4Evasg2LzLvELAqY3diFGzKsLPCsv	\N	3NKTJcTdEBriFVY22fFsHkbhyP7j4tFUQXouLQpvzCjqyuCKqmKe	1	1	39cyg4ZmMtnb_aFUIerNAoAJV8qtkfOpq0zFzPspjgM=	1	1	2	77	{1,7,7,7,7,7,7,7,7,7,7}	23167003000001000	jwUT26mZ8watFb9qAijGqapgSyL72QesB6dVJE92C3XJjQZG6yx	1	0	0	1	\N	1796302851000	canonical
 \.
 
 
@@ -2520,71 +2436,21 @@ COPY public.blocks (id, state_hash, parent_id, parent_hash, creator_id, block_wi
 --
 
 COPY public.blocks_internal_commands (block_id, internal_command_id, sequence_no, secondary_sequence_no, status, failure_reason) FROM stdin;
-2	1	0	0	applied	\N
-3	1	0	0	applied	\N
-4	1	0	0	applied	\N
-5	2	0	0	applied	\N
-6	1	0	0	applied	\N
-7	1	4	0	applied	\N
-7	3	5	0	applied	\N
-8	2	4	0	applied	\N
-8	4	5	0	applied	\N
-9	1	6	0	applied	\N
-9	5	7	0	applied	\N
-10	2	6	0	applied	\N
-10	6	7	0	applied	\N
-11	2	15	0	applied	\N
-11	7	16	0	applied	\N
-12	1	15	0	applied	\N
-12	8	16	0	applied	\N
-13	2	6	0	applied	\N
-13	6	7	0	applied	\N
-14	1	6	0	applied	\N
-14	5	7	0	applied	\N
-15	1	9	0	applied	\N
-15	9	10	0	applied	\N
-16	2	7	0	applied	\N
-16	10	8	0	applied	\N
-17	2	14	0	applied	\N
-17	11	15	0	applied	\N
-18	1	26	0	applied	\N
-18	12	27	0	applied	\N
-19	2	26	0	applied	\N
-19	13	27	0	applied	\N
-20	1	14	0	applied	\N
-20	14	15	0	applied	\N
-21	15	4	0	applied	\N
-21	2	16	0	applied	\N
-21	16	17	0	applied	\N
-22	17	4	0	applied	\N
-22	1	16	0	applied	\N
-22	18	17	0	applied	\N
-23	1	8	0	applied	\N
-23	19	9	0	applied	\N
-24	1	6	0	applied	\N
-24	5	7	0	applied	\N
-25	2	6	0	applied	\N
-25	6	7	0	applied	\N
-26	1	6	0	applied	\N
-26	5	7	0	applied	\N
-27	2	6	0	applied	\N
-27	6	7	0	applied	\N
-28	2	6	0	applied	\N
-28	6	7	0	applied	\N
-29	1	6	0	applied	\N
-29	5	7	0	applied	\N
-30	1	6	0	applied	\N
-30	5	7	0	applied	\N
-31	2	6	0	applied	\N
-31	6	7	0	applied	\N
-32	2	12	0	applied	\N
-32	20	13	0	applied	\N
-33	1	9	0	applied	\N
-33	9	10	0	applied	\N
-34	1	6	0	applied	\N
-34	5	7	0	applied	\N
-35	1	8	0	applied	\N
-35	21	9	0	applied	\N
+2	1	1	0	applied	\N
+2	2	2	0	applied	\N
+3	1	27	0	applied	\N
+3	3	28	0	applied	\N
+4	1	30	0	applied	\N
+4	4	31	0	applied	\N
+5	5	0	0	applied	\N
+6	1	30	0	applied	\N
+6	4	31	0	applied	\N
+7	6	0	0	applied	\N
+7	7	0	0	applied	\N
+9	8	30	0	applied	\N
+9	9	30	1	applied	\N
+9	6	31	0	applied	\N
+9	10	31	0	applied	\N
 \.
 
 
@@ -2593,104 +2459,83 @@ COPY public.blocks_internal_commands (block_id, internal_command_id, sequence_no
 --
 
 COPY public.blocks_user_commands (block_id, user_command_id, sequence_no, status, failure_reason) FROM stdin;
-7	1	2	applied	\N
-7	2	3	applied	\N
-8	1	2	applied	\N
-8	2	3	applied	\N
-9	3	4	applied	\N
-9	4	5	applied	\N
-10	3	4	applied	\N
-10	4	5	applied	\N
-11	5	10	applied	\N
-11	6	11	applied	\N
-11	7	12	applied	\N
-11	8	13	applied	\N
-11	9	14	applied	\N
-12	5	10	applied	\N
-12	6	11	applied	\N
-12	7	12	applied	\N
-12	8	13	applied	\N
-12	9	14	applied	\N
-13	10	4	applied	\N
-13	11	5	applied	\N
-14	10	4	applied	\N
-14	11	5	applied	\N
-15	12	6	applied	\N
-15	13	7	applied	\N
-15	14	8	applied	\N
-16	15	5	applied	\N
-16	16	6	applied	\N
-17	17	9	applied	\N
-17	18	10	applied	\N
-17	19	11	applied	\N
-17	20	12	applied	\N
-17	21	13	applied	\N
-18	22	12	applied	\N
-18	23	13	applied	\N
-18	24	14	applied	\N
-18	25	15	applied	\N
-18	26	16	applied	\N
-18	27	17	applied	\N
-18	28	18	applied	\N
-18	29	19	applied	\N
-18	30	20	applied	\N
-18	31	21	applied	\N
-18	32	22	applied	\N
-18	33	23	applied	\N
-18	34	24	applied	\N
-18	35	25	applied	\N
-19	22	12	applied	\N
-19	23	13	applied	\N
-19	24	14	applied	\N
-19	25	15	applied	\N
-19	26	16	applied	\N
-19	27	17	applied	\N
-19	28	18	applied	\N
-19	29	19	applied	\N
-19	30	20	applied	\N
-19	31	21	applied	\N
-19	32	22	applied	\N
-19	33	23	applied	\N
-19	34	24	applied	\N
-19	35	25	applied	\N
-20	36	12	applied	\N
-20	37	13	applied	\N
-21	38	13	applied	\N
-21	39	14	applied	\N
-21	40	15	applied	\N
-22	38	13	applied	\N
-22	39	14	applied	\N
-22	40	15	applied	\N
-23	41	6	applied	\N
-23	42	7	applied	\N
-24	43	4	applied	\N
-24	44	5	applied	\N
-25	43	4	applied	\N
-25	44	5	applied	\N
-26	45	4	applied	\N
-26	46	5	applied	\N
-27	47	4	applied	\N
-27	48	5	applied	\N
-28	49	4	applied	\N
-28	50	5	applied	\N
-29	49	4	applied	\N
-29	50	5	applied	\N
-30	51	4	applied	\N
-30	52	5	applied	\N
-31	51	4	applied	\N
-31	52	5	applied	\N
-32	53	8	applied	\N
-32	54	9	applied	\N
-32	55	10	applied	\N
-32	56	11	applied	\N
-33	57	6	applied	\N
-33	58	7	applied	\N
-33	59	8	applied	\N
-34	60	4	applied	\N
-34	61	5	applied	\N
-35	62	5	applied	\N
-35	63	6	applied	\N
-35	64	7	applied	\N
+3	1	12	applied	\N
+3	2	13	applied	\N
+3	3	14	applied	\N
+3	4	15	applied	\N
+3	5	16	applied	\N
+3	6	17	applied	\N
+3	7	18	applied	\N
+3	8	19	applied	\N
+3	9	20	applied	\N
+3	10	21	applied	\N
+3	11	22	applied	\N
+3	12	23	applied	\N
+3	13	24	applied	\N
+3	14	25	applied	\N
+3	15	26	applied	\N
+4	16	12	applied	\N
+4	17	13	applied	\N
+4	18	14	applied	\N
+4	19	15	applied	\N
+4	20	16	applied	\N
+4	21	17	applied	\N
+4	22	18	applied	\N
+4	23	19	applied	\N
+4	24	20	applied	\N
+4	25	21	applied	\N
+4	26	22	applied	\N
+4	27	23	applied	\N
+4	28	24	applied	\N
+4	29	25	applied	\N
+4	30	26	applied	\N
+4	31	27	applied	\N
+4	32	28	applied	\N
+4	33	29	applied	\N
+6	34	12	applied	\N
+6	35	13	applied	\N
+6	36	14	applied	\N
+6	37	15	applied	\N
+6	38	16	applied	\N
+6	39	17	applied	\N
+6	40	18	applied	\N
+6	41	19	applied	\N
+6	42	20	applied	\N
+6	43	21	applied	\N
+6	44	22	applied	\N
+6	45	23	applied	\N
+6	46	24	applied	\N
+6	47	25	applied	\N
+6	48	26	applied	\N
+6	49	27	applied	\N
+6	50	28	applied	\N
+6	51	29	applied	\N
+9	52	4	applied	\N
+9	53	5	applied	\N
+9	54	6	applied	\N
+9	55	7	applied	\N
+9	56	8	applied	\N
+9	57	9	applied	\N
+9	58	10	applied	\N
+9	59	11	applied	\N
+9	60	12	applied	\N
+9	61	13	applied	\N
+9	62	14	applied	\N
+9	63	15	applied	\N
+9	64	16	applied	\N
+9	65	17	applied	\N
+9	66	18	applied	\N
+9	67	19	applied	\N
+9	68	20	applied	\N
+9	69	21	applied	\N
+9	70	22	applied	\N
+9	71	23	applied	\N
+9	72	24	applied	\N
+9	73	25	applied	\N
+9	74	26	applied	\N
+9	75	27	applied	\N
+9	76	28	applied	\N
+9	77	29	applied	\N
 \.
 
 
@@ -2699,187 +2544,47 @@ COPY public.blocks_user_commands (block_id, user_command_id, sequence_no, status
 --
 
 COPY public.blocks_zkapp_commands (block_id, zkapp_command_id, sequence_no, status, failure_reasons_ids) FROM stdin;
-7	1	0	failed	{1,2}
-7	2	1	failed	{3,2}
-8	1	0	failed	{1,2}
-8	2	1	failed	{3,2}
-9	3	0	failed	{4}
-9	4	1	failed	{3,2}
-9	5	2	failed	{4}
-9	6	3	failed	{3,2}
-10	3	0	failed	{4}
-10	4	1	failed	{3,2}
-10	5	2	failed	{4}
-10	6	3	failed	{3,2}
-11	7	0	failed	{4}
-11	8	1	failed	{3,2}
-11	9	2	failed	{4}
-11	10	3	failed	{3,2}
-11	11	4	failed	{4}
-11	12	5	failed	{3,2}
-11	13	6	failed	{4}
-11	14	7	failed	{3,2}
-11	15	8	failed	{4}
-11	16	9	failed	{3,2}
-12	7	0	failed	{4}
-12	8	1	failed	{3,2}
-12	9	2	failed	{4}
-12	10	3	failed	{3,2}
-12	11	4	failed	{4}
-12	12	5	failed	{3,2}
-12	13	6	failed	{4}
-12	14	7	failed	{3,2}
-12	15	8	failed	{4}
-12	16	9	failed	{3,2}
-13	17	0	failed	{4}
-13	18	1	failed	{3,2}
-13	19	2	failed	{4}
-13	20	3	failed	{3,2}
-14	17	0	failed	{4}
-14	18	1	failed	{3,2}
-14	19	2	failed	{4}
-14	20	3	failed	{3,2}
-15	21	0	failed	{4}
-15	22	1	failed	{3,2}
-15	23	2	failed	{4}
-15	24	3	failed	{3,2}
-15	25	4	failed	{4}
-15	26	5	failed	{3,2}
-16	27	0	failed	{4}
-16	28	1	failed	{3,2}
-16	29	2	failed	{4}
-16	30	3	failed	{3,2}
-16	31	4	failed	{4}
-17	32	0	failed	{3,2}
-17	33	1	failed	{4}
-17	34	2	failed	{3,2}
-17	35	3	failed	{4}
-17	36	4	failed	{3,2}
-17	37	5	failed	{4}
-17	38	6	failed	{3,2}
-17	39	7	failed	{4}
-17	40	8	failed	{3,2}
-18	41	0	failed	{4}
-18	42	1	failed	{3,2}
-18	43	2	failed	{4}
-18	44	3	failed	{3,2}
-18	45	4	failed	{4}
-18	46	5	failed	{3,2}
-18	47	6	failed	{4}
-18	48	7	failed	{3,2}
-18	49	8	failed	{4}
-18	50	9	failed	{3,2}
-18	51	10	failed	{4}
-18	52	11	failed	{3,2}
-19	41	0	failed	{4}
-19	42	1	failed	{3,2}
-19	43	2	failed	{4}
-19	44	3	failed	{3,2}
-19	45	4	failed	{4}
-19	46	5	failed	{3,2}
-19	47	6	failed	{4}
-19	48	7	failed	{3,2}
-19	49	8	failed	{4}
-19	50	9	failed	{3,2}
-19	51	10	failed	{4}
-19	52	11	failed	{3,2}
-20	53	0	failed	{4}
-20	54	1	failed	{3,2}
-20	55	2	failed	{4}
-20	56	3	failed	{3,2}
-20	57	4	failed	{4}
-20	58	5	failed	{3,2}
-20	59	6	failed	{4}
-20	60	7	failed	{3,2}
-20	61	8	failed	{4}
-20	62	9	failed	{3,2}
-20	63	10	failed	{4}
-20	64	11	failed	{3,2}
-21	65	0	failed	{4}
-21	66	1	failed	{3,2}
-21	67	2	failed	{4}
-21	68	3	failed	{3,2}
-21	69	5	failed	{4}
-21	70	6	failed	{3,2}
-21	71	7	failed	{4}
-21	72	8	failed	{3,2}
-21	73	9	failed	{4}
-21	74	10	failed	{3,2}
-21	75	11	failed	{4}
-21	76	12	failed	{3,2}
-22	65	0	failed	{4}
-22	66	1	failed	{3,2}
-22	67	2	failed	{4}
-22	68	3	failed	{3,2}
-22	69	5	failed	{4}
-22	70	6	failed	{3,2}
-22	71	7	failed	{4}
-22	72	8	failed	{3,2}
-22	73	9	failed	{4}
-22	74	10	failed	{3,2}
-22	75	11	failed	{4}
-22	76	12	failed	{3,2}
-23	77	0	failed	{4}
-23	78	1	failed	{3,2}
-23	79	2	failed	{4}
-23	80	3	failed	{3,2}
-23	81	4	failed	{4}
-23	82	5	failed	{3,2}
-24	83	0	failed	{4}
-24	84	1	failed	{3,2}
-24	85	2	failed	{4}
-24	86	3	failed	{3,2}
-25	83	0	failed	{4}
-25	84	1	failed	{3,2}
-25	85	2	failed	{4}
-25	86	3	failed	{3,2}
-26	87	0	failed	{4}
-26	88	1	failed	{3,2}
-26	89	2	failed	{4}
-26	90	3	failed	{3,2}
-27	91	0	failed	{4}
-27	92	1	failed	{3,2}
-27	93	2	failed	{4}
-27	94	3	failed	{3,2}
-28	95	0	failed	{4}
-28	96	1	failed	{3,2}
-28	97	2	failed	{4}
-28	98	3	failed	{3,2}
-29	95	0	failed	{4}
-29	96	1	failed	{3,2}
-29	97	2	failed	{4}
-29	98	3	failed	{3,2}
-30	99	0	failed	{4}
-30	100	1	failed	{3,2}
-30	101	2	failed	{4}
-30	102	3	failed	{3,2}
-31	99	0	failed	{4}
-31	100	1	failed	{3,2}
-31	101	2	failed	{4}
-31	102	3	failed	{3,2}
-32	103	0	failed	{4}
-32	104	1	failed	{3,2}
-32	105	2	failed	{4}
-32	106	3	failed	{3,2}
-32	107	4	failed	{4}
-32	108	5	failed	{3,2}
-32	109	6	failed	{4}
-32	110	7	failed	{3,2}
-33	111	0	failed	{4}
-33	112	1	failed	{3,2}
-33	113	2	failed	{4}
-33	114	3	failed	{3,2}
-33	115	4	failed	{4}
-33	116	5	failed	{3,2}
-34	117	0	failed	{4}
-34	118	1	failed	{3,2}
-34	119	2	failed	{4}
-34	120	3	failed	{3,2}
-35	121	0	failed	{4}
-35	122	1	failed	{3,2}
-35	123	2	failed	{4}
-35	124	3	failed	{3,2}
-35	125	4	failed	{4}
+2	1	0	failed	{1,2}
+3	2	0	failed	{3,2}
+3	3	1	failed	{4}
+3	4	2	failed	{3,2}
+3	5	3	failed	{4}
+3	6	4	failed	{3,2}
+3	7	5	failed	{4}
+3	8	6	failed	{3,2}
+3	9	7	failed	{4}
+3	10	8	failed	{3,2}
+3	11	9	failed	{4}
+3	12	10	failed	{3,2}
+3	13	11	failed	{4}
+4	14	0	failed	{3,2}
+4	15	1	failed	{4}
+4	16	2	failed	{3,2}
+4	17	3	failed	{4}
+4	18	4	failed	{3,2}
+4	19	5	failed	{4}
+4	20	6	failed	{3,2}
+4	21	7	failed	{4}
+4	22	8	failed	{3,2}
+4	23	9	failed	{4}
+4	24	10	failed	{3,2}
+4	25	11	failed	{4}
+6	26	0	failed	{3,2}
+6	27	1	failed	{4}
+6	28	2	failed	{3,2}
+6	29	3	failed	{4}
+6	30	4	failed	{3,2}
+6	31	5	failed	{4}
+6	32	6	failed	{3,2}
+6	33	7	failed	{4}
+6	34	8	failed	{3,2}
+6	35	9	failed	{4}
+6	36	10	failed	{3,2}
+6	37	11	failed	{4}
+9	38	0	failed	{3,2}
+9	39	1	failed	{4}
+9	40	2	failed	{3,2}
+9	41	3	failed	{4}
 \.
 
 
@@ -2889,41 +2594,27 @@ COPY public.blocks_zkapp_commands (block_id, zkapp_command_id, sequence_no, stat
 
 COPY public.epoch_data (id, seed, ledger_hash_id, total_currency, start_checkpoint, lock_checkpoint, epoch_length) FROM stdin;
 1	2va9BGv9JrLTtrzZttiEMDYw1Zj6a6EHzXjmP9evHDTG3oEquURA	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	1
-2	2vafPBQ3zQdHUEDDnFGuiNvJz7s2MhTLJgSzQSnu5fnZavT27cms	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL3XjAWeUxbRuPKQzBm9atkFewr2bJ8rypukjx1CqFwFyr7y5Bc	2
-3	2vav9RgFm94enRgGY2DdCpYXNcveaq56xiBzk5sHmuegyJQXAkvA	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKrHjCkRBn5f4QkMdZ6gWf9Rs1piukbzUJ86LPhN9bSrWvV7iF3	3
-4	2vboHveE5jdsQDgPG7qhFr4yRZ5arxx5YQttbaaqVApoLMznjPcC	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLmWMMYeojxR3gUyvouiJRMmTM6mjYmCvCBbXo9su38YVyJDZvQ	4
-5	2vbgReBLU9gWaEQ87r7mFhaW62REmTZwo5mYZnZYGa88hAcjqgPy	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLLB8jdsrWZr8ZiRsJHjGkgABzMojwp7SPPSWQEZ2iDh93bPRUW	5
-6	2vafp7F9aCzBybDxzw4uYrTThwgv9pDq15gvemi3VwFjFeBui4sm	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKDdjh9AedCk96X1y9ZiDE2MTYGz4uUTBL5buHGW9QSeS9pMZ57	6
-7	2vbAcqsq74r1jTn9RqzHRvUrf3h2czu6wJPN6yAwEWqYhGEbCtZN	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKDdjh9AedCk96X1y9ZiDE2MTYGz4uUTBL5buHGW9QSeS9pMZ57	6
-8	2vbuC7gTDMvz4jWXyFAKeiRDJPiX5x5Mzna9TtxE6eST8tyAZ8Gt	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKv66BP6Fr1UN8jcmNnh96J3MVhs5h8m5pMLvetYbCMAQAUfbEM	7
-9	2vaYUtVYVpzn7F9hcn1KU6EJunMH1VNvnndKNwboFz65y2Fo9QEy	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKv66BP6Fr1UN8jcmNnh96J3MVhs5h8m5pMLvetYbCMAQAUfbEM	7
-10	2vab9HaSnwmkLdcA5M4kE6ScAft4DKQNdpFSJea15K7oUMi9BGTt	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLQewh8JL2jL1LckA4Xsvgc9NS3FUzuy175LEMGPLrck2dAnskH	8
-11	2vaRdu2vE4VV5JsUMJ7RPSPrWAvSazCRiCabtnUQpcavZVkpfK8d	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLQewh8JL2jL1LckA4Xsvgc9NS3FUzuy175LEMGPLrck2dAnskH	8
-12	2vbR27cNG1m6RqRzpS8tXjjc76hwuipZd7yBJvcFizjwaAXteDpK	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL49gTWTg8NBn2SpWTdx6qjYXYsmTfAnYowJCYgRCFbyFLpZesK	9
-13	2vbGuWdDUC7MeoXRc3yKMMcsG8Ejd6P2sGmYxLNHS8ojH25AKvE6	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL49gTWTg8NBn2SpWTdx6qjYXYsmTfAnYowJCYgRCFbyFLpZesK	9
-14	2vbuLuXd2Z9jh9SiCpbU9aWnASsuk68wnACjUXsPuwpktE67jXYJ	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKRFJeSR8qaMJdMqaGChETNCMFiGfLvgZ9rMpXWypWW1Xd4LKSC	10
-15	2vaz1wzNC2NDDh9Li2kZtJotRvsASpu93YQ6pvncDwWg93kqmyEK	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKRFJeSR8qaMJdMqaGChETNCMFiGfLvgZ9rMpXWypWW1Xd4LKSC	10
-16	2varHnpot13VoG1WDs9YH8Gp2bkP2k9kVAru1RUG5vYTirTx8tHZ	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKKLEBKZmqBLzZ5sVsvZL3RwS4GWVFREPmWq4jzQz8EBxAsCWGM	11
-17	2vasivGjyJWdW7PApMpaKUGP8vGVAp5y8Bvk8ktWL4BzgUWzzpoc	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKVYS4KEwnM11ArBqtXcbpar5UY7nhA6H8C86bZGNasi5Teci9T	12
-18	2vaKFG1TDhCcZvUJ5wF9YhBNi9T9MNVXDMdphg3ha5u1Pz5ddM8E	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL3RNfU6Y6QrMRHH7YdWfhoiGFnvnqpWhxgCqaNSTHKQUFbGmUA	13
-19	2vbL1jUxdCcwKEMcqb4uPLaz7tL1Ug2FF9SZqCG8RQqh8UbsJb2f	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKjmdiFrXhiJfCKpbzEBdRyAknyrYdAr4tbsVZvuunvGgmwBBgW	14
-20	2vbgnCyji9owABb7Ngc6kZRY8o9yGGf6gt5e9L2VSBJrV3goUZ6i	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKjmdiFrXhiJfCKpbzEBdRyAknyrYdAr4tbsVZvuunvGgmwBBgW	14
-21	2vbNbL3J6kFnpQEY3g2FX3W7jzAuK8jCB7mwqsGwePeE3vJpLfYL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKjnY3kqfw3RCPM896DVt6hbR4ydiZyDG7Chx5DvQqCeSPnagLn	15
-22	2vbj4J83oMnDfM9GjNcJ6kFXQsnoJFN4jJAZ6QFA8WDs47iySHp7	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKqVU5Sa6Ch5DR2qbSQ4EACU4fSSAKbjTd343BsWS4brnZY8zpv	16
-23	2vbiXZPx4jCr6mnxBSqJ8wJQLodNsDS5sdMeCAxssKCgkQ5Gar93	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKqVU5Sa6Ch5DR2qbSQ4EACU4fSSAKbjTd343BsWS4brnZY8zpv	16
-24	2vbGXCLm732wbNrVk6mhoMv4bxxVyrqdmHDLzaYtwhz9ffqa3PcZ	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLDo2wEB9y6nvFr4m3rxr2Rb3GvG9EdWLFzVH2BJBTjxUTjmTS8	17
-25	2vasHqJ1iJjdD88yTFqkpZv7wTnGc36WGkUBGmD28xvc3qHPm1ch	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyC9yDYN9cjN9k3mBCcJnAVBoSiMUHzX81Ew63DyUB1kD17kTX	18
-26	2vbiCkUGQcJaNNBkUPUtAuAgzRvPirqLbN7VBtqP4qF54L693Axg	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyC9yDYN9cjN9k3mBCcJnAVBoSiMUHzX81Ew63DyUB1kD17kTX	18
-27	2vb9R6X4VVFGCUWWyCF1c6C3exsqBH6U8npJHDNLZi9sd3W8U9Gd	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKK3ZNxtJx9cpdF2R8h843piGsYUoMPd2mvocHhN48JPn7pL821	19
-28	2vaSyN4ghArwCZNHbvafgs5sd6SckFiP64vp5bVtsBzN5bnAEP1f	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLkUz7PEs51843wRBWSDNLHNp7HKWo2KNim7ZVym6qRz5xA83oF	20
-29	2vc4ivQsRFfmCbNB5huGwcCsxHatmHMttghD8jWtW8g6DALPjT8S	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL74q2cTRGc6SDAM5qB3Qyie4UEnq1ZgNnAM2rgTX3Uyhsgoyv9	21
-30	2vaS96JC3NimbEUVxwdeJ2kSmvicrFgsdrucWXqtEzfN2tSBjjK8	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NL74q2cTRGc6SDAM5qB3Qyie4UEnq1ZgNnAM2rgTX3Uyhsgoyv9	21
-31	2vaDvxqrrNB4rm7oTGUrXKH8M13VURqbbQUbVjKosxziu1mqfkKJ	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	22
-32	2vbttbmPeHmBQSyVwN9roLUKUMDemdtuoqdiqVrUuxhtMWQNHqEL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	22
-33	2vbttbmPeHmBQSyVwN9roLUKUMDemdtuoqdiqVrUuxhtMWQNHqEL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	23
-34	2vbttbmPeHmBQSyVwN9roLUKUMDemdtuoqdiqVrUuxhtMWQNHqEL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	24
-35	2vbttbmPeHmBQSyVwN9roLUKUMDemdtuoqdiqVrUuxhtMWQNHqEL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	25
-36	2vbttbmPeHmBQSyVwN9roLUKUMDemdtuoqdiqVrUuxhtMWQNHqEL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKyKPhyuypySFpmvDur7wGVtEkFpSjZJjsHv6HPYsdZtTf1MpjC	26
+2	2vafPBQ3zQdHUEDDnFGuiNvJz7s2MhTLJgSzQSnu5fnZavT27cms	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKTJcTdEBriFVY22fFsHkbhyP7j4tFUQXouLQpvzCjqyuCKqmKe	2
+3	2vc19bcEHqPJxqAKKmKpkL1asVupWeTySTY6UAnLFjkc9VX8Mj1y	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKzsCNFLNgemtCHkdDKRBX4Evasg2LzLvELAqY3diFGzKsLPCsv	3
+4	2vbiayxacUrBu7Ziswk3jHJvaxyN9tKb1edoYCJxAmQLB5xbFBvB	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLamrWvCnrvjjyfxxBZwsJprxCYkksq8Jx3KGB4kh8FWMU1PTao	4
+5	2vbeDmc1UW9yHepSLBtoC8hWxC7jGQvjEwdVvaRZZYPDLhmtndzi	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKxoRjBpdqrGAyRkHA6aWW79aeHSTyfuwTjMBM8SGtE62NsviPP	5
+6	2vbYbMWWoFwhDWhoVGkGzH4tUDkjCUKj54yhGrweuqfA65tXfdVt	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKBrwokAxKWeqdBv72Vm4bhrDbvaeNNohXFKrFf2HXVMjFqFuZH	6
+7	2vbso99nRX6EK1WpAN3iJs12Y9ZytT6iUvngqc35UhAYb1AnW3he	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKBrwokAxKWeqdBv72Vm4bhrDbvaeNNohXFKrFf2HXVMjFqFuZH	6
+8	2vaTtxgd1Bu4wdUnaizfiUfhjbNGvg5RFvabC2L6PHyetrG9bnw1	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLnobBWaZDyF19SC2pZAJfNq5CMQ4CapLHuJcWM2cMviUPaMGJQ	7
+9	2vbnuhRiqiTNZ8dkDj1JHEftKM4MvsApU25TU6kBA6sCd9gA2Xbt	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLVsg3FFDi7SCccmakAs25wFYAiYk897afkinJv18dJ2EobjW2F	8
+10	2vbbF5wW67NAAM2rgxpW3nTpnEochY2p33r3hiU2wGSYhYovdXpe	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLVsg3FFDi7SCccmakAs25wFYAiYk897afkinJv18dJ2EobjW2F	8
+11	2vawkYDmH1oSvieKrDAiToAWTVLwjE3BSNeU7WTvbFGgtyqHRgLo	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKHFGPbMqM9i5VCBiS9F1gbY3Q5qoowKwcMCxc8Y8bKrPL6QBWa	9
+12	2vbEUMYAJddAW3bwe5rYMDBb2u7wZAEumLnw2e3dqMh4brCX5BLL	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKHFGPbMqM9i5VCBiS9F1gbY3Q5qoowKwcMCxc8Y8bKrPL6QBWa	9
+13	2vbxpdWzc4nsA1N29AWTi3VHHuyG7XZZUEy3hvSWkxEhEnoEH9Ha	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NK3qfJSrJexzxHm7zDciDHHJXytbhA6gCPZzwCaRCPK88QdVGBU	10
+14	2vbKySSGK9whYWey46tFKCupiLnDeBm9EBR4J13uPxPeXez7EuhP	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NK3qfJSrJexzxHm7zDciDHHJXytbhA6gCPZzwCaRCPK88QdVGBU	10
+15	2vb6cMgPkJhJPYC6ZXVUCq3Rdo2bcdpgEw3HkjoMWboaSz3JrXji	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLkX8UjLkBjxenZNnbBQkzw3f2j6xvW2v3tpcE7x8woRMKbNrf8	11
+16	2vb7ZkDTz2av2XVRYjV4BYjY7Uqje9cCmFn8HfMAFnCKPSMsCaJv	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLkX8UjLkBjxenZNnbBQkzw3f2j6xvW2v3tpcE7x8woRMKbNrf8	11
+17	2vam9FkY5mAKiXjpZy3oGVvwb5Vijz8ivHj6GmHbhLqq5Vq9wEe8	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLs7LpXtGEjEbDtVoB2FXDw5cavYNHiSSZ198gSobhrxVer52du	12
+18	2vbhYSZuh2aTPDUYULui58YgBtcq29EhuWsFiVQjwUYCPHCdCcY7	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLDYJXAqFoCBLq69PKNxqzcDqi8uESLNn3a5FexjLjdRTC6pfsM	13
+19	2vaeGZ6QmSXB45thGJj7ZcU9NqKDW5ZumWvTrCi1JT1LCH2HSyoj	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLDYJXAqFoCBLq69PKNxqzcDqi8uESLNn3a5FexjLjdRTC6pfsM	13
+20	2vaSCQAq7X3r1do4SbVavfYL1xPBV9va6dxyxee1iKuQaejmpPjd	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NKEjyqwSZdbBT5yaGp2Quzp45qMWhhP7ukNTGdHy3qoEYGNSipj	14
+21	2vaAp7hjDUCgHG3hScEKqK6zg3nHGWhf7y1iZx4PMcTgxAWcYxFA	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLnmx5p8EoWkBJ9SGcxNRn6HqTbzgzWfxZQthiYqmBXjmcvYTt7	15
+22	2vaynmnUScD9Xu5tG3BNbVd36Ld9gfjCigBfT3YMhqFQszeEvnPc	1	23167003000001000	3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x	3NLnmx5p8EoWkBJ9SGcxNRn6HqTbzgzWfxZQthiYqmBXjmcvYTt7	15
 \.
 
 
@@ -2940,27 +2631,16 @@ COPY public.genesis_accounts (genesis_height, public_key, token, balance, nonce,
 --
 
 COPY public.internal_commands (id, command_type, receiver_id, fee, hash) FROM stdin;
-1	coinbase	4	360000000000	5JuwPec3jw9eHD2D7tYy6gbLW7WRZ3GAKtwgyU5qk7DY2ffkc2GJ
-2	coinbase	3	360000000000	5Juee8JB5miwaw6urib8BLzccbU4qeDSYm7qL6bhniRpPwHHyGpd
-3	fee_transfer	4	10500000000	5JuR8BkcQ1pdqS5patm7PuTfcEf5hePv61YoGcCfTaszRyZdD4A5
-4	fee_transfer	3	10500000000	5Jv5Y37anPPFyKHcvXauM9bDfvscREurYBJg2v9M5MqEyKnTL9i3
-5	fee_transfer	4	20500000000	5JvLouQo4dWmcEQA3Jy7xWsCk7mwqkijehz4TCSbr6576qSkoTZW
-6	fee_transfer	3	20500000000	5JvRoAWKu3FbcJEZWwcU7eDG6kyL5szw1giCAHGoEVdaf9YvYH8T
-7	fee_transfer	3	51250000000	5Jv1vSGup3YoyWcN6MP543zeSavRoBhSJL4RZsMkoPtGAmT6JZ9x
-8	fee_transfer	4	51250000000	5Ju8yPoe8iUW9VioE4ZnnQT8jCzwyFiSbqgcamVS9XDuvHDMdUDA
-9	fee_transfer	4	30750000000	5JtpWi56FthE5pf4D3X1txJSzy2sdoYWEgHDyrMTn4swoFxKtacW
-10	fee_transfer	3	25500000000	5Ju7rCnY8Jscn9KJhtx4iWPsP6GTFR2qPLHpWKA6GdE1kXXBrHnJ
-11	fee_transfer	3	46250000000	5JtsakdwogYWtXeiVJSrdWx8B16pcjruV1CKMcNJZ7ma4LkbHEkY
-12	fee_transfer	4	63500000000	5JuXXvp42bG5FYJZVVze6GKUYT4eHEpDYVQ4aigzHAxGeRt5Uok6
-13	fee_transfer	3	63500000000	5JuU8QeAncnnhk9RvWVKGWgc7oHH3Ak4Fqgf8cbAFR8kP7veX6bN
-14	fee_transfer	4	60500000000	5Jtt923czDzHuq8KNXM5PYwjtgMb1hmqSvWHv9G22knX6MDdA5Sn
-15	fee_transfer	3	20000000000	5Ju6st1dYZcopB6R4CV366WcHzQvewjfMjPhA4dzrix28ZdLBCtV
-16	fee_transfer	3	40750000000	5Jv6YGSMj7uskKQR2M9DuL8QGmNGxKRzbgRMpx2GFaAMbtU1zjco
-17	fee_transfer	4	20000000000	5Ju3E1Z8TkBiBMzznAwrtFfmSUp3mSBrGA7pLc9aN31BYQb8gbpM
-18	fee_transfer	4	40750000000	5Jtv44mZLdhTecoJkjS31V9Pvh48Wug6v5hDvf6MLB4oBXVe6ZT4
-19	fee_transfer	4	30500000000	5JunkM8B9BmoKXNtABk8QLda2QLEJCz6G9FKbPJnmpLUMkLUwSY3
-20	fee_transfer	3	41000000000	5JuPZ2qQwsC7MQRWTwyjGDCjUSUXS6nce2rzNWEduJi6aQxGk1PW
-21	fee_transfer	4	25750000000	5Jv8DD8oigL1X84mVbA1VCmExNLeLxTHARWZXjQ6ZmH3nKstfbL4
+1	coinbase	4	360000000000	5JuaehV7VHVu4zrt65FULuA4Tces5K1qeanLCrdpMVkSAmSd5btR
+2	fee_transfer	4	5000000000	5JuTjmgGkyqqJTyX2WQ5uTF8EQ2oXaXu4SssdzXXQFxW8e5kGhwy
+3	fee_transfer	4	63750000000	5JvBYa2RZxjF55vESW4mMyDAhhovXhu8NayVqBz6cmqXvUkioUeK
+4	fee_transfer	4	64500000000	5JuzmmPXvks1oBYcWqk4BtFuZU3rsoaR7jqBaSH9yFuT2La85aue
+5	coinbase	2	360000000000	5Ju42nYNuiT7M79GQXz8J4ZzN2MmVMkLaqB1r3uXrR58kKc4xhWp
+6	fee_transfer_via_coinbase	6	1000000	5JtxgMVFJX49t6ACEY6GV2czBu9xfWqr9JP3ReGq6fBZQN9BZ4HG
+7	coinbase	2	360000000000	5JvLkEJnaMfABpREjWK5Aeehhpk1ZMY4yifsk1STBka3x5VvYHEp
+8	fee_transfer	6	15000000	5JtfEzui2qjtxVDdoqZ3ayTDvL6y7FU3VCy6wYsNGeZHcsuaMKre
+9	fee_transfer	4	26485000000	5JtYrGjNSqQPhFdrM1Caft7KiaAuNWBJsGT69jujr7RRuz5Sb2xo
+10	coinbase	4	360000000000	5JvQPk9hNAs6TTDgKiM2ANYsxhKZCNeXqiYwovQPJjCJ7zKPUKAq
 \.
 
 
@@ -2980,14 +2660,14 @@ COPY public.protocol_versions (id, transaction, network, patch) FROM stdin;
 
 COPY public.public_keys (id, value) FROM stdin;
 1	B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg
-2	B62qmQ6GxqvhqLJmUwbncu3cZS4Vi3JU9jRDFhmjzc7dd9ddgVN3bim
-3	B62qnmmc9P2YjrwF6Kj79rkPJswPFAkyU6Vr25uFv6fT87QSUrvLer6
-4	B62qkW8oj5ZiXgrgp6oBdxhXtGuouGbrQihk6ypAdCt2JadupLoRAyJ
-5	B62qrgpb5i6G4boFnPdfn5DChuGMc9mWw1Xuvw7H5mftZ9WRA5x9ysQ
-6	B62qj8fUWMC83dRfJQ89y9y3Sj5xZjB8HJ987Wq4jgG1WYhJbevNYf9
-7	B62qiproszo1RY1p33SiruHXKFPJeTjQWiV2yDwD5FTXX17bYL6vgFH
-8	B62qnBSCR8LF8updR3DUiEVnpe5DqkjdfVcEhiNq7aUf4MCDUorWqo4
-9	B62qmXSzjrGfALBKFpKqut8d3kugF9JeHDB2j3ytRKLBepYKd4sUU9S
+2	B62qkwBowG9Mtvca6qxvniKk2BvZz1rYYt2nc7DEsBaze1hX4K6SRej
+3	B62qpYSnwhJ1KoxQtS7zuFQ7fcvSnSnAgY2UfuXFspVa4PGJhB8avzA
+4	B62qrbvDP6g9j8kihkFjfEJBKKiCDrCw8eUmPbm7z8VfxjxijT9nVae
+5	B62qpKBqhzT96ZPCtaR6R81VUZ7MTkRc1VHfZy5HL1ehBFuEZete2j9
+6	B62qrZqMVsim6x3ogxz2oxiUjGqmGNeRHRLnFjaKtvi4epXUmB9HH5i
+7	B62qksm7WzuzqJeMiSNyFMDfKxcNz6vJ8GEEh2Fv1RDS47M2tvNsynp
+8	B62qpAzbMQTGNtAwrUhwPt9iHzF6zc7pZPtU4vsPU3etjUrhaiMMswn
+9	B62qn84AykRuNiLTr6c7tVEzEeh3HBnB92VGZs72WyNP61qXw2AiciC
 \.
 
 
@@ -2996,7 +2676,7 @@ COPY public.public_keys (id, value) FROM stdin;
 --
 
 COPY public.snarked_ledger_hashes (id, value) FROM stdin;
-1	jxhUqYbAxknuvpit9snSk6P8xfuTdLd7Tsj6rAbVXhzW6nFBaVY
+1	jwUT26mZ8watFb9qAijGqapgSyL72QesB6dVJE92C3XJjQZG6yx
 \.
 
 
@@ -3039,70 +2719,83 @@ COPY public.tokens (id, value, owner_public_key_id, owner_token_id) FROM stdin;
 --
 
 COPY public.user_commands (id, command_type, fee_payer_id, source_id, receiver_id, nonce, amount, fee, valid_until, memo, hash) FROM stdin;
-1	payment	3	3	3	0	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuBF1BEnprehUg17rgv3RQH3Bnu7nmbYMgWTTVhicbX4mYAvYWm
-2	payment	3	3	3	1	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuFtLBgL8BsWTwLoVoVvk7JH1gzwV8aj1G1a8DNbMKd3bTdRYQm
-3	payment	3	3	3	2	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JukYrMnTjwZh9EhLLgxQdPPjeD3oUXom9WPGunzyqFXaVK7Xpek
-4	payment	3	3	3	3	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuF67ugVRYKm66JXsJevUtWiTBUtRp4AuZLa1RG4KC7TmRoWyz1
-5	payment	3	3	3	4	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuKj6vpC3ipbjC3rzpnaW2JFN1r1KniWSg2bw9fqm6X9NVN2PTS
-6	payment	3	3	3	5	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtxLp1awrRkMEPE87F88afDDCwEMtTCNuf3ikUoLzz7tFuEAnnB
-7	payment	3	3	3	6	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuJXVcD2Q97z3ocrmFtAKepNG5EF7BpKbWqTdom6raeXKdSAtHj
-8	payment	3	3	3	7	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWZWefkkgUsXPBv6tyPY98TFGgYJ3SWrdFmrfbshLjkFvJz6TY
-9	payment	3	3	3	8	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtpYJsqTUhYd44GT42FQ1yrCegR2uasFYWd9FB7VkJZqP42XWDR
-10	payment	3	3	3	9	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvJzEEHkrniRSqrNKpJZ7iMbfe9BEABvMGHBzpBFkDjARYieN8E
-11	payment	3	3	3	10	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvS1UXPQMFc1o2hBbeyqBx8DudQkp6z1XDBkBcDghZLY3rQMExU
-12	payment	3	3	3	11	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuZKr4y9g1TtgSVhjdmq3n3hfXXoG1SN3zYqm8WXLEBK7p19onR
-13	payment	3	3	3	12	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju43YsXeHeWrBxkgCq1L9cAyFc5Qk8v6HXgj5mXZmQZe23rtqDL
-14	payment	3	3	3	13	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuUSDoh7Hj69Yix4n7tw4R3b4m8UQRDfoZGXWoNH9tpou2mARdt
-15	payment	3	3	3	14	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvKtKZxtT4wF1HotwtCEVW1d7hHfzWq6Sy95tknN7TbjijCotUA
-16	payment	3	3	3	15	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv7TAcRzK5ZFGbjDvfQ4y9TxHv5xhzYScfbzgM3xtw3Nu6j7Qwm
-17	payment	3	3	3	16	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuaJFr2qvGfALwVnyhDgkvWQZ9c5Lq3vZfBCPPPEf1HEhFtqzBE
-18	payment	3	3	3	17	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuJkEbiStQ5YutrVvvDd6GNmBYJ4wCswG2xjoiNzBVAqaXBCbWa
-19	payment	3	3	3	18	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvJimLAneW2yfb6CAw8gcEzX5ptssgdUbbD29qUYn3rVXf4o1c1
-20	payment	3	3	3	19	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvR3rDqY3xhXvkVfqbHTbKaQTxyvjTgNnt4ZGUHqZvTx7eQDTJh
-21	payment	3	3	3	20	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv9Di19uZ9zV6Y4WZVGBecqEzHLsMAJsTi1uByViqGNq3Ksq3JG
-22	payment	3	3	3	21	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvDrxEPFJNC4jZJGfN6oZjGf6bXvuvJd7Biyusu4Qi1yUvXWiMh
-23	payment	3	3	3	22	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju1reh1izodHRBFVKQ9DAfQSFZ3cgkVkSoEUU1MHimGSRvCJEiX
-24	payment	3	3	3	23	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuRuFHTSxSupuLxV3tjNpaqV2RiPBXW964DDETVANJrCV7z3HV2
-25	payment	3	3	3	24	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuLuZyyMxAN9LMo8Hdrz9svrSi9CMR89RC5ZesXT64CAHqRFxhH
-26	payment	3	3	3	25	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju71RNBi7Dkuyj9utxT3BvMrVHyFMxsrtgdVgAJ8FK9NNEgQM7H
-27	payment	3	3	3	26	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuCRUGYVhN2QBw8eGYh1zHW7Jd5wYgjHWWxwD2Nwf71Hcwar4JS
-28	payment	3	3	3	27	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtVajCQsag5M8W3N1L3BqnAJz4HGLrME1cAdPJpmwaqsLu34Ma6
-29	payment	3	3	3	28	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuLHpjNf34caPDLnioMwG1UZmf4yzatW5N5rBqZADuWUHd3wrCo
-30	payment	3	3	3	29	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtjSaXByMyUqRvXnmGDh2mdiMohaE1iRkj6GLqsgfUjpsLZM5mV
-31	payment	3	3	3	30	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtio71cL7VbBWTi837oURCBhCi4x7f8EJNHKYn8iAHdYZPSZauo
-32	payment	3	3	3	31	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuVSu2EVeeeeXcFPswbe5K136g39sHejbAkuRV8MFfKyp5Bs8Pd
-33	payment	3	3	3	32	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtyaaipo6QJbTDwcZH3cFTzQJD7ZyoYzwjXwCzAF4AZvEcgi3Cf
-34	payment	3	3	3	33	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JthCHvFXsiLGg7dxPUCANvGbK8G8X8xarbw2vV17Q93QsgwLKhz
-35	payment	3	3	3	34	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvK3YM7jQyoV3YUA3wfiqs94YgnSNSdrXPnmGAFgLwfDv5LTMMX
-36	payment	3	3	3	35	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jur1UjHyG948dbLJKWWiXtjLn5YPc74Ci1GViZZbVNKW5Zbcw6S
-37	payment	3	3	3	36	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvA19mPmhHJ13LWqEqoStmnrJugsURnu8PxcWZkWyRmsq5LVYHD
-38	payment	3	3	3	37	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuNtEK3R4NZud7qEVPyKQ13TT5wBPjManXUSMsa2m9oucCfnyuF
-39	payment	3	3	3	38	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuG3W2LRvgohpPNA663W7RAhTkkTVVXhtJgiddRy9Pn6BqQtsfF
-40	payment	3	3	3	39	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuuT9FPFWwRwVJqFDbCDYvQmrDR7ULPygbCGAkJCF9NZNrQpwtj
-41	payment	3	3	3	40	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtYUjk1o4k9ipQe9LK7eR7V1fLj9PQxx5wjafgP2JUeqBiGm8Kz
-42	payment	3	3	3	41	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju15a2UWucP4hJZgK7zGmeLa7JSbadFWQYPN2hD3VswcwJokcyp
-43	payment	3	3	3	42	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuHsPLaLGEzxBVYKXPxnh9SAN4dpkRRAp9d8bRnJm9NusFvezbK
-44	payment	3	3	3	43	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtoB3CaQ2cks9vibM81oubgw8PBShXGwKgTKHSfmYCTNYhPaoiT
-45	payment	3	3	3	44	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuXvyQymuKshoA4iFN7HjYgG2J9xNe65xffBZomWctKhBDMEmr2
-46	payment	3	3	3	45	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JunuVoe9vD1tXEgKzHm3myBNVHxxiLf5sC8LhVqSz6xBxRKyhwd
-47	payment	3	3	3	46	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JukcVrokvqQMzw2rqTCzrYLftXZQdMYHr7a7h1aksfZfqFduuxd
-48	payment	3	3	3	47	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuVrNfgmUGJqJUuNw7cFYcvmaZpKnZ43TjXEVMoAmSXiQnFiBpq
-49	payment	3	3	3	48	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvQuMRwFZ94f9vrf3BH2885UviynD4QN11n4aHMbgU1f5CaT6ja
-50	payment	3	3	3	49	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juh6e6YibRDXnGnmGJCa32yEMPTbHptfQeyRFVub6bqSrAJZTtM
-51	payment	3	3	3	50	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juk67Ctmkb4V1j8q1vmxuAnwoioyzj4vGVAp3nZajjaYpv99mXD
-52	payment	3	3	3	51	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuzjWpwmSKCWNxXQCnpww7LgiGUv2FnzW3YRRSQeuYx2rwsXBRu
-53	payment	3	3	3	52	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtx15LjoyrJrpDo2q2yZReNRKhys7AUmQwQ5JSxfe3MupMRjC8J
-54	payment	3	3	3	53	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju3gHMk5SwCA7Yac53acbHQqS7cYXVd1mFjQFunZCiSRPMeKzM5
-55	payment	3	3	3	54	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvQkVG8UiAPx9X95EWguCkB2GH5zJv1YwB9Brsd7CQcrawXsX3Q
-56	payment	3	3	3	55	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv7zEEmYUDF6xLDcdqZQKXHKxjHESCRcvfbdW7txUXhM9tv6yQE
-57	payment	3	3	3	56	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jupby5aTBd7vwpMx4XDnnsf2cgLHL6EfCq8Py9F2YrrDSax7n45
-58	payment	3	3	3	57	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jut78a9DjnXE1qrHobZFcbcP7titxRtbZL38NVcxwUmi6LE8t83
-59	payment	3	3	3	58	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jutfr2R3rdWwyvarXpmDGde84Zgym2N6D4NLpttX1TES9AH4VZB
-60	payment	3	3	3	59	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuXfRnNkFgR38Ubs5x7qizrMx2QoqXqSi5iWXuAZFehKy45V6Fx
-61	payment	3	3	3	60	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtwZUHsqqRaZ8QwPCZ8RmnYLn25LgMh1BCCfqUpoBhuAn1SgBuQ
-62	payment	3	3	3	61	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv2md8EeqmrTXhDtxPGBfXNATCDes6ABAVRJfT3xS4SUVxN7NSa
-63	payment	3	3	3	62	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JujjPgW63Fvoet5e1okwRyMg8uuFSJw9xRVFiuiRGanzaw5kbcu
-64	payment	3	3	3	63	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWw16Rt5WPjrQnuxhCbN83e4whdUyNSTM49jQo62hsMgazTSRL
+1	payment	7	7	8	0	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuGuMkDc9UsVkoSS5jQs5TQRNfJGT2kWoWfnXrTek9mAvxCb77j
+2	payment	7	7	8	1	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JueThwNgxSAAyMmjasrPiPigFNA1iNfHAvX47deqwkKraKao85y
+3	payment	7	7	8	2	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv1UmsjstUs7bn6mhEEzMFmMjxqqj9jDf6kWmmpx7Sj38yR4zMS
+4	payment	7	7	8	3	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JugZK8teG1dsfeF58mBDZy8jkFZZfYAifsEcnhTrSFyuUZheF9F
+5	payment	7	7	8	4	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvN5yv1zo3Bph7hoP3gqdixes5qWQPKaLSyzAtdtztufrZ9EYho
+6	payment	7	7	8	5	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtohTSwfGfdQnNXL2zgBZZzLAeKSTXgXkUSH5osBvPHEWXNUkcW
+7	payment	7	7	8	6	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtvijyKc8TMLoZuUxFBxR7Uo3e7xc9AvzT48kYtjn9pACptxjVW
+8	payment	7	7	8	7	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvRM9CSbKjaxpKoSDhycGbSQdWZTVphuVGsq2t6gFdAAmgVerct
+9	payment	7	7	8	8	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju3hHfgo9TmUdFQFuRCbNdiEsCX98YQ32LWapyv762jb7FsmRn8
+10	payment	7	7	8	9	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvHHykxGK5vvDgPWEFhFt3YhmHXCxYW1x9EV8gfCcsfTHUpRCku
+11	payment	7	7	8	10	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuvVG92Ym89NLWNNSDfjJ2QuGLMX27fQw6jg3s5K5hEf7KvVMvu
+12	payment	7	7	8	11	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuFmMz1wPW5vQrCpKvTv91DTw1zWydCadwa1D6rfS2qiGSmyk9n
+13	payment	7	7	8	12	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju7zgrFACA3W2tsxFUPitVkeNKmrjNgkNKp6s6XQ7FMrs3X3zAL
+14	payment	7	7	8	13	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuxNhTzYSLcWPLSz2RffDZpXGsrQbm2Q6iYqQKppxEd17Rn8RHZ
+15	payment	7	7	8	14	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvHQ51X7oZra83LkoTmuLCXZCwLohDANv2nwLyyjkRa6RsfaLnd
+16	payment	7	7	8	15	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuAzxXt8sBpFPB2TzWTETJU2yB3NV6vMsCDaLQhwXo74EjErXCH
+17	payment	7	7	8	16	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juqsd9eRTGanzZQMcCCDz2xVdsjN2n8iq6reLbTGCdM4iheBFtp
+18	payment	7	7	8	17	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju8e1aCkwKVSfZfhpd9esyENwrW3XCZPMxCqgALQfMPrsBCtbU8
+19	payment	7	7	8	18	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtba66htKotKfpwmJ8U9vCQHi1SjNSaTjYxtY5xNsE1eJtqDECq
+20	payment	7	7	8	19	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuHTwzHxeGiXqifJRc96J6DKGt6Xai3ofZFCT6r4uvVdQHhdwQY
+21	payment	7	7	8	20	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuuJf3W7PM7nYYo1WWqquydDazDoAUL55rWpvUtnSVF245Tp3zx
+22	payment	7	7	8	21	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv19Erm4ELtaeU5JvvdGat8uhC5spBtvi38621xJvaPLEGX8bxX
+23	payment	7	7	8	22	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtrSxXUTamHuB6D6qT9VSuhZJRFwfWcLUa4bHy9ax67XRb1DBWB
+24	payment	7	7	8	23	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv5otwJkoipM4VzEJz8r5mk6t2Kx91ECfTJEN5zhxSJgqWYT1aE
+25	payment	7	7	8	24	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvJZaG8R3NJshPi8sHFMTYhkzinBFrZfbdsV8afLHaTa3Y9Aa7p
+26	payment	7	7	8	25	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvEt3ttdu5FU22RFWmYQHCTgRdcbZjrDZ6ciRA3sKMZVN2uHkiN
+27	payment	7	7	8	26	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv8bKUVupxQcVT2nexWqvP3h6qTE9doYnhhrvTP8SAQh8rePkgD
+28	payment	7	7	8	27	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv7WjtYCFeGATqa5h89ypwGjaUhGaimx9sSpde7Yn154C1KfmPw
+29	payment	7	7	8	28	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JubAjAvhQ9wum5hD84wQgx33AaZRKRSdkNdzb9oJivDXC2cK9fi
+30	payment	7	7	8	29	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juebaskur4TmBCCKhAGm9atgqa4Y6uVxejfzsQaKzPCoxubpkpq
+31	payment	7	7	8	30	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju47QzEDAN5gfvnoBapheyGRqtE1jXrUbJaiHr4aTd9BmCMcjRS
+32	payment	7	7	8	31	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuVDPRq3Wr5eVksaCPQscSZnqCGpau73ZSTq1ptvnpT6XnmyQHw
+33	payment	7	7	8	32	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jue7JEuZ3VHZQPP4sn5VPXhPd3r4XUSyF329cXrYDhAVTcm26p8
+34	payment	7	7	8	33	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv2783ifvcM7Qzb4cQgkRWyTCEZyB14iXSHd1c6fp4WiWLcdWhA
+35	payment	7	7	8	34	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtax8o3hQBpTNXcKPXfjtgsuZarseCYW9zD5bzFS17eTNQ1bdJF
+36	payment	7	7	8	35	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jujt6pSp1WyaGXHfa9SgJCpYypEguUuEQbLBcQ46ha7kEczoMab
+37	payment	7	7	8	36	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju7PCMFMdrQ3Eecio1GnbUgjCMSsbcWPqTGXjGNGY4QpnyaFhfV
+38	payment	7	7	8	37	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuQHibAoUKdkcRR9nMeqMVB9MDR2r8vqrsP1wHgf1DgS3913ALc
+39	payment	7	7	8	38	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuUN24qWK6W2EYSC5gj2S4qWp6ahofbreFZ3pG1acHvdNjp5t3J
+40	payment	7	7	8	39	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvLAQxZ7CmNteGCzbfgPCMNEA4WboRAJ5prWLHUwZxkDGGR5MP7
+41	payment	7	7	8	40	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JthnWxppyVLKBH5N8eaUyDSmRDTxz4R37xoMrVgfAqjY9t5hmXT
+42	payment	7	7	8	41	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju3f8RFGGDsCdFdapPpFozzwtARyEUFrKM5pc6STz8Pk4t7AeNG
+43	payment	7	7	8	42	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvP3QKatSmV2J7Lwf1r2sbv9WoiUpCmK4mQ7fkFEkp35vPKem5m
+44	payment	7	7	8	43	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtxtbCxqWDgYuSq35sXfPZz41SxovyiabjFFqWnPr651H1256pH
+45	payment	7	7	8	44	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju1nZQvDMu3NKwmpGxLf3dcAhiTqZtw6oLLG421hWqHjZnjMWKQ
+46	payment	7	7	8	45	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuHnhPpCwjLBjGnkehZDjbsDi3nMtbWHLQ6UrVGoPovyjsqKkn7
+47	payment	7	7	8	46	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju64LndTzzttvjhAPrki98SGqLfrxzyn6tAYVjyG7Aoi4a329RJ
+48	payment	7	7	8	47	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju34DkLqp3p52tpSz4EKuEWa2ndjh62JHHEPei9kYSJorxTfhZr
+49	payment	7	7	8	48	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuUPupadLzvPa74dkfq8y3euX2mbjjBfV27rQ3hmA68gmmVniJa
+50	payment	7	7	8	49	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju734yeVW4LfQu7c7QgqA39bqDozs8UxyqnZiBbcdy95pCbtosq
+51	payment	7	7	8	50	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuavSvZpa6h68aaW4tZdrqcL4QSvvLHLZpcPZxWZbYDwPCyA9ni
+52	payment	7	7	8	51	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtv85KCajrMYsQD8embFWLUaAEoaBAsonYuZZDJUefS4ADY4Nio
+53	payment	7	7	8	52	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWzLDKj8HBoTuTWThJ567GhkhYRrNK41bXhR5h6VkzHjKpCCBC
+54	payment	7	7	8	53	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juic63V8tKbhUY3jar1WCqjD2fAL6d3cyjRzvMGFsCTFW7apB4s
+55	payment	7	7	8	54	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvEpqNV7AJQkwQpcHRcjP6hA2FrTneYEvVtkoU6S4nLTUpEcKd7
+56	payment	7	7	8	55	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jua4Ao513r7iQKH7fRZLayYNhdZyBSs8SVCqMTJiYDKKB4AqTWn
+57	payment	7	7	8	56	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuLXcQDn76qtHqTbgj1VrdJBctm6dUq2LLz6mpF8DjbBG4CCsgW
+58	payment	7	7	8	57	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNJgaRqPXXUioAiQ5KubQT2MqMGD8P3VvEBV2gozNnv4xwnqUz
+59	payment	7	7	8	58	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtWCFKERnD3Raaat1PSDDMp9TxQRQR8qnHkEHc8KG31UMch5bZZ
+60	payment	7	7	8	59	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jus1roD33JwxBgXRaZ24m1CEdez3S2XSvTyPqoLG7oNvzrBcubn
+61	payment	7	7	8	60	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtaFXfoMoGfo7ACi6oMP9MLupthjZHqxS5CxcnSGxVtXk6ZuvwW
+62	payment	7	7	8	61	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JupMfWiF96EwKmPfevkVQzPPdgLdLk7CAbZp94VctKFfnYHZUd1
+63	payment	7	7	8	62	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtowtLjeGymwSBBekbC67t9ihicS4u2fdDnBemBioZpeD98gzyU
+64	payment	7	7	8	63	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvBvwaqCckyE3FfcgSWx7T1PusRTsgRs94sR2wjrp97mrK1ZzAv
+65	payment	7	7	8	64	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JukNEmZo5n6k3o118VCJceAJpvrsfjhVde8NHoEDnGnHEbWfpkU
+66	payment	7	7	8	65	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNyHTQuiJtcLCShmE1XP8wndovY6fRt4pnDbrAKWaRHVxwvnG4
+67	payment	7	7	8	66	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juzo8b8ajTEGocEwcTDxVtgk8i6kvdDXvwxStN8YdssyMLc6nkY
+68	payment	7	7	8	67	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju6ck1ALqRKpT4RtoZBu6F6g6ZzDKMeCTrYH4beyQ6G7DWptDUM
+69	payment	7	7	8	68	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuU8wEx7ynbdLyGC799K6oqmzikCiF6MuCmCNzAEdfeY2oe2h5Z
+70	payment	7	7	8	69	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv6CPAnhoUrRhfyn52N2NR2bpPmGiGcoc1f4pU6mYBH1NREALiy
+71	payment	7	7	8	70	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuvViR4Eg4qhHPkXyEVrBs99ttSmDhw1DDhPcVC8SXypFs7NPKr
+72	payment	7	7	8	71	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuCE6PtkwVtrLJ3Z9ryRZ3KXKCLmpSTKsSgZZbM4gdYbZmcMgpX
+73	payment	7	7	8	72	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuSbR3tugztmT4Ps75KYt4X6biHpwXRbA4vvM6HvhP4eNXViq76
+74	payment	7	7	8	73	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvB3ckrm6uYkXz2JgMnTJS4gcuDqf8M9LrMukXhJEpNv3X18LCJ
+75	payment	7	7	8	74	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvKkPHxpgvzL66MotdvfQeBkYWv9TYLwcs9yLCWbyzKW1JuKp51
+76	payment	7	7	8	75	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JubFZfBigPULdc9okcWwbr3mZ1TJumKhE7iUh2MemQ2moyAkXKP
+77	payment	7	7	8	76	1000000000	250000000	\N	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuBVbAjLJTeR8Wo2Ve7yBYm4vQGBRfSvFmgC6yJfRzTPYz9Q6EU
 \.
 
 
@@ -3142,47 +2835,6 @@ COPY public.zkapp_account_precondition (id, balance_id, nonce_id, receipt_chain_
 20	\N	19	\N	\N	1	\N	\N	\N
 21	\N	20	\N	\N	1	\N	\N	\N
 22	\N	21	\N	\N	1	\N	\N	\N
-23	\N	22	\N	\N	1	\N	\N	\N
-24	\N	23	\N	\N	1	\N	\N	\N
-25	\N	24	\N	\N	1	\N	\N	\N
-26	\N	25	\N	\N	1	\N	\N	\N
-27	\N	26	\N	\N	1	\N	\N	\N
-28	\N	27	\N	\N	1	\N	\N	\N
-29	\N	28	\N	\N	1	\N	\N	\N
-30	\N	29	\N	\N	1	\N	\N	\N
-31	\N	30	\N	\N	1	\N	\N	\N
-32	\N	31	\N	\N	1	\N	\N	\N
-33	\N	32	\N	\N	1	\N	\N	\N
-34	\N	33	\N	\N	1	\N	\N	\N
-35	\N	34	\N	\N	1	\N	\N	\N
-36	\N	35	\N	\N	1	\N	\N	\N
-37	\N	36	\N	\N	1	\N	\N	\N
-38	\N	37	\N	\N	1	\N	\N	\N
-39	\N	38	\N	\N	1	\N	\N	\N
-40	\N	39	\N	\N	1	\N	\N	\N
-41	\N	40	\N	\N	1	\N	\N	\N
-42	\N	41	\N	\N	1	\N	\N	\N
-43	\N	42	\N	\N	1	\N	\N	\N
-44	\N	43	\N	\N	1	\N	\N	\N
-45	\N	44	\N	\N	1	\N	\N	\N
-46	\N	45	\N	\N	1	\N	\N	\N
-47	\N	46	\N	\N	1	\N	\N	\N
-48	\N	47	\N	\N	1	\N	\N	\N
-49	\N	48	\N	\N	1	\N	\N	\N
-50	\N	49	\N	\N	1	\N	\N	\N
-51	\N	50	\N	\N	1	\N	\N	\N
-52	\N	51	\N	\N	1	\N	\N	\N
-53	\N	52	\N	\N	1	\N	\N	\N
-54	\N	53	\N	\N	1	\N	\N	\N
-55	\N	54	\N	\N	1	\N	\N	\N
-56	\N	55	\N	\N	1	\N	\N	\N
-57	\N	56	\N	\N	1	\N	\N	\N
-58	\N	57	\N	\N	1	\N	\N	\N
-59	\N	58	\N	\N	1	\N	\N	\N
-60	\N	59	\N	\N	1	\N	\N	\N
-61	\N	60	\N	\N	1	\N	\N	\N
-62	\N	61	\N	\N	1	\N	\N	\N
-63	\N	62	\N	\N	1	\N	\N	\N
 \.
 
 
@@ -3234,90 +2886,6 @@ COPY public.zkapp_account_update (id, body_id) FROM stdin;
 41	41
 42	42
 43	43
-44	44
-45	45
-46	46
-47	47
-48	48
-49	49
-50	50
-51	51
-52	52
-53	53
-54	54
-55	55
-56	56
-57	57
-58	58
-59	59
-60	60
-61	61
-62	62
-63	63
-64	64
-65	65
-66	66
-67	67
-68	68
-69	69
-70	70
-71	71
-72	72
-73	73
-74	74
-75	75
-76	76
-77	77
-78	78
-79	79
-80	80
-81	81
-82	82
-83	83
-84	84
-85	85
-86	86
-87	87
-88	88
-89	89
-90	90
-91	91
-92	92
-93	93
-94	94
-95	95
-96	96
-97	97
-98	98
-99	99
-100	100
-101	101
-102	102
-103	103
-104	104
-105	105
-106	106
-107	107
-108	108
-109	109
-110	110
-111	111
-112	112
-113	113
-114	114
-115	115
-116	116
-117	117
-118	118
-119	119
-120	120
-121	121
-122	122
-123	123
-124	124
-125	125
-126	126
-127	127
 \.
 
 
@@ -3326,133 +2894,49 @@ COPY public.zkapp_account_update (id, body_id) FROM stdin;
 --
 
 COPY public.zkapp_account_update_body (id, account_identifier_id, update_id, balance_change, increment_nonce, events_id, actions_id, call_data_id, call_depth, zkapp_network_precondition_id, zkapp_account_precondition_id, zkapp_valid_while_precondition_id, use_full_commitment, implicit_account_creation_fee, may_use_token, authorization_kind, verification_key_hash_id) FROM stdin;
-1	5	1	-1000000000000	t	\N	\N	1	0	1	1	\N	f	f	No	Signature	\N
+1	3	1	-1000000000000	t	\N	\N	1	0	1	1	\N	f	f	No	Signature	\N
 2	9	2	999000000000	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-3	5	1	-1000000000	t	\N	\N	1	0	1	1	\N	f	f	No	Signature	\N
+3	3	1	-1000000000	t	\N	\N	1	0	1	3	\N	f	f	No	Signature	\N
 4	9	1	1000000000	f	\N	\N	1	0	1	2	\N	f	f	No	None_given	\N
 5	9	3	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-6	5	1	-1000000000	t	\N	\N	1	0	1	3	\N	f	f	No	Signature	\N
+6	3	1	-1000000000	t	\N	\N	1	0	1	4	\N	f	f	No	Signature	\N
 7	9	4	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-8	5	1	-1000000000	t	\N	\N	1	0	1	4	\N	f	f	No	Signature	\N
+8	3	1	-1000000000	t	\N	\N	1	0	1	5	\N	f	f	No	Signature	\N
 9	9	5	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-10	5	1	-1000000000	t	\N	\N	1	0	1	5	\N	f	f	No	Signature	\N
+10	3	1	-1000000000	t	\N	\N	1	0	1	6	\N	f	f	No	Signature	\N
 11	9	6	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-12	5	1	-1000000000	t	\N	\N	1	0	1	6	\N	f	f	No	Signature	\N
+12	3	1	-1000000000	t	\N	\N	1	0	1	7	\N	f	f	No	Signature	\N
 13	9	7	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-14	5	1	-1000000000	t	\N	\N	1	0	1	7	\N	f	f	No	Signature	\N
+14	3	1	-1000000000	t	\N	\N	1	0	1	8	\N	f	f	No	Signature	\N
 15	9	8	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-16	5	1	-1000000000	t	\N	\N	1	0	1	8	\N	f	f	No	Signature	\N
+16	3	1	-1000000000	t	\N	\N	1	0	1	9	\N	f	f	No	Signature	\N
 17	9	9	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-18	5	1	-1000000000	t	\N	\N	1	0	1	9	\N	f	f	No	Signature	\N
+18	3	1	-1000000000	t	\N	\N	1	0	1	10	\N	f	f	No	Signature	\N
 19	9	10	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-20	5	1	-1000000000	t	\N	\N	1	0	1	10	\N	f	f	No	Signature	\N
+20	3	1	-1000000000	t	\N	\N	1	0	1	11	\N	f	f	No	Signature	\N
 21	9	11	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-22	5	1	-1000000000	t	\N	\N	1	0	1	11	\N	f	f	No	Signature	\N
+22	3	1	-1000000000	t	\N	\N	1	0	1	12	\N	f	f	No	Signature	\N
 23	9	12	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-24	5	1	-1000000000	t	\N	\N	1	0	1	12	\N	f	f	No	Signature	\N
+24	3	1	-1000000000	t	\N	\N	1	0	1	13	\N	f	f	No	Signature	\N
 25	9	13	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-26	5	1	-1000000000	t	\N	\N	1	0	1	13	\N	f	f	No	Signature	\N
+26	3	1	-1000000000	t	\N	\N	1	0	1	14	\N	f	f	No	Signature	\N
 27	9	14	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-28	5	1	-1000000000	t	\N	\N	1	0	1	14	\N	f	f	No	Signature	\N
+28	3	1	-1000000000	t	\N	\N	1	0	1	15	\N	f	f	No	Signature	\N
 29	9	15	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-30	5	1	-1000000000	t	\N	\N	1	0	1	15	\N	f	f	No	Signature	\N
+30	3	1	-1000000000	t	\N	\N	1	0	1	16	\N	f	f	No	Signature	\N
 31	9	16	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-32	5	1	-1000000000	t	\N	\N	1	0	1	16	\N	f	f	No	Signature	\N
+32	3	1	-1000000000	t	\N	\N	1	0	1	17	\N	f	f	No	Signature	\N
 33	9	17	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-34	5	1	-1000000000	t	\N	\N	1	0	1	17	\N	f	f	No	Signature	\N
+34	3	1	-1000000000	t	\N	\N	1	0	1	18	\N	f	f	No	Signature	\N
 35	9	18	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-36	5	1	-1000000000	t	\N	\N	1	0	1	18	\N	f	f	No	Signature	\N
+36	3	1	-1000000000	t	\N	\N	1	0	1	19	\N	f	f	No	Signature	\N
 37	9	19	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-38	5	1	-1000000000	t	\N	\N	1	0	1	19	\N	f	f	No	Signature	\N
+38	3	1	-1000000000	t	\N	\N	1	0	1	20	\N	f	f	No	Signature	\N
 39	9	20	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-40	5	1	-1000000000	t	\N	\N	1	0	1	20	\N	f	f	No	Signature	\N
+40	3	1	-1000000000	t	\N	\N	1	0	1	21	\N	f	f	No	Signature	\N
 41	9	21	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-42	5	1	-1000000000	t	\N	\N	1	0	1	21	\N	f	f	No	Signature	\N
+42	3	1	-1000000000	t	\N	\N	1	0	1	22	\N	f	f	No	Signature	\N
 43	9	22	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-44	5	1	-1000000000	t	\N	\N	1	0	1	22	\N	f	f	No	Signature	\N
-45	9	23	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-46	5	1	-1000000000	t	\N	\N	1	0	1	23	\N	f	f	No	Signature	\N
-47	9	24	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-48	5	1	-1000000000	t	\N	\N	1	0	1	24	\N	f	f	No	Signature	\N
-49	9	25	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-50	5	1	-1000000000	t	\N	\N	1	0	1	25	\N	f	f	No	Signature	\N
-51	9	26	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-52	5	1	-1000000000	t	\N	\N	1	0	1	26	\N	f	f	No	Signature	\N
-53	9	27	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-54	5	1	-1000000000	t	\N	\N	1	0	1	27	\N	f	f	No	Signature	\N
-55	9	28	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-56	5	1	-1000000000	t	\N	\N	1	0	1	28	\N	f	f	No	Signature	\N
-57	9	29	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-58	5	1	-1000000000	t	\N	\N	1	0	1	29	\N	f	f	No	Signature	\N
-59	9	30	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-60	5	1	-1000000000	t	\N	\N	1	0	1	30	\N	f	f	No	Signature	\N
-61	9	31	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-62	5	1	-1000000000	t	\N	\N	1	0	1	31	\N	f	f	No	Signature	\N
-63	9	32	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-64	5	1	-1000000000	t	\N	\N	1	0	1	32	\N	f	f	No	Signature	\N
-65	9	33	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-66	5	1	-1000000000	t	\N	\N	1	0	1	33	\N	f	f	No	Signature	\N
-67	9	34	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-68	5	1	-1000000000	t	\N	\N	1	0	1	34	\N	f	f	No	Signature	\N
-69	9	35	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-70	5	1	-1000000000	t	\N	\N	1	0	1	35	\N	f	f	No	Signature	\N
-71	9	36	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-72	5	1	-1000000000	t	\N	\N	1	0	1	36	\N	f	f	No	Signature	\N
-73	9	37	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-74	5	1	-1000000000	t	\N	\N	1	0	1	37	\N	f	f	No	Signature	\N
-75	9	38	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-76	5	1	-1000000000	t	\N	\N	1	0	1	38	\N	f	f	No	Signature	\N
-77	9	39	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-78	5	1	-1000000000	t	\N	\N	1	0	1	39	\N	f	f	No	Signature	\N
-79	9	40	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-80	5	1	-1000000000	t	\N	\N	1	0	1	40	\N	f	f	No	Signature	\N
-81	9	41	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-82	5	1	-1000000000	t	\N	\N	1	0	1	41	\N	f	f	No	Signature	\N
-83	9	42	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-84	5	1	-1000000000	t	\N	\N	1	0	1	42	\N	f	f	No	Signature	\N
-85	9	43	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-86	5	1	-1000000000	t	\N	\N	1	0	1	43	\N	f	f	No	Signature	\N
-87	9	44	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-88	5	1	-1000000000	t	\N	\N	1	0	1	44	\N	f	f	No	Signature	\N
-89	9	45	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-90	5	1	-1000000000	t	\N	\N	1	0	1	45	\N	f	f	No	Signature	\N
-91	9	46	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-92	5	1	-1000000000	t	\N	\N	1	0	1	46	\N	f	f	No	Signature	\N
-93	9	47	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-94	5	1	-1000000000	t	\N	\N	1	0	1	47	\N	f	f	No	Signature	\N
-95	9	48	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-96	5	1	-1000000000	t	\N	\N	1	0	1	48	\N	f	f	No	Signature	\N
-97	9	49	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-98	5	1	-1000000000	t	\N	\N	1	0	1	49	\N	f	f	No	Signature	\N
-99	9	50	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-100	5	1	-1000000000	t	\N	\N	1	0	1	50	\N	f	f	No	Signature	\N
-101	9	51	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-102	5	1	-1000000000	t	\N	\N	1	0	1	51	\N	f	f	No	Signature	\N
-103	9	52	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-104	5	1	-1000000000	t	\N	\N	1	0	1	52	\N	f	f	No	Signature	\N
-105	9	53	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-106	5	1	-1000000000	t	\N	\N	1	0	1	53	\N	f	f	No	Signature	\N
-107	9	54	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-108	5	1	-1000000000	t	\N	\N	1	0	1	54	\N	f	f	No	Signature	\N
-109	9	55	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-110	5	1	-1000000000	t	\N	\N	1	0	1	55	\N	f	f	No	Signature	\N
-111	9	56	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-112	5	1	-1000000000	t	\N	\N	1	0	1	56	\N	f	f	No	Signature	\N
-113	9	57	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-114	5	1	-1000000000	t	\N	\N	1	0	1	57	\N	f	f	No	Signature	\N
-115	9	58	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-116	5	1	-1000000000	t	\N	\N	1	0	1	58	\N	f	f	No	Signature	\N
-117	9	59	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-118	5	1	-1000000000	t	\N	\N	1	0	1	59	\N	f	f	No	Signature	\N
-119	9	60	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-120	5	1	-1000000000	t	\N	\N	1	0	1	60	\N	f	f	No	Signature	\N
-121	9	61	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-122	5	1	-1000000000	t	\N	\N	1	0	1	61	\N	f	f	No	Signature	\N
-123	9	62	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-124	5	1	-1000000000	t	\N	\N	1	0	1	62	\N	f	f	No	Signature	\N
-125	9	63	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
-126	5	1	-1000000000	t	\N	\N	1	0	1	63	\N	f	f	No	Signature	\N
-127	9	64	0	f	\N	\N	1	0	1	2	\N	t	f	No	Signature	\N
 \.
 
 
@@ -3505,131 +2989,47 @@ COPY public.zkapp_balance_bounds (id, balance_lower_bound, balance_upper_bound) 
 --
 
 COPY public.zkapp_commands (id, zkapp_fee_payer_body_id, zkapp_account_updates_ids, memo, hash) FROM stdin;
-1	1	{1,2}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuwZEziyniDafU5vnH6LnWEH6hDJVuE4eE25Y2QZEJXoyuBTkJX
-2	2	{3,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtjhxmJYXHeoxts2Gd7ioBVkciRPNFYUhWK4zdKYwEoSeE2BNfX
-3	3	{5}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtX4GqYBrGxgTnUp4JqbUuHiE726fd67NgLMUmoC2AzWSGKNf8f
-4	4	{6,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuRxhxjag9WgjUJgrKQcEaGzxVuCixTDeUAKkLAHmThReaeRQKU
-5	5	{7}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JufPgQfdeM3jGoSB6AwhbSLyp3PBLVRN8oUFcbGprKosdEwsq8L
-6	6	{8,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtvSvnFP1ZpwnYFNvw44iUuQpUM97vBKUQVFzJaN671VSkS7ybx
-7	7	{9}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju5poPPSs5Rfn2H8qn8XzdWbwMXMmRw2z4ptmXfu9AENYWwJy5m
-8	8	{10,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv48orWbPKywHPZXKp2ABV28EfNUEg1Y1PjMRP1YJvYyXAAgZNF
-9	9	{11}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juf9UMysWA8LLLDyGs4Zw78UEaNod6tfQLPA6eqFpGToLwuK834
-10	10	{12,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtnybFitjjSW7JaD1JMgPpzK7RyVhncnEUsoMCQBxwZd2Ts7AS5
-11	11	{13}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv2ap16xidXZRk7bHmt2dz6tXcCABS3eGR5yrXqWwW8dCHqGjLo
-12	12	{14,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNLGeN3LaoNrZaZc83wEaSsGHLY6QRqMfxGbqNHGWxV3ncsgzv
-13	13	{15}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuYVu9tVDTGnCUWpGkdaxo3QaaGftV9ae9rEVd4mhoqfZuejBBH
-14	14	{16,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jue5zYd8xfzunQhXw3PRbEEJ89QThACqXuWisHTN9cR5PRtXx6G
-15	15	{17}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvQBd8g5GQ91xbb38jWjG3FydUhri1ovxAeksHibYfyN7FqSNPE
-16	16	{18,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuB5bjqknzy8aUCGEXnCZKAeXv7QsNSX48HqeLYWerrGtLR9CUm
-17	17	{19}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuzUM4cF5SdzaRiuY6egojF4xAt3N6yddnafKaYSN9q34iFMKMe
-18	18	{20,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvEYMwXzB7cTtUoBCVt1P2E97Wk1L8XMNNNJKCvCyWE9wV9BBnR
-19	19	{21}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuuncQ86pfCLMzZcko5ivmCFhkis3W6qzbyRerN3VRVm8ZWm7rJ
-20	20	{22,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuW8ca8JPkkiTZcYj8fXLN6tr5ohyB9BhtWDyf9f1Ane1aL3XqP
-21	21	{23}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuUAYia2UK4p3VpP617xs4WqQ1xM89byQGjBVtEs9dwvYqhphhQ
-22	22	{24,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuZwSCKfYj8vjWfuua6zCHT6nYMCooYiJ5aRxZpg32YETJ8kh4q
-23	23	{25}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juzz96VQoi1M44Rh4L3o2jBkT8QoQucyZyxL8ZzbqjMjbXcwd5h
-24	24	{26,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtwPAdqwRp6aRpaZ5CADyxzAhq5RbrsXDvqtgEkojPhVxyhuWbX
-25	25	{27}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNG3ML5r6CJi3ErqV2UmeXaFnapjVkabbdMqHcoJNWPBebX9zF
-26	26	{28,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JthunjEPhJj7wBSt3kKLhkE6HWqifuE14H3ti6VLFhcVnoF89Ls
-27	27	{29}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuzvAt15DmNzxHZp1xEhMJe7X9wPBHvWUvQZvNh8smif6FBZReS
-28	28	{30,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtkJ4JVh3Aw3TJJWoDYxtPrVDWrng8AUtGpWMAeiLdtnR8s7qzz
-29	29	{31}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvBWqVByyvGJWVggmNdNZ2BaWHGkdEo69CrCe4u9sM1qQ5tG1ex
-30	30	{32,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuK7dWBdjzUC3gVhioK1LFr357saM3teDPvVqfepstrtmLDccEf
-31	31	{33}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuX5zYdV1tuKcdM28taSDHvBAPto5YfpUuwmBnTc73hnZHgDLME
-32	32	{34,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtnkwrLH4w22toXw5yRrr9ZDka2HxcZHycJHE51uQ8Ja86qU79B
-33	33	{35}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuRMUaNp6RRDHrAokDdxkWg2Zgsh6JmGq2W8FTfLi2umDwk49Am
-34	34	{36,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuGRNJ22xE3XATFgJvzsbBuB6qdXbaM7fCAGqLfLYjrhZCiUJVH
-35	35	{37}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv6c36vtNUtKQWAQZ3XeWTbfNYLwKHpSGmANshPW3dktx5sXptm
-36	36	{38,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuJZFdvU5ZiZmQhm5cPsS4S5bdbtKH9xVrfxWyx3H3ce5i94Pym
-37	37	{39}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvD92dungUYVuzZZKevkn8znN3tDFySfWnHCpQqNHXzp7gz2DYw
-38	38	{40,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuU5Ujgz3Mm7mfmjTDXad8YHoDq1sPLWgDxzm5Gf6soJ8ubA4rq
-39	39	{41}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvE4nvziLdeCXHc6RnYxWoKdY6AMxqNgQgs9uaxYUE8GTy7LL6C
-40	40	{42,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuRg65o7KZPKxSZwC2ku8vjFVeWyw1yYYPSHamu6JgLjW13SgzE
-41	41	{43}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuB5A3V2TwHC5pbTiEsvesTuH9ShBemv5im2d6smwNAdCcXCP2s
-42	42	{44,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuDqtHFBmpHp89qQ4wEjNY6mxCCvUpQZZetRCiqBg5QRAeeCABz
-43	43	{45}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv54kirEDDsVVDCHqgVfNihPadFni4EATNeQCeRGzzF5pf9Dz5i
-44	44	{46,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvQmBkjTJhDTcGceH2anpN8nXVZzwxByCo5pXYUWrver8Ne5UJ5
-45	45	{47}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv7xHbzB6gVkAWwFgPUV2cd8wePBD2g7eARKrAxUeDSafoYVR5h
-46	46	{48,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtaPKjw5BdbN6jzrNMPkDozWZmj4C1h8c5kMX3mSGcUKwkhZQwv
-47	47	{49}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuP1f8T9tr1gSJuF2TvqBrv1FzDbPJhqhxu7Lb39GaXmVF12RmC
-48	48	{50,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JusjhU6FTt9huLb92jcfWUjNWEanEJNFepAXsDfxe3rLUFXztub
-49	49	{51}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju8aSLzELYfS1jrbcmQQHYg7rznoKY6RFoau9HdKoLqUyRUGYsC
-50	50	{52,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuU6HZYJMEpkUQwMgXEFEJ9HjA5UFAYbzc9Qq5j1GGHsuCr1PSt
-51	51	{53}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtoSrnTEA2Uvb7QrogBA8nD7u69TsvXHxkbQgMopnGsGnvbETeg
-52	52	{54,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtr164kZVCkUbiJowBchwkVC2hnpYBhAzWdkCgcZyRxF3nCVKLg
-53	53	{55}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuMCK2VaWZpTgcYjKQRgbw5uFrnSjCWed2Um2ng5ivvCDn3mZxv
-54	54	{56,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuvB1kE97WupXP8YS6WG8YYaajdhi1DPdyaB2FwTKkawueVkQBa
-55	55	{57}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JujpxGTriZ6cZN627SvCXp7BaszDsa65FdBXZrjvihtHW4v5CTp
-56	56	{58,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuYtt4ThZCVwKNGQHmKbQpjQyEjm2Jgo3uxJzFcVdymjexKhekD
-57	57	{59}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtdghygNm5Jp9wTUXSjjV4JSccMuHFY2tggohYEwNAD9AMJdAXg
-58	58	{60,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWZ4nCuz9JBZgWf1hCn4Hbvm8FFejU6Sk982myTLz6pCFefmiF
-59	59	{61}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuxqhzArxygedzeWEZfQH7dLWiujvJ2mJ7W3TZfhcHJPBe1Mtj9
-60	60	{62,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuDqBDbUMMnuwiE2NeeBM9pDaZ27gSpHmS2yTExicgSiz5dQAgV
-61	61	{63}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvATfjy8ctAdGgcCWpf79VP4GQyQHANEbefv8dPUcckhpQdAUfd
-62	62	{64,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuQXoNKRNf8XKz8cbFAZeugxCzh2LvcRRuYTSTiPE1mLWVVb217
-63	63	{65}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuohZ4PUPiLr9fndDGi3Ki5csZzreFSscrpdFsYgXSTHjvcRpip
-64	64	{66,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JurUt7DJy6jk9kTSiL87THaoeWydHYwNyb6FM1AngiBUHTGQLHm
-65	65	{67}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvKqNefzCzPzPDyoZ6bQvDZwCoW6yZ3askdU4v4KajVvR2LBfn3
-66	66	{68,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju6M1BuQpYhvNFjLW1yf7kahSChNKjfzPwYCGxc7nchNuRJvtAE
-67	67	{69}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juro1kxGZjwhqY1CSoNMvM9DogeSLdF4wST7ff5pbdueL1nLNB9
-68	68	{70,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jutmh5nFoi7W9UmCVWV2vFvf2cbp3cnjGYwyYkCCZzuE2HsLK8i
-69	69	{71}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JurCjY7TWMeYvhtUnDEw1Qr2bUMd5oY7875CPBWoFvosP4yFctJ
-70	70	{72,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuDeAurm7ibnKCTfVmBm2U8jmdhBPVRvkKrUayaPZQSbqCypgbY
-71	71	{73}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtpDWqtbchTUmG1bCZBCFroj7da453PUWx4MhBxrBtghd88PX1k
-72	72	{74,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuowdBYso7aUWUyJGbiKuSUMbKSa1vLzcmTWNfWMo7fGY2SVAJ4
-73	73	{75}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuyzZWABKEwHPgPc9FB49j2h8tD2SxE1WzKtWNCSH9xJQfX8ymq
-74	74	{76,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JujZWMPNBi96tm8pBkfymKYW5GyN15wWvvauGWRGvW2WMGzU3AQ
-75	75	{77}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuN6ioRMbr6HZjkycjx1FP4YV7o1t6fqptmXdiZnkUYQxyKucEg
-76	76	{78,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuPGrA1jm98cNJ8K59kmawgYEXThSup97GZko8haD5rrskrL1Zg
-77	77	{79}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtxA62ynBikBqsrYbEniadAAgULaA1LKLWpEHF3zNBwFYkPF8Cu
-78	78	{80,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JufMwtb1hL7ywHi9YxKak3YRfb633rxhA4HdN7wnP6EYcqt565V
-79	79	{81}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv7HnzinN2q3fG1CNNWMLKbMHkJCY3bbQxG8LMGrzGU8wxvYPS9
-80	80	{82,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju2cSR756EbdkHRudmWPeVMZRHTQHbzUNrKofCYMSqGVBDuC8xM
-81	81	{83}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jun2E84dz3a3xFP8TYkCtZ5Hp1cqDKzYU4PEr9xheDT3DDFLPiR
-82	82	{84,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv2Qo3GXwahgvLb8SCrqbRBQuK772prxu4FmQo6VQhFXM7m2LdN
-83	83	{85}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuoXmyLMbS8sT9q8dLJJV8vkyoMm2WRPEh1FwukJasCD5rn86Pz
-84	84	{86,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jud6FF5dL8x1dMwkUxzT4qxebkVEfkgjVoH9q43ALJeZvkRxSAH
-85	85	{87}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuJwatWpKgr4wRoXcd3hD5o5UoB3krxM2gKLhhp4tmZTMEgA7G4
-86	86	{88,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuJKxdwCqUc1EynworSJjX8kL5uVBpLYeetihHaMmv39nJXgnvC
-87	87	{89}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JukAesZbTUWg7yegCrYo1qiWeVTpUKk8jBFK2nC46R7MApqYbiG
-88	88	{90,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuGVgBwqjwa9GVDNNwKp5ZxC6LiEaTMWcNFKUrmbLoqdrDATAgB
-89	89	{91}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNmwpPGKABEnRpRSv5CfwTo8535XweLV4xw8YcvkqPjkZFV66F
-90	90	{92,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtb1YGDWvUCYVBeFCCDzBUbmFPWYUkQcFYS3jgdFni8evzfiXad
-91	91	{93}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuoyVf3SdsQPZsVaV7wpmTwayh2NU6WEH7jvemMX2M4z3UDyLrT
-92	92	{94,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtWXnzycbpGzu5q95ureD4fcBxDquLUrp9f5AeStwrFyDhNLX3b
-93	93	{95}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvNxzZJ7kqdJy1vgozFSxDiD6jXjXZjnkY33ef6J5VWTkwNLy3x
-94	94	{96,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvBD2xntmCDJ11qLyRpHqPHL1EccX4EXEQXT6TkFs4DdBJMJYUV
-95	95	{97}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtyPf7fxyRd7iirYGpx1uoaxY8hdADHH92cGxM8Roh84DNkuoNf
-96	96	{98,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuzAKcALKQXW7kRb3DCfX6peTGo8fExs9g823PvBTZFnfAyNBWc
-97	97	{99}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvMQrPDs5Af5Z4UvSYNt2fRriMmcbjsUXGgQ4NkBJMiDRRYqpeX
-98	98	{100,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JudYLMtG6mz7tTaRis8d5gab95gBE2vUQ6VbmvdBJkRoC7e9eiN
-99	99	{101}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuZzzaJWReQMP8jBm3HoAXQmuVBq2oX91Z22fuvsR1XDW8kHasy
-100	100	{102,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtvUKKqbyNXY7hYCwVHDToBFxRX8LhobAMuz2uMWzBYQCE2AEV2
-101	101	{103}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv3dgfcR2ARjAoMvq6iSmqusWi3UpvYe2FBWGMt2mvi8M4FaX7h
-102	102	{104,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuErtpd9RPhAvzyLbJ4e9W1KoSL41puZUECAoqJvHmrssPXqyW7
-103	103	{105}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuPGzGgi23wcb9p1Baundw41NNf8i4rSdx4CxbRXDTgdy1Tz1Zs
-104	104	{106,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JueKm2eZmPFz8EZz1g94EquLtiahd3P4geaN2XTvkgnt8ACJiZ8
-105	105	{107}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuhpH3fwtCwVMrvKqrfk4PYpks393M5vPZz5BbYDeQahUwjAiNB
-106	106	{108,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juwec2UJxZmXnsE2pGHBvJnQ18PrnX4KojHvJJit9Nf7YJoTF5Z
-107	107	{109}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuQb11avFS2Y5cJ9Z6FyhqUs1WF8fPENmXy4zwtgvpkrext7Vmr
-108	108	{110,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtwbUyVPik1DXnG3ZQtTPKnbJ7kGRQFMYPZ4veX9mokjQXuEgdj
-109	109	{111}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuAvhGLRigSTVMXMY9dsFonYxhN1etodyiNBWmwxsovvBeQYcFC
-110	110	{112,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju4F76T7qkjZQfYYoSQaVV8fBRsP65K5BTNydACE7QJ3UZbDtNX
-111	111	{113}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtYacoKpEza8KPtqfHFbJLfvKA2DE4jy22qhNcrXmB66XtTQzK2
-112	112	{114,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JteXjcP1o6bgrc7iYXyq8i8xo6qBWyhqMKRQeuXWRJTCkX4Qp9R
-113	113	{115}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jumr1Wv3ggbL3ahku6XL7sutLXVC8oxehtvpeyf4a84Lq7i18eR
-114	114	{116,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtcJtnBhhMTosgDCDzS5FRQjmDcJ5NSFQVCHvzrqNHS7E9CPrGi
-115	115	{117}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuBopZHT4dV1y6jkRNuPLAMqJWCEcEygG79sy7HcKAfuHhZmurj
-116	116	{118,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuX865Zb8SFWzfrVTZPcZzSdPAJ9n9WJwjxtQQRqn3YPbhUvuic
-117	117	{119}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju4SiLaH6CrFi6sMARBcGu2jgsPBEyeo54x7GL4ZgKSPeBinikg
-118	118	{120,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JthsG8mtvx3D26obUhMARBrLQvFSw4utK39T9F2oSYtpzoh5Ctq
-119	119	{121}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JufiKaNX8eneDmVusLRCFVeAVAZt2WkvLAqknkpzGWUQFiDYpzi
-120	120	{122,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuN4STfj1b5HckvDCnAwaV6eAD6QwGwxm7utEZGsnbC5WJ7PEXN
-121	121	{123}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jth2ejVqo2LJsdAt3Ai7keuCzdqCNZuiME82JgD7Ebk8MMZwoUB
-122	122	{124,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtWpdzEUvPYqqzZyfc61qXZuNEx5trUd9ynrdazdeFBPZSxjq1q
-123	123	{125}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuFCaE5FHTu5KHqWdsdWkVogX2LC7aL9K9x2hpeYpT1X237FLWG
-124	124	{126,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtxBXN9EYnqBb9svWgRXe3yJWzV28YhTrmsWVPMgQpS6LTTzy8C
-125	125	{127}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtgLVF22JrMJJqeR7DtNiAdePFMworqPejNpnvoRwafPRTnvZyj
+1	1	{1,2}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvDHczAJa3SsZ4To7u3WdKqWxe5cgTzzXe4XvP12yrvCTVtj5Ae
+2	2	{3,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuqrtvNqkw492TxtRaFiJyXtPaDjp8KcNCnMf4Qk6gTe41mmyyr
+3	3	{5}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Juoz6FaMuyPfsJsBpEJRFJkJ5ByiECNV2Ejr5U7XdTbmRhWVQy1
+4	4	{6,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWUavRWeHLYQP8JzUWpG9X5jo56S5u7KaL6X8q5UPDn41dRNyN
+5	5	{7}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jux8ZNAoD5R86hsBYBz8iwhLyMe4QQ1qwHHsALr45eCLRsp5wZu
+6	6	{8,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JttxhhWgeL9EfkiA4EMcTBqDMNvGtLtNqsqx2vX3HSR9R49fduC
+7	7	{9}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuTjuPu7YX5hE8DBPtKr7gnLR9dwoTECS7gsNneegvseeuVWMLQ
+8	8	{10,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju6sQrAxdh5WN2TARxN3isTXhoCkXgDGUJmFqst2yTATRcPnrew
+9	9	{11}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtq8MC8Uzx7JjE8xfMQXGE3ALURTSr7cpaWTyLV7nWRw8ZN6TBB
+10	10	{12,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuqR4RN5wzioo38NDLMg4wjMJnUC82zMiRZ1chUxWdfhSRFSjSX
+11	11	{13}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuDooxnJLQmzBsgjhx9MjuyniDUnUmcCUsqydnVf3DpFdHb1eFX
+12	12	{14,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuWfKdMrFhjqumE9w8z6JkcJyB75zBWUGACAqNowDsi7vL7CptS
+13	13	{15}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuMQ6CMhGwo3cfdbEgjJH7db97gHxfNFtk4hno5AD7knBY3ZHms
+14	14	{16,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvPtqhdSQYM7HZLWiCSx9BKiynQdmCzViVzfhSBAw7eftUTQXJg
+15	15	{17}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtmSEEEGK4GFzcwi5UymnnHn4BXx9MXPXNA3KP1vQX563PGv1Rw
+16	16	{18,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtf5aK7Awne7SZckNBf57mHt4Y14QfznLeS3suSWpMdUPRjSQzz
+17	17	{19}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JthrFPec6a9QRGuQtm34gEAXJYnyru9MPQPj9N7MmvdbWUaMHQE
+18	18	{20,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju4gHSdexrRD3U3eY5osxsJaXoj45ZrFa8LAnSZGAF53CNUkkeW
+19	19	{21}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jur3ymxFRSkvautTQH2RqmEBCo6dhC2j4wjMaTFUiJQDFZzNjD2
+20	20	{22,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju9SbMQ3FaLwpsJ33Laq3uqa3TbLF8Zw6aDp7tsp8ck9HvxwGSD
+21	21	{23}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtctJXmki5MkL2fkwwAbKhgBmqCsNAmncwaN2iSjJ8Cupet6GNw
+22	22	{24,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtezFwUjjGpRLMv3rJUnDPtk1Tfy39ucEi9vdwpp7kHjL11m9wE
+23	23	{25}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuEMSqgmHT8UgznGEBc8wW5x4jjbZFYvvWYjv6EQn3NdkHn9ybT
+24	24	{26,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtfZpNFqjHEy3v4tvcZaSMkNEtUkXJAgVfQFPER9k7eTgjNBWHZ
+25	25	{27}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvLr3YGivEro85L5mhvCUAycEddMfj3nQasguPq4TGM8Y6nTTkb
+26	26	{28,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jv1gokuVCDtvf37cEM1ZQnEZsuZhqVrkFU1vNJM9EqrWpZjCFkU
+27	27	{29}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtf48ArwVC2HGyV4HQJgGGy8Jrbz634YrAwKpVhKKSMSoWvecMk
+28	28	{30,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jtdvd186ZSVz1CeYoMBgEPnHCKo9fp1q9zxtwiNTVRs6qBE36bi
+29	29	{31}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuEkLK4SPNNRuWjxMgxYme1AtaQnoAKT6VSXNJkBNmvj6ZPZf6G
+30	30	{32,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuSviHNJWJEqbMqHcYqNZ3cBKMsc89EH4cnyBMdApL9K66duWMh
+31	31	{33}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JumVXCGgUtdaMp5XGdfQVKQLyZtw5BmPW3TFyuGLc91GrZYKWjd
+32	32	{34,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuhhhSTb62WFUCoy8oGkPk3M1kDho3Dan7CjoHM8AjLLAcantcM
+33	33	{35}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvAPY298nzVQxGRPPguDqgNp9haBuh6xxsibBs42thqQj5syVs4
+34	34	{36,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jux4hscrcNjgBMPtWVH1ZT2de9tQK4v1Upn6hf3fEPDLgEZrzAy
+35	35	{37}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JtwGw8yx4EqWkxM5WtYpwx31p553sr9BvKb9yvA4EjeLq5GYJ2r
+36	36	{38,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Ju2swn8NvfCUvU2YdnDRBWWRJk8UqQQpPNiFoGkRf8myYD8zPxX
+37	37	{39}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvGV9i9xYw3XEygYegHaTvjXvf29i9K1Ydc5XsbByz93M6U7knM
+38	38	{40,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5Jug3YoLouaJWqSvLoDki9TzeZE5r2WEReTgZ7zGKLEp8JXu2skD
+39	39	{41}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JvFs22SyTpjoUyJ43HpiSMZStG9qn4xbbKvfzmhCoEGBDhdZ3B4
+40	40	{42,4}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuBvBmmrqRQ8PEHLgEXYkc2zkinFHJAQy3yaBwHAmbWyU7ChVSd
+41	41	{43}	E4YM2vTHhWEg66xpj52JErHUBU4pZ1yageL4TVDDpTTSsv8mK6YaH	5JuUSvUQMQ81G8VER5iig5Em2cuoEr7Yw5WheEmZKCrvfnDSHEbw
 \.
 
 
@@ -3664,131 +3064,47 @@ COPY public.zkapp_events (id, element_ids) FROM stdin;
 --
 
 COPY public.zkapp_fee_payer_body (id, public_key_id, fee, valid_until, nonce) FROM stdin;
-1	8	5000000000	\N	0
-2	8	5000000000	\N	1
-3	8	5000000000	\N	2
-4	8	5000000000	\N	3
-5	8	5000000000	\N	4
-6	8	5000000000	\N	5
-7	8	5000000000	\N	6
-8	8	5000000000	\N	7
-9	8	5000000000	\N	8
-10	8	5000000000	\N	9
-11	8	5000000000	\N	10
-12	8	5000000000	\N	11
-13	8	5000000000	\N	12
-14	8	5000000000	\N	13
-15	8	5000000000	\N	14
-16	8	5000000000	\N	15
-17	8	5000000000	\N	16
-18	8	5000000000	\N	17
-19	8	5000000000	\N	18
-20	8	5000000000	\N	19
-21	8	5000000000	\N	20
-22	8	5000000000	\N	21
-23	8	5000000000	\N	22
-24	8	5000000000	\N	23
-25	8	5000000000	\N	24
-26	8	5000000000	\N	25
-27	8	5000000000	\N	26
-28	8	5000000000	\N	27
-29	8	5000000000	\N	28
-30	8	5000000000	\N	29
-31	8	5000000000	\N	30
-32	8	5000000000	\N	31
-33	8	5000000000	\N	32
-34	8	5000000000	\N	33
-35	8	5000000000	\N	34
-36	8	5000000000	\N	35
-37	8	5000000000	\N	36
-38	8	5000000000	\N	37
-39	8	5000000000	\N	38
-40	8	5000000000	\N	39
-41	8	5000000000	\N	40
-42	8	5000000000	\N	41
-43	8	5000000000	\N	42
-44	8	5000000000	\N	43
-45	8	5000000000	\N	44
-46	8	5000000000	\N	45
-47	8	5000000000	\N	46
-48	8	5000000000	\N	47
-49	8	5000000000	\N	48
-50	8	5000000000	\N	49
-51	8	5000000000	\N	50
-52	8	5000000000	\N	51
-53	8	5000000000	\N	52
-54	8	5000000000	\N	53
-55	8	5000000000	\N	54
-56	8	5000000000	\N	55
-57	8	5000000000	\N	56
-58	8	5000000000	\N	57
-59	8	5000000000	\N	58
-60	8	5000000000	\N	59
-61	8	5000000000	\N	60
-62	8	5000000000	\N	61
-63	8	5000000000	\N	62
-64	8	5000000000	\N	63
-65	8	5000000000	\N	64
-66	8	5000000000	\N	65
-67	8	5000000000	\N	66
-68	8	5000000000	\N	67
-69	8	5000000000	\N	68
-70	8	5000000000	\N	69
-71	8	5000000000	\N	70
-72	8	5000000000	\N	71
-73	8	5000000000	\N	72
-74	8	5000000000	\N	73
-75	8	5000000000	\N	74
-76	8	5000000000	\N	75
-77	8	5000000000	\N	76
-78	8	5000000000	\N	77
-79	8	5000000000	\N	78
-80	8	5000000000	\N	79
-81	8	5000000000	\N	80
-82	8	5000000000	\N	81
-83	8	5000000000	\N	82
-84	8	5000000000	\N	83
-85	8	5000000000	\N	84
-86	8	5000000000	\N	85
-87	8	5000000000	\N	86
-88	8	5000000000	\N	87
-89	8	5000000000	\N	88
-90	8	5000000000	\N	89
-91	8	5000000000	\N	90
-92	8	5000000000	\N	91
-93	8	5000000000	\N	92
-94	8	5000000000	\N	93
-95	8	5000000000	\N	94
-96	8	5000000000	\N	95
-97	8	5000000000	\N	96
-98	8	5000000000	\N	97
-99	8	5000000000	\N	98
-100	8	5000000000	\N	99
-101	8	5000000000	\N	100
-102	8	5000000000	\N	101
-103	8	5000000000	\N	102
-104	8	5000000000	\N	103
-105	8	5000000000	\N	104
-106	8	5000000000	\N	105
-107	8	5000000000	\N	106
-108	8	5000000000	\N	107
-109	8	5000000000	\N	108
-110	8	5000000000	\N	109
-111	8	5000000000	\N	110
-112	8	5000000000	\N	111
-113	8	5000000000	\N	112
-114	8	5000000000	\N	113
-115	8	5000000000	\N	114
-116	8	5000000000	\N	115
-117	8	5000000000	\N	116
-118	8	5000000000	\N	117
-119	8	5000000000	\N	118
-120	8	5000000000	\N	119
-121	8	5000000000	\N	120
-122	8	5000000000	\N	121
-123	8	5000000000	\N	122
-124	8	5000000000	\N	123
-125	8	5000000000	\N	124
+1	3	5000000000	\N	0
+2	3	5000000000	\N	1
+3	3	5000000000	\N	2
+4	3	5000000000	\N	3
+5	3	5000000000	\N	4
+6	3	5000000000	\N	5
+7	3	5000000000	\N	6
+8	3	5000000000	\N	7
+9	3	5000000000	\N	8
+10	3	5000000000	\N	9
+11	3	5000000000	\N	10
+12	3	5000000000	\N	11
+13	3	5000000000	\N	12
+14	3	5000000000	\N	13
+15	3	5000000000	\N	14
+16	3	5000000000	\N	15
+17	3	5000000000	\N	16
+18	3	5000000000	\N	17
+19	3	5000000000	\N	18
+20	3	5000000000	\N	19
+21	3	5000000000	\N	20
+22	3	5000000000	\N	21
+23	3	5000000000	\N	22
+24	3	5000000000	\N	23
+25	3	5000000000	\N	24
+26	3	5000000000	\N	25
+27	3	5000000000	\N	26
+28	3	5000000000	\N	27
+29	3	5000000000	\N	28
+30	3	5000000000	\N	29
+31	3	5000000000	\N	30
+32	3	5000000000	\N	31
+33	3	5000000000	\N	32
+34	3	5000000000	\N	33
+35	3	5000000000	\N	34
+36	3	5000000000	\N	35
+37	3	5000000000	\N	36
+38	3	5000000000	\N	37
+39	3	5000000000	\N	38
+40	3	5000000000	\N	39
+41	3	5000000000	\N	40
 \.
 
 
@@ -3817,48 +3133,6 @@ COPY public.zkapp_field (id, field) FROM stdin;
 18	17
 19	18
 20	19
-21	20
-22	21
-23	22
-24	23
-25	24
-26	25
-27	26
-28	27
-29	28
-30	29
-31	30
-32	31
-33	32
-34	33
-35	34
-36	35
-37	36
-38	37
-39	38
-40	39
-41	40
-42	41
-43	42
-44	43
-45	44
-46	45
-47	46
-48	47
-49	48
-50	49
-51	50
-52	51
-53	52
-54	53
-55	54
-56	55
-57	56
-58	57
-59	58
-60	59
-61	60
-62	61
 \.
 
 
@@ -3921,47 +3195,6 @@ COPY public.zkapp_nonce_bounds (id, nonce_lower_bound, nonce_upper_bound) FROM s
 19	19	19
 20	20	20
 21	21	21
-22	22	22
-23	23	23
-24	24	24
-25	25	25
-26	26	26
-27	27	27
-28	28	28
-29	29	29
-30	30	30
-31	31	31
-32	32	32
-33	33	33
-34	34	34
-35	35	35
-36	36	36
-37	37	37
-38	38	38
-39	39	39
-40	40	40
-41	41	41
-42	42	42
-43	43	43
-44	44	44
-45	45	45
-46	46	46
-47	47	47
-48	48	48
-49	49	49
-50	50	50
-51	51	51
-52	52	52
-53	53	53
-54	54	54
-55	55	55
-56	56	56
-57	57	57
-58	58	58
-59	59	59
-60	60	60
-61	61	61
-62	62	62
 \.
 
 
@@ -4008,48 +3241,6 @@ COPY public.zkapp_states_nullable (id, element0, element1, element2, element3, e
 19	18	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 20	19	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 21	20	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-22	21	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-23	22	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-24	23	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-25	24	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-26	25	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-27	26	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-28	27	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-29	28	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-30	29	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-31	30	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-32	31	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-33	32	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-34	33	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-35	34	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-36	35	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-37	36	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-38	37	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-39	38	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-40	39	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-41	40	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-42	41	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-43	42	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-44	43	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-45	44	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-46	45	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-47	46	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-48	47	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-49	48	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-50	49	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-51	50	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-52	51	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-53	52	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-54	53	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-55	54	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-56	55	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-57	56	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-58	57	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-59	58	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-60	59	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-61	60	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-62	61	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
-63	62	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
 \.
 
 
@@ -4096,48 +3287,6 @@ COPY public.zkapp_updates (id, app_state_id, delegate_id, verification_key_id, p
 20	19	\N	\N	\N	\N	\N	\N	\N
 21	20	\N	\N	\N	\N	\N	\N	\N
 22	21	\N	\N	\N	\N	\N	\N	\N
-23	22	\N	\N	\N	\N	\N	\N	\N
-24	23	\N	\N	\N	\N	\N	\N	\N
-25	24	\N	\N	\N	\N	\N	\N	\N
-26	25	\N	\N	\N	\N	\N	\N	\N
-27	26	\N	\N	\N	\N	\N	\N	\N
-28	27	\N	\N	\N	\N	\N	\N	\N
-29	28	\N	\N	\N	\N	\N	\N	\N
-30	29	\N	\N	\N	\N	\N	\N	\N
-31	30	\N	\N	\N	\N	\N	\N	\N
-32	31	\N	\N	\N	\N	\N	\N	\N
-33	32	\N	\N	\N	\N	\N	\N	\N
-34	33	\N	\N	\N	\N	\N	\N	\N
-35	34	\N	\N	\N	\N	\N	\N	\N
-36	35	\N	\N	\N	\N	\N	\N	\N
-37	36	\N	\N	\N	\N	\N	\N	\N
-38	37	\N	\N	\N	\N	\N	\N	\N
-39	38	\N	\N	\N	\N	\N	\N	\N
-40	39	\N	\N	\N	\N	\N	\N	\N
-41	40	\N	\N	\N	\N	\N	\N	\N
-42	41	\N	\N	\N	\N	\N	\N	\N
-43	42	\N	\N	\N	\N	\N	\N	\N
-44	43	\N	\N	\N	\N	\N	\N	\N
-45	44	\N	\N	\N	\N	\N	\N	\N
-46	45	\N	\N	\N	\N	\N	\N	\N
-47	46	\N	\N	\N	\N	\N	\N	\N
-48	47	\N	\N	\N	\N	\N	\N	\N
-49	48	\N	\N	\N	\N	\N	\N	\N
-50	49	\N	\N	\N	\N	\N	\N	\N
-51	50	\N	\N	\N	\N	\N	\N	\N
-52	51	\N	\N	\N	\N	\N	\N	\N
-53	52	\N	\N	\N	\N	\N	\N	\N
-54	53	\N	\N	\N	\N	\N	\N	\N
-55	54	\N	\N	\N	\N	\N	\N	\N
-56	55	\N	\N	\N	\N	\N	\N	\N
-57	56	\N	\N	\N	\N	\N	\N	\N
-58	57	\N	\N	\N	\N	\N	\N	\N
-59	58	\N	\N	\N	\N	\N	\N	\N
-60	59	\N	\N	\N	\N	\N	\N	\N
-61	60	\N	\N	\N	\N	\N	\N	\N
-62	61	\N	\N	\N	\N	\N	\N	\N
-63	62	\N	\N	\N	\N	\N	\N	\N
-64	63	\N	\N	\N	\N	\N	\N	\N
 \.
 
 
@@ -4178,21 +3327,21 @@ SELECT pg_catalog.setval('public.account_identifiers_id_seq', 9, true);
 -- Name: blocks_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.blocks_id_seq', 35, true);
+SELECT pg_catalog.setval('public.blocks_id_seq', 21, true);
 
 
 --
 -- Name: epoch_data_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.epoch_data_id_seq', 36, true);
+SELECT pg_catalog.setval('public.epoch_data_id_seq', 22, true);
 
 
 --
 -- Name: internal_commands_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.internal_commands_id_seq', 21, true);
+SELECT pg_catalog.setval('public.internal_commands_id_seq', 14, true);
 
 
 --
@@ -4241,7 +3390,7 @@ SELECT pg_catalog.setval('public.tokens_id_seq', 1, true);
 -- Name: user_commands_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.user_commands_id_seq', 64, true);
+SELECT pg_catalog.setval('public.user_commands_id_seq', 80, true);
 
 
 --
@@ -4255,14 +3404,14 @@ SELECT pg_catalog.setval('public.voting_for_id_seq', 1, true);
 -- Name: zkapp_account_precondition_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_account_precondition_id_seq', 63, true);
+SELECT pg_catalog.setval('public.zkapp_account_precondition_id_seq', 22, true);
 
 
 --
 -- Name: zkapp_account_update_body_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_account_update_body_id_seq', 127, true);
+SELECT pg_catalog.setval('public.zkapp_account_update_body_id_seq', 43, true);
 
 
 --
@@ -4276,7 +3425,7 @@ SELECT pg_catalog.setval('public.zkapp_account_update_failures_id_seq', 4, true)
 -- Name: zkapp_account_update_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_account_update_id_seq', 127, true);
+SELECT pg_catalog.setval('public.zkapp_account_update_id_seq', 43, true);
 
 
 --
@@ -4311,7 +3460,7 @@ SELECT pg_catalog.setval('public.zkapp_balance_bounds_id_seq', 1, false);
 -- Name: zkapp_commands_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_commands_id_seq', 125, true);
+SELECT pg_catalog.setval('public.zkapp_commands_id_seq', 41, true);
 
 
 --
@@ -4339,7 +3488,7 @@ SELECT pg_catalog.setval('public.zkapp_events_id_seq', 1, false);
 -- Name: zkapp_fee_payer_body_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_fee_payer_body_id_seq', 125, true);
+SELECT pg_catalog.setval('public.zkapp_fee_payer_body_id_seq', 41, true);
 
 
 --
@@ -4353,7 +3502,7 @@ SELECT pg_catalog.setval('public.zkapp_field_array_id_seq', 1, false);
 -- Name: zkapp_field_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_field_id_seq', 62, true);
+SELECT pg_catalog.setval('public.zkapp_field_id_seq', 20, true);
 
 
 --
@@ -4381,7 +3530,7 @@ SELECT pg_catalog.setval('public.zkapp_network_precondition_id_seq', 1, true);
 -- Name: zkapp_nonce_bounds_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_nonce_bounds_id_seq', 62, true);
+SELECT pg_catalog.setval('public.zkapp_nonce_bounds_id_seq', 21, true);
 
 
 --
@@ -4402,7 +3551,7 @@ SELECT pg_catalog.setval('public.zkapp_states_id_seq', 1, false);
 -- Name: zkapp_states_nullable_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_states_nullable_id_seq', 63, true);
+SELECT pg_catalog.setval('public.zkapp_states_nullable_id_seq', 21, true);
 
 
 --
@@ -4423,7 +3572,7 @@ SELECT pg_catalog.setval('public.zkapp_token_id_bounds_id_seq', 1, false);
 -- Name: zkapp_updates_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.zkapp_updates_id_seq', 64, true);
+SELECT pg_catalog.setval('public.zkapp_updates_id_seq', 22, true);
 
 
 --
