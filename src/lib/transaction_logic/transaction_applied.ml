@@ -247,14 +247,24 @@ module Stable = struct
 
   module V4 = struct
     type t =
-      { previous_hash : Ledger_hash.Stable.V1.t; varying : Varying.Stable.V4.t }
+      { previous_hash : Ledger_hash.Stable.V1.t
+      ; varying : Varying.Stable.V4.t
+      ; active_stake_increase :
+          ( Currency.Amount.Stable.V1.t
+          , Sgn.Stable.V1.t )
+          Currency.Signed_poly.Stable.V1.t
+      }
     [@@deriving sexp, to_yojson]
 
     let to_latest = Fn.id
   end
 end]
 
-type t = { previous_hash : Ledger_hash.t; varying : Varying.t }
+type t =
+  { previous_hash : Ledger_hash.t
+  ; varying : Varying.t
+  ; active_stake_increase : Currency.Amount.Signed.t
+  }
 
 let burned_tokens : t -> Currency.Amount.t =
  fun { varying; _ } ->
@@ -370,13 +380,16 @@ let transaction_status : t -> Transaction_status.t =
       c.coinbase.status
 
 let write_all_proofs_to_disk ~signature_kind ~proof_cache_db
-    { Stable.Latest.previous_hash; varying } : t =
+    { Stable.Latest.previous_hash; varying; active_stake_increase } : t =
   { previous_hash
   ; varying =
       Varying.write_all_proofs_to_disk ~signature_kind ~proof_cache_db varying
+  ; active_stake_increase
   }
 
-let read_all_proofs_from_disk { previous_hash; varying } =
+let read_all_proofs_from_disk { previous_hash; varying; active_stake_increase }
+    =
   { Stable.Latest.previous_hash
   ; varying = Varying.read_all_proofs_from_disk varying
+  ; active_stake_increase
   }
