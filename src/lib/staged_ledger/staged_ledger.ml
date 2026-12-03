@@ -3429,40 +3429,38 @@ let%test_module "staged ledger tests" =
           in
           Staged_ledger_diff.forget { diff } )
 
-    let%test_unit "Invalid diff test: check zero fee excess for partitions" =
+    let%test_unit "A diff can leave fees for its coinbase in the next tree" =
       let signature_kind = Mina_signature_kind.Testnet in
-      let create_diff_with_non_zero_fee_excess ~ledger ~coinbase_amount
-          ~global_slot txns completed_works
-          (partition : Sl.Scan_state.Space_partition.t) : Staged_ledger_diff.t =
-        (*With exact number of user commands in partition.first, the fee transfers that settle the fee_excess would be added to the next tree causing a non-zero fee excess*)
+      let create_diff_spanning_partitions ~ledger ~coinbase_amount ~global_slot
+          txns completed_works (partition : Sl.Scan_state.Space_partition.t) :
+          Staged_ledger_diff.t * bool =
         let slots, job_count1 = partition.first in
         match partition.second with
         | None ->
-            compute_statuses ~ledger ~coinbase_amount ~global_slot
-            @@ ( { completed_works = List.take completed_works job_count1
-                 ; commands = List.take txns slots
-                 ; coinbase = One None
-                 ; internal_command_statuses = []
-                 }
-               , None )
+            ( compute_statuses ~ledger ~coinbase_amount ~global_slot
+              @@ ( { completed_works = List.take completed_works job_count1
+                   ; commands = List.take txns (slots / 2)
+                   ; coinbase = One None
+                   ; internal_command_statuses = []
+                   }
+                 , None )
+            , false )
         | Some (_, _) ->
-            let txns_in_second_diff = List.drop txns slots in
-            compute_statuses ~ledger ~coinbase_amount ~global_slot
-              ( { completed_works = List.take completed_works job_count1
-                ; commands = List.take txns slots
-                ; coinbase = Zero
-                ; internal_command_statuses = []
-                }
-              , Some
-                  { completed_works =
-                      ( if List.is_empty txns_in_second_diff then []
-                      else List.drop completed_works job_count1 )
-                  ; commands = txns_in_second_diff
-                  ; coinbase = One None
+            ( compute_statuses ~ledger ~coinbase_amount ~global_slot
+                ( { completed_works = List.take completed_works job_count1
+                  ; commands = List.take txns slots
+                  ; coinbase = Zero
                   ; internal_command_statuses = []
-                  } )
+                  }
+                , Some
+                    { completed_works = List.drop completed_works job_count1
+                    ; commands = []
+                    ; coinbase = One None
+                    ; internal_command_statuses = []
+                    } )
+            , true )
       in
-      let empty_diff = Staged_ledger_diff.empty_diff in
+      let spanned = ref false in
       Quickcheck.test
         Quickcheck.Generator.(
           tuple2 (gen_at_capacity ~signature_kind) small_positive_int)
@@ -3498,9 +3496,8 @@ let%test_module "staged ledger tests" =
                     let global_slot =
                       Mina_numbers.Global_slot_since_genesis.of_int global_slot
                     in
-                    let diff =
-                      create_diff_with_non_zero_fee_excess
-                        ~ledger:(Sl.ledger !sl)
+                    let diff, spans_partitions =
+                      create_diff_spanning_partitions ~ledger:(Sl.ledger !sl)
                         ~coinbase_amount:constraint_constants.coinbase_amount
                         ~global_slot cmds_this_iter work_done partitions
                     in
@@ -3520,28 +3517,24 @@ let%test_module "staged ledger tests" =
                         ~coinbase_receiver ~supercharge_coinbase:true
                         ~zkapp_cmd_limit_hardcap ~signature_kind
                     in
-                    let checked', diff' =
-                      match apply_res with
-                      | Error (Sl.Staged_ledger_error.Non_zero_fee_excess _) ->
-                          (true, empty_diff)
-                      | Error err ->
-                          failwith
-                          @@ sprintf
-                               !"Expecting Non-zero-fee-excess error, got \
-                                 %{sexp: Sl.Staged_ledger_error.t}"
-                               err
-                      | Ok
-                          ( `Ledger_proof _ledger_proof
-                          , `Staged_ledger sl'
-                          , `Accounts_created _
-                          , `Pending_coinbase_update _ ) ->
-                          sl := sl' ;
-                          (false, diff)
-                    in
-                    return (diff', checked || checked') )
+                    match apply_res with
+                    | Error err ->
+                        failwith
+                        @@ sprintf
+                             !"Expecting the diff to be accepted, got %{sexp: \
+                               Sl.Staged_ledger_error.t}"
+                             err
+                    | Ok
+                        ( `Ledger_proof _ledger_proof
+                        , `Staged_ledger sl'
+                        , `Accounts_created _
+                        , `Pending_coinbase_update _ ) ->
+                        sl := sl' ;
+                        return (diff, checked || spans_partitions) )
               in
-              (*Note: if this fails, try increasing the number of trials to get a diff that does fail*)
-              assert checked ) )
+              spanned := !spanned || checked ) ) ;
+      (*Note: if this fails, try increasing the number of trials to get a diff that spans both partitions*)
+      assert !spanned
 
     let%test_unit "A diff that splits its coinbase is rejected" =
       let signature_kind = Mina_signature_kind.Testnet in
