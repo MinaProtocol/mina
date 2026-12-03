@@ -81,37 +81,6 @@ module Scan_state : sig
       two-pass system to get snarked ledger
       - first pass includes legacy transactions and zkapp payments
       - second pass includes account updates. This ignores any account updates
-      if a blocks transactions were split among two trees.
-    *)
-  val get_snarked_ledger_sync :
-       ledger:Ledger.t
-    -> get_protocol_state:
-         (State_hash.t -> Mina_state.Protocol_state.Value.t Or_error.t)
-    -> apply_first_pass:
-         (   global_slot:Mina_numbers.Global_slot_since_genesis.t
-          -> txn_state_view:Mina_base.Zkapp_precondition.Protocol_state.View.t
-          -> Ledger.t
-          -> Transaction.t
-          -> Ledger.Transaction_partially_applied.t Or_error.t )
-    -> apply_second_pass:
-         (   Ledger.t
-          -> Ledger.Transaction_partially_applied.t
-          -> Mina_transaction_logic.Transaction_applied.t Or_error.t )
-    -> apply_first_pass_sparse_ledger:
-         (   global_slot:Mina_numbers.Global_slot_since_genesis.t
-          -> txn_state_view:Mina_base.Zkapp_precondition.Protocol_state.View.t
-          -> Mina_ledger.Sparse_ledger.t
-          -> Mina_transaction.Transaction.t
-          -> Mina_ledger.Sparse_ledger.T.Transaction_partially_applied.t
-             Or_error.t )
-    -> signature_kind:Mina_signature_kind.t
-    -> t
-    -> unit Or_error.t
-
-  (** Apply transactions corresponding to the last emitted proof based on the
-      two-pass system to get snarked ledger
-      - first pass includes legacy transactions and zkapp payments
-      - second pass includes account updates. This ignores any account updates
         if a blocks transactions were split among two trees.
     *)
   val get_snarked_ledger_async :
@@ -177,6 +146,14 @@ end
 val ledger : t -> Ledger.t
 
 val scan_state : t -> Scan_state.t
+
+(** The snarked ledgers that building [t] left below [ledger t], lowest
+    first, each attached to the one before it and [ledger t] attached to the
+    last. Applying a block leaves the snarked ledger that the proof of the
+    tree it completed targets, if it completed one. Building [t] from a scan
+    state leaves the snarked ledger it was given, then the snarked ledger that
+    each complete tree's proof targets. *)
+val snarked_ledgers_below : t -> Mina_ledger.Immutable_ledger.t list
 
 val pending_coinbase_collection : t -> Pending_coinbase.t
 
@@ -360,6 +337,10 @@ module Test_helpers : sig
     -> unit
     -> Zkapp_precondition.Protocol_state.View.t
 
+  (** Apply the transactions to the ledger, which is orphaned. The result
+      ends with the ledger after the first pass of the transactions into the
+      scan state's current tree, and the ledger after all of them, attached to
+      it. *)
   val update_coinbase_stack_and_get_data_impl :
        logger:Logger.t
     -> constraint_constants:Genesis_constants.Constraint_constants.t
@@ -369,7 +350,7 @@ module Test_helpers : sig
     -> is_new_stack:bool
     -> signature_kind:Mina_signature_kind.t
     -> init_carried:Carried_registers.t
-    -> Ledger.t
+    -> Mina_ledger.Mutable_ledger.t
     -> Pending_coinbase.t
     -> Transaction.t With_status.t list
     -> Zkapp_precondition.Protocol_state.View.t
@@ -386,6 +367,7 @@ module Test_helpers : sig
              * Pending_coinbase.Stack_versioned.t ]
          * [> `First_pass_ledger_end of Frozen_ledger_hash.t ]
          * [> `Carried_end of Carried_registers.t ]
+         * (Mina_ledger.Immutable_ledger.t * Mina_ledger.Immutable_ledger.t)
        , Staged_ledger_error.t )
        Deferred.Result.t
 end

@@ -837,26 +837,27 @@ module Make_str (A : Wire_types.Concrete) = struct
                   )
       end
 
-      let check ~context:(module Context : CONTEXT)
+      let check_delegators ~context:(module Context : CONTEXT) ~should_stop
           ~(global_slot : Mina_numbers.Global_slot_since_hard_fork.t) ~seed
-          ~producer_private_key ~producer_public_key ~total_stake
-          ~(get_delegators :
-                Public_key.Compressed.t
-             -> Mina_base.Account.t Mina_base.Account.Index.Table.t option ) =
+          ~total_stake
+          ~(producer_private_key : 'producer -> Signature_lib.Private_key.t)
+          (delegators :
+            ('producer * Mina_base.Account.Index.t * Mina_base.Account.t) list
+            ) =
         let open Context in
         let open Message in
         let open Interruptible.Let_syntax in
-        let delegators =
-          get_delegators producer_public_key
-          |> Option.value_map ~f:Hashtbl.to_alist ~default:[]
-        in
         let rec go acc = function
           | [] ->
               Interruptible.return acc
-          | (delegator, (account : Mina_base.Account.t)) :: delegators ->
+          | _ :: _ when should_stop () ->
+              Interruptible.return acc
+          | (producer, delegator, (account : Mina_base.Account.t)) :: delegators
+            ->
               let%bind () = Interruptible.return () in
               let vrf_result =
-                T.eval ~constraint_constants ~private_key:producer_private_key
+                T.eval ~constraint_constants
+                  ~private_key:(producer_private_key producer)
                   { global_slot; seed; delegator }
               in
               let truncated_vrf_result = Output.truncate vrf_result in
@@ -892,11 +893,12 @@ module Make_str (A : Wire_types.Concrete) = struct
                     (Some
                        ( `Vrf_eval vrf_eval
                        , `Vrf_output vrf_result
-                       , `Delegator (account.public_key, delegator) ) )
+                       , `Delegator (account.public_key, delegator)
+                       , `Producer producer ) )
                     delegators
                 in
                 match acc with
-                | Some (`Vrf_eval prev_best_vrf_eval, _, _) ->
+                | Some (`Vrf_eval prev_best_vrf_eval, _, _, _) ->
                     if String.compare prev_best_vrf_eval vrf_eval < 0 then
                       this_vrf ()
                     else go acc delegators
@@ -905,6 +907,27 @@ module Make_str (A : Wire_types.Concrete) = struct
               else go acc delegators
         in
         go None delegators
+
+      let check ~context ~should_stop
+          ~(global_slot : Mina_numbers.Global_slot_since_hard_fork.t) ~seed
+          ~producer_private_key ~producer_public_key ~total_stake
+          ~(get_delegators :
+                Public_key.Compressed.t
+             -> Mina_base.Account.t Mina_base.Account.Index.Table.t option ) =
+        let delegators =
+          get_delegators producer_public_key
+          |> Option.value_map ~f:Hashtbl.to_alist ~default:[]
+          |> List.map ~f:(fun (delegator, account) -> ((), delegator, account))
+        in
+        Interruptible.map
+          (check_delegators ~context ~should_stop ~global_slot ~seed
+             ~total_stake
+             ~producer_private_key:(fun () -> producer_private_key)
+             delegators )
+          ~f:
+            (Option.map
+               ~f:(fun (vrf_eval, vrf_output, delegator, `Producer ()) ->
+                 (vrf_eval, vrf_output, delegator) ) )
     end
 
     module Optional_state_hash = struct
@@ -1972,11 +1995,11 @@ module Make_str (A : Wire_types.Concrete) = struct
       let negative_one ~(genesis_ledger : Genesis_data.Hashed.t)
           ~(genesis_epoch_data : Genesis_data.Hashed.t Genesis_data.Epoch.t)
           ~(constants : Constants.t)
-          ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
+          ~(fork : Genesis_constants.Fork_constants.t option) =
         let max_sub_window_density = constants.slots_per_sub_window in
         let max_window_density = constants.slots_per_window in
         let blockchain_length, global_slot_since_genesis =
-          match constraint_constants.fork with
+          match fork with
           | None ->
               (Length.zero, Mina_numbers.Global_slot_since_genesis.zero)
           | Some { blockchain_length; global_slot_since_genesis; _ } ->
@@ -2027,7 +2050,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       let create_genesis_from_transition ~negative_one_protocol_state_hash
           ~consensus_transition ~(genesis_ledger : Genesis_data.Hashed.t)
           ~(genesis_epoch_data : Genesis_data.Hashed.t Genesis_data.Epoch.t)
-          ~constraint_constants ~constants : Value.t =
+          ~constraint_constants ~fork ~constants : Value.t =
         let staking_seed =
           Option.value_map genesis_epoch_data ~default:Epoch_seed.initial
             ~f:(fun data -> data.staking.seed)
@@ -2049,7 +2072,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           (update ~constants ~producer_vrf_result
              ~previous_consensus_state:
                (negative_one ~genesis_ledger ~genesis_epoch_data ~constants
-                  ~constraint_constants )
+                  ~fork )
              ~previous_protocol_state_hash:negative_one_protocol_state_hash
              ~consensus_transition ~total_currency:genesis_ledger.total_currency
              ~snarked_ledger_hash ~genesis_ledger_hash:snarked_ledger_hash
@@ -2058,10 +2081,10 @@ module Make_str (A : Wire_types.Concrete) = struct
              ~coinbase_receiver:genesis_winner_pk ~supercharge_coinbase:true )
 
       let create_genesis ~negative_one_protocol_state_hash ~genesis_ledger
-          ~genesis_epoch_data ~constraint_constants ~constants : Value.t =
+          ~genesis_epoch_data ~constraint_constants ~fork ~constants : Value.t =
         create_genesis_from_transition ~negative_one_protocol_state_hash
           ~consensus_transition:Consensus_transition.genesis ~genesis_ledger
-          ~genesis_epoch_data ~constraint_constants ~constants
+          ~genesis_epoch_data ~constraint_constants ~fork ~constants
 
       (* ??? do these mean, genesis-of-all-time, or genesis-at-hard-fork? *)
       (* Check that both epoch and slot are zero. *)
@@ -3116,9 +3139,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let negative_one =
         Consensus_state.negative_one ~genesis_ledger ~genesis_epoch_data
-          ~constants
-          ~constraint_constants:
-            Genesis_constants.For_unit_tests.Constraint_constants.t
+          ~constants ~fork:None
       in
       let curr_epoch, curr_slot =
         Consensus_state.curr_epoch_and_slot negative_one
@@ -3143,9 +3164,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let negative_one =
         Consensus_state.negative_one ~genesis_ledger ~genesis_epoch_data
-          ~constants
-          ~constraint_constants:
-            Genesis_constants.For_unit_tests.Constraint_constants.t
+          ~constants ~fork:None
       in
       let start_time = Epoch.start_time ~constants epoch in
       let ((curr_epoch, curr_slot) as curr) =
@@ -3494,7 +3513,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         let consensus_constants = constants
       end
 
-      let test_update constraint_constants =
+      let test_update ~fork =
         (* build pieces needed to apply "update" *)
         let snarked_ledger_hash =
           Frozen_ledger_hash.of_ledger_hash
@@ -3507,10 +3526,11 @@ module Make_str (A : Wire_types.Concrete) = struct
         let previous_consensus_state =
           Consensus_state.create_genesis
             ~negative_one_protocol_state_hash:previous_protocol_state_hash
-            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~constants
+            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~fork
+            ~constants
         in
         (*If this is a fork then check blockchain length and global_slot_since_genesis have been set correctly*)
-        ( match constraint_constants.fork with
+        ( match fork with
         | None ->
             ()
         | Some fork ->
@@ -3588,7 +3608,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           |> Or_error.ok_exn
         in
         (*If this is a fork then check blockchain length and global_slot_since_genesis have increased correctly*)
-        ( match constraint_constants.fork with
+        ( match fork with
         | None ->
             ()
         | Some fork ->
@@ -3694,27 +3714,23 @@ module Make_str (A : Wire_types.Concrete) = struct
 
       let%test_unit "update, update_var agree starting from same genesis state"
           =
-        test_update constraint_constants
+        test_update ~fork:None
 
       let%test_unit "update, update_var agree starting from same genesis state \
                      after fork" =
-        let constraint_constants_with_fork =
-          let fork_constants =
-            Some
-              { Genesis_constants.Fork_constants.state_hash =
-                  Result.ok_or_failwith
-                    (State_hash.of_yojson
-                       (`String
-                         "3NL3bc213VQEFx6XTLbc3HxHqHH9ANbhHxRxSnBcRzXcKgeFA6TY"
-                         ) )
-              ; blockchain_length = Mina_numbers.Length.of_int 100
-              ; global_slot_since_genesis =
-                  Mina_numbers.Global_slot_since_genesis.of_int 200
-              }
-          in
-          { constraint_constants with fork = fork_constants }
+        let fork =
+          Some
+            { Genesis_constants.Fork_constants.state_hash =
+                Result.ok_or_failwith
+                  (State_hash.of_yojson
+                     (`String
+                       "3NL3bc213VQEFx6XTLbc3HxHqHH9ANbhHxRxSnBcRzXcKgeFA6TY" ) )
+            ; blockchain_length = Mina_numbers.Length.of_int 100
+            ; global_slot_since_genesis =
+                Mina_numbers.Global_slot_since_genesis.of_int 200
+            }
         in
-        test_update constraint_constants_with_fork
+        test_update ~fork
 
       let%test_unit "vrf win rate" =
         let constants = Lazy.force Constants.for_unit_tests in
@@ -3730,7 +3746,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         let previous_consensus_state =
           Consensus_state.create_genesis
             ~negative_one_protocol_state_hash:previous_protocol_state_hash
-            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~constants
+            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~fork:None
+            ~constants
         in
         let seed = previous_consensus_state.staking_epoch_data.seed in
         let maybe_sk, account = Genesis_ledger.largest_account_exn () in
@@ -3762,6 +3779,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             Interruptible.force
               (Vrf.check
                  ~context:(module Context)
+                 ~should_stop:(fun () -> false)
                  ~global_slot ~seed ~producer_private_key:private_key
                  ~producer_public_key:public_key_compressed ~total_stake
                  ~get_delegators:
@@ -3788,6 +3806,120 @@ module Make_str (A : Wire_types.Concrete) = struct
         let within_tolerance = Float.(diff < tolerance) in
         if not within_tolerance then
           failwithf "actual vs. expected: %d vs %f" actual expected ()
+
+      let%test_unit "Vrf.check returns the best win among the delegators \
+                     checked before should_stop" =
+        let seed = Epoch_seed.of_hash Snark_params.Tick.Field.one in
+        let global_slot = Mina_numbers.Global_slot_since_hard_fork.of_int 2 in
+        let maybe_sk, producer_account =
+          Genesis_ledger.largest_account_exn ()
+        in
+        let producer_private_key = Option.value_exn maybe_sk in
+        let producer_public_key = Account.public_key producer_account in
+        let total_stake = Amount.of_mina_int_exn 1_000 in
+        let delegators_table delegators =
+          Some (Account.Index.Table.of_alist_exn delegators)
+        in
+        let all_delegators =
+          delegators_table
+            (List.init 10 ~f:(fun delegator ->
+                 ( delegator
+                 , Account.create
+                     (Account_id.create producer_public_key Token_id.default)
+                     (Balance.of_mina_int_exn 1_000) ) ) )
+          |> Option.value_exn
+        in
+        let check ~should_stop delegators =
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              Interruptible.force
+                (Vrf.check
+                   ~context:(module Context)
+                   ~should_stop ~global_slot ~seed ~producer_private_key
+                   ~producer_public_key ~total_stake
+                   ~get_delegators:(fun _ -> delegators) ) )
+          |> Result.ok_exn
+          |> Option.map
+               ~f:(fun (`Vrf_eval vrf_eval, _, `Delegator (_, index)) ->
+                 (vrf_eval, index) )
+        in
+        let checked = 4 in
+        let should_stop_calls = ref 0 in
+        let stopped =
+          check
+            ~should_stop:(fun () ->
+              incr should_stop_calls ;
+              !should_stop_calls > checked )
+            (Some all_delegators)
+        in
+        let first_checked =
+          check
+            ~should_stop:(fun () -> false)
+            (delegators_table
+               (List.take (Hashtbl.to_alist all_delegators) checked) )
+        in
+        let all = check ~should_stop:(fun () -> false) (Some all_delegators) in
+        [%test_eq: int] !should_stop_calls (checked + 1) ;
+        [%test_pred: (string * int) option] Option.is_some first_checked ;
+        [%test_eq: (string * int) option] stopped first_checked ;
+        [%test_pred: (string * int) option]
+          (Fn.non ([%equal: (string * int) option] all))
+          stopped
+
+      let%test_unit "Vrf.check_delegators returns the best win across all \
+                     producers" =
+        let seed = Epoch_seed.of_hash Snark_params.Tick.Field.one in
+        let global_slot = Mina_numbers.Global_slot_since_hard_fork.of_int 1 in
+        let total_stake = Amount.of_mina_int_exn 1_000 in
+        let producer_private_keys =
+          Lazy.force Genesis_ledger.accounts
+          |> List.filter_map ~f:fst |> Fn.flip List.take 2
+          |> List.zip_exn [ "first"; "second" ]
+        in
+        let delegators =
+          List.init 10 ~f:(fun delegator ->
+              ( (if delegator < 5 then "first" else "second")
+              , delegator
+              , Account.create
+                  (Account_id.create Public_key.Compressed.empty
+                     Token_id.default )
+                  (Balance.of_mina_int_exn 1_000) ) )
+        in
+        let check delegators =
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              Interruptible.force
+                (Vrf.check_delegators
+                   ~context:(module Context)
+                   ~should_stop:(fun () -> false)
+                   ~global_slot ~seed ~total_stake
+                   ~producer_private_key:
+                     (List.Assoc.find_exn producer_private_keys
+                        ~equal:String.equal )
+                   delegators ) )
+          |> Result.ok_exn
+          |> Option.map
+               ~f:(fun
+                    ( `Vrf_eval vrf_eval
+                    , _
+                    , `Delegator (_, delegator)
+                    , `Producer producer )
+                  -> (vrf_eval, producer, delegator) )
+        in
+        let wins =
+          List.filter_map delegators ~f:(fun delegator -> check [ delegator ])
+        in
+        let best =
+          List.max_elt wins ~compare:(fun (vrf_eval1, _, _) (vrf_eval2, _, _) ->
+              String.compare vrf_eval1 vrf_eval2 )
+        in
+        [%test_pred: (string * string * int) list]
+          (List.exists ~f:(fun (_, producer, _) ->
+               String.equal producer "first" ) )
+          wins ;
+        [%test_pred: (string * string * int) option]
+          (Option.exists ~f:(fun (_, producer, _) ->
+               String.equal producer "second" ) )
+          best ;
+        [%test_eq: (string * string * int) option] (check delegators) best
 
       (* Consensus selection tests. *)
 
