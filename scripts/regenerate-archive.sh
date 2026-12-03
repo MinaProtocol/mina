@@ -59,6 +59,7 @@ dune build \
      src/app/archive/archive.exe \
      src/app/zkapp_test_transaction/zkapp_test_transaction.exe \
      src/app/batch_txn_tool/batch_txn_tool.exe \
+     src/test/archive/precomputed_genesis_block/precomputed_genesis_block.exe \
      src/app/logproc/logproc.exe
 
 NETWORK_ARGS=(
@@ -268,6 +269,11 @@ jq --arg timestamp \
    _tmp.json > _tmp2.json && mv _tmp2.json _tmp.json
 
 mv _tmp.json src/test/archive/sample_db/genesis.json
+
+echo "Regenerating genesis_block.json"
+./_build/default/src/test/archive/precomputed_genesis_block/precomputed_genesis_block.exe \
+    --config-file "${NETWORK_ROOT}/daemon.json" \
+    --output ./src/test/archive/sample_db/genesis_block.json
 
 echo "Finished regenerate testing replay"
 
