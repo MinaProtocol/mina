@@ -597,7 +597,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       let%map () =
         wait_for t @@ with_timeout
         @@ Wait_condition.zkapp_to_be_included_in_frontier ~has_failures:false
-             ~zkapp_command
+             ~zkapp_command ~node_included_in:`Any_node
       in
       [%log info] "ZkApp transaction included in transition frontier"
     in
@@ -792,7 +792,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
           |> Int64.to_float |> Time.Span.of_ms |> Time.of_span_since_epoch
         in
         let block_duration_ms =
-          constants.constraint_constants.block_window_duration_ms
+          constants.genesis_constants.protocol.block_window_duration_ms
           |> Int.to_float
         in
         let current_slot_span_ms =
@@ -973,7 +973,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     in
     let replayer_result =
       section_hard "Running replayer"
-        (let%bind logs =
+        (let%bind () = wait_for t (Wait_condition.blocks_to_be_produced 1) in
+         let%bind logs =
            Network.Node.run_replayer ~target_state_hash:proof_state_hash ~logger
              archive_node
          in

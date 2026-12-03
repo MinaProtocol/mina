@@ -49,13 +49,11 @@ module Constraint_constants = struct
     { sub_windows_per_window : int
     ; ledger_depth : int
     ; work_delay : int
-    ; block_window_duration_ms : int
     ; transaction_capacity_log_2 : int
     ; pending_coinbase_depth : int
     ; coinbase_amount : Currency.Amount.Stable.Latest.t
     ; supercharged_coinbase_factor : int
     ; account_creation_fee : Currency.Fee.Stable.Latest.t
-    ; fork : Fork_constants.t option
     }
   [@@deriving bin_io_unversioned, sexp, equal, compare, yojson]
 
@@ -68,25 +66,13 @@ module Constraint_constants = struct
     { sub_windows_per_window = t.sub_windows_per_window
     ; ledger_depth = t.ledger_depth
     ; work_delay = t.work_delay
-    ; block_window_duration_ms = t.block_window_duration_ms
+    ; block_window_duration_ms = 0
     ; transaction_capacity = Log_2 t.transaction_capacity_log_2
     ; pending_coinbase_depth = t.pending_coinbase_depth
     ; coinbase_amount = Currency.Amount.to_uint64 t.coinbase_amount
     ; supercharged_coinbase_factor = t.supercharged_coinbase_factor
     ; account_creation_fee = Currency.Fee.to_uint64 t.account_creation_fee
-    ; fork =
-        ( match t.fork with
-        | Some { blockchain_length; state_hash; global_slot_since_genesis } ->
-            Some
-              { blockchain_length = Unsigned.UInt32.to_int blockchain_length
-              ; state_hash = Pickles.Backend.Tick.Field.to_string state_hash
-              ; global_slot_since_genesis =
-                  Unsigned.UInt32.to_int
-                    (Mina_numbers.Global_slot_since_genesis.to_uint32
-                       global_slot_since_genesis )
-              }
-        | None ->
-            None )
+    ; fork = None
     }
 end
 
@@ -141,6 +127,24 @@ module Protocol = struct
   module Poly = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type ('length, 'delta, 'genesis_state_timestamp, 'timespan) t =
+              ( 'length
+              , 'delta
+              , 'genesis_state_timestamp
+              , 'timespan )
+              Mina_wire_types.Genesis_constants.Protocol.Poly.V2.t =
+          { k : 'length
+          ; slots_per_epoch : 'length
+          ; slots_per_sub_window : 'length
+          ; grace_period_slots : 'length
+          ; delta : 'delta
+          ; genesis_state_timestamp : 'genesis_state_timestamp
+          ; block_window_duration_ms : 'timespan
+          }
+        [@@deriving equal, ord, hash, sexp, yojson, hlist, fields]
+      end
+
       module V1 = struct
         type ('length, 'delta, 'genesis_state_timestamp) t =
               ( 'length
@@ -161,8 +165,8 @@ module Protocol = struct
 
   [%%versioned
   module Stable = struct
-    module V1 = struct
-      type t = (int, int, (Int64.t[@version_asserted])) Poly.Stable.V1.t
+    module V2 = struct
+      type t = (int, int, (Int64.t[@version_asserted]), int) Poly.Stable.V2.t
       [@@deriving equal, ord, hash]
 
       let to_latest = Fn.id
@@ -181,6 +185,7 @@ module Protocol = struct
                       (Time.Span.of_ms
                          (Int64.to_float t.genesis_state_timestamp) ) )
                    ~zone:Time.Zone.utc ) )
+          ; ("block_window_duration_ms", `Int t.block_window_duration_ms)
           ]
 
       let of_yojson = function
@@ -191,6 +196,7 @@ module Protocol = struct
             ; ("grace_period_slots", `Int grace_period_slots)
             ; ("delta", `Int delta)
             ; ("genesis_state_timestamp", `String time_str)
+            ; ("block_window_duration_ms", `Int block_window_duration_ms)
             ] -> (
             match validate_time time_str with
             | Ok genesis_state_timestamp ->
@@ -201,6 +207,7 @@ module Protocol = struct
                   ; grace_period_slots
                   ; delta
                   ; genesis_state_timestamp
+                  ; block_window_duration_ms
                   }
             | Error e ->
                 Error (sprintf !"Genesis_constants.Protocol.of_yojson: %s" e) )
@@ -211,7 +218,7 @@ module Protocol = struct
 
       let sexp_of_t (t : t) =
         let module T = struct
-          type t = (int, int, string) Poly.Stable.V1.t [@@deriving sexp]
+          type t = (int, int, string, int) Poly.Stable.V2.t [@@deriving sexp]
         end in
         let t' : T.t =
           { k = t.k
@@ -224,9 +231,20 @@ module Protocol = struct
                 (Time.of_span_since_epoch
                    (Time.Span.of_ms (Int64.to_float t.genesis_state_timestamp)) )
                 ~zone:Time.Zone.utc
+          ; block_window_duration_ms = t.block_window_duration_ms
           }
         in
         T.sexp_of_t t'
+    end
+
+    module V1 = struct
+      type t = (int, int, (Int64.t[@version_asserted])) Poly.Stable.V1.t
+      [@@deriving equal, ord, hash, sexp]
+
+      let to_latest (_ : t) : Latest.t =
+        failwith
+          "Genesis_constants.Protocol.Stable.V1.to_latest: no \
+           block_window_duration_ms"
     end
   end]
 
@@ -248,6 +266,7 @@ module T = struct
     ; max_action_elements : int
     ; zkapp_cmd_limit_hardcap : int
     ; minimum_user_command_fee : Currency.Fee.Stable.Latest.t
+    ; fork : Fork_constants.t option
     }
   [@@deriving to_yojson, sexp_of, bin_io_unversioned]
 
@@ -371,7 +390,6 @@ module Make (Node_config : Node_config_intf.S) : S = struct
           { sub_windows_per_window = Node_config.sub_windows_per_window
           ; ledger_depth = Node_config.ledger_depth
           ; work_delay = Node_config.scan_state_work_delay
-          ; block_window_duration_ms = Node_config.block_window_duration
           ; transaction_capacity_log_2
           ; pending_coinbase_depth
           ; coinbase_amount =
@@ -380,7 +398,6 @@ module Make (Node_config : Node_config_intf.S) : S = struct
           ; account_creation_fee =
               Currency.Fee.of_mina_string_exn
                 Node_config.account_creation_fee_int
-          ; fork = None
           }
       end :
         sig
@@ -416,6 +433,7 @@ module Make (Node_config : Node_config_intf.S) : S = struct
         ; genesis_state_timestamp =
             genesis_timestamp_of_string genesis_state_timestamp_string
             |> of_time
+        ; block_window_duration_ms = Node_config.block_window_duration
         }
     ; txpool_max_size = pool_max_size
     ; num_accounts = None
@@ -426,6 +444,7 @@ module Make (Node_config : Node_config_intf.S) : S = struct
     ; zkapp_cmd_limit_hardcap = Node_config.zkapp_cmd_limit_hardcap
     ; minimum_user_command_fee =
         Currency.Fee.of_mina_string_exn Node_config.minimum_user_command_fee
+    ; fork = None
     }
 end
 
