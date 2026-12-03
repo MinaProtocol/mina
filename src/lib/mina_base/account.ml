@@ -1018,6 +1018,11 @@ let liquid_balance_at_slot ~global_slot (account : t) =
               ~vesting_period ~vesting_increment ~initial_minimum_balance ) )
       |> Option.value_exn
 
+let active_stake (account : t) =
+  if Token_id.(equal default) account.token_id && account.is_staking then
+    Balance.to_amount account.balance
+  else Amount.zero
+
 (** Apply the vesting parameter update to an account's timing information. See
     [Timing.Slot_reduction_update] for usage notes. *)
 let slot_reduction_update ~hardfork_slot (account : t) =

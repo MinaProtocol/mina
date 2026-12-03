@@ -160,3 +160,104 @@ let coinbase_order_of_created_accounts_is_correct ~with_fee_transfer () =
   List.iteri coinbase_accounts_referenced ~f:(fun idx pk ->
       let actual_idx = int_loc_of_account pk in
       [%test_eq: int] actual_idx idx )
+
+let new_test_account balance : Test_account.t =
+  { pk =
+      Private_key.create () |> Public_key.of_private_key_exn
+      |> Public_key.compress
+  ; nonce = Mina_numbers.Account_nonce.zero
+  ; balance = Balance.of_mina_int_exn balance
+  ; zkapp = None
+  ; token_id = Token_id.default
+  }
+
+let ledger_with_stakers ~staking ~not_staking =
+  let ledger =
+    Or_error.ok_exn (Ledger_helpers.ledger_of_accounts (staking @ not_staking))
+  in
+  List.iter not_staking ~f:(fun account ->
+      let location =
+        Ledger.location_of_account ledger (Test_account.account_id account)
+        |> Option.value_exn
+      in
+      let account = Ledger.get ledger location |> Option.value_exn in
+      Ledger.set ledger location { account with is_staking = false } ) ;
+  ledger
+
+let apply_one ledger txn =
+  Transaction_logic.apply_transactions ~signature_kind ~constraint_constants
+    ~global_slot:(Global_slot_since_genesis.of_int 120)
+    ~txn_state_view:protocol_state ledger [ txn ]
+  |> Or_error.ok_exn |> List.hd_exn
+
+let mina n = Amount.Signed.of_unsigned (Amount.of_mina_int_exn n)
+
+let minus_mina n = Amount.Signed.negate (mina n)
+
+let payment_active_stake_increase ~sender_staking ~receiver_staking ~expected ()
+    =
+  let sender = new_test_account 100 in
+  let receiver = new_test_account 50 in
+  let staking, not_staking =
+    List.partition_map
+      [ (sender, sender_staking); (receiver, receiver_staking) ]
+      ~f:(fun (account, is_staking) ->
+        if is_staking then First account else Second account )
+  in
+  let ledger = ledger_with_stakers ~staking ~not_staking in
+  let applied =
+    apply_one ledger
+      (signed_command ~sender ~receiver ~fee:(Fee.of_mina_int_exn 1)
+         (Amount.of_mina_int_exn 10) )
+  in
+  [%test_eq: Amount.Signed.t] expected applied.active_stake_increase
+
+let coinbase_active_stake_increase ~receiver_exists () =
+  let receiver = new_test_account 50 in
+  let ledger =
+    if receiver_exists then
+      ledger_with_stakers ~staking:[] ~not_staking:[ receiver ]
+    else ledger_with_stakers ~staking:[] ~not_staking:[]
+  in
+  let amount = Amount.of_mina_int_exn 720 in
+  let coinbase =
+    Or_error.ok_exn
+    @@ Coinbase.create ~amount ~receiver:receiver.pk ~fee_transfer:None
+         ~fee_remainder:Fee.zero
+  in
+  let applied = apply_one ledger (Coinbase coinbase) in
+  let expected =
+    if receiver_exists then Amount.Signed.zero
+    else
+      Amount.Signed.of_unsigned
+        Amount.(
+          Option.value_exn
+            (amount - of_fee constraint_constants.account_creation_fee))
+  in
+  [%test_eq: Amount.Signed.t] expected applied.active_stake_increase
+
+let zkapp_active_stake_increase ~amount ~expected_status ~expected () =
+  let fee_payer = new_test_account 100 in
+  let sender = new_test_account 50 in
+  let receiver = new_test_account 1 in
+  let accounts = [ fee_payer; sender; receiver ] in
+  let ledger =
+    ledger_with_stakers ~staking:[ fee_payer; receiver ] ~not_staking:[ sender ]
+  in
+  let command =
+    Zkapp_cmd_builder.zkapp_cmd
+      ~noncemap:(Ledger_helpers.noncemap accounts)
+      ~fee:(fee_payer.pk, Fee.of_mina_int_exn 1)
+      [ ( Zkapp_cmd_builder.Simple_txn.make ~sender ~receiver
+            (Amount.of_mina_int_exn amount)
+          :> Zkapp_cmd_builder.transaction )
+      ]
+  in
+  let applied =
+    apply_one ledger (Command (User_command.Zkapp_command command))
+  in
+  [%test_eq: bool] expected_status
+    (Transaction_status.equal
+       (Transaction_applied.transaction_status applied)
+       Applied ) ;
+  [%test_eq: Amount.Signed.t] expected applied.active_stake_increase

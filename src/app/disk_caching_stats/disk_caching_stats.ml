@@ -365,7 +365,10 @@ module Values (S : Sample) = struct
   let base_work varying witness :
       Transaction_snark_scan_state.Transaction_with_witness.t =
     let transaction_with_info : Mina_transaction_logic.Transaction_applied.t =
-      { previous_hash = field (); varying = varying () }
+      { previous_hash = field ()
+      ; varying = varying ()
+      ; active_stake_increase = Currency.Amount.Signed.zero
+      }
     in
     Transaction_snark_scan_state.Transaction_with_witness.create
       ~transaction_with_status:

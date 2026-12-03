@@ -35,6 +35,7 @@ module type S = sig
         ; signature_kind : Mina_signature_kind.t
         ; constraint_constants : Genesis_constants.Constraint_constants.t
         ; state_view : Zkapp_precondition.Protocol_state.View.t
+        ; first_pass_active_stake_increase : Amount.Signed.t
         ; global_state : Global_state.t
         ; local_state :
             ( Stack_frame.value
@@ -50,7 +51,10 @@ module type S = sig
     end
 
     type 'applied fully_applied =
-      { previous_hash : Ledger_hash.t; applied : 'applied }
+      { previous_hash : Ledger_hash.t
+      ; applied : 'applied
+      ; active_stake_increase : Amount.Signed.t
+      }
 
     type t =
       | Signed_command of
@@ -408,6 +412,33 @@ module Make (L : Ledger_intf.S) :
 
   let add_amount balance amount =
     error_opt "overflow" (Balance.add_amount balance amount)
+
+  let active_stakes ledger account_ids =
+    List.map account_ids ~f:(fun account_id ->
+        let%map.Or_error _, account = get_with_location ledger account_id in
+        Account.active_stake account )
+    |> Or_error.all
+
+  let with_active_stake_increase ledger account_ids ~f =
+    let open Or_error.Let_syntax in
+    let account_ids =
+      List.dedup_and_sort account_ids ~compare:Account_id.compare
+    in
+    let%bind before = active_stakes ledger account_ids in
+    let%bind result = f () in
+    let%bind after = active_stakes ledger account_ids in
+    let%map active_stake_increase =
+      List.zip_exn before after
+      |> List.fold_result ~init:Amount.Signed.zero
+           ~f:(fun total (before, after) ->
+             let open Amount.Signed in
+             error_opt "overflow"
+               (let%bind.Option change =
+                  add (of_unsigned after) (negate (of_unsigned before))
+                in
+                add total change ) )
+    in
+    (result, active_stake_increase)
 
   let sub_amount balance amount =
     error_opt "insufficient funds" (Balance.sub_amount balance amount)
@@ -789,6 +820,7 @@ module Make (L : Ledger_intf.S) :
         ; signature_kind : Mina_signature_kind.t
         ; constraint_constants : Genesis_constants.Constraint_constants.t
         ; state_view : Zkapp_precondition.Protocol_state.View.t
+        ; first_pass_active_stake_increase : Amount.Signed.t
         ; global_state : Global_state.t
         ; local_state :
             ( Stack_frame.value
@@ -804,7 +836,10 @@ module Make (L : Ledger_intf.S) :
     end
 
     type 'applied fully_applied =
-      { previous_hash : Ledger_hash.t; applied : 'applied }
+      { previous_hash : Ledger_hash.t
+      ; applied : 'applied
+      ; active_stake_increase : Amount.Signed.t
+      }
 
     (* TODO: lift previous_hash up in the types *)
     type t =
@@ -1672,22 +1707,26 @@ module Make (L : Ledger_intf.S) :
     let account_updates =
       Zkapp_command.all_account_updates ~signature_kind command
     in
-    let%map global_state, local_state =
-      Or_error.try_with (fun () ->
-          M.start ~signature_kind ~constraint_constants
-            { account_updates
-            ; memo_hash = Signed_command_memo.hash command.memo
-            ; will_succeed =
-                (* It's always valid to set this value to true, and it will
-                   have no effect outside of the snark.
-                *)
-                true
-            }
-            { perform } initial_state )
+    let%map (global_state, local_state), first_pass_active_stake_increase =
+      with_active_stake_increase ledger
+        [ Zkapp_command.fee_payer command ]
+        ~f:(fun () ->
+          Or_error.try_with (fun () ->
+              M.start ~signature_kind ~constraint_constants
+                { account_updates
+                ; memo_hash = Signed_command_memo.hash command.memo
+                ; will_succeed =
+                    (* It's always valid to set this value to true, and it will
+                       have no effect outside of the snark.
+                    *)
+                    true
+                }
+                { perform } initial_state ) )
     in
     ( { Transaction_partially_applied.Zkapp_command_partially_applied.command
       ; previous_hash
       ; original_first_pass_account_states
+      ; first_pass_active_stake_increase
       ; signature_kind
       ; constraint_constants
       ; state_view
@@ -2182,13 +2221,18 @@ module Make (L : Ledger_intf.S) :
     let open Or_error.Let_syntax in
     let previous_hash = merkle_root ledger in
     let txn_global_slot = global_slot in
+    let with_active_stake_increase ~f =
+      with_active_stake_increase ledger (Transaction.accounts_referenced t) ~f
+    in
     match t with
     | Command (Signed_command txn) ->
-        let%map applied =
-          apply_user_command_unchecked ~constraint_constants ~txn_global_slot
-            ledger txn
+        let%map applied, active_stake_increase =
+          with_active_stake_increase ~f:(fun () ->
+              apply_user_command_unchecked ~constraint_constants
+                ~txn_global_slot ledger txn )
         in
-        Transaction_partially_applied.Signed_command { previous_hash; applied }
+        Transaction_partially_applied.Signed_command
+          { previous_hash; applied; active_stake_increase }
     | Command (Zkapp_command txn) ->
         let%map partially_applied =
           apply_zkapp_command_first_pass ~signature_kind ~global_slot
@@ -2196,36 +2240,61 @@ module Make (L : Ledger_intf.S) :
         in
         Transaction_partially_applied.Zkapp_command partially_applied
     | Fee_transfer t ->
-        let%map applied =
-          apply_fee_transfer ~constraint_constants ~txn_global_slot ledger t
+        let%map applied, active_stake_increase =
+          with_active_stake_increase ~f:(fun () ->
+              apply_fee_transfer ~constraint_constants ~txn_global_slot ledger t )
         in
-        Transaction_partially_applied.Fee_transfer { previous_hash; applied }
+        Transaction_partially_applied.Fee_transfer
+          { previous_hash; applied; active_stake_increase }
     | Coinbase t ->
-        let%map applied =
-          apply_coinbase ~constraint_constants ~txn_global_slot ledger t
+        let%map applied, active_stake_increase =
+          with_active_stake_increase ~f:(fun () ->
+              apply_coinbase ~constraint_constants ~txn_global_slot ledger t )
         in
-        Transaction_partially_applied.Coinbase { previous_hash; applied }
+        Transaction_partially_applied.Coinbase
+          { previous_hash; applied; active_stake_increase }
 
   let apply_transaction_second_pass ledger (t : Transaction_partially_applied.t)
       : Transaction_applied.t Or_error.t =
     let open Or_error.Let_syntax in
     let open Transaction_applied in
     match t with
-    | Signed_command { previous_hash; applied } ->
+    | Signed_command { previous_hash; applied; active_stake_increase } ->
         return
-          { previous_hash; varying = Varying.Command (Signed_command applied) }
+          { previous_hash
+          ; varying = Varying.Command (Signed_command applied)
+          ; active_stake_increase
+          }
     | Zkapp_command partially_applied ->
         (* TODO: either here or in second phase of apply, need to update the prior global state statement for the fee payer segment to add the second phase ledger at the end *)
-        let%map applied =
-          apply_zkapp_command_second_pass ledger partially_applied
+        let%bind applied, second_pass_active_stake_increase =
+          with_active_stake_increase ledger
+            (Zkapp_command.accounts_referenced partially_applied.command)
+            ~f:(fun () ->
+              apply_zkapp_command_second_pass ledger partially_applied )
+        in
+        let%map active_stake_increase =
+          error_opt "overflow"
+            (Amount.Signed.add
+               partially_applied.first_pass_active_stake_increase
+               second_pass_active_stake_increase )
         in
         { previous_hash = partially_applied.previous_hash
         ; varying = Varying.Command (Zkapp_command applied)
+        ; active_stake_increase
         }
-    | Fee_transfer { previous_hash; applied } ->
-        return { previous_hash; varying = Varying.Fee_transfer applied }
-    | Coinbase { previous_hash; applied } ->
-        return { previous_hash; varying = Varying.Coinbase applied }
+    | Fee_transfer { previous_hash; applied; active_stake_increase } ->
+        return
+          { previous_hash
+          ; varying = Varying.Fee_transfer applied
+          ; active_stake_increase
+          }
+    | Coinbase { previous_hash; applied; active_stake_increase } ->
+        return
+          { previous_hash
+          ; varying = Varying.Coinbase applied
+          ; active_stake_increase
+          }
 
   let apply_transactions ~signature_kind ~constraint_constants ~global_slot
       ~txn_state_view ledger txns =

@@ -122,7 +122,10 @@ let mk_scan_state_base_node
     in
     let transaction_with_info : Mina_transaction_logic.Transaction_applied.t =
       let previous_hash = get Mina_base.Ledger_hash.gen in
-      { previous_hash; varying }
+      { previous_hash
+      ; varying
+      ; active_stake_increase = Currency.Amount.Signed.zero
+      }
     in
     let job : Transaction_snark_scan_state.Transaction_with_witness.t =
       Transaction_snark_scan_state.Transaction_with_witness.create

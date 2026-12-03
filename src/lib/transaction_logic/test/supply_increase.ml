@@ -34,7 +34,10 @@ let%test_module "supply_increase" =
       in
       let%map varying_input = return @@ Varying.Command command_input
       and previous_hash_input = return @@ Field.of_int prev_hash_input in
-      { varying = varying_input; previous_hash = previous_hash_input }
+      { varying = varying_input
+      ; previous_hash = previous_hash_input
+      ; active_stake_increase = Currency.Amount.Signed.zero
+      }
 
     type signed_amount = Currency.Amount.Signed.t
     [@@deriving equal, sexp, compare]
