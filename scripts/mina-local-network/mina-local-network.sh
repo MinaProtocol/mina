@@ -32,6 +32,7 @@ VALUE_TRANSFERS=false
 SNARK_WORKERS_COUNT=2
 ZKAPP_TRANSACTIONS=false
 CONFIG_MODE=inherit
+CONFIG_ONLY=false
 UPDATE_GENESIS_TIMESTAMP=no
 OVERRIDE_SLOT_TIME_MS=""
 PROOF_LEVEL="full"
@@ -149,6 +150,7 @@ help() {
                                          |   Default: ${PROOF_LEVEL}
 -c   |--config <mode>                    | Config to use. Set to 'reset' to generate a new config, new keypairs and new ledgers, 'inherit' to reuse the one found in previously deployed networks
                                          |   Default: ${CONFIG_MODE}
+-co  |--config-only                      | Whether to stop once the keys and config are written, without launching any node (presence of argument). A later run with '--config inherit' launches the network from them.
 -u   |--update-genesis-timestamp <mode>  | Whether to update the Genesis Ledger timestamp (presence of argument). Set to 'fixed:TIMESTAMP' to be a fixed time, 'delay_sec:SECONDS' to be set genesis to be SECONDS in the future, or 'no' to do nothing.
                                          |   Default: ${UPDATE_GENESIS_TIMESTAMP}
 -st  |--override-slot-time <milliseconds>| Override the slot time for block production
@@ -629,6 +631,9 @@ while [[ "$#" -gt 0 ]]; do
     CONFIG_MODE="${2}"
     shift
     ;;
+  -co | --config-only)
+    CONFIG_ONLY=true
+    ;;
   -u | --update-genesis-timestamp) 
     UPDATE_GENESIS_TIMESTAMP="${2}"
     shift
@@ -976,6 +981,11 @@ fi
 if [ ! -z "${HARDFORK_GENESIS_SLOT_DELTA}" ]; then
   echo "Setting daemon.hard_fork_genesis_slot_delta to ${HARDFORK_GENESIS_SLOT_DELTA}..."
   jq-inplace ".daemon.hard_fork_genesis_slot_delta=${HARDFORK_GENESIS_SLOT_DELTA}" "${CONFIG}"
+fi
+
+if ${CONFIG_ONLY}; then
+  echo "Config written to ${CONFIG}; not launching the nodes"
+  exit 0
 fi
 
 # ================================================
