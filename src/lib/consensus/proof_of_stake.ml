@@ -718,6 +718,10 @@ module Make_str (A : Wire_types.Concrete) = struct
                       (Checked.constant default)) ) )
         in
         let%bind () =
+          [%with_label_ "Account is staking"] (fun () ->
+              Boolean.Assert.is_true account.is_staking )
+        in
+        let%bind () =
           [%with_label_ "Block stake winner matches account pk"] (fun () ->
               Public_key.Compressed.Checked.Assert.equal block_stake_winner
                 account.public_key )
