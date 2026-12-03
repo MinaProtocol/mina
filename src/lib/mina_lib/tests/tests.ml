@@ -240,7 +240,9 @@ let%test_module "Epoch ledger sync tests" =
           ~log_gossip_heard:false
           ~block_window_duration:
             ( Time.Span.of_ms
-            @@ Float.of_int constraint_constants.block_window_duration_ms )
+            @@ Float.of_int
+                 precomputed_values.genesis_constants.protocol
+                   .block_window_duration_ms )
       in
       let snark_remote_sink, snark_pool =
         let config =
@@ -256,7 +258,9 @@ let%test_module "Epoch ledger sync tests" =
             ~log_gossip_heard:false
             ~block_window_duration:
               ( Time.Span.of_ms
-              @@ Float.of_int constraint_constants.block_window_duration_ms )
+              @@ Float.of_int
+                   precomputed_values.genesis_constants.protocol
+                     .block_window_duration_ms )
         in
         (snark_remote_sink, snark_pool)
       in
@@ -350,7 +354,7 @@ let%test_module "Epoch ledger sync tests" =
       in
       (* create transition frontier *)
       let tr_tm0 = Unix.gettimeofday () in
-      let _valid_transitions, initialization_finish_signal =
+      let _valid_transitions, initialization_finish_signal, _stop =
         let notify_online () = Deferred.unit in
         let most_recent_valid_block_reader, most_recent_valid_block_writer =
           Broadcast_pipe.create
