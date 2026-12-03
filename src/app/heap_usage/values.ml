@@ -289,6 +289,7 @@ let protocol_state =
         "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
         "pending_coinbase_hash": "2n1wauVtowJ7AK4VM77uePevFi9VawJjpdx8Ld8f9PNDwrMBFRCQ"
       },
+      "pending_coinbase_stack_index": "0",
       "genesis_ledger_hash": "jxx14ajKiweveJ7iAxtzTiLfAm3KXj5Y4MMvkbLc2qhi2LYnzLS",
       "ledger_proof_statement": {
         "source": {
