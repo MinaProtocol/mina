@@ -702,7 +702,18 @@ let handle_block_production_errors ~logger ~rejected_blocks_logger
         transition_error_msg_prefix transition_reason_for_failure ;
       return ()
   | Error (`Fatal_error e) ->
-      exn_breadcrumb (Error.tag ~tag:"Fatal error" (Error.of_exn e))
+      let msg : (_, unit, string, unit) format4 =
+        "Unable to build breadcrumb from produced transition: an exception was \
+         raised: $error"
+      in
+      let metadata =
+        [ ("error", Error_json.error_to_yojson (Error.of_exn e)) ]
+      in
+      [%log error] ~metadata msg ;
+      [%log' debug rejected_blocks_logger]
+        ~metadata:([ time_metadata; state_metadata ] @ metadata)
+        msg ;
+      return ()
   | Error (`Invalid_staged_ledger_hash e) ->
       exn_breadcrumb (Error.tag ~tag:"Invalid staged ledger hash" e)
   | Error (`Invalid_staged_ledger_diff (e, staged_ledger_diff)) ->
@@ -954,6 +965,10 @@ let build_breadcrumb_for_produced_block ~logger ~time_controller
   |> Deferred.Result.map_error ~f:(function
        | `Invalid_staged_ledger_diff e ->
            `Invalid_staged_ledger_diff (e, Lazy.force staged_ledger_diff)
+       | `Invalid_body_reference ->
+           `Invalid_staged_ledger_diff
+             ( Error.of_string "invalid body reference"
+             , Lazy.force staged_ledger_diff )
        | (`Fatal_error _ | `Invalid_staged_ledger_hash _) as err ->
            err )
 
@@ -1217,7 +1232,9 @@ let produce ~genesis_breadcrumb ~context:(module Context : CONTEXT) ~prover
               record_block_produced_metrics ~scheduled_time ;
               [%log internal] "Send_breadcrumb_to_transition_frontier" ;
               let%bind.Async.Deferred () =
-                Strict_pipe.Writer.write transition_writer breadcrumb
+                Strict_pipe.Writer.write transition_writer
+                  ( breadcrumb
+                  , `Built_on (Transition_frontier.generation frontier) )
               in
               let metadata =
                 [ ( "state_hash"
@@ -1287,8 +1304,8 @@ let generate_genesis_proof_if_needed ~genesis_breadcrumb ~frontier_reader () =
       Deferred.return ()
 
 let pregenerate_genesis_proof_one_slot_before
-    ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-    ~time_controller ~genesis_breadcrumb ~frontier_reader slot_start_ms =
+    ~(protocol_constants : Genesis_constants.Protocol.t) ~time_controller
+    ~genesis_breadcrumb ~frontier_reader slot_start_ms =
   (* Attempt to generate a genesis proof in the slot
      immediately before we'll actually need it, so that
      it isn't limiting our block production time in the
@@ -1299,8 +1316,7 @@ let pregenerate_genesis_proof_one_slot_before
   *)
   let scheduled_genesis_time =
     time_of_ms
-      Int64.(
-        slot_start_ms - of_int constraint_constants.block_window_duration_ms)
+      Int64.(slot_start_ms - of_int protocol_constants.block_window_duration_ms)
   in
   let span_till_time =
     Block_time.diff scheduled_genesis_time (Block_time.now time_controller)
@@ -1688,8 +1704,10 @@ let run ~context:(module Context : CONTEXT) ~vrf_evaluator ~prover ~verifier
                   Mina_metrics.(Counter.inc_one Block_producer.slots_won) ;
                   don't_wait_for
                     (pregenerate_genesis_proof_one_slot_before
-                       ~constraint_constants ~time_controller
-                       ~genesis_breadcrumb ~frontier_reader (time_to_ms time) ) ;
+                       ~protocol_constants:
+                         precomputed_values.genesis_constants.protocol
+                       ~time_controller ~genesis_breadcrumb ~frontier_reader
+                       (time_to_ms time) ) ;
                   Singleton_scheduler.schedule scheduler time ~f:(fun () ->
                       produce_block_now production ) ;
                   Deferred.unit
@@ -1824,7 +1842,8 @@ let run_precomputed ~context:(module Context : CONTEXT) ~verifier ~trust_system
           in
           record_block_produced_metrics ~scheduled_time ;
           let%bind.Async.Deferred () =
-            Strict_pipe.Writer.write transition_writer breadcrumb
+            Strict_pipe.Writer.write transition_writer
+              (breadcrumb, `Built_on (Transition_frontier.generation frontier))
           in
           [%log debug] ~metadata
             "Waiting for block $state_hash to be inserted into frontier" ;
