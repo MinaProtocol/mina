@@ -1,5 +1,8 @@
 (tests
- (names test_blockchain_step_ledger_proof test_blockchain_step_new_state)
+ (names
+  test_blockchain_step_ledger_proof
+  test_blockchain_step_new_state
+  slot_time_constraint_system_test)
  (libraries
   alcotest
   blake2
@@ -11,12 +14,15 @@
   currency
   digestif
   genesis_constants
+  genesis_ledger_helper
+  logger
   mina_base
   mina_ledger
   mina_numbers
   mina_state
   mina_transaction_logic
   node_config
+  runtime_config
   sgn
   snark_params
   staged_ledger_diff

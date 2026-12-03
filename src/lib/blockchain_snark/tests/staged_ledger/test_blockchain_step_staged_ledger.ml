@@ -68,6 +68,7 @@ let winning_slot_after after =
         Interruptible.force
           (Consensus.Data.Vrf.check
              ~context:(module Context)
+             ~should_stop:(fun () -> false)
              ~global_slot ~seed:staking.seed ~producer_private_key:producer_sk
              ~producer_public_key:producer_pk
              ~total_stake:staking.ledger.total_currency

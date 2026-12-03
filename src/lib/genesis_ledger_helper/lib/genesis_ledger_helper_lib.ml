@@ -409,15 +409,20 @@ module Accounts = struct
       with Stop -> accounts
 end
 
-let make_constraint_constants
+let fork_constants_of_fork_config
+    ({ state_hash; blockchain_length; global_slot_since_genesis } :
+      Runtime_config.Fork_config.t ) : Genesis_constants.Fork_constants.t =
+  { state_hash = State_hash.of_base58_check_exn state_hash
+  ; blockchain_length = Mina_numbers.Length.of_int blockchain_length
+  ; global_slot_since_genesis =
+      Mina_numbers.Global_slot_since_genesis.of_int global_slot_since_genesis
+  }
+
+let constraint_constants_of_proof_keys
     ~(default : Genesis_constants.Constraint_constants.t)
-    (config : Runtime_config.Proof_keys.t) :
+    ~block_window_duration_ms (config : Runtime_config.Proof_keys.t) :
     Genesis_constants.Constraint_constants.t =
   let work_delay = Option.value ~default:default.work_delay config.work_delay in
-  let block_window_duration_ms =
-    Option.value ~default:default.block_window_duration_ms
-      config.block_window_duration_ms
-  in
   let transaction_capacity_log_2 =
     match config.transaction_capacity with
     | Some (Log_2 i) ->
@@ -452,7 +457,6 @@ let make_constraint_constants
   ; ledger_depth =
       Option.value ~default:default.ledger_depth config.ledger_depth
   ; work_delay
-  ; block_window_duration_ms
   ; transaction_capacity_log_2
   ; pending_coinbase_depth
   ; coinbase_amount =
@@ -463,19 +467,16 @@ let make_constraint_constants
   ; account_creation_fee =
       Option.value ~default:default.account_creation_fee
         config.account_creation_fee
-  ; fork =
-      ( match config.fork with
-      | None ->
-          default.fork
-      | Some { state_hash; blockchain_length; global_slot_since_genesis } ->
-          Some
-            { state_hash = State_hash.of_base58_check_exn state_hash
-            ; blockchain_length = Mina_numbers.Length.of_int blockchain_length
-            ; global_slot_since_genesis =
-                Mina_numbers.Global_slot_since_genesis.of_int
-                  global_slot_since_genesis
-            } )
   }
+
+let make_constraint_constants
+    ~(default : Genesis_constants.Constraint_constants.t)
+    ~(protocol_constants : Genesis_constants.Protocol.t)
+    (config : Runtime_config.t) : Genesis_constants.Constraint_constants.t =
+  Option.value_map config.proof ~default
+    ~f:
+      (constraint_constants_of_proof_keys ~default
+         ~block_window_duration_ms:protocol_constants.block_window_duration_ms )
 
 let runtime_config_of_constraint_constants
     ~(proof_level : Genesis_constants.Proof_level.t)
@@ -492,24 +493,13 @@ let runtime_config_of_constraint_constants
   ; sub_windows_per_window = Some constraint_constants.sub_windows_per_window
   ; ledger_depth = Some constraint_constants.ledger_depth
   ; work_delay = Some constraint_constants.work_delay
-  ; block_window_duration_ms =
-      Some constraint_constants.block_window_duration_ms
   ; transaction_capacity =
       Some (Log_2 constraint_constants.transaction_capacity_log_2)
   ; coinbase_amount = Some constraint_constants.coinbase_amount
   ; supercharged_coinbase_factor =
       Some constraint_constants.supercharged_coinbase_factor
   ; account_creation_fee = Some constraint_constants.account_creation_fee
-  ; fork =
-      Option.map constraint_constants.fork
-        ~f:(fun { state_hash; blockchain_length; global_slot_since_genesis } ->
-          { Runtime_config.Fork_config.state_hash =
-              State_hash.to_base58_check state_hash
-          ; blockchain_length = Mina_numbers.Length.to_int blockchain_length
-          ; global_slot_since_genesis =
-              Mina_numbers.Global_slot_since_genesis.to_int
-                global_slot_since_genesis
-          } )
+  ; fork = None
   }
 
 let make_genesis_constants ~logger ~(default : Genesis_constants.t)
@@ -555,6 +545,9 @@ let make_genesis_constants ~logger ~(default : Genesis_constants.t)
       ; genesis_state_timestamp =
           Option.value ~default:default.protocol.genesis_state_timestamp
             genesis_state_timestamp
+      ; block_window_duration_ms =
+          Option.value ~default:default.protocol.block_window_duration_ms
+            (config.genesis >>= fun cfg -> cfg.block_window_duration_ms)
       }
   ; txpool_max_size =
       Option.value ~default:default.txpool_max_size
@@ -578,6 +571,10 @@ let make_genesis_constants ~logger ~(default : Genesis_constants.t)
   ; minimum_user_command_fee =
       Option.value ~default:default.minimum_user_command_fee
         (config.daemon >>= fun cfg -> cfg.minimum_user_command_fee)
+  ; fork =
+      Option.value_map ~default:default.fork
+        (config.proof >>= fun cfg -> cfg.fork)
+        ~f:(fun fork -> Some (fork_constants_of_fork_config fork))
   }
 
 let%test_module "Runtime config" =

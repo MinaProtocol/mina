@@ -36,11 +36,13 @@ let genesis_epoch_ledger = Genesis_ledger.Packed.t Genesis_ledger.for_unit_tests
 
 let negative_one_state =
   Mina_state.Protocol_state.negative_one ~genesis_ledger ~genesis_epoch_data
-    ~constraint_constants ~consensus_constants ~genesis_body_reference
+    ~constraint_constants ~fork:None ~consensus_constants
+    ~genesis_body_reference
 
 let genesis_protocol_state =
   (Mina_state.Genesis_protocol_state.t ~genesis_ledger ~genesis_epoch_data
-     ~constraint_constants ~consensus_constants ~genesis_body_reference )
+     ~constraint_constants ~fork:None ~consensus_constants
+     ~genesis_body_reference )
     .data
 
 let previous_ledger_proof_statement =
