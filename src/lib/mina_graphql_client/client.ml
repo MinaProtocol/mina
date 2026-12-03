@@ -693,6 +693,19 @@ let send_delegation ?(node_password = default_node_password) ~logger node_uri
       ] ;
   res
 
+let send_payment_with_raw_sig_query ~sender_pub_key ~receiver_pub_key ~amount
+    ~fee ~nonce ~memo ~(valid_until : Mina_numbers.Global_slot_since_genesis.t)
+    ~raw_signature =
+  let open Queries.Send_payment_with_raw_sig in
+  let input =
+    Mina_graphql.Types.Input.SendPaymentInput.make_input ~from:sender_pub_key
+      ~to_:receiver_pub_key ~amount ~fee ~memo ~nonce
+      ~valid_until:
+        (Mina_numbers.Global_slot_since_genesis.to_uint32 valid_until)
+      ()
+  in
+  make (makeVariables ~input ~rawSignature:raw_signature ())
+
 let send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
     ~amount ~fee ~nonce ~memo
     ~(valid_until : Mina_numbers.Global_slot_since_genesis.t) ~raw_signature =
@@ -704,16 +717,10 @@ let send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
       ] ;
   let open Deferred.Or_error.Let_syntax in
   let send_payment_graphql () =
-    let open Queries.Send_payment_with_raw_sig in
-    let input =
-      Mina_graphql.Types.Input.SendPaymentInput.make_input ~from:sender_pub_key
-        ~to_:receiver_pub_key ~amount ~fee ~memo ~nonce
-        ~valid_until:
-          (Mina_numbers.Global_slot_since_genesis.to_uint32 valid_until)
-        ()
+    let send_payment_obj =
+      send_payment_with_raw_sig_query ~sender_pub_key ~receiver_pub_key ~amount
+        ~fee ~nonce ~memo ~valid_until ~raw_signature
     in
-    let variables = makeVariables ~input ~rawSignature:raw_signature () in
-    let send_payment_obj = make variables in
     [%log info]
       "send_payment_obj with $from $to $amount $fee $memo $nonce $valid_until \
        $raw_signature "
