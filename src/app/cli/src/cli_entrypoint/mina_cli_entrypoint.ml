@@ -13,13 +13,13 @@ type mina_initialization =
   ; itn_graphql_port : int option
   }
 
-let make_ledger_backing ~constraint_constants ~runtime_config ~hardfork_handling
-    =
+let make_ledger_backing ~(fork : Genesis_constants.Fork_constants.t option)
+    ~runtime_config ~hardfork_handling =
   let current_genesis_global_slot =
     let%map.Option { global_slot_since_genesis = current_genesis_global_slot
                    ; _
                    } =
-      constraint_constants.Genesis_constants.Constraint_constants.fork
+      fork
     in
     current_genesis_global_slot
   in
@@ -77,6 +77,12 @@ let load_config_files ~logger ~genesis_constants ~constraint_constants ~conf_dir
   let config =
     List.fold ~init:Runtime_config.default config_jsons
       ~f:(fun config (config_file, config_json) ->
+        if Runtime_config.sets_legacy_block_window_duration_ms config_json then
+          [%log warn]
+            "Configuration file $config_file sets the deprecated \
+             proof.block_window_duration_ms; set \
+             genesis.block_window_duration_ms instead"
+            ~metadata:[ ("config_file", `String config_file) ] ;
         match Runtime_config.of_yojson config_json with
         | Ok loaded_config ->
             Runtime_config.combine config loaded_config
@@ -149,8 +155,7 @@ let load_config_files ~logger ~genesis_constants ~constraint_constants ~conf_dir
             (to_string chain_id) ()
   in
   let ledger_backing =
-    make_ledger_backing
-      ~constraint_constants:precomputed_values.constraint_constants
+    make_ledger_backing ~fork:precomputed_values.genesis_constants.fork
       ~runtime_config:config ~hardfork_handling
   in
   ( precomputed_values
@@ -296,7 +301,8 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
     flag "--libp2p-metrics-port" ~aliases:[ "libp2p-metrics-port" ]
       ~doc:
         "PORT libp2p metrics server for scraping via Prometheus (default no \
-         libp2p-metrics-server)"
+         libp2p-metrics-server). Set LIBP2P_ENABLE_PPROF=true to also serve \
+         /debug/pprof/ on this port"
       (optional int16)
   and external_ip_opt =
     flag "--external-ip" ~aliases:[ "external-ip" ]
@@ -851,7 +857,7 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
               ~proof_level:G.proof_level config_files ~genesis_constants
               ~constraint_constants ~cli_proof_level ~hardfork_handling
           in
-          constraint_constants.block_window_duration_ms |> Float.of_int
+          genesis_constants.protocol.block_window_duration_ms |> Float.of_int
           |> Time.Span.of_ms |> Mina_metrics.initialize_all ;
 
           let rev_daemon_configs =

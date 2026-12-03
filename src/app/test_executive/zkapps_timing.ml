@@ -48,7 +48,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     let node = List.hd_exn block_producer_nodes in
     let constraint_constants = Network.constraint_constants network in
     let block_window_duration_ms =
-      constraint_constants.block_window_duration_ms
+      (Network.genesis_constants network).protocol.block_window_duration_ms
     in
     let%bind fee_payer_pk = pub_key_of_node node in
     let%bind fee_payer_sk = priv_key_of_node node in
@@ -361,8 +361,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     let wait_for_zkapp ~has_failures zkapp_command =
       let%map () =
         wait_for t @@ with_timeout
-        @@ Wait_condition.zkapp_to_be_included_in_frontier ~has_failures
-             ~zkapp_command
+        @@ Wait_condition.zkapp_to_be_included_in_frontier
+             ~node_included_in:(`Node node) ~has_failures ~zkapp_command
       in
       [%log info] "zkApp transaction included in transition frontier"
     in
