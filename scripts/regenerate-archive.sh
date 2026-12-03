@@ -74,7 +74,7 @@ while true; do
   sleep 10s
   # psql outputs "    " until there are blocks in the db, the +0 defaults that to 0
   BLOCKS="$((
-    $(PGPASSWORD=\"${PG_PW}\" \
+    $(PGPASSWORD="${PG_PW}" \
       psql -U "$PG_USER" -h "$PG_HOST" -p "$PG_PORT" "$PG_DB" \
       -t \
       -c "select MAX(height) from blocks" 2>/dev/null) + 0
