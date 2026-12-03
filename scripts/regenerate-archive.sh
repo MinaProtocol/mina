@@ -85,6 +85,12 @@ NETWORK_ARGS=(
     --config-only \
     -zt
 
+# A small scan state, so that blocks need snark work, and pay its fees,
+# after the first hundred or so transactions
+jq '.proof.transaction_capacity = {"2_to_the": 5} | .proof.work_delay = 2' \
+    "${NETWORK_ROOT}/daemon.json" > "${NETWORK_ROOT}/daemon.json.tmp"
+mv "${NETWORK_ROOT}/daemon.json.tmp" "${NETWORK_ROOT}/daemon.json"
+
 echo "Generating transactions"
 # The password mina-local-network.sh gives every key it generates
 export MINA_PRIVKEY_PASS='naughty blue worm'
