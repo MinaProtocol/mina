@@ -188,8 +188,10 @@ let test_forked_genesis_accepted () =
     ; transition =
         { baseline_transition with
           blockchain_state =
-            Mina_state.Protocol_state.blockchain_state
-              forked_genesis_protocol_state
+            Mina_state.Snark_transition.Blockchain_state_inputs
+            .of_blockchain_state
+              (Mina_state.Protocol_state.blockchain_state
+                 forked_genesis_protocol_state )
         }
     ; txn_snark = matching_txn_snark
     ; txn_snark_proof = Lazy.force Mina_base.Proof.transaction_dummy
