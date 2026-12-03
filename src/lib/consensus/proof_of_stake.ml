@@ -51,6 +51,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           Option.is_some acct.delegate
           (* Only default tokens may delegate. *)
           && Token_id.equal acct.token_id Token_id.default
+          && acct.is_staking
           && Public_key.Compressed.Set.mem keys (Option.value_exn acct.delegate)
         then
           Public_key.Compressed.Table.update outer_table
