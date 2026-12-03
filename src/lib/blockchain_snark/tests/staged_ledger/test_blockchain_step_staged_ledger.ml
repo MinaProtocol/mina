@@ -94,24 +94,75 @@ let winning_slot_after after =
   in
   go (after + 1)
 
+let funded_accounts =
+  Lazy.force (Genesis_ledger.Packed.accounts packed)
+  |> List.filter_map ~f:(fun (sk, (a : Account.t)) ->
+         Option.bind sk ~f:(fun sk ->
+             Option.some_if
+               ( Currency.Balance.(
+                   a.balance >= of_nanomina_int_exn 1_000_000_000_000_000)
+               && Account.Timing.equal a.timing Untimed )
+               ( Signature_lib.Keypair.of_private_key_exn sk
+               , Currency.Balance.to_amount a.balance
+               , a.nonce
+               , a.timing ) ) )
+
+(* The zkApps come from an account of their own, so that their nonces don't
+   interleave with the payments'. *)
+let zkapp_sender, payment_senders =
+  match funded_accounts with
+  | (keypair, _, _, _) :: rest ->
+      (keypair, rest)
+  | [] ->
+      failwith "no funded account to send zkApps from"
+
 let commands ~length =
-  let init_state : Ledger.init_state =
-    Lazy.force (Genesis_ledger.Packed.accounts packed)
-    |> List.filter_map ~f:(fun (sk, (a : Account.t)) ->
-           Option.bind sk ~f:(fun sk ->
-               Option.some_if
-                 ( Currency.Balance.(
-                     a.balance >= of_nanomina_int_exn 1_000_000_000_000_000)
-                 && Account.Timing.equal a.timing Untimed )
-                 ( Signature_lib.Keypair.of_private_key_exn sk
-                 , Currency.Balance.to_amount a.balance
-                 , a.nonce
-                 , a.timing ) ) )
-    |> Array.of_list
-  in
+  let init_state : Ledger.init_state = Array.of_list payment_senders in
   Quickcheck.random_value ~seed:(`Deterministic "blockchain step")
     (User_command.Valid.Gen.sequence ~length ~sign_type:(`Real signature_kind)
        init_state )
+
+(* Signed zkApp transfers from [zkapp_sender], taking the nonces that follow
+   the one [staged_ledger] has for it. *)
+let zkapp_commands ~staged_ledger ~count =
+  let sender_pk = Signature_lib.Public_key.compress zkapp_sender.public_key in
+  let nonce =
+    let ledger = Sl.ledger staged_ledger in
+    Ledger.location_of_account ledger
+      (Account_id.create sender_pk Token_id.default)
+    |> Option.bind ~f:(Ledger.get ledger)
+    |> Option.value_exn
+    |> fun (a : Account.t) -> a.nonce
+  in
+  let amount = Currency.Amount.of_mina_int_exn 1 in
+  List.init count ~f:(fun i ->
+      let zkapp_command =
+        Transaction_snark.For_tests.multiple_transfers ~constraint_constants
+          { fee = Currency.Fee.of_mina_int_exn 1
+          ; sender =
+              (zkapp_sender, Account.Nonce.add nonce (Account.Nonce.of_int i))
+          ; fee_payer = None
+          ; receivers = [ (producer_pk, amount) ]
+          ; amount
+          ; zkapp_account_keypairs = []
+          ; memo = Signed_command_memo.empty
+          ; new_zkapp_account = false
+          ; snapp_update = Account_update.Update.dummy
+          ; call_data = Snark_params.Tick.Field.zero
+          ; events = []
+          ; actions = []
+          ; preconditions = None
+          }
+      in
+      User_command.Zkapp_command
+        (Or_error.ok_exn
+           (Zkapp_command.Valid.For_tests.to_valid ~failed:false
+              ~find_vk:(fun _ _ -> failwith "no zkApp here is proved")
+              zkapp_command ) ) )
+
+let has_zkapp (commands : User_command.t With_status.t list) =
+  List.exists commands ~f:(fun { With_status.data; _ } ->
+      match data with Zkapp_command _ -> true | Signed_command _ -> false )
 
 let free_work (stmts : Transaction_snark_work.Statement.t) =
   let fee = Currency.Fee.zero in
@@ -260,6 +311,15 @@ let disconnected_statements (s : Transaction_snark.Statement.With_sok.t) =
 
 let proofs_to_check = 3
 
+(* What each block of the chain carries: blocks without transactions, at the
+   start and later on, and runs of zkApp blocks of varying sizes, which fall
+   across the boundaries between trees. *)
+let block_contents ~transaction_capacity i =
+  if i = 0 || i = 4 then `Empty
+  else if i >= 6 && i < 6 + (2 * transaction_capacity) then
+    `Zkapps (1 + (i mod transaction_capacity))
+  else `Payments
+
 let test_chain () =
   let transaction_capacity =
     Int.pow 2 constraint_constants.transaction_capacity_log_2
@@ -267,8 +327,12 @@ let test_chain () =
   let max_blocks = 60 in
   let cmds = commands ~length:(transaction_capacity * max_blocks) in
   Thread_safe.block_on_async_exn (fun () ->
-      let rec go ~blocks ~proofs ~slot ~prev_state ~staged_ledger cmds =
-        if proofs >= proofs_to_check then return ()
+      let rec go ~blocks ~proofs ~zkapps_split ~slot ~prev_state ~staged_ledger
+          cmds =
+        if proofs >= proofs_to_check then (
+          if not zkapps_split then
+            failwith "no block put zkApps on both sides of a tree boundary" ;
+          return () )
         else if blocks >= max_blocks then
           failwithf "only %d ledger proofs emitted in %d blocks" proofs blocks
             ()
@@ -283,12 +347,11 @@ let test_chain () =
           let supercharge_coinbase =
             not (Account.has_locked_tokens ~global_slot producer_account)
           in
-          let diff =
+          let create_diff transactions =
             match
               Sl.create_diff ~constraint_constants ~global_slot staged_ledger
                 ~logger ~current_state_view
-                ~transactions_by_fee:
-                  (Sequence.of_list (List.take cmds transaction_capacity))
+                ~transactions_by_fee:(Sequence.of_list transactions)
                 ~get_completed_work:free_work ~supercharge_coinbase
                 ~coinbase_receiver:producer_pk ~zkapp_cmd_limit:None
             with
@@ -296,6 +359,25 @@ let test_chain () =
                 Staged_ledger_diff.forget diff
             | Error e ->
                 Error.raise (Sl.Pre_diff_info.Error.to_error e)
+          in
+          let diff, payments_used =
+            match block_contents ~transaction_capacity blocks with
+            | `Empty ->
+                (Staged_ledger_diff.empty_diff, 0)
+            | `Zkapps count ->
+                (create_diff (zkapp_commands ~staged_ledger ~count), 0)
+            | `Payments ->
+                let diff = create_diff (List.take cmds transaction_capacity) in
+                (diff, List.length (Staged_ledger_diff.commands diff))
+          in
+          let zkapps_split =
+            zkapps_split
+            ||
+            match diff.diff with
+            | first, Some second ->
+                has_zkapp first.commands && has_zkapp second.commands
+            | _, None ->
+                false
           in
           let hashes = Protocol_state.hashes prev_state in
           let%bind proof, next_staged_ledger, pending_coinbase_update =
@@ -350,10 +432,12 @@ let test_chain () =
           let next_state, _, _, _ = honest in
           go ~blocks:(blocks + 1)
             ~proofs:(proofs + Bool.to_int (Option.is_some proof))
-            ~slot ~prev_state:next_state ~staged_ledger:next_staged_ledger
-            (List.drop cmds (List.length (Staged_ledger_diff.commands diff)))
+            ~zkapps_split ~slot ~prev_state:next_state
+            ~staged_ledger:next_staged_ledger
+            (List.drop cmds payments_used)
       in
-      go ~blocks:0 ~proofs:0 ~slot:0 ~prev_state:genesis_state
+      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~slot:0
+        ~prev_state:genesis_state
         ~staged_ledger:
           (Sl.create_exn ~constraint_constants
              ~ledger:(Ledger.copy genesis_ledger) )
