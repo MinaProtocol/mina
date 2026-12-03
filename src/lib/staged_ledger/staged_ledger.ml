@@ -853,12 +853,23 @@ module T = struct
     let yield =
       yield_result_every ~n:transaction_application_scheduler_batch_size
     in
+    (*If the block completes a tree, the tree's proof targets the ledger as of
+      its latest coinbase. A coinbase is a block's last transaction, so that is
+      the ledger before this block when its coinbase falls in the next tree,
+      and the ledger after it otherwise.*)
+    let coinbase_in_next_tree =
+      match ts_opt with Some (_ :: _) -> true | Some [] | None -> false
+    in
+    let first, ledger =
+      if coinbase_in_next_tree then
+        let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+        (Some first, Mutable_ledger.create ~parent:first)
+      else (None, ledger)
+    in
     let%bind pre_stmts1, updated_stack1 =
       apply_first_pass ~yield ~signature_kind ~init_fee_excess:Fee_excess.zero
         current_stack ts ledger
     in
-    let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
-    let ledger = Mutable_ledger.create ~parent:first in
     let%bind pre_stmts2, updated_stack2 =
       match ts_opt with
       | None ->
@@ -877,12 +888,22 @@ module T = struct
         (Mutable_ledger.unsafe_to_ledger ledger)
         state_and_body_hash (pre_stmts1 @ pre_stmts2)
     in
+    let layers =
+      match first with
+      | Some first ->
+          (first, Mutable_ledger.freeze ~loc:__LOC__ ledger)
+      | None ->
+          let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+          ( first
+          , Mutable_ledger.freeze ~loc:__LOC__
+              (Mutable_ledger.create ~parent:first) )
+    in
     ( txns_with_witnesses
     , updated_stack1
     , updated_stack2
     , first_pass_ledger_end
     , carried_end
-    , (first, Mutable_ledger.freeze ~loc:__LOC__ ledger) )
+    , layers )
 
   (** Checks if the work has already been verified before by the snark pool logic *)
   let work_already_verified_check ~get_completed_work jobs work =
