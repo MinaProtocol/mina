@@ -99,7 +99,7 @@ func (t *HardforkTest) ValidateNoNewBlocks(port int) error {
 	}
 
 	if bestTip2.BlockHeight > bestTip1.BlockHeight {
-		return fmt.Errorf("unexpected block height increase from %d to %d after chain end", bestTip2.BlockHeight, bestTip1.BlockHeight)
+		return fmt.Errorf("unexpected block height increase from %d to %d after chain end", bestTip1.BlockHeight, bestTip2.BlockHeight)
 	}
 
 	return nil
