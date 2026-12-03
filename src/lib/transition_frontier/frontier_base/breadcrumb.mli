@@ -95,6 +95,8 @@ module For_tests : sig
        ?logger:Logger.t
     -> ?send_to_random_pk:bool
     -> ?include_snark_work:bool
+    -> ?map_blockchain_state:
+         (Blockchain_state.Value.t -> Blockchain_state.Value.t)
     -> precomputed_values:Precomputed_values.t
     -> verifier:Verifier.t
     -> ?trust_system:Trust_system.t
