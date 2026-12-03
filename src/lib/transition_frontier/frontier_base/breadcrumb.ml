@@ -429,7 +429,8 @@ module For_tests = struct
       let%bind ( `Ledger_proof ledger_proof_opt
                , `Staged_ledger transitioned_staged_ledger
                , `Accounts_created _
-               , `Pending_coinbase_update _ ) =
+               , `Pending_coinbase_update _
+               , `Staged_total_supply staged_total_supply ) =
         match%bind
           Staged_ledger.apply_diff_unchecked parent_staged_ledger
             ~global_slot:current_global_slot ~coinbase_receiver ~logger
@@ -473,7 +474,7 @@ module For_tests = struct
       let next_blockchain_state =
         Blockchain_state.create_value
           ~timestamp:(Block_time.now @@ Block_time.Controller.basic ~logger)
-          ~staged_ledger_hash
+          ~staged_ledger_hash ~staged_total_supply
           ~pending_coinbase_stack_index:
             ( Staged_ledger.pending_coinbase_collection
                 transitioned_staged_ledger

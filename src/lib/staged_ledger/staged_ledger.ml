@@ -1470,7 +1470,12 @@ module T = struct
         ( advance
         , { Pending_coinbase.Update.Poly.action = stack_update_in_snark
           ; coinbase_amount
-          } ) )
+          } )
+      (*The supply the block leaves in circulation, taken from the register the
+        coinbase set rather than recomputed: the block's protocol state has to
+        claim the same value the coinbase recorded.*)
+    , `Staged_total_supply
+        carried_end.Carried_registers.total_supply_after_coinbase )
 
   let update_metrics (t : t) (witness : Staged_ledger_diff.t) =
     let open Or_error.Let_syntax in
@@ -1547,7 +1552,7 @@ module T = struct
     in
     let apply_diff_start_time = Core.Time.now () in
     [%log internal] "Apply_diff" ;
-    let%map ((_, `Staged_ledger new_staged_ledger, _, _) as res) =
+    let%map ((_, `Staged_ledger new_staged_ledger, _, _, _) as res) =
       apply_diff
         ~skip_verification:
           ([%equal: [ `All | `Proofs ] option] skip_verification (Some `All))
@@ -2563,7 +2568,8 @@ let%test_module "staged ledger tests" =
       let%map ( `Ledger_proof ledger_proof
               , `Staged_ledger sl'
               , `Accounts_created _
-              , `Pending_coinbase_update (advance, pc_update) ) =
+              , `Pending_coinbase_update (advance, pc_update)
+              , `Staged_total_supply _ ) =
         match%map
           Sl.apply ~constraint_constants ~global_slot !sl diff' ~logger
             ~verifier ~get_completed_work:(Fn.const None) ~current_state_view
@@ -3529,7 +3535,8 @@ let%test_module "staged ledger tests" =
                         ( `Ledger_proof _ledger_proof
                         , `Staged_ledger sl'
                         , `Accounts_created _
-                        , `Pending_coinbase_update _ ) ->
+                        , `Pending_coinbase_update _
+                        , `Staged_total_supply _ ) ->
                         sl := sl' ;
                         return (diff, checked || spans_partitions) )
               in

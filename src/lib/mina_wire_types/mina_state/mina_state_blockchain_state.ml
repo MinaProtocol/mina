@@ -12,6 +12,7 @@ module Poly = struct
          , 'pending_coinbase_stack_index )
          t =
       { staged_ledger_hash : 'staged_ledger_hash
+      ; staged_total_supply : 'signed_amount
       ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
       ; genesis_ledger_hash : 'snarked_ledger_hash
       ; ledger_proof_statement :
