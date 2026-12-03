@@ -2004,7 +2004,7 @@ let compile_time_constants =
                )
              ; ( "block_window_duration_ms"
                , `Int
-                   precomputed_values.constraint_constants
+                   precomputed_values.genesis_constants.protocol
                      .block_window_duration_ms )
              ; ("delta", `Int (Unsigned.UInt32.to_int consensus_constants.delta))
              ; ( "sub_windows_per_window"
@@ -2586,7 +2586,11 @@ module Visualization = struct
 
     let command =
       create_command ~name Daemon_rpcs.Visualization.Registered_masks.rpc
-        ~f:(fun filename () -> Visualization_message.success name filename)
+        ~f:(fun filename -> function
+        | `Active () ->
+            Visualization_message.success name filename
+        | `Bootstrapping ->
+            Visualization_message.bootstrap name )
   end
 
   let command_group =

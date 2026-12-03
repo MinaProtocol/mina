@@ -166,7 +166,7 @@ let load_from_persistence_and_start ~context:(module Context : CONTEXT)
   let%map () =
     Deferred.return
       ( Persistent_frontier.Instance.start_sync
-          ~constraint_constants:precomputed_values.constraint_constants
+          ~protocol_constants:precomputed_values.genesis_constants.protocol
           ~persistent_root_instance persistent_frontier_instance
       |> Result.map_error ~f:(function
            | `Sync_cannot_be_running ->
@@ -573,6 +573,8 @@ include struct
 
   let visualize ~filename = proxy1 (visualize ~filename)
 
+  let visualize_masks ~filename = proxy1 (visualize_masks ~filename)
+
   let visualize_to_string = proxy1 visualize_to_string
 
   let successors = proxy1 successors
@@ -598,6 +600,8 @@ include struct
   let best_tip_path_length_exn = proxy1 best_tip_path_length_exn
 
   let find_protocol_state = proxy1 find_protocol_state
+
+  let find_ledger_below_root = proxy1 find_ledger_below_root
 
   (* why can't this one be proxied? *)
   let path_map ?max_length { full_frontier; _ } breadcrumb ~f =

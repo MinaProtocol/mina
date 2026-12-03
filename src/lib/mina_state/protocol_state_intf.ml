@@ -37,7 +37,7 @@ module type Full = sig
             ( State_hash.Stable.V1.t
             , Blockchain_state.Value.Stable.V3.t
             , Consensus.Data.Consensus_state.Value.Stable.V3.t
-            , Protocol_constants_checked.Value.Stable.V1.t )
+            , Protocol_constants_checked.Value.Stable.V2.t )
             Poly.Stable.V1.t
           [@@deriving equal, ord, bin_io, hash, sexp, yojson, version]
         end
@@ -177,6 +177,7 @@ module type Full = sig
     -> genesis_epoch_data:
          Consensus.Genesis_data.Hashed.t Consensus.Genesis_data.Epoch.t
     -> constraint_constants:Genesis_constants.Constraint_constants.t
+    -> fork:Genesis_constants.Fork_constants.t option
     -> consensus_constants:Consensus.Constants.t
     -> genesis_body_reference:Consensus.Body_reference.t
     -> Value.t
