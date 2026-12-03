@@ -19,7 +19,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
   let config ~constants =
     let open Test_config in
     let block_window_duration_ms =
-      Option.value_exn proof_config_default.block_window_duration_ms
+      (default ~constants).block_window_duration_ms
     in
     { (default ~constants) with
       (* Enough that node-c, restarting on its own data, can still catch up
