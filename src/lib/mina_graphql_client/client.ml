@@ -755,9 +755,8 @@ let send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
       ] ;
   res
 
-let sign_and_send_payment ~logger node_uri
-    ~(sender_keypair : Signature_lib.Keypair.t) ~receiver_pub_key ~amount ~fee
-    ~nonce ~memo ~valid_until ~signature_kind =
+let sign_payment ~(sender_keypair : Signature_lib.Keypair.t) ~receiver_pub_key
+    ~amount ~fee ~nonce ~memo ~valid_until ~signature_kind =
   let sender_pub_key =
     sender_keypair.public_key |> Signature_lib.Public_key.compress
   in
@@ -776,10 +775,18 @@ let sign_and_send_payment ~logger node_uri
     in
     { Signed_command_payload.Poly.common; body }
   in
+  Signed_command.sign_payload ~signature_kind sender_keypair.private_key payload
+  |> Signature.Raw.encode
+
+let sign_and_send_payment ~logger node_uri
+    ~(sender_keypair : Signature_lib.Keypair.t) ~receiver_pub_key ~amount ~fee
+    ~nonce ~memo ~valid_until ~signature_kind =
+  let sender_pub_key =
+    sender_keypair.public_key |> Signature_lib.Public_key.compress
+  in
   let raw_signature =
-    Signed_command.sign_payload ~signature_kind sender_keypair.private_key
-      payload
-    |> Signature.Raw.encode
+    sign_payment ~sender_keypair ~receiver_pub_key ~amount ~fee ~nonce ~memo
+      ~valid_until ~signature_kind
   in
   send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
     ~amount ~fee ~nonce ~memo ~valid_until ~raw_signature
