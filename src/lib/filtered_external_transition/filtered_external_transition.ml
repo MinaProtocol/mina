@@ -268,7 +268,7 @@ let of_transition block tracked_participants
               (not (Currency.Fee.equal fee_remainder Currency.Fee.zero))
               ( Mina_base.Fee_transfer.Single.create ~receiver_pk:receiver
                   ~fee:fee_remainder ~fee_token:Mina_base.Token_id.default
-              , Fee_transfer_type.Fee_transfer_via_coinbase )
+              , Fee_transfer_type.Fee_transfer )
           in
           let fee_transfers =
             List.concat
