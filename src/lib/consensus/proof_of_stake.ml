@@ -51,6 +51,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           Option.is_some acct.delegate
           (* Only default tokens may delegate. *)
           && Token_id.equal acct.token_id Token_id.default
+          && acct.is_staking
           && Public_key.Compressed.Set.mem keys (Option.value_exn acct.delegate)
         then
           Public_key.Compressed.Table.update outer_table
@@ -716,6 +717,10 @@ module Make_str (A : Wire_types.Concrete) = struct
                   Token_id.(
                     Checked.Assert.equal account.token_id
                       (Checked.constant default)) ) )
+        in
+        let%bind () =
+          [%with_label_ "Account is staking"] (fun () ->
+              Boolean.Assert.is_true account.is_staking )
         in
         let%bind () =
           [%with_label_ "Block stake winner matches account pk"] (fun () ->

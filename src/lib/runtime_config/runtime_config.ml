@@ -781,6 +781,7 @@ module Accounts = struct
       ; receipt_chain_hash
       ; delegate =
           Option.map ~f:Public_key.Compressed.of_base58_check_exn a.delegate
+      ; is_staking = true
       ; voting_for
       ; timing
       ; permissions

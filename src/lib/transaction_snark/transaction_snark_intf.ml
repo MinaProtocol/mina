@@ -301,6 +301,7 @@ module type Full = sig
            , 'f
            , 'g
            , 'h
+           , 'l
            , 'i
            , ( Tick.Boolean.var
              , Mina_numbers.Global_slot_since_genesis.Checked.var

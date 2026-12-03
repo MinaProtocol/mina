@@ -835,6 +835,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
       ; nonce
       ; receipt_chain_hash
       ; delegate
+      ; is_staking = true
       ; voting_for
       ; timing
       ; permissions

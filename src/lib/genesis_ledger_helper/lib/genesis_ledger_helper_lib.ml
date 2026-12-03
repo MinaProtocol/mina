@@ -170,6 +170,7 @@ module Accounts = struct
         ; token_symbol
         ; delegate =
             (if Option.is_some delegate then delegate else account.delegate)
+        ; is_staking = account.is_staking
         ; token_id
         ; nonce = Account.Nonce.of_uint32 t.nonce
         ; receipt_chain_hash =

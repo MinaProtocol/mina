@@ -2258,6 +2258,7 @@ module For_tests = struct
       , Account_nonce.t
       , unit
       , Public_key.Compressed.t option
+      , bool
       , State_hash.t
       , Account_timing.t
       , Permissions.t
