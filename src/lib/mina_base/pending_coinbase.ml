@@ -1358,15 +1358,10 @@ module Make_str (A : Wire_types.Concrete) = struct
         Poly_versioned.Stable.V1.t
       [@@deriving sexp, to_yojson]
 
-      (* A V2 structure uses every leaf of the tree as a slot, and its newest
-         stack is the one before [new_pos]. *)
-      let to_latest ({ tree; pos_list = _; new_pos } : t) : V3.t =
-        let ring_size = Int.pow 2 tree.depth in
-        { tree
-        ; current =
-            Stack_id.of_int
-              ((Stack_id.to_int new_pos + ring_size - 1) mod ring_size)
-        }
+      let to_latest (_ : t) : V3.t =
+        failwith
+          "Pending_coinbase: a V2 structure has no ring size, so it cannot be \
+           read as a ring"
     end
   end]
 
