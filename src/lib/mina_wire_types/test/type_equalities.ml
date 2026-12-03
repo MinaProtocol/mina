@@ -310,7 +310,7 @@ module Mina_base = struct
       (O.Staged_ledger_hash.Pending_coinbase_aux.Stable)
       (W.Staged_ledger_hash.Pending_coinbase_aux)
   include Assert_equal0V1 (O.Epoch_seed.Stable) (W.Epoch_seed)
-  include Assert_equal0V1 (O.Staged_ledger_hash.Stable) (W.Staged_ledger_hash)
+  include Assert_equal0V2 (O.Staged_ledger_hash.Stable) (W.Staged_ledger_hash)
   include
     Assert_equal0V2
       (O.Protocol_constants_checked.Value.Stable)

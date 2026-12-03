@@ -90,7 +90,7 @@ module Value : sig
   module Stable : sig
     module V3 : sig
       type t =
-        ( Staged_ledger_hash.Stable.V1.t
+        ( Staged_ledger_hash.Stable.V2.t
         , Frozen_ledger_hash.Stable.V1.t
         , Local_state.Stable.V1.t
         , Block_time.Stable.V1.t
