@@ -21,6 +21,14 @@ NETWORK_ROOT=${NETWORK_ROOT:-${HOME}/.mina-network}
 PROOF_LEVEL=${PROOF_LEVEL:-full}
 ARCHIVE_SERVER_PORT=${ARCHIVE_SERVER_PORT:-3086}
 
+# First ports of the network's nodes. Shift these to run alongside another
+# local network.
+SEED_START_PORT=${SEED_START_PORT:-3000}
+WHALE_START_PORT=${WHALE_START_PORT:-4000}
+FISH_START_PORT=${FISH_START_PORT:-5000}
+NODE_START_PORT=${NODE_START_PORT:-6000}
+SNARK_COORDINATOR_PORT=${SNARK_COORDINATOR_PORT:-7000}
+
 # go to root of mina repo
 cd "$(dirname -- "${BASH_SOURCE[0]}")"/..
 
@@ -49,6 +57,11 @@ dune build \
 ./scripts/mina-local-network/mina-local-network.sh --profile "${PROFILE}" \
     --root "${NETWORK_ROOT}" \
     --config reset \
+    --seed "spawn:${SEED_START_PORT}" \
+    --whale-start-port "${WHALE_START_PORT}" \
+    --fish-start-port "${FISH_START_PORT}" \
+    --node-start-port "${NODE_START_PORT}" \
+    --snark-coordinator-start-port "${SNARK_COORDINATOR_PORT}" \
     --proof-level "${PROOF_LEVEL}" \
     --archive-server-port "${ARCHIVE_SERVER_PORT}" \
     -ph "${PG_HOST}" \
