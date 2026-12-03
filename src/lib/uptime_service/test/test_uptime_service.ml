@@ -54,6 +54,7 @@ let build_input (fixture : Fixture.t) =
   let base =
     Mina_state.Snarked_ledger_state.genesis ~genesis_ledger_hash
       ~genesis_total_currency:Currency.Amount.zero
+      ~genesis_height:Mina_numbers.Length.zero
   in
   let source_stack = Pending_coinbase.Stack.empty in
   let target_stack =

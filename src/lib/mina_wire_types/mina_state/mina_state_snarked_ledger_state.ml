@@ -9,21 +9,24 @@ module Types = struct
              , 'pending_coinbase
              , 'fee_excess
              , 'sok_digest
-             , 'local_state )
+             , 'local_state
+             , 'length )
              t =
           { source :
               ( 'ledger_hash
               , 'pending_coinbase
               , 'local_state
               , 'fee_excess
-              , 'amount )
+              , 'amount
+              , 'length )
               Mina_state_registers.V2.t
           ; target :
               ( 'ledger_hash
               , 'pending_coinbase
               , 'local_state
               , 'fee_excess
-              , 'amount )
+              , 'amount
+              , 'length )
               Mina_state_registers.V2.t
           ; connecting_ledger_left : 'ledger_hash
           ; connecting_ledger_right : 'ledger_hash
@@ -65,7 +68,8 @@ module Types = struct
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , unit
-        , Mina_state_local_state.V1.t )
+        , Mina_state_local_state.V1.t
+        , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end
 
@@ -77,7 +81,8 @@ module Types = struct
           , Mina_base.Pending_coinbase.Stack_versioned.V1.t
           , Mina_base.Fee_excess.V2.t
           , Mina_base.Sok_message.Digest.V1.t
-          , Mina_state_local_state.V1.t )
+          , Mina_state_local_state.V1.t
+          , Mina_numbers.Length.V1.t )
           Poly.V3.t
       end
     end
@@ -92,21 +97,24 @@ module type Concrete = sig
            , 'pending_coinbase
            , 'fee_excess
            , 'sok_digest
-           , 'local_state )
+           , 'local_state
+           , 'length )
            t =
         { source :
             ( 'ledger_hash
             , 'pending_coinbase
             , 'local_state
             , 'fee_excess
-            , 'amount )
+            , 'amount
+            , 'length )
             Mina_state_registers.V2.t
         ; target :
             ( 'ledger_hash
             , 'pending_coinbase
             , 'local_state
             , 'fee_excess
-            , 'amount )
+            , 'amount
+            , 'length )
             Mina_state_registers.V2.t
         ; connecting_ledger_left : 'ledger_hash
         ; connecting_ledger_right : 'ledger_hash
@@ -148,7 +156,8 @@ module type Concrete = sig
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t
       , Mina_base.Fee_excess.V2.t
       , unit
-      , Mina_state_local_state.V1.t )
+      , Mina_state_local_state.V1.t
+      , Mina_numbers.Length.V1.t )
       Poly.V3.t
   end
 
@@ -160,7 +169,8 @@ module type Concrete = sig
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , Mina_base.Sok_message.Digest.V1.t
-        , Mina_state_local_state.V1.t )
+        , Mina_state_local_state.V1.t
+        , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end
   end
@@ -174,21 +184,24 @@ module M = struct
            , 'pending_coinbase
            , 'fee_excess
            , 'sok_digest
-           , 'local_state )
+           , 'local_state
+           , 'length )
            t =
         { source :
             ( 'ledger_hash
             , 'pending_coinbase
             , 'local_state
             , 'fee_excess
-            , 'amount )
+            , 'amount
+            , 'length )
             Mina_state_registers.V2.t
         ; target :
             ( 'ledger_hash
             , 'pending_coinbase
             , 'local_state
             , 'fee_excess
-            , 'amount )
+            , 'amount
+            , 'length )
             Mina_state_registers.V2.t
         ; connecting_ledger_left : 'ledger_hash
         ; connecting_ledger_right : 'ledger_hash
@@ -230,7 +243,8 @@ module M = struct
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t
       , Mina_base.Fee_excess.V2.t
       , unit
-      , Mina_state_local_state.V1.t )
+      , Mina_state_local_state.V1.t
+      , Mina_numbers.Length.V1.t )
       Poly.V3.t
   end
 
@@ -242,7 +256,8 @@ module M = struct
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , Mina_base.Sok_message.Digest.V1.t
-        , Mina_state_local_state.V1.t )
+        , Mina_state_local_state.V1.t
+        , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end
   end

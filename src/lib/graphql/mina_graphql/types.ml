@@ -1115,6 +1115,16 @@ let registers : (Mina_lib.t, Mina_state.Registers.Value.t option) typ =
           ~typ:(non_null amount)
           ~resolve:(fun _ ({ total_supply_after_coinbase; _ } : _ M.t) ->
             total_supply_after_coinbase )
+      ; field "blockchainSnarkedUpToHeight"
+          ~args:Arg.[]
+          ~doc:
+            "Height of the chain the transaction snark covers, as of the most \
+             recent coinbase. A block at or below this height that is \
+             connected to the tip has a staged ledger the snark has already \
+             accounted for."
+          ~typ:(non_null length)
+          ~resolve:(fun _ ({ blockchain_snarked_up_to_height; _ } : _ M.t) ->
+            blockchain_snarked_up_to_height )
       ] )
 
 let snarked_ledger_state :

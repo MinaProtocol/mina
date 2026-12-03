@@ -280,12 +280,14 @@ module T = struct
       { total_currency : Currency.Amount.t
       ; ledger_after_coinbase : Frozen_ledger_hash.t
       ; total_supply_after_coinbase : Currency.Amount.t
+      ; blockchain_snarked_up_to_height : Mina_numbers.Length.t
       }
 
     let of_registers (r : Mina_state.Registers.Value.t) =
       { total_currency = r.total_currency
       ; ledger_after_coinbase = r.ledger_after_coinbase
       ; total_supply_after_coinbase = r.total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height = r.blockchain_snarked_up_to_height
       }
   end
 
@@ -304,6 +306,8 @@ module T = struct
       ; total_currency = carried_end.total_currency
       ; ledger_after_coinbase = carried_end.ledger_after_coinbase
       ; total_supply_after_coinbase = carried_end.total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height =
+          carried_end.blockchain_snarked_up_to_height
       }
     in
     let statement_check = `Partial in
@@ -371,13 +375,16 @@ module T = struct
           (let ({ total_currency
                 ; ledger_after_coinbase
                 ; total_supply_after_coinbase
+                ; blockchain_snarked_up_to_height
                 }
                  : Carried_registers.t ) =
              scan_state_carried_registers scan_state
                ~default:
                  (Option.value_map last_proof_statement
                     ~default:
-                      { Carried_registers.total_currency = Currency.Amount.zero
+                      { Carried_registers.blockchain_snarked_up_to_height =
+                          Mina_numbers.Length.zero
+                      ; total_currency = Currency.Amount.zero
                       ; ledger_after_coinbase = first_pass_ledger_target
                       ; total_supply_after_coinbase = Currency.Amount.zero
                       } ~f:(fun (stmt : Transaction_snark.Statement.t) ->
@@ -388,6 +395,7 @@ module T = struct
            ; total_currency
            ; ledger_after_coinbase
            ; total_supply_after_coinbase
+           ; blockchain_snarked_up_to_height
            ; first_pass_ledger = first_pass_ledger_target
            ; second_pass_ledger =
                Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
@@ -416,13 +424,16 @@ module T = struct
           (let ({ total_currency
                 ; ledger_after_coinbase
                 ; total_supply_after_coinbase
+                ; blockchain_snarked_up_to_height
                 }
                  : Carried_registers.t ) =
              scan_state_carried_registers scan_state
                ~default:
                  (Option.value_map last_proof_statement
                     ~default:
-                      { Carried_registers.total_currency = Currency.Amount.zero
+                      { Carried_registers.blockchain_snarked_up_to_height =
+                          Mina_numbers.Length.zero
+                      ; total_currency = Currency.Amount.zero
                       ; ledger_after_coinbase = first_pass_ledger_target
                       ; total_supply_after_coinbase = Currency.Amount.zero
                       } ~f:(fun (stmt : Transaction_snark.Statement.t) ->
@@ -433,6 +444,7 @@ module T = struct
            ; total_currency
            ; ledger_after_coinbase
            ; total_supply_after_coinbase
+           ; blockchain_snarked_up_to_height
            ; first_pass_ledger = first_pass_ledger_target
            ; second_pass_ledger =
                Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
@@ -665,7 +677,8 @@ module T = struct
 
   let apply_single_transaction_second_pass ~constraint_constants
       ~connecting_ledger ledger state_and_body_hash ~global_slot
-      ~(carried : Carried_registers.t) (pre_stmt : Pre_statement.t) =
+      ~blockchain_length ~(carried : Carried_registers.t)
+      (pre_stmt : Pre_statement.t) =
     let open Result.Let_syntax in
     let empty_local_state = Mina_state.Local_state.empty () in
     let second_pass_ledger_source_hash = Ledger.merkle_root ledger in
@@ -718,6 +731,13 @@ module T = struct
       if is_coinbase then target_total_currency
       else carried.total_supply_after_coinbase
     in
+    (*The height a coinbase records is the one of the block it ends, so the
+      snarked state says how far the chain it covers reaches. That is one
+      beyond the protocol state the block was built on.*)
+    let target_blockchain_snarked_up_to_height =
+      if is_coinbase then Mina_numbers.Length.succ blockchain_length
+      else carried.blockchain_snarked_up_to_height
+    in
     let%map () =
       let actual_status = Ledger.status_of_applied applied_txn in
       if Transaction_status.equal pre_stmt.expected_status actual_status then
@@ -743,6 +763,8 @@ module T = struct
           ; total_currency = carried.total_currency
           ; ledger_after_coinbase = carried.ledger_after_coinbase
           ; total_supply_after_coinbase = carried.total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              carried.blockchain_snarked_up_to_height
           }
       ; target =
           { first_pass_ledger = pre_stmt.first_pass_ledger_target_hash
@@ -753,6 +775,8 @@ module T = struct
           ; total_currency = target_total_currency
           ; ledger_after_coinbase = target_ledger_after_coinbase
           ; total_supply_after_coinbase = target_total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              target_blockchain_snarked_up_to_height
           }
       ; connecting_ledger_left = connecting_ledger
       ; connecting_ledger_right = connecting_ledger
@@ -802,7 +826,7 @@ module T = struct
     (List.rev res_rev, pending_coinbase_stack_state.pc.target)
 
   let apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
-      ~init_carried ledger state_and_body_hash pre_stmts =
+      ~init_carried ~blockchain_length ledger state_and_body_hash pre_stmts =
     let open Deferred.Result.Let_syntax in
     let connecting_ledger = Ledger.merkle_root ledger in
     let%map res_rev, carried_end =
@@ -810,7 +834,7 @@ module T = struct
         ~f:(fun (acc, carried) pre_stmt ->
           let%bind result =
             apply_single_transaction_second_pass ~constraint_constants
-              ~connecting_ledger ~global_slot ~carried ledger
+              ~connecting_ledger ~global_slot ~blockchain_length ~carried ledger
               state_and_body_hash pre_stmt
             |> Deferred.return
           in
@@ -885,6 +909,9 @@ module T = struct
     let%map txns_with_witnesses, carried_end =
       apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
         ~init_carried
+        ~blockchain_length:
+          current_state_view
+            .Zkapp_precondition.Protocol_state.Poly.blockchain_length
         (Mutable_ledger.unsafe_to_ledger ledger)
         state_and_body_hash (pre_stmts1 @ pre_stmts2)
     in
@@ -1168,7 +1195,10 @@ module T = struct
     let init_carried =
       scan_state_carried_registers scan_state
         ~default:
-          { Carried_registers.total_currency =
+          { Carried_registers.blockchain_snarked_up_to_height =
+              current_state_view
+                .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+          ; total_currency =
               current_state_view
                 .Zkapp_precondition.Protocol_state.Poly.total_currency
           ; ledger_after_coinbase =

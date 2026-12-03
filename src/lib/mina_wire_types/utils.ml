@@ -32,6 +32,10 @@ module type S4 = sig
   type ('a, 'b, 'c, 'd) t
 end
 
+module type S6 = sig
+  type ('a, 'b, 'c, 'd, 'e, 'f) t
+end
+
 module type S5 = sig
   type ('a, 'b, 'c, 'd, 'e) t
 end
@@ -88,6 +92,10 @@ end
 
 module type V2S5 = sig
   module V2 : S5
+end
+
+module type V2S6 = sig
+  module V2 : S6
 end
 
 module type V3S0 = sig

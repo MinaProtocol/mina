@@ -317,6 +317,7 @@ module Carried_registers : sig
     { total_currency : Currency.Amount.t
     ; ledger_after_coinbase : Frozen_ledger_hash.t
     ; total_supply_after_coinbase : Currency.Amount.t
+    ; blockchain_snarked_up_to_height : Mina_numbers.Length.t
     }
 end
 

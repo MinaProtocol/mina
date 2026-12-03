@@ -125,6 +125,14 @@ let forked_genesis_protocol_state =
      ~constraint_constants ~fork ~consensus_constants ~genesis_body_reference )
     .data
 
+(* A transaction statement matching the forked previous state. *)
+let forked_matching_txn_snark : Transaction_snark.Statement.With_sok.t =
+  { ( forked_negative_one_state |> Mina_state.Protocol_state.blockchain_state
+    |> Mina_state.Blockchain_state.ledger_proof_statement )
+    with
+    sok_digest = Mina_base.Sok_message.Digest.default
+  }
+
 (* --- Tests --- *)
 
 let test_baseline_accepted () =
@@ -194,7 +202,7 @@ let test_forked_genesis_accepted () =
               (Mina_state.Protocol_state.blockchain_state
                  forked_genesis_protocol_state )
         }
-    ; txn_snark = matching_txn_snark
+    ; txn_snark = forked_matching_txn_snark
     ; txn_snark_proof = Lazy.force Mina_base.Proof.transaction_dummy
     }
   in

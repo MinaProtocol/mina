@@ -9,13 +9,15 @@ module Stable = struct
          , 'pending_coinbase_stack
          , 'local_state
          , 'fee_excess
-         , 'amount )
+         , 'amount
+         , 'length )
          t =
           ( 'ledger
           , 'pending_coinbase_stack
           , 'local_state
           , 'fee_excess
-          , 'amount )
+          , 'amount
+          , 'length )
           Mina_wire_types.Mina_state.Registers.V2.t =
       { first_pass_ledger : 'ledger
       ; second_pass_ledger : 'ledger
@@ -25,6 +27,7 @@ module Stable = struct
       ; total_currency : 'amount
       ; ledger_after_coinbase : 'ledger
       ; total_supply_after_coinbase : 'amount
+      ; blockchain_snarked_up_to_height : 'length
       }
     [@@deriving compare, equal, hash, sexp, yojson, hlist, fields]
   end
@@ -66,7 +69,8 @@ let gen =
   and fee_excess = Fee_excess.gen
   and total_currency = Currency.Amount.gen
   and ledger_after_coinbase = Frozen_ledger_hash.gen
-  and total_supply_after_coinbase = Currency.Amount.gen in
+  and total_supply_after_coinbase = Currency.Amount.gen
+  and blockchain_snarked_up_to_height = Mina_numbers.Length.gen in
   { first_pass_ledger
   ; second_pass_ledger
   ; pending_coinbase_stack
@@ -75,6 +79,7 @@ let gen =
   ; total_currency
   ; ledger_after_coinbase
   ; total_supply_after_coinbase
+  ; blockchain_snarked_up_to_height
   }
 
 let to_input
@@ -86,6 +91,7 @@ let to_input
     ; total_currency
     ; ledger_after_coinbase
     ; total_supply_after_coinbase
+    ; blockchain_snarked_up_to_height
     } =
   Array.reduce_exn ~f:Random_oracle.Input.Chunked.append
     [| Frozen_ledger_hash.to_input first_pass_ledger
@@ -96,6 +102,7 @@ let to_input
      ; Currency.Amount.to_input total_currency
      ; Frozen_ledger_hash.to_input ledger_after_coinbase
      ; Currency.Amount.to_input total_supply_after_coinbase
+     ; Mina_numbers.Length.to_input blockchain_snarked_up_to_height
     |]
 
 let typ spec =
@@ -108,7 +115,8 @@ module Value = struct
     , Pending_coinbase.Stack.t
     , Local_state.t
     , Fee_excess.t
-    , Currency.Amount.t )
+    , Currency.Amount.t
+    , Mina_numbers.Length.t )
     Stable.Latest.t
   [@@deriving compare, equal, sexp, yojson, hash]
 
@@ -119,7 +127,8 @@ module Value = struct
         , unit
         , Local_state.t
         , Fee_excess.t
-        , Currency.Amount.t )
+        , Currency.Amount.t
+        , Mina_numbers.Length.t )
         Stable.Latest.t
       [@@deriving compare, equal, sexp, yojson, hash]
     end in
@@ -136,7 +145,8 @@ module Checked = struct
     , Pending_coinbase.Stack.var
     , Local_state.Checked.t
     , Fee_excess.var
-    , Currency.Amount.var )
+    , Currency.Amount.var
+    , Mina_numbers.Length.Checked.t )
     t
 
   let to_input
@@ -148,6 +158,7 @@ module Checked = struct
       ; total_currency
       ; ledger_after_coinbase
       ; total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height
       } =
     let open Snark_params.Tick.Checked.Let_syntax in
     let%map fee_excess = Fee_excess.to_input_checked fee_excess in
@@ -160,6 +171,7 @@ module Checked = struct
        ; Currency.Amount.var_to_input total_currency
        ; Frozen_ledger_hash.var_to_input ledger_after_coinbase
        ; Currency.Amount.var_to_input total_supply_after_coinbase
+       ; Mina_numbers.Length.Checked.to_input blockchain_snarked_up_to_height
       |]
 
   let equal t1 t2 =
@@ -175,5 +187,6 @@ module Checked = struct
       ~total_currency:(f !Currency.Amount.equal_var)
       ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
       ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+      ~blockchain_snarked_up_to_height:(f !Mina_numbers.Length.Checked.equal)
     |> Impl.Boolean.all
 end

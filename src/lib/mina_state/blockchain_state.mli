@@ -16,7 +16,8 @@ module Poly : sig
            , 'pending_coinbase_stack
            , 'fee_excess
            , 'sok_digest
-           , 'pending_coinbase_stack_index )
+           , 'pending_coinbase_stack_index
+           , 'length )
            t =
             ( 'staged_ledger_hash
             , 'snarked_ledger_hash
@@ -27,7 +28,8 @@ module Poly : sig
             , 'pending_coinbase_stack
             , 'fee_excess
             , 'sok_digest
-            , 'pending_coinbase_stack_index )
+            , 'pending_coinbase_stack_index
+            , 'length )
             Mina_wire_types.Mina_state.Blockchain_state.Poly.V3.t =
         { staged_ledger_hash : 'staged_ledger_hash
         ; staged_total_supply : 'signed_amount
@@ -39,7 +41,8 @@ module Poly : sig
             , 'pending_coinbase_stack
             , 'fee_excess
             , 'sok_digest
-            , 'local_state )
+            , 'local_state
+            , 'length )
             Snarked_ledger_state.Poly.Stable.V3.t
         ; timestamp : 'time
         ; body_reference : 'body_reference
@@ -100,7 +103,8 @@ module Value : sig
         , Pending_coinbase.Stack_versioned.Stable.V1.t
         , Fee_excess.Stable.V2.t
         , unit
-        , Mina_numbers.Index.Stable.V1.t )
+        , Mina_numbers.Index.Stable.V1.t
+        , Mina_numbers.Length.Stable.V1.t )
         Poly.Stable.V3.t
       [@@deriving sexp, equal, compare, hash, yojson]
 
@@ -140,33 +144,35 @@ include
       , Pending_coinbase.Stack.var
       , Fee_excess.var
       , unit
-      , Mina_numbers.Index.Checked.t )
+      , Mina_numbers.Index.Checked.t
+      , Mina_numbers.Length.Checked.t )
       Poly.t
      and type value := Value.t
 
 val staged_ledger_hash :
-  ('staged_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t -> 'staged_ledger_hash
+     ('staged_ledger_hash, _, _, _, _, _, _, _, _, _, _) Poly.t
+  -> 'staged_ledger_hash
 
 val staged_total_supply :
-  (_, _, _, _, _, 'signed_amount, _, _, _, _) Poly.t -> 'signed_amount
+  (_, _, _, _, _, 'signed_amount, _, _, _, _, _) Poly.t -> 'signed_amount
 
 (** The pending coinbase ring slot of the stack for the newest scan state
     tree *)
 val pending_coinbase_stack_index :
-  (_, _, _, _, _, _, _, _, _, 'index) Poly.t -> 'index
+  (_, _, _, _, _, _, _, _, _, 'index, _) Poly.t -> 'index
 
 val snarked_ledger_hash :
-     (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _) Poly.t
+     (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
   -> 'snarked_ledger_hash
 
 val snarked_local_state :
-  (_, _, 'local_state, _, _, _, _, _, _, _) Poly.t -> 'local_state
+  (_, _, 'local_state, _, _, _, _, _, _, _, _) Poly.t -> 'local_state
 
 (** The staged ledger's merkle root. *)
 val staged_ledger_ledger_hash : Value.t -> Ledger_hash.t
 
 val genesis_ledger_hash :
-     (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _) Poly.t
+     (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
   -> 'snarked_ledger_hash
 
 val ledger_proof_statement :
@@ -179,19 +185,21 @@ val ledger_proof_statement :
      , 'pending_coinbase_stack
      , 'fee_excess
      , 'sok_digest
-     , _ )
+     , _
+     , 'length )
      Poly.t
   -> ( 'snarked_ledger_hash
      , 'signed_amount
      , 'pending_coinbase_stack
      , 'fee_excess
      , 'sok_digest
-     , 'local_state )
+     , 'local_state
+     , 'length )
      Snarked_ledger_state.Poly.t
 
-val timestamp : (_, _, _, 'time, _, _, _, _, _, _) Poly.t -> 'time
+val timestamp : (_, _, _, 'time, _, _, _, _, _, _, _) Poly.t -> 'time
 
-val body_reference : (_, _, _, _, 'ref, _, _, _, _, _) Poly.t -> 'ref
+val body_reference : (_, _, _, _, 'ref, _, _, _, _, _, _) Poly.t -> 'ref
 
 val create_value :
      staged_ledger_hash:Staged_ledger_hash.t
@@ -206,6 +214,7 @@ val create_value :
 val negative_one :
      constraint_constants:Genesis_constants.Constraint_constants.t
   -> consensus_constants:Consensus.Constants.t
+  -> fork:Genesis_constants.Fork_constants.t option
   -> genesis_ledger_hash:Ledger_hash.t
   -> genesis_total_currency:Currency.Amount.t
   -> genesis_body_reference:Consensus.Body_reference.t
@@ -214,6 +223,7 @@ val negative_one :
 val genesis :
      constraint_constants:Genesis_constants.Constraint_constants.t
   -> consensus_constants:Consensus.Constants.t
+  -> fork:Genesis_constants.Fork_constants.t option
   -> genesis_ledger_hash:Ledger_hash.t
   -> genesis_total_currency:Currency.Amount.t
   -> genesis_body_reference:Consensus.Body_reference.t
@@ -229,7 +239,8 @@ val set_timestamp :
      , 'pending_coinbase_stack
      , 'fee_excess
      , 'sok_digest
-     , 'pending_coinbase_stack_index )
+     , 'pending_coinbase_stack_index
+     , 'length )
      Poly.t
   -> 'time
   -> ( 'staged_ledger_hash
@@ -241,7 +252,8 @@ val set_timestamp :
      , 'pending_coinbase_stack
      , 'fee_excess
      , 'sok_digest
-     , 'pending_coinbase_stack_index )
+     , 'pending_coinbase_stack_index
+     , 'length )
      Poly.t
 
 val to_input : Value.t -> Field.t Random_oracle.Input.Chunked.t
@@ -258,6 +270,7 @@ type display =
   , string
   , string
   , unit
+  , string
   , string )
   Poly.t
 [@@deriving yojson]

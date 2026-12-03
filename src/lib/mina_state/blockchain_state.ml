@@ -16,7 +16,8 @@ module Poly = struct
            , 'pending_coinbase_stack
            , 'fee_excess
            , 'sok_digest
-           , 'pending_coinbase_stack_index )
+           , 'pending_coinbase_stack_index
+           , 'length )
            t =
             ( 'staged_ledger_hash
             , 'snarked_ledger_hash
@@ -27,7 +28,8 @@ module Poly = struct
             , 'pending_coinbase_stack
             , 'fee_excess
             , 'sok_digest
-            , 'pending_coinbase_stack_index )
+            , 'pending_coinbase_stack_index
+            , 'length )
             Mina_wire_types.Mina_state.Blockchain_state.Poly.V3.t =
         { staged_ledger_hash : 'staged_ledger_hash
               (* The supply the staged ledger this block produced leaves in
@@ -44,7 +46,8 @@ module Poly = struct
             , 'pending_coinbase_stack
             , 'fee_excess
             , 'sok_digest
-            , 'local_state )
+            , 'local_state
+            , 'length )
             Snarked_ledger_state.Poly.Stable.V3.t
         ; timestamp : 'time
         ; body_reference : 'body_reference
@@ -123,7 +126,8 @@ module Value = struct
         , Pending_coinbase.Stack_versioned.Stable.V1.t
         , Fee_excess.Stable.V2.t
         , unit
-        , Mina_numbers.Index.Stable.V1.t )
+        , Mina_numbers.Index.Stable.V1.t
+        , Mina_numbers.Length.Stable.V1.t )
         Poly.Stable.V3.t
       [@@deriving sexp, equal, compare, hash, yojson]
 
@@ -196,7 +200,8 @@ type var =
   , Pending_coinbase.Stack.var
   , Fee_excess.var
   , unit
-  , Mina_numbers.Index.Checked.t )
+  , Mina_numbers.Index.Checked.t
+  , Mina_numbers.Length.Checked.t )
   Poly.t
 
 let staged_ledger_ledger_hash (t : Value.t) =
@@ -279,7 +284,8 @@ let set_timestamp t timestamp = { t with Poly.timestamp }
 
 let negative_one
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-    ~(consensus_constants : Consensus.Constants.t) ~genesis_ledger_hash
+    ~(consensus_constants : Consensus.Constants.t)
+    ~(fork : Genesis_constants.Fork_constants.t option) ~genesis_ledger_hash
     ~genesis_total_currency ~genesis_body_reference : Value.t =
   { staged_ledger_hash =
       Staged_ledger_hash.genesis ~constraint_constants ~genesis_ledger_hash
@@ -289,6 +295,12 @@ let negative_one
   ; genesis_ledger_hash
   ; ledger_proof_statement =
       Snarked_ledger_state.genesis ~genesis_ledger_hash ~genesis_total_currency
+        ~genesis_height:
+          (*The genesis block's height, which follows the fork point's, if
+            any: the genesis ledger is that block's ledger.*)
+          (Mina_numbers.Length.succ
+             (Option.value_map fork ~default:Mina_numbers.Length.zero
+                ~f:(fun { blockchain_length; _ } -> blockchain_length) ) )
   ; timestamp = consensus_constants.genesis_state_timestamp
   ; body_reference = genesis_body_reference
   }
@@ -306,6 +318,7 @@ type display =
   , string
   , string
   , unit
+  , string
   , string )
   Poly.t
 [@@deriving yojson]
