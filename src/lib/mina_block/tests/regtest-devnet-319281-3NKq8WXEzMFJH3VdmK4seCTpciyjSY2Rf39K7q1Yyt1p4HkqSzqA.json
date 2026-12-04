@@ -9,10 +9,10 @@
         "blockchain_state":{
           "staged_ledger_hash":{
             "non_snark":{
-              "ledger_hash":"jxqhap9tvkuBWNPREDzN6cTLAR1m5AS7ZHEAnAVJHKEbNtGE1Uh",
               "aux_hash":"VdpRkKDPh2k4uyB1pHiwpHv2AEj7fpZVWTJQxU2XXhy4UeeTyE",
               "pending_coinbase_aux":"WZxAZQwxBsA4k2rinbNLrEEdYdvYqBAJkDwKXGrP3Sw5makUJ1"
             },
+            "ledger_hash":"jxqhap9tvkuBWNPREDzN6cTLAR1m5AS7ZHEAnAVJHKEbNtGE1Uh",
             "pending_coinbase_hash":"2n1Mm9Fs721SW54xJuMMzSNFvmjj42B1LucQdf3uxm6zaYbwpyL5"
           },
           "pending_coinbase_stack_index":"0",
