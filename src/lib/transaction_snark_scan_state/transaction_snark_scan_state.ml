@@ -239,7 +239,8 @@ module Job_view = struct
         , Pending_coinbase.Stack_versioned.t
         , Mina_state.Local_state.t
         , Fee_excess.t
-        , Currency.Amount.t )
+        , Currency.Amount.t
+        , Mina_numbers.Length.t )
         Mina_state.Registers.t
       [@@deriving to_yojson]
     end in
@@ -495,6 +496,16 @@ let create_expected_statement ~constraint_constants
     if is_coinbase then target_total_currency
     else source_total_supply_after_coinbase
   in
+  (*A coinbase records the height of the block it ends, which is one beyond
+    the protocol state that block was built on; anything else carries the
+    recorded height through.*)
+  let source_blockchain_snarked_up_to_height =
+    statement.source.blockchain_snarked_up_to_height
+  in
+  let target_blockchain_snarked_up_to_height =
+    if is_coinbase then Mina_numbers.Length.succ state_view.blockchain_length
+    else source_blockchain_snarked_up_to_height
+  in
   { Transaction_snark.Statement.Poly.source =
       { first_pass_ledger = source_first_pass_merkle_root
       ; second_pass_ledger = source_second_pass_merkle_root
@@ -504,6 +515,7 @@ let create_expected_statement ~constraint_constants
       ; total_currency = source_total_currency
       ; ledger_after_coinbase = source_ledger_after_coinbase
       ; total_supply_after_coinbase = source_total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height = source_blockchain_snarked_up_to_height
       }
   ; target =
       { first_pass_ledger = target_first_pass_merkle_root
@@ -514,6 +526,7 @@ let create_expected_statement ~constraint_constants
       ; total_currency = target_total_currency
       ; ledger_after_coinbase = target_ledger_after_coinbase
       ; total_supply_after_coinbase = target_total_supply_after_coinbase
+      ; blockchain_snarked_up_to_height = target_blockchain_snarked_up_to_height
       }
   ; connecting_ledger_left = connecting_merkle_root
   ; connecting_ledger_right = connecting_merkle_root
@@ -764,7 +777,8 @@ struct
          , Pending_coinbase.Stack.t
          , Mina_state.Local_state.t
          , Fee_excess.t
-         , Currency.Amount.t )
+         , Currency.Amount.t
+         , _ )
          Mina_state.Registers.t ) =
     let clarify_error cond err =
       if not cond then Or_error.errorf "%s : %s" error_prefix err else Ok ()

@@ -169,6 +169,7 @@ module Snark_work = struct
           Mina_state.Snarked_ledger_state.genesis
             ~genesis_ledger_hash:other_ledger_hash
             ~genesis_total_currency:Currency.Amount.zero
+            ~genesis_height:Mina_numbers.Length.zero
         in
         let statement =
           { statement with

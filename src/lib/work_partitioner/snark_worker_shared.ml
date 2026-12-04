@@ -77,6 +77,8 @@ let extract_zkapp_segment_works ~signature_kind ~constraint_constants
           ~total_currency:input.source.total_currency
           ~ledger_after_coinbase:input.source.ledger_after_coinbase
           ~total_supply_after_coinbase:input.source.total_supply_after_coinbase
+          ~blockchain_snarked_up_to_height:
+            input.source.blockchain_snarked_up_to_height
           [ ( `Pending_coinbase_init_stack witness.init_stack
             , `Pending_coinbase_of_statement
                 { Transaction_snark.Pending_coinbase_stack_state.source =

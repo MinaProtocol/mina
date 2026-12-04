@@ -50,7 +50,8 @@ module type Blockchain_state = sig
          , 'pending_coinbase_stack
          , 'fee_excess
          , 'sok_digest
-         , 'pending_coinbase_stack_index )
+         , 'pending_coinbase_stack_index
+         , 'length )
          t
     [@@deriving sexp]
   end
@@ -66,7 +67,8 @@ module type Blockchain_state = sig
       , Pending_coinbase.Stack_versioned.Stable.V1.t
       , Fee_excess.Stable.V2.t
       , unit
-      , Mina_numbers.Index.t )
+      , Mina_numbers.Index.t
+      , Length.t )
       Poly.t
     [@@deriving sexp]
   end
@@ -81,25 +83,26 @@ module type Blockchain_state = sig
     , Pending_coinbase.Stack.var
     , Fee_excess.var
     , unit
-    , Mina_numbers.Index.Checked.t )
+    , Mina_numbers.Index.Checked.t
+    , Length.Checked.t )
     Poly.t
 
   val staged_ledger_hash :
-       ('staged_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
+       ('staged_ledger_hash, _, _, _, _, _, _, _, _, _, _) Poly.t
     -> 'staged_ledger_hash
 
   val snarked_ledger_hash :
-       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _) Poly.t
+       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
     -> 'frozen_ledger_hash
 
   val genesis_ledger_hash :
-       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _) Poly.t
+       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
     -> 'frozen_ledger_hash
 
-  val timestamp : (_, _, _, 'time, _, _, _, _, _, _) Poly.t -> 'time
+  val timestamp : (_, _, _, 'time, _, _, _, _, _, _, _) Poly.t -> 'time
 
   val body_reference :
-    (_, _, _, _, 'body_reference, _, _, _, _, _) Poly.t -> 'body_reference
+    (_, _, _, _, 'body_reference, _, _, _, _, _, _) Poly.t -> 'body_reference
 end
 
 module type Protocol_state = sig

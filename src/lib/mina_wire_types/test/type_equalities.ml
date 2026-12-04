@@ -77,6 +77,13 @@ module Assert_equal5V2
     (W : V2S5 with type ('a, 'b, 'c, 'd, 'e) V2.t = ('a, 'b, 'c, 'd, 'e) O.V2.t) =
 struct end
 
+module Assert_equal6V2
+    (O : V2S6)
+    (W : V2S6
+           with type ('a, 'b, 'c, 'd, 'e, 'f) V2.t =
+             ('a, 'b, 'c, 'd, 'e, 'f) O.V2.t) =
+struct end
+
 module Assert_equal8V1
     (O : V1S8)
     (W : V1S8
@@ -334,7 +341,7 @@ end
 module Mina_state = struct
   module O = Mina_state
   module W = WT.Mina_state
-  include Assert_equal5V2 (O.Registers.Stable) (W.Registers)
+  include Assert_equal6V2 (O.Registers.Stable) (W.Registers)
   include Assert_equal0V1 (O.Local_state.Stable) (W.Local_state)
   include
     Assert_equal0V3 (O.Blockchain_state.Value.Stable) (W.Blockchain_state.Value)

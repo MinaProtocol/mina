@@ -46,7 +46,7 @@ let suite () =
 
     let of_user_command' ?(source_fee_excess = Fee_excess.zero)
         ?(source_total_currency = Currency.Amount.zero)
-        ?source_ledger_after_coinbase
+        ?source_ledger_after_coinbase ?source_blockchain_snarked_up_to_height
         ?(source_total_supply_after_coinbase = Currency.Amount.zero)
         (sok_digest : Sok_message.Digest.t) ledger
         (user_command : Signed_command.With_valid_signature.t) init_stack
@@ -72,6 +72,12 @@ let suite () =
         so the post-coinbase state passes straight through. Its default is the
         ledger the protocol state body names, which is the one a block's
         transactions run on.*)
+      (*A carried register: it only moves at a coinbase, so a caller chaining
+        statements passes the value the previous one ended with.*)
+      let source_blockchain_snarked_up_to_height =
+        Option.value source_blockchain_snarked_up_to_height
+          ~default:(Mina_state.Protocol_state.Body.blockchain_length state_body)
+      in
       let source_ledger_after_coinbase =
         Option.value source_ledger_after_coinbase
           ~default:
@@ -110,7 +116,11 @@ let suite () =
               ~target_ledger_after_coinbase:source_ledger_after_coinbase
               ~source_total_supply_after_coinbase
               ~target_total_supply_after_coinbase:
-                source_total_supply_after_coinbase ~pending_coinbase_stack_state
+                source_total_supply_after_coinbase
+              ~source_blockchain_snarked_up_to_height
+              ~target_blockchain_snarked_up_to_height:
+                source_blockchain_snarked_up_to_height
+              ~pending_coinbase_stack_state
           in
           T.of_user_command ~init_stack ~statement user_command_in_block handler )
 
@@ -580,6 +590,8 @@ let suite () =
                   ~source_total_currency:stmt12.target.total_currency
                   ~source_ledger_after_coinbase:
                     stmt12.target.ledger_after_coinbase
+                  ~source_blockchain_snarked_up_to_height:
+                    stmt12.target.blockchain_snarked_up_to_height
                   ~source_total_supply_after_coinbase:
                     stmt12.target.total_supply_after_coinbase sok_digest ledger
                   t2 pending_coinbase_stack_state2.init_stack

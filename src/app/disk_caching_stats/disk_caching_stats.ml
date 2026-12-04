@@ -200,7 +200,8 @@ module Values (S : Sample) = struct
               ~genesis_ledger_hash:
                 (Mina_base.Frozen_ledger_hash.of_ledger_hash
                    Mina_base.Ledger_hash.empty_hash )
-              ~genesis_total_currency:Currency.Amount.zero )
+              ~genesis_total_currency:Currency.Amount.zero
+              ~genesis_height:Mina_numbers.Length.zero )
          ~fee:(fee ()) ~prover:(public_key ()) )
 
   let one_priced_proof () :
@@ -380,6 +381,7 @@ module Values (S : Sample) = struct
             ; total_currency = Currency.Amount.zero
             ; ledger_after_coinbase = field ()
             ; total_supply_after_coinbase = Currency.Amount.zero
+            ; blockchain_snarked_up_to_height = Mina_numbers.Length.zero
             }
         ; target =
             { first_pass_ledger = field ()
@@ -390,6 +392,7 @@ module Values (S : Sample) = struct
             ; total_currency = Currency.Amount.zero
             ; ledger_after_coinbase = field ()
             ; total_supply_after_coinbase = Currency.Amount.zero
+            ; blockchain_snarked_up_to_height = Mina_numbers.Length.zero
             }
         ; connecting_ledger_left = field ()
         ; connecting_ledger_right = field ()

@@ -112,6 +112,9 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
     transaction in the block.*)
   let ledger_after_coinbase = Ledger.merkle_root ledger in
   let state_body = state_body_for_ledger state_body ledger_after_coinbase in
+  let blockchain_snarked_up_to_height =
+    Mina_state.Protocol_state.Body.blockchain_length state_body
+  in
   let state_view = Mina_state.Protocol_state.Body.view state_body in
   let state_body_hash = Mina_state.Protocol_state.Body.hash state_body in
   (*The registers record the total currency the transaction starts from, and a
@@ -186,7 +189,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                 Transaction_snark.zkapp_command_witnesses_exn ~signature_kind
                   ~constraint_constants ~global_slot ~state_body
                   ~fee_excess:Amount.Signed.zero ~total_currency
-                  ~ledger_after_coinbase
+                  ~ledger_after_coinbase ~blockchain_snarked_up_to_height
                   ~total_supply_after_coinbase:Amount.zero
                   [ ( `Pending_coinbase_init_stack init_stack
                     , `Pending_coinbase_of_statement
@@ -247,6 +250,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                         ; total_currency
                         ; ledger_after_coinbase
                         ; total_supply_after_coinbase = Currency.Amount.zero
+                        ; blockchain_snarked_up_to_height
                         }
                     ; target =
                         { first_pass_ledger = first_pass_ledger_target_hash
@@ -269,6 +273,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                             (*A zkApp command is never a coinbase.*)
                         ; ledger_after_coinbase
                         ; total_supply_after_coinbase = Currency.Amount.zero
+                        ; blockchain_snarked_up_to_height
                         }
                     ; connecting_ledger_left = connecting_ledger
                     ; connecting_ledger_right = connecting_ledger

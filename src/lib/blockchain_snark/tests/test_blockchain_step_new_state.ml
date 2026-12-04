@@ -138,6 +138,8 @@ let perturbed_registers (r : Registers.Value.t) =
       :: acc )
     ~total_currency:amount ~ledger_after_coinbase:ledger
     ~total_supply_after_coinbase:amount
+    ~blockchain_snarked_up_to_height:(fun acc field ->
+      set field (Mina_numbers.Length.succ (Field.get field r)) :: acc )
 
 let perturbed_statements (s : Transaction_snark.Statement.With_sok.t) =
   List.map (perturbed_registers s.source) ~f:(fun (name, source) ->

@@ -84,6 +84,7 @@ let non_pc_registers_equal_var t1 t2 =
         ~total_currency:(f !Currency.Amount.equal_var)
         ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
         ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+        ~blockchain_snarked_up_to_height:(f !Mina_numbers.Length.Checked.equal)
       |> Impl.Boolean.all )
 
 let statements_connected (s1 : Transaction_snark.Statement.Checked.t)
@@ -112,6 +113,7 @@ let statements_connected (s1 : Transaction_snark.Statement.Checked.t)
         ~total_currency:(f !Currency.Amount.equal_var)
         ~ledger_after_coinbase:(f !Frozen_ledger_hash.equal_var)
         ~total_supply_after_coinbase:(f !Currency.Amount.equal_var)
+        ~blockchain_snarked_up_to_height:(f !Mina_numbers.Length.Checked.equal)
       |> Impl.Boolean.all )
 
 let txn_statement_ledger_hashes_equal

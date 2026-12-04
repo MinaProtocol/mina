@@ -2140,6 +2140,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                  ; Amount.Checked.assert_equal
                      statement.source.total_supply_after_coinbase
                      statement.target.total_supply_after_coinbase
+                 ; Mina_numbers.Length.Checked.Assert.equal
+                     statement.source.blockchain_snarked_up_to_height
+                     statement.target.blockchain_snarked_up_to_height
                  ] ) ) ;
         (Stdlib.( ! ) zkapp_input, `Must_verify (Stdlib.( ! ) must_verify))
 
@@ -3254,12 +3257,28 @@ module Make_str (A : Wire_types.Concrete) = struct
                   ~then_:statement.target.total_currency
                   ~else_:statement.source.total_supply_after_coinbase
               in
+              let%bind blockchain_snarked_up_to_height =
+                (*The witnessed protocol state is the one this block was built
+                  on, so this block's own height is one beyond it. The coinbase
+                  is the block's last transaction, so recording it here pairs
+                  the height with the ledger the same coinbase records.*)
+                let%bind this_block =
+                  Mina_numbers.Length.Checked.succ
+                    (Mina_state.Protocol_state.Body.blockchain_length_var
+                       state_body )
+                in
+                Mina_numbers.Length.Checked.if_ is_coinbase ~then_:this_block
+                  ~else_:statement.source.blockchain_snarked_up_to_height
+              in
               Checked.all_unit
                 [ Frozen_ledger_hash.assert_equal ledger_after_coinbase
                     statement.target.ledger_after_coinbase
                 ; Currency.Amount.Checked.assert_equal
                     total_supply_after_coinbase
                     statement.target.total_supply_after_coinbase
+                ; Mina_numbers.Length.Checked.Assert.equal
+                    blockchain_snarked_up_to_height
+                    statement.target.blockchain_snarked_up_to_height
                 ] )
         ]
 
@@ -3405,6 +3424,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                   ; Amount.Checked.assert_equal
                       s1.Statement.Poly.target.total_supply_after_coinbase
                       s2.Statement.Poly.source.total_supply_after_coinbase
+                  ; Mina_numbers.Length.Checked.Assert.equal
+                      s1.Statement.Poly.target.blockchain_snarked_up_to_height
+                      s2.Statement.Poly.source.blockchain_snarked_up_to_height
                   ] )
           ; [%with_label_ "equal source post-coinbase state"] (fun () ->
                 Tick.Checked.all_unit
@@ -3414,6 +3436,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                   ; Amount.Checked.assert_equal
                       s.source.total_supply_after_coinbase
                       s1.source.total_supply_after_coinbase
+                  ; Mina_numbers.Length.Checked.Assert.equal
+                      s.source.blockchain_snarked_up_to_height
+                      s1.source.blockchain_snarked_up_to_height
                   ] )
           ; [%with_label_ "equal target post-coinbase state"] (fun () ->
                 Tick.Checked.all_unit
@@ -3423,6 +3448,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                   ; Amount.Checked.assert_equal
                       s.target.total_supply_after_coinbase
                       s2.target.total_supply_after_coinbase
+                  ; Mina_numbers.Length.Checked.Assert.equal
+                      s.target.blockchain_snarked_up_to_height
+                      s2.target.blockchain_snarked_up_to_height
                   ] )
           ; [%with_label_ "equal source fee payment ledger hashes"] (fun () ->
                 Frozen_ledger_hash.assert_equal s.source.first_pass_ledger
@@ -3592,6 +3620,12 @@ module Make_str (A : Wire_types.Concrete) = struct
            (Mina_state.Protocol_state.Body.blockchain_state state_body) )
     in
     let source_total_supply_after_coinbase = source_total_currency in
+    (*A coinbase records the height of the block it ends, which is one beyond
+      the protocol state that block was built on. Anything else carries the
+      recorded height through.*)
+    let source_blockchain_snarked_up_to_height =
+      Mina_state.Protocol_state.Body.blockchain_length state_body
+    in
     let is_coinbase =
       match transaction.payload.body.tag with
       | Transaction_union_tag.Coinbase ->
@@ -3607,6 +3641,11 @@ module Make_str (A : Wire_types.Concrete) = struct
       if is_coinbase then target_total_currency
       else source_total_supply_after_coinbase
     in
+    let target_blockchain_snarked_up_to_height =
+      if is_coinbase then
+        Mina_numbers.Length.succ source_blockchain_snarked_up_to_height
+      else source_blockchain_snarked_up_to_height
+    in
     let statement : Statement.With_sok.t =
       Statement.Poly.with_empty_local_state ~source_total_currency
         ~target_total_currency ~source_ledger_after_coinbase
@@ -3615,7 +3654,9 @@ module Make_str (A : Wire_types.Concrete) = struct
         ~target_first_pass_ledger
         ~source_second_pass_ledger:target_first_pass_ledger
         ~target_second_pass_ledger:target_first_pass_ledger
-        ~pending_coinbase_stack_state ~source_fee_excess:Fee_excess.zero
+        ~source_blockchain_snarked_up_to_height
+        ~target_blockchain_snarked_up_to_height ~pending_coinbase_stack_state
+        ~source_fee_excess:Fee_excess.zero
         ~target_fee_excess:(Transaction_union.fee_excess transaction)
         ~sok_digest ~connecting_ledger_left:target_first_pass_ledger
         ~connecting_ledger_right:target_first_pass_ledger
@@ -3699,8 +3740,20 @@ module Make_str (A : Wire_types.Concrete) = struct
           ( Currency.Amount.zero
           , Currency.Amount.Signed.magnitude supply_increase )
     in
-    let source_ledger_after_coinbase = source_first_pass_ledger in
+    (*As in [check_transaction_union]: the ledger a block runs on is the one
+      its protocol state body names.*)
+    let source_ledger_after_coinbase =
+      Frozen_ledger_hash.of_ledger_hash
+        (Mina_state.Blockchain_state.staged_ledger_ledger_hash
+           (Mina_state.Protocol_state.Body.blockchain_state state_body) )
+    in
     let source_total_supply_after_coinbase = source_total_currency in
+    (*A coinbase records the height of the block it ends, which is one beyond
+      the protocol state that block was built on. Anything else carries the
+      recorded height through.*)
+    let source_blockchain_snarked_up_to_height =
+      Mina_state.Protocol_state.Body.blockchain_length state_body
+    in
     let is_coinbase =
       match transaction.payload.body.tag with
       | Transaction_union_tag.Coinbase ->
@@ -3716,11 +3769,19 @@ module Make_str (A : Wire_types.Concrete) = struct
       if is_coinbase then target_total_currency
       else source_total_supply_after_coinbase
     in
+    let target_blockchain_snarked_up_to_height =
+      if is_coinbase then
+        Mina_numbers.Length.succ source_blockchain_snarked_up_to_height
+      else source_blockchain_snarked_up_to_height
+    in
     let statement : Statement.With_sok.t =
       Statement.Poly.with_empty_local_state ~source_total_currency
         ~target_total_currency ~source_ledger_after_coinbase
         ~target_ledger_after_coinbase ~source_total_supply_after_coinbase
-        ~target_total_supply_after_coinbase ~source_fee_excess:Fee_excess.zero
+        ~target_total_supply_after_coinbase
+        ~source_blockchain_snarked_up_to_height
+        ~target_blockchain_snarked_up_to_height
+        ~source_fee_excess:Fee_excess.zero
         ~target_fee_excess:(Transaction_union.fee_excess transaction)
         ~sok_digest ~source_first_pass_ledger ~target_first_pass_ledger
         ~source_second_pass_ledger:target_first_pass_ledger
@@ -3880,6 +3941,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   let zkapp_command_witnesses_exn ~signature_kind ~constraint_constants
       ~global_slot ~state_body ~fee_excess ~total_currency
       ~ledger_after_coinbase ~total_supply_after_coinbase
+      ~blockchain_snarked_up_to_height
       (zkapp_commands_with_context :
         ( [ `Pending_coinbase_init_stack of Pending_coinbase.Stack.t ]
         * [ `Pending_coinbase_of_statement of Pending_coinbase_stack_state.t ]
@@ -4207,6 +4269,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                   (*A zkApp command is never a coinbase, so these pass through.*)
               ; ledger_after_coinbase
               ; total_supply_after_coinbase
+              ; blockchain_snarked_up_to_height
               }
           ; target =
               { first_pass_ledger = target_first_pass_ledger_root
@@ -4224,6 +4287,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               ; total_currency = target_total_currency
               ; ledger_after_coinbase
               ; total_supply_after_coinbase
+              ; blockchain_snarked_up_to_height
               }
           ; connecting_ledger_left = connecting_ledger
           ; connecting_ledger_right = connecting_ledger
