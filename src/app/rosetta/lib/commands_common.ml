@@ -59,6 +59,7 @@ module Internal_command_info = struct
     ; receiver : [ `Pk of string ]
     ; receiver_account_creation_fee_paid : Unsigned_extended.UInt64.t option
     ; fee : Unsigned_extended.UInt64.t
+    ; fee_remainder : Unsigned_extended.UInt64.t
     ; token : [ `Token_id of string ]
     ; sequence_no : int
     ; secondary_sequence_no : int
@@ -91,6 +92,9 @@ module Internal_command_info = struct
             (* The coinbase transaction is really incrementing by the coinbase
                * amount *)
             [ { Op.label = `Coinbase_inc; related_to = None } ]
+            @ ( if Unsigned.UInt64.equal t.fee_remainder Unsigned.UInt64.zero
+              then []
+              else [ { Op.label = `Fee_remainder_inc; related_to = None } ] )
             @ mk_account_creation_fee `Coinbase_inc
         | `Fee_transfer ->
             [ { Op.label = `Fee_receiver_inc; related_to = None } ]
@@ -105,6 +109,7 @@ module Internal_command_info = struct
         ~a_eq:
           [%equal:
             [ `Coinbase_inc
+            | `Fee_remainder_inc
             | `Fee_payer_dec
             | `Fee_receiver_inc
             | `Account_creation_fee_via_fee_receiver of Unsigned.UInt64.t ]]
@@ -126,6 +131,23 @@ module Internal_command_info = struct
                     Some
                       (Amount_of.token (`Token_id Amount_of.Token_id.default)
                          t.fee )
+                ; coin_change = None
+                ; metadata = None
+                }
+          | `Fee_remainder_inc ->
+              M.return
+                { Operation.operation_identifier
+                ; related_operations
+                ; status
+                ; account =
+                    Some
+                      (account_id t.receiver
+                         (`Token_id Amount_of.Token_id.default) )
+                ; _type = Operation_types.name `Fee_receiver_inc
+                ; amount =
+                    Some
+                      (Amount_of.token (`Token_id Amount_of.Token_id.default)
+                         t.fee_remainder )
                 ; coin_change = None
                 ; metadata = None
                 }
@@ -208,6 +230,7 @@ module Internal_command_info = struct
       ; receiver = `Pk "Eve"
       ; receiver_account_creation_fee_paid = None
       ; fee = Unsigned.UInt64.of_int 20_000_000_000
+      ; fee_remainder = Unsigned.UInt64.zero
       ; token = `Token_id Amount_of.Token_id.default
       ; sequence_no = 1
       ; secondary_sequence_no = 0
@@ -218,6 +241,7 @@ module Internal_command_info = struct
       ; receiver = `Pk "Alice"
       ; receiver_account_creation_fee_paid = None
       ; fee = Unsigned.UInt64.of_int 30_000_000_000
+      ; fee_remainder = Unsigned.UInt64.zero
       ; token = `Token_id Amount_of.Token_id.default
       ; sequence_no = 1
       ; secondary_sequence_no = 0
