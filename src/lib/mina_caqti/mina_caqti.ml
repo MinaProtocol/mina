@@ -451,21 +451,20 @@ let select_insert_into_cols ~(select : string * 'select Caqti_type.t)
         )
   }
 
-(* Like [select_insert_into_cols], for a table that keeps each content in one
-   row and is read by [id]:
+(* For a table that keeps each distinct content in one row: the [id] of the row
+   with the content [cols]. The row is inserted if there is none.
 
-   1. SELECT the row with this content. With more than one such row, the
-      lowest [id] is the result, so duplicate rows do not make the lookup fail.
+   1. SELECT the row. If more than one row has the content, the lowest [id] is
+      the result.
    2. If there is none, INSERT .. ON CONFLICT DO NOTHING.
-   3. If that inserted nothing, a different writer inserted the same content
-      at the same time. SELECT it.
+   3. If that inserts nothing, a concurrent writer inserted the content.
+      SELECT it.
 
-   When the table has a UNIQUE constraint or a unique index on the content,
-   this is atomic: two writers cannot both insert. ON CONFLICT has no conflict
-   target here, so it uses each unique index of the table, also an index on
-   expressions. Without such a constraint the statements are still valid and
-   the behaviour is that of [select_insert_into_cols]; thus the same code runs
-   on a database before and after the migration that adds the constraint. *)
+   With a UNIQUE constraint or a unique index on the content, concurrent
+   writers of one content get the same row. ON CONFLICT has no conflict target:
+   it applies to each unique index of the table, expression indexes included,
+   and the statement is also valid for a table that has none. In such a table,
+   concurrent writers of one content can each insert a row. *)
 let find_or_insert_into_cols ~(table_name : string)
     ?(tannot : string -> string option = Fn.const None)
     ~(cols : string list * 'cols Caqti_type.t) () : ('cols, int) prepared =
@@ -474,7 +473,7 @@ let find_or_insert_into_cols ~(table_name : string)
       (select_cols ~select:"id" ~table_name ~tannot ~cols:(fst cols) ())
   in
   let select_req = Caqti_request.Infix.(snd cols ->? Caqti_type.int) select in
-  (* step 3: the row is there, so no row is an error *)
+  (* for step 3, where no row is an error *)
   let select_existing_req =
     Caqti_request.Infix.(snd cols ->! Caqti_type.int) select
   in

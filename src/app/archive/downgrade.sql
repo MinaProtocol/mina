@@ -4,8 +4,8 @@
 -- + drop the user_commands.{fee_payer_id,source_id,receiver_id} indexes
 -- + token_symbols.value, zkapp_uris.value: bytea -> text
 -- + drop genesis_accounts (4.0.2 does not have it)
--- + drop the content constraints of zkapp_states, zkapp_action_states and
---   zkapp_accounts (4.0.2 does not have them)
+-- + drop the content constraints of timing_info, zkapp_states,
+--   zkapp_action_states and zkapp_accounts (4.0.2 does not have them)
 -- + record status in migration_history
 --
 -- Reverse further steps of upgrade.sql here as they are added, and bump
@@ -103,7 +103,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the zkapp_{states,action_states,accounts} content constraints.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the timing_info and zkapp_{states,action_states,accounts} content constraints.',
             'starting'::migration_status
         );
     ELSIF
@@ -120,7 +120,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the zkapp_{states,action_states,accounts} content constraints.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the timing_info and zkapp_{states,action_states,accounts} content constraints.',
             'starting'::migration_status
         );
     ELSIF
@@ -174,12 +174,14 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Drop the content constraints of zkapp_states, zkapp_action_states and
--- zkapp_accounts: release 4.0.2 does not have them. The rows that upgrade.sql
--- merged stay merged. No data is lost: each duplicate row had the same content
--- as the row that is kept. The archive runs without the constraints, but
--- then two writers can insert the same content again.
+-- 5. Drop the content constraints of timing_info, zkapp_states,
+-- zkapp_action_states and zkapp_accounts: release 4.0.2 does not have them.
+-- The rows that upgrade.sql merged stay merged. No data is lost: each merged
+-- row had the same content as the row that is kept. The archive runs without
+-- the constraints, but then concurrent writers can each insert a row for one
+-- content.
 
+ALTER TABLE timing_info DROP CONSTRAINT IF EXISTS timing_info_content_key;
 ALTER TABLE zkapp_states DROP CONSTRAINT IF EXISTS zkapp_states_elements_key;
 ALTER TABLE zkapp_action_states
   DROP CONSTRAINT IF EXISTS zkapp_action_states_elements_key;

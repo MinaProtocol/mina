@@ -518,10 +518,6 @@ module Zkapp_states = struct
 
   let table_name = "zkapp_states"
 
-  (* [zkapp_states_elements_key] makes this atomic. A SELECT and then a plain
-     INSERT is not: two writers can both find no row and both insert, and
-     after that a lookup that accepts one row at most fails with "Received 2
-     tuples, expected at most one". *)
   let add_if_doesn't_exist =
     let find_or_insert =
       Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
@@ -561,8 +557,6 @@ module Zkapp_action_states = struct
 
   let table_name = "zkapp_action_states"
 
-  (* [zkapp_action_states_elements_key] makes this atomic; see
-     [Zkapp_states.add_if_doesn't_exist]. *)
   let add_if_doesn't_exist =
     let find_or_insert =
       Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
@@ -1357,28 +1351,12 @@ module Timing_info = struct
       Conn.find_opt query account_identifier_id
 
   let add_if_doesn't_exist =
-    let insert_timing_query =
-      find_req typ Caqti_type.int
-        {sql| INSERT INTO timing_info
-                      (account_identifier_id,initial_minimum_balance,
-                       cliff_time, cliff_amount, vesting_period, vesting_increment)
-                     VALUES (?, ?, ?, ?, ?, ?)
-                     RETURNING id
-               |sql}
-    in
-    let find_timing_query =
-      Mina_caqti.find_opt_req typ Caqti_type.int
-        {sql| SELECT id FROM timing_info
-                   WHERE account_identifier_id = ?
-                   AND initial_minimum_balance = ?
-                   AND cliff_time = ?
-                   AND cliff_amount = ?
-                   AND vesting_period = ?
-                   AND vesting_increment = ? |sql}
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(Fields.names, typ)
+        ()
     in
     fun (module Conn : CONNECTION) account_identifier_id
         (timing : Account_timing.t) ->
-      let open Deferred.Result.Let_syntax in
       let slot_to_int64 x =
         Mina_numbers.Global_slot_since_genesis.to_uint32 x
         |> Unsigned.UInt32.to_int64
@@ -1408,11 +1386,7 @@ module Timing_info = struct
             ; vesting_increment = zero
             }
       in
-      match%bind Conn.find_opt find_timing_query values with
-      | Some id ->
-          return id
-      | None ->
-          Conn.find insert_timing_query values
+      find_or_insert.run (module Conn) values
 
   let load =
     let query =
@@ -2834,8 +2808,6 @@ module Zkapp_account = struct
 
   let table_name = "zkapp_accounts"
 
-  (* The unique index [zkapp_accounts_content_key] makes this atomic; see
-     [Zkapp_states.add_if_doesn't_exist]. *)
   let add_if_doesn't_exist =
     let find_or_insert =
       Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(Fields.names, typ)
