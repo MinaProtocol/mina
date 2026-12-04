@@ -318,7 +318,12 @@ let check_coinbase
   | Zero, One x ->
       Ok (`Zero, `One x)
   | One x, Zero ->
-      Ok (`One x, `Zero)
+      if Option.for_all (snd diff) ~f:(fun d -> List.is_empty d.commands) then
+        Ok (`One x, `Zero)
+      else
+        Error
+          (Error.Coinbase_error
+             "Coinbase in the first pre-diff, but the second has commands" )
   | x, y ->
       Error
         (Error.Coinbase_error
