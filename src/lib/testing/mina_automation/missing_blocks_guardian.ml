@@ -34,12 +34,15 @@ module Config = struct
     ; block_format : [ `Precomputed | `Extensional ]
     }
 
+  let audit_args archive_uri =
+    [ "audit"; "--archive-uri"; Uri.to_string archive_uri ]
+
   (* [Audit] passes its settings as flags. [Run] passes them as the environment
      variables that the deployments use, so that CI covers both ways. *)
   let to_args t =
     match t.run_mode with
     | Audit ->
-        [ "audit"; "--archive-uri"; Uri.to_string t.archive_uri ]
+        audit_args t.archive_uri
     | Run ->
         [ "single-run" ]
 
@@ -87,3 +90,20 @@ let default = Executor.default
 
 let run t ~config =
   Executor.run t ~args:(Config.to_args config) ?env:(Config.to_envs config) ()
+
+(* Runs [audit] on the database at [archive_uri] and returns the exit code of
+   the program. Raises when a signal stopped the program. *)
+let audit_exit_code t ~archive_uri =
+  let open Async in
+  let%bind prog, process =
+    Executor.run_in_background t ~args:(Config.audit_args archive_uri) ()
+  in
+  let%map output = Process.collect_output_and_wait process in
+  match output.exit_status with
+  | Ok () ->
+      0
+  | Error (`Exit_non_zero code) ->
+      code
+  | Error (`Signal signal) ->
+      failwithf "%s audit was stopped by signal %s" prog
+        (Signal.to_string signal) ()

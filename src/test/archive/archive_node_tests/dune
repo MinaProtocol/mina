@@ -22,11 +22,14 @@
    mina_automation.fixture
    mina_automation.runner)
  ;; The tests shell out to mina-archive-healthcheck via
- ;; [Mina_automation.Archive_healthcheck], so make sure the binary is built
- ;; before the tests run.  At runtime the path is resolved via
+ ;; [Mina_automation.Archive_healthcheck] and to mina-missing-blocks-guardian
+ ;; via [Mina_automation.Missing_blocks_guardian], so make sure the binaries
+ ;; are built before the tests run.  At runtime the path is resolved via
  ;; [Executor.PathFinder] (look in [_build/default] first, fall back
  ;; to PATH for deb-installed packages), so this dep is purely a
  ;; build-ordering constraint.
- (deps ../../../app/mina_archive_healthcheck/mina_archive_healthcheck.exe)
+ (deps
+  ../../../app/mina_archive_healthcheck/mina_archive_healthcheck.exe
+  ../../../app/missing_blocks_guardian/missing_blocks_guardian.exe)
  (instrumentation (backend bisect_ppx))
  (preprocess (pps mina_ppx)))
