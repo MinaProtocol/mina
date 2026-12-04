@@ -207,6 +207,9 @@ type var =
 let staged_ledger_ledger_hash (t : Value.t) =
   Staged_ledger_hash.ledger_hash t.staged_ledger_hash
 
+let blockchain_snarked_up_to_height (t : Value.t) =
+  t.ledger_proof_statement.target.blockchain_snarked_up_to_height
+
 let create_value ~staged_ledger_hash ~staged_total_supply
     ~pending_coinbase_stack_index ~genesis_ledger_hash ~timestamp
     ~body_reference ~ledger_proof_statement =

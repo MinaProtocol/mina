@@ -1186,18 +1186,18 @@ module T = struct
       , ledger )
 
   let update_coinbase_stack_and_get_data ~logger ~constraint_constants
-      ~global_slot ~signature_kind scan_state ledger pending_coinbase_collection
-      transactions current_state_view state_and_body_hash =
+      ~global_slot ~signature_kind ~snarked_up_to_height scan_state ledger
+      pending_coinbase_collection transactions current_state_view
+      state_and_body_hash =
     (*Nothing pending means the staged ledger is the snarked ledger, so the
-      values consensus already carries are the ones to continue from. There is
-      no consensus field for the post-coinbase state, so it starts from the
-      ledger the block is being applied to.*)
+      values the parent block already carries are the ones to continue from.
+      There is no consensus field for the post-coinbase state, so it starts
+      from the ledger the block is being applied to.*)
     let init_carried =
       scan_state_carried_registers scan_state
         ~default:
           { Carried_registers.blockchain_snarked_up_to_height =
-              current_state_view
-                .Zkapp_precondition.Protocol_state.Poly.blockchain_length
+              snarked_up_to_height
           ; total_currency =
               current_state_view
                 .Zkapp_precondition.Protocol_state.Poly.total_currency
@@ -1302,7 +1302,8 @@ module T = struct
 
   let apply_diff ?(skip_verification = false) ~logger ~constraint_constants
       ~global_slot ~current_state_view ~state_and_body_hash ~log_prefix
-      ~zkapp_cmd_limit_hardcap ~signature_kind t pre_diff_info =
+      ~zkapp_cmd_limit_hardcap ~signature_kind ~snarked_up_to_height t
+      pre_diff_info =
     let open Deferred.Result.Let_syntax in
     let max_throughput =
       Int.pow 2 t.constraint_constants.transaction_capacity_log_2
@@ -1363,9 +1364,9 @@ module T = struct
              , (first_layer, new_ledger) ) =
       O1trace.thread "update_coinbase_stack_start_time" (fun () ->
           update_coinbase_stack_and_get_data ~logger ~constraint_constants
-            ~global_slot ~signature_kind t.scan_state new_ledger
-            t.pending_coinbase_collection transactions current_state_view
-            state_and_body_hash )
+            ~global_slot ~signature_kind ~snarked_up_to_height t.scan_state
+            new_ledger t.pending_coinbase_collection transactions
+            current_state_view state_and_body_hash )
     in
     let witnesses = List.map data ~f:fst in
     let accounts_created = List.concat_map data ~f:snd in
@@ -1537,7 +1538,7 @@ module T = struct
   let apply ?skip_verification ~constraint_constants ~global_slot
       ~get_completed_work ~logger ~verifier ~current_state_view
       ~state_and_body_hash ~coinbase_receiver ~supercharge_coinbase
-      ~zkapp_cmd_limit_hardcap ~signature_kind
+      ~zkapp_cmd_limit_hardcap ~signature_kind ~snarked_up_to_height
       ?(transaction_pool_proxy = Check_commands.dummy_transaction_pool_proxy) t
       (witness : Staged_ledger_diff.t) =
     let open Deferred.Result.Let_syntax in
@@ -1590,6 +1591,7 @@ module T = struct
         (forget_prediff_info prediff)
         ~logger ~current_state_view ~state_and_body_hash
         ~log_prefix:"apply_diff" ~zkapp_cmd_limit_hardcap ~signature_kind
+        ~snarked_up_to_height
     in
     [%log internal] "Diff_applied" ;
     [%log debug]
@@ -1610,7 +1612,8 @@ module T = struct
 
   let apply_diff_unchecked ~constraint_constants ~global_slot ~logger
       ~current_state_view ~state_and_body_hash ~coinbase_receiver
-      ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind t
+      ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind
+      ~snarked_up_to_height t
       (sl_diff : Staged_ledger_diff.With_valid_signatures_and_proofs.t) =
     let open Deferred.Result.Let_syntax in
     let%bind prediff =
@@ -1623,7 +1626,7 @@ module T = struct
       (forget_prediff_info prediff)
       ~constraint_constants ~global_slot ~logger ~current_state_view
       ~state_and_body_hash ~log_prefix:"apply_diff_unchecked"
-      ~zkapp_cmd_limit_hardcap ~signature_kind
+      ~zkapp_cmd_limit_hardcap ~signature_kind ~snarked_up_to_height
 
   module Resources = struct
     module Discarded = struct
@@ -2601,8 +2604,9 @@ let%test_module "staged ledger tests" =
               , `Pending_coinbase_update (advance, pc_update)
               , `Staged_total_supply _ ) =
         match%map
-          Sl.apply ~constraint_constants ~global_slot !sl diff' ~logger
-            ~verifier ~get_completed_work:(Fn.const None) ~current_state_view
+          Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+            ~constraint_constants ~global_slot !sl diff' ~logger ~verifier
+            ~get_completed_work:(Fn.const None) ~current_state_view
             ~state_and_body_hash ~coinbase_receiver ~supercharge_coinbase
             ~zkapp_cmd_limit_hardcap ~signature_kind
         with
@@ -3559,8 +3563,9 @@ let%test_module "staged ledger tests" =
                       Mina_state.Protocol_state.hashes current_state
                     in
                     let%bind apply_res =
-                      Sl.apply ~constraint_constants ~global_slot !sl diff
-                        ~logger ~verifier ~get_completed_work:(Fn.const None)
+                      Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                        ~constraint_constants ~global_slot !sl diff ~logger
+                        ~verifier ~get_completed_work:(Fn.const None)
                         ~current_state_view:current_view
                         ~state_and_body_hash:
                           ( state_hashes.state_hash
@@ -3670,8 +3675,9 @@ let%test_module "staged ledger tests" =
                 |> move_last_command_to_second
               in
               match%map
-                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
-                  ~verifier ~get_completed_work:(Fn.const None)
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot !sl diff ~logger ~verifier
+                  ~get_completed_work:(Fn.const None)
                   ~current_state_view:current_view ~state_and_body_hash
                   ~coinbase_receiver ~supercharge_coinbase:false
                   ~zkapp_cmd_limit_hardcap ~signature_kind
@@ -3749,8 +3755,9 @@ let%test_module "staged ledger tests" =
                 |> move_last_command_to_second
               in
               match%map
-                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
-                  ~verifier ~get_completed_work:(Fn.const None)
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot !sl diff ~logger ~verifier
+                  ~get_completed_work:(Fn.const None)
                   ~current_state_view:current_view ~state_and_body_hash
                   ~coinbase_receiver ~supercharge_coinbase:false
                   ~zkapp_cmd_limit_hardcap ~signature_kind
@@ -3797,8 +3804,9 @@ let%test_module "staged ledger tests" =
                   }
               in
               match%map
-                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
-                  ~verifier ~get_completed_work:(Fn.const None)
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot !sl diff ~logger ~verifier
+                  ~get_completed_work:(Fn.const None)
                   ~current_state_view:current_view
                   ~state_and_body_hash:
                     ( state_hashes.state_hash
@@ -3847,8 +3855,9 @@ let%test_module "staged ledger tests" =
                   }
               in
               match%map
-                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
-                  ~verifier ~get_completed_work:(Fn.const None)
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot !sl diff ~logger ~verifier
+                  ~get_completed_work:(Fn.const None)
                   ~current_state_view:current_view
                   ~state_and_body_hash:
                     ( state_hashes.state_hash
@@ -4891,7 +4900,8 @@ let%test_module "staged ledger tests" =
                     }
                   in
                   match%map
-                    Sl.apply ~constraint_constants ~global_slot !sl
+                    Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                      ~constraint_constants ~global_slot !sl
                       (Staged_ledger_diff.forget diff)
                       ~logger ~verifier ~get_completed_work:(Fn.const None)
                       ~current_state_view ~state_and_body_hash
@@ -5104,7 +5114,8 @@ let%test_module "staged ledger tests" =
                   |> List.map ~f:(fun cmd -> User_command.forget_check cmd) ) ) ;
               assert (List.length invalid_txns = 3) ;
               match%bind
-                Sl.apply ~constraint_constants ~global_slot sl
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot sl
                   (Staged_ledger_diff.forget diff)
                   ~logger ~verifier ~get_completed_work:(Fn.const None)
                   ~current_state_view ~state_and_body_hash ~coinbase_receiver
@@ -5151,7 +5162,8 @@ let%test_module "staged ledger tests" =
                     }
                   in
                   match%map
-                    Sl.apply ~constraint_constants ~global_slot sl
+                    Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                      ~constraint_constants ~global_slot sl
                       (Staged_ledger_diff.forget diff)
                       ~logger ~verifier ~get_completed_work:(Fn.const None)
                       ~current_state_view ~state_and_body_hash
@@ -5253,7 +5265,7 @@ let%test_module "staged ledger tests" =
                   ~get_completed_work:(Fn.const None) ~verifier
                   ~current_state_view ~state_and_body_hash ~coinbase_receiver
                   ~supercharge_coinbase:false sl diff ~zkapp_cmd_limit_hardcap
-                  ~signature_kind
+                  ~signature_kind ~snarked_up_to_height:Mina_numbers.Length.zero
               in
               match (expectation, result) with
               | `Accept, Ok _ | `Reject, Error _ ->
@@ -5691,7 +5703,8 @@ let%test_module "staged ledger tests" =
                           ~logger ~proof_level:Full ()
                       in
                       match%map
-                        Sl.apply ~constraint_constants ~global_slot !sl
+                        Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                          ~constraint_constants ~global_slot !sl
                           (Staged_ledger_diff.forget diff)
                           ~get_completed_work:(Fn.const None) ~logger
                           ~verifier:verifier_full ~current_state_view

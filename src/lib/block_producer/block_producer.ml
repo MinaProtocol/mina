@@ -383,12 +383,13 @@ type applied_staged_ledger_diff =
 
 let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
     ~global_slot ~previous_state_view ~state_and_body_hash ~coinbase_receiver
-    ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind diff =
+    ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind
+    ~snarked_up_to_height diff =
   match%map
     Staged_ledger.apply_diff_unchecked staged_ledger ~constraint_constants
       ~global_slot diff ~logger ~current_state_view:previous_state_view
       ~state_and_body_hash ~coinbase_receiver ~supercharge_coinbase
-      ~zkapp_cmd_limit_hardcap ~signature_kind
+      ~zkapp_cmd_limit_hardcap ~signature_kind ~snarked_up_to_height
   with
   | Ok
       ( `Ledger_proof ledger_proof_opt
@@ -536,7 +537,11 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                     ( previous_protocol_state_hash
                     , previous_protocol_state_body_hash )
                   ~coinbase_receiver ~supercharge_coinbase
-                  ~zkapp_cmd_limit_hardcap ~signature_kind diff
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+                  ~snarked_up_to_height:
+                    (Blockchain_state.blockchain_snarked_up_to_height
+                       (Protocol_state.blockchain_state previous_protocol_state) )
+                  diff
               in
               Option.map applied ~f:(fun applied -> (diff, applied)))
       in
