@@ -105,6 +105,9 @@ module For_tests : sig
        verifier:Verifier.t
     -> ?send_to_random_pk:bool
     -> ?include_snark_work:bool
+    -> ?map_blockchain_state:
+         (   Mina_state.Blockchain_state.Value.t
+          -> Mina_state.Blockchain_state.Value.t )
     -> unit
     -> (   Frontier_base.Breadcrumb.t
         -> Frontier_base.Breadcrumb.t Async_kernel.Deferred.t )

@@ -190,6 +190,17 @@ let blockchain_state_perturbations =
                        constraint_constants.pending_coinbase_depth
                } )
            ] )
+    ~staged_total_supply:
+      (with_ ~reject:[]
+         ~accept:
+           [ ( "staged_total_supply"
+             , { bs with
+                 staged_total_supply =
+                   Currency.Amount.(
+                     bs.staged_total_supply + of_nanomina_int_exn 1)
+                   |> Option.value_exn
+               } )
+           ] )
     ~pending_coinbase_stack_index:
       (with_
          ~reject:

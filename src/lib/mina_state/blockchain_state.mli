@@ -30,6 +30,7 @@ module Poly : sig
             , 'pending_coinbase_stack_index )
             Mina_wire_types.Mina_state.Blockchain_state.Poly.V3.t =
         { staged_ledger_hash : 'staged_ledger_hash
+        ; staged_total_supply : 'signed_amount
         ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
         ; genesis_ledger_hash : 'snarked_ledger_hash
         ; ledger_proof_statement :
@@ -146,6 +147,9 @@ include
 val staged_ledger_hash :
   ('staged_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t -> 'staged_ledger_hash
 
+val staged_total_supply :
+  (_, _, _, _, _, 'signed_amount, _, _, _, _) Poly.t -> 'signed_amount
+
 (** The pending coinbase ring slot of the stack for the newest scan state
     tree *)
 val pending_coinbase_stack_index :
@@ -191,6 +195,7 @@ val body_reference : (_, _, _, _, 'ref, _, _, _, _, _) Poly.t -> 'ref
 
 val create_value :
      staged_ledger_hash:Staged_ledger_hash.t
+  -> staged_total_supply:Currency.Amount.t
   -> pending_coinbase_stack_index:Mina_numbers.Index.t
   -> genesis_ledger_hash:Frozen_ledger_hash.t
   -> timestamp:Block_time.t

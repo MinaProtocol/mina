@@ -185,6 +185,7 @@ val apply :
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 
@@ -204,6 +205,7 @@ val apply_diff_unchecked :
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 

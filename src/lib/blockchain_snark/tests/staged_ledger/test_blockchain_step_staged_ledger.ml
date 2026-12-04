@@ -186,8 +186,8 @@ let verifier =
 
 (* The protocol state a producer would build on [prev_state] after applying a
    block that leaves [staged_ledger] and verifies [txn_snark], if any. *)
-let produce ~prev_state ~staged_ledger ~slot_won ~supercharge_coinbase
-    ~pending_coinbase_update
+let produce ~prev_state ~staged_ledger ~staged_total_supply ~slot_won
+    ~supercharge_coinbase ~pending_coinbase_update
     ~(txn_snark : Transaction_snark.Statement.With_sok.t option) =
   let prev_blockchain_state = Protocol_state.blockchain_state prev_state in
   let genesis_ledger_hash =
@@ -204,6 +204,7 @@ let produce ~prev_state ~staged_ledger ~slot_won ~supercharge_coinbase
   in
   let blockchain_state =
     Blockchain_state.create_value ~staged_ledger_hash:(Sl.hash staged_ledger)
+      ~staged_total_supply
       ~pending_coinbase_stack_index:
         (Pending_coinbase.current_index
            (Sl.pending_coinbase_collection staged_ledger) )
@@ -380,7 +381,10 @@ let test_chain () =
                 false
           in
           let hashes = Protocol_state.hashes prev_state in
-          let%bind proof, next_staged_ledger, pending_coinbase_update =
+          let%bind ( proof
+                   , next_staged_ledger
+                   , pending_coinbase_update
+                   , staged_total_supply ) =
             match%map
               Sl.apply ~skip_verification:`All ~constraint_constants
                 ~global_slot staged_ledger diff ~logger ~verifier
@@ -396,8 +400,12 @@ let test_chain () =
                 ( `Ledger_proof proof
                 , `Staged_ledger next_staged_ledger
                 , `Accounts_created _
-                , `Pending_coinbase_update (_, pending_coinbase_update) ) ->
-                (proof, next_staged_ledger, pending_coinbase_update)
+                , `Pending_coinbase_update (_, pending_coinbase_update)
+                , `Staged_total_supply staged_total_supply ) ->
+                ( proof
+                , next_staged_ledger
+                , pending_coinbase_update
+                , staged_total_supply )
           in
           let txn_snark =
             Option.map proof ~f:(fun proof ->
@@ -405,8 +413,9 @@ let test_chain () =
                   (Ledger_proof.Cached.read_proof_from_disk proof) )
           in
           let produce txn_snark =
-            produce ~prev_state ~staged_ledger:next_staged_ledger ~slot_won
-              ~supercharge_coinbase ~pending_coinbase_update ~txn_snark
+            produce ~prev_state ~staged_ledger:next_staged_ledger
+              ~staged_total_supply ~slot_won ~supercharge_coinbase
+              ~pending_coinbase_update ~txn_snark
           in
           let honest = produce txn_snark in
           ( match

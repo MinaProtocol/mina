@@ -31,12 +31,14 @@ module Blockchain_state_inputs : sig
   module Poly : sig
     type ( 'non_snark_staged_ledger_hash
          , 'ledger_hash
+         , 'amount
          , 'pending_coinbase_stack_index
          , 'time
          , 'body_reference )
          t =
       { non_snark_staged_ledger_hash : 'non_snark_staged_ledger_hash
       ; staged_ledger_ledger_hash : 'ledger_hash
+      ; staged_total_supply : 'amount
       ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
       ; timestamp : 'time
       ; body_reference : 'body_reference
@@ -47,6 +49,7 @@ module Blockchain_state_inputs : sig
       module V1 : sig
         type ( 'non_snark_staged_ledger_hash
              , 'ledger_hash
+             , 'amount
              , 'pending_coinbase_stack_index
              , 'time
              , 'body_reference )
@@ -58,12 +61,14 @@ module Blockchain_state_inputs : sig
     end
     with type ( 'non_snark_staged_ledger_hash
               , 'ledger_hash
+              , 'amount
               , 'pending_coinbase_stack_index
               , 'time
               , 'body_reference )
               V1.t =
       ( 'non_snark_staged_ledger_hash
       , 'ledger_hash
+      , 'amount
       , 'pending_coinbase_stack_index
       , 'time
       , 'body_reference )
@@ -77,6 +82,7 @@ module Blockchain_state_inputs : sig
         type t =
           ( Staged_ledger_hash.Non_snark.Stable.V2.t
           , Ledger_hash.Stable.V1.t
+          , Currency.Amount.Stable.V1.t
           , Mina_numbers.Index.Stable.V1.t
           , Block_time.Stable.V1.t
           , Consensus.Body_reference.Stable.V1.t )
@@ -89,6 +95,7 @@ module Blockchain_state_inputs : sig
   type var =
     ( Staged_ledger_hash.Non_snark.var
     , Ledger_hash.var
+    , Currency.Amount.var
     , Mina_numbers.Index.Checked.t
     , Block_time.Checked.t
     , Consensus.Body_reference.var )

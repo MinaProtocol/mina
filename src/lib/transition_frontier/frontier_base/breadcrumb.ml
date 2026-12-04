@@ -349,10 +349,10 @@ module For_tests = struct
         Signed_command.sign ~signature_kind:Testnet sender_keypair payload )
 
   let gen ?(logger = Logger.null ()) ?(send_to_random_pk = false)
-      ?(include_snark_work = false) ~(precomputed_values : Precomputed_values.t)
-      ~verifier ?(trust_system = Trust_system.null ())
-      ~accounts_with_secret_keys () : (t -> t Deferred.t) Quickcheck.Generator.t
-      =
+      ?(include_snark_work = false) ?(map_blockchain_state = Fn.id)
+      ~(precomputed_values : Precomputed_values.t) ~verifier
+      ?(trust_system = Trust_system.null ()) ~accounts_with_secret_keys () :
+      (t -> t Deferred.t) Quickcheck.Generator.t =
     let open Quickcheck.Let_syntax in
     let%bind slot_advancement = Int.gen_incl 1 10 in
     let%bind make_next_consensus_state =
@@ -429,7 +429,8 @@ module For_tests = struct
       let%bind ( `Ledger_proof ledger_proof_opt
                , `Staged_ledger transitioned_staged_ledger
                , `Accounts_created _
-               , `Pending_coinbase_update _ ) =
+               , `Pending_coinbase_update _
+               , `Staged_total_supply staged_total_supply ) =
         match%bind
           Staged_ledger.apply_diff_unchecked parent_staged_ledger
             ~global_slot:current_global_slot ~coinbase_receiver ~logger
@@ -473,7 +474,7 @@ module For_tests = struct
       let next_blockchain_state =
         Blockchain_state.create_value
           ~timestamp:(Block_time.now @@ Block_time.Controller.basic ~logger)
-          ~staged_ledger_hash
+          ~staged_ledger_hash ~staged_total_supply
           ~pending_coinbase_stack_index:
             ( Staged_ledger.pending_coinbase_collection
                 transitioned_staged_ledger
@@ -483,6 +484,7 @@ module For_tests = struct
             ( Body.compute_reference ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
             @@ Body.read_all_proofs_from_disk body )
           ~ledger_proof_statement
+        |> map_blockchain_state
       in
       let previous_state_hashes =
         Protocol_state.hashes previous_protocol_state
