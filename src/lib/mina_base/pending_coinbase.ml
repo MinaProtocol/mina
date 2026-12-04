@@ -1345,7 +1345,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         else constraint_constants.coinbase_amount
       in
       Coinbase.create ~amount ~receiver:coinbase.receiver
-        ~fee_transfer:coinbase.fee_transfer
+        ~fee_transfer:coinbase.fee_transfer ~fee_remainder:Currency.Fee.zero
       |> Or_error.ok_exn
 
   let add_coinbase_with_zero_checks (type t)
@@ -1766,7 +1766,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         match (action : Update.Action.t) with
         | Update_none ->
             Coinbase.create ~amount:Amount.zero ~receiver:coinbase.receiver
-              ~fee_transfer:None
+              ~fee_transfer:None ~fee_remainder:Currency.Fee.zero
             |> Or_error.ok_exn
         | Update_one
         | Update_two_coinbase_in_first

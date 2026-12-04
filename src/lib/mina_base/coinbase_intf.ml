@@ -5,6 +5,16 @@ module type Full = sig
   module Fee_transfer = Coinbase_fee_transfer
 
   module Stable : sig
+    module V2 : sig
+      type t = private
+        { receiver : Public_key.Compressed.Stable.V1.t
+        ; amount : Currency.Amount.Stable.V1.t
+        ; fee_transfer : Fee_transfer.Stable.V1.t option
+        ; fee_remainder : Currency.Fee.Stable.V1.t
+        }
+      [@@deriving sexp, bin_io, compare, equal, version, hash, yojson]
+    end
+
     module V1 : sig
       type t = private
         { receiver : Public_key.Compressed.Stable.V1.t
@@ -13,10 +23,10 @@ module type Full = sig
         }
       [@@deriving sexp, bin_io, compare, equal, version, hash, yojson]
 
-      val to_latest : t -> t
+      val to_latest : t -> V2.t
     end
 
-    module Latest = V1
+    module Latest = V2
   end
 
   (* bin_io intentionally omitted in deriving list *)
@@ -24,6 +34,7 @@ module type Full = sig
     { receiver : Public_key.Compressed.t
     ; amount : Currency.Amount.t
     ; fee_transfer : Fee_transfer.t option
+    ; fee_remainder : Currency.Fee.t
     }
   [@@deriving sexp, compare, equal, hash, yojson]
 
@@ -39,6 +50,12 @@ module type Full = sig
 
   val fee_transfer : t -> Fee_transfer.t option
 
+  val fee_remainder : t -> Currency.Fee.t
+
+  (** The total amount credited by the coinbase: the minted [amount] plus the
+      fee excess it discharges. *)
+  val total_credited : t -> Currency.Amount.t Or_error.t
+
   val account_access_statuses :
        t
     -> Transaction_status.t
@@ -50,6 +67,7 @@ module type Full = sig
        amount:Currency.Amount.t
     -> receiver:Public_key.Compressed.t
     -> fee_transfer:Fee_transfer.t option
+    -> fee_remainder:Currency.Fee.t
     -> t Or_error.t
 
   (** [create], for a coinbase of version 1, as the blocks of an earlier
