@@ -10,19 +10,22 @@ It expects success
 
 ### Genesis block
 
-`genesis_block.json` is the genesis block of `genesis.json` under the devnet
-profile, as a versioned precomputed block, and its state hash is the parent
-hash of the height 2 blocks in `precomputed_blocks.tar.xz`. Tests send it to
+`genesis_block.json` is the genesis block of the local network that produced
+`precomputed_blocks.tar.xz`, under the devnet profile, as a versioned
+precomputed block, and its state hash is the parent hash of the height 2
+blocks in `precomputed_blocks.tar.xz`. It is built from that network's full
+config rather than from `genesis.json`, which keeps only its ledger and
+genesis timestamp. Tests send it to
 the archive ahead of those blocks, so that their chain reaches genesis even
 when the archive, built from newer code, hashes the genesis block it computes
 from `genesis.json` differently. It holds no accounts, so a change to the
 account format does not affect it.
 
 It must be regenerated along with `precomputed_blocks.tar.xz`, by code whose
-latest precomputed block version is the one those blocks were produced at:
-build `Mina_block.genesis` from `genesis.json`, convert it with
-`Mina_block.Precomputed.of_block`, and print it with
-`Mina_block.Precomputed.Versioned.to_yojson`.
+latest precomputed block version is the one those blocks were produced at.
+`./scripts/regenerate-archive.sh` does so with
+`src/test/archive/precomputed_genesis_block`, from the network's
+`daemon.json`.
 
 ### Regenerate data
 
