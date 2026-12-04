@@ -519,9 +519,8 @@ module Zkapp_states = struct
   let table_name = "zkapp_states"
 
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
     in
     fun (module Conn : Mina_caqti.CONNECTION)
         (fps : (Pickles.Backend.Tick.Field.t, 'n) Vector.vec) ->
@@ -534,7 +533,7 @@ module Zkapp_states = struct
         Pickles_types.Vector.of_list_and_length_exn element_ids
           Mina_base.Zkapp_state.Max_state_size.n
       in
-      select_insert.run (module Conn) t
+      find_or_insert.run (module Conn) t
 
   let load =
     let query =
@@ -559,9 +558,8 @@ module Zkapp_action_states = struct
   let table_name = "zkapp_action_states"
 
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
     in
     fun (module Conn : Mina_caqti.CONNECTION)
         (fps : (Pickles.Backend.Tick.Field.t, 'n) Vector.vec) ->
@@ -575,7 +573,7 @@ module Zkapp_action_states = struct
         Pickles_types.Vector.of_list_and_length_exn element_ids
           Pickles_types.Nat.N5.n
       in
-      select_insert.run (module Conn) t
+      find_or_insert.run (module Conn) t
 
   let load =
     let query =
@@ -1353,28 +1351,12 @@ module Timing_info = struct
       Conn.find_opt query account_identifier_id
 
   let add_if_doesn't_exist =
-    let insert_timing_query =
-      find_req typ Caqti_type.int
-        {sql| INSERT INTO timing_info
-                      (account_identifier_id,initial_minimum_balance,
-                       cliff_time, cliff_amount, vesting_period, vesting_increment)
-                     VALUES (?, ?, ?, ?, ?, ?)
-                     RETURNING id
-               |sql}
-    in
-    let find_timing_query =
-      Mina_caqti.find_opt_req typ Caqti_type.int
-        {sql| SELECT id FROM timing_info
-                   WHERE account_identifier_id = ?
-                   AND initial_minimum_balance = ?
-                   AND cliff_time = ?
-                   AND cliff_amount = ?
-                   AND vesting_period = ?
-                   AND vesting_increment = ? |sql}
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(Fields.names, typ)
+        ()
     in
     fun (module Conn : CONNECTION) account_identifier_id
         (timing : Account_timing.t) ->
-      let open Deferred.Result.Let_syntax in
       let slot_to_int64 x =
         Mina_numbers.Global_slot_since_genesis.to_uint32 x
         |> Unsigned.UInt32.to_int64
@@ -1404,11 +1386,7 @@ module Timing_info = struct
             ; vesting_increment = zero
             }
       in
-      match%bind Conn.find_opt find_timing_query values with
-      | Some id ->
-          return id
-      | None ->
-          Conn.find insert_timing_query values
+      find_or_insert.run (module Conn) values
 
   let load =
     let query =
@@ -2831,9 +2809,9 @@ module Zkapp_account = struct
   let table_name = "zkapp_accounts"
 
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(Fields.names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(Fields.names, typ)
+        ()
     in
     fun (module Conn : Mina_caqti.CONNECTION) zkapp_account ->
       let open Deferred.Result.Let_syntax in
@@ -2869,7 +2847,7 @@ module Zkapp_account = struct
       let%bind zkapp_uri_id =
         Zkapp_uri.add_if_doesn't_exist (module Conn) zkapp_uri
       in
-      select_insert.run
+      find_or_insert.run
         (module Conn)
         { app_state_id
         ; verification_key_id

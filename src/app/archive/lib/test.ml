@@ -465,6 +465,129 @@ let%test_module "Archive node unit tests" =
         ~add:Processor.Zkapp_uri.add_if_doesn't_exist
         ~load:Processor.Zkapp_uri.load conn
 
+    (* [Mina_caqti.find_or_insert_into_cols] on a table of the test, with the
+       columns [a int NOT NULL] and [b int]. [unique] is the SQL that makes the
+       content of the table unique, if any; %s in it is the table name. *)
+    module Find_or_insert = struct
+      let cols = ([ "a"; "b" ], Caqti_type.(t2 int (option int)))
+
+      let ok_exn result = Mina_caqti.ok_exn result
+
+      let with_table ?unique f =
+        let pool = Lazy.force conn_pool_lazy in
+        let table_name =
+          sprintf "find_or_insert_test_%d_%d"
+            (Unix.getpid () |> Pid.to_int)
+            (Random.int 1_000_000)
+        in
+        let exec sql =
+          Mina_caqti.Pool.use
+            (fun (module Conn : Mina_caqti.CONNECTION) ->
+              Conn.exec
+                (Mina_caqti.exec_req ~oneshot:true Caqti_type.unit sql)
+                () )
+            pool
+          >>| ok_exn
+        in
+        Thread_safe.block_on_async_exn
+        @@ fun () ->
+        let%bind () =
+          exec
+            (sprintf
+               "CREATE TABLE %s (id serial PRIMARY KEY, a int NOT NULL, b int)"
+               table_name )
+        in
+        Monitor.protect
+          ~finally:(fun () -> exec (sprintf "DROP TABLE %s" table_name))
+          (fun () ->
+            let%bind () =
+              Option.value_map unique ~default:Deferred.unit ~f:(fun unique ->
+                  exec (Printf.sprintf unique table_name) )
+            in
+            f ~pool ~table_name )
+
+      let count_rows ~pool ~table_name =
+        Mina_caqti.Pool.use
+          (fun (module Conn : Mina_caqti.CONNECTION) ->
+            Conn.find
+              (Mina_caqti.find_req ~oneshot:true Caqti_type.unit Caqti_type.int
+                 (sprintf "SELECT count(*) FROM %s" table_name) )
+              () )
+          pool
+        >>| ok_exn
+
+      (* 8 writers on different connections add the same new contents at the
+         same time. Each content must be in one row, and each writer must get
+         the id of that row. *)
+      let concurrent_writers ~unique ~content =
+        with_table ~unique
+        @@ fun ~pool ~table_name ->
+        let find_or_insert =
+          Mina_caqti.find_or_insert_into_cols ~table_name ~cols ()
+        in
+        let contents = List.init 20 ~f:content in
+        let%bind ids_of_writers =
+          Deferred.List.init ~how:`Parallel 8 ~f:(fun _ ->
+              Mina_caqti.Pool.use
+                (fun conn ->
+                  Mina_caqti.deferred_result_list_map contents
+                    ~f:(find_or_insert.run conn) )
+                pool
+              >>| ok_exn )
+        in
+        let ids = List.hd_exn ids_of_writers in
+        List.iter ids_of_writers ~f:([%test_eq: int list] ids) ;
+        assert (not (List.contains_dup ids ~compare:Int.compare)) ;
+        let%map rows = count_rows ~pool ~table_name in
+        [%test_eq: int] (List.length contents) rows
+    end
+
+    let%test_unit "find_or_insert_into_cols: concurrent writers, UNIQUE \
+                   constraint" =
+      Find_or_insert.concurrent_writers
+        ~unique:"ALTER TABLE %s ADD UNIQUE (a, b)" ~content:(fun i ->
+          (i, Some i) )
+
+    (* A UNIQUE constraint treats two NULLs as distinct. A unique index on an
+       expression that replaces NULL does not. *)
+    let%test_unit "find_or_insert_into_cols: concurrent writers, NULL in the \
+                   content, unique index on an expression" =
+      Find_or_insert.concurrent_writers
+        ~unique:"CREATE UNIQUE INDEX ON %s (a, COALESCE(b, -1))"
+        ~content:(fun i -> (i, None))
+
+    let%test_unit "find_or_insert_into_cols: no unique index, rows with the \
+                   same content" =
+      Find_or_insert.with_table
+      @@ fun ~pool ~table_name ->
+      let open Find_or_insert in
+      let find_or_insert =
+        Mina_caqti.find_or_insert_into_cols ~table_name ~cols ()
+      in
+      let insert =
+        Mina_caqti.insert_into_cols_returning ~returning:("id", Caqti_type.int)
+          ~table_name ~cols ()
+      in
+      let content = (1, None) in
+      let%bind first, second, found, new_id, new_id_again =
+        Mina_caqti.Pool.use
+          (fun conn ->
+            let open Deferred.Result.Let_syntax in
+            let%bind first = insert.run conn content in
+            let%bind second = insert.run conn content in
+            let%bind found = find_or_insert.run conn content in
+            let%bind new_id = find_or_insert.run conn (2, None) in
+            let%map new_id_again = find_or_insert.run conn (2, None) in
+            (first, second, found, new_id, new_id_again) )
+          pool
+        >>| ok_exn
+      in
+      assert (first < second) ;
+      [%test_eq: int] ~message:"the row with the lowest id" first found ;
+      [%test_eq: int] new_id new_id_again ;
+      let%map rows = count_rows ~pool ~table_name in
+      [%test_eq: int] 3 rows
+
     (* A test that [Processor.Token.add_all_if_don't_exist] will succeed for an
        arbitrary tree of token IDs, and that calling it makes it safe for
        [Processor.Token.add_all_if_don't_exist] to be run on the tokens in the
