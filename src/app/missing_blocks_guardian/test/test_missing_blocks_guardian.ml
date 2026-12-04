@@ -6,7 +6,7 @@ open Async
 module Config = Missing_blocks_guardian_lib.Config
 module Download = Missing_blocks_guardian_lib.Download
 module Archive_blocks = Missing_blocks_guardian_lib.Archive_blocks
-module Audit = Missing_blocks_auditor_lib.Audit
+module Audit = Missing_blocks_audit_lib.Audit
 module Auditor = Missing_blocks_guardian_lib.Auditor
 module Bucket = Missing_blocks_guardian_lib.Bucket
 module Recovery = Missing_blocks_guardian_lib.Recovery
