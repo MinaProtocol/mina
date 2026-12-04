@@ -128,6 +128,8 @@ Modules
 - `bucket.ml`: the names and the URLs of the block files in a bucket.
 - `download.ml`: fetches a block file; HTTPS checks the host name.
 - `sql.ml`: the queries on the archive database.
+- `audit/`: the library `missing_blocks_audit_lib`, the checks of an archive
+  database. `mina-missing-blocks-auditor` runs all of them.
 
 Tests
 -----

@@ -19,7 +19,7 @@
   genesis_constants
   logger
   mina_caqti
-  missing_blocks_auditor_lib
+  missing_blocks_audit_lib
   proof_cache_tag)
  (instrumentation
   (backend bisect_ppx))

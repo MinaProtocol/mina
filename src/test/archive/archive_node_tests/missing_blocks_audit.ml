@@ -1,7 +1,7 @@
 open Async
 open Core
 open Mina_automation
-module Audit = Missing_blocks_auditor_lib.Audit
+module Audit = Missing_blocks_audit_lib.Audit
 module Auditor = Missing_blocks_guardian_lib.Auditor
 
 (**
