@@ -393,6 +393,9 @@ let test_chain () =
                   (hashes.state_hash, Option.value_exn hashes.state_body_hash)
                 ~coinbase_receiver:producer_pk ~supercharge_coinbase
                 ~zkapp_cmd_limit_hardcap:200 ~signature_kind
+                ~snarked_up_to_height:
+                  (Blockchain_state.blockchain_snarked_up_to_height
+                     (Protocol_state.blockchain_state prev_state) )
             with
             | Error e ->
                 Error.raise (Sl.Staged_ledger_error.to_error e)

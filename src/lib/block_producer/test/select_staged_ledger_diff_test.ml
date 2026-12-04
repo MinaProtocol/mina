@@ -88,6 +88,7 @@ let apply staged_ledger diff =
       ~global_slot diff ~logger ~current_state_view:state_view
       ~state_and_body_hash ~coinbase_receiver:(pk producer)
       ~supercharge_coinbase:false ~zkapp_cmd_limit_hardcap:200 ~signature_kind
+      ~snarked_up_to_height:Mina_numbers.Length.zero
   with
   | Ok (_, `Staged_ledger staged_ledger, _, _, _) ->
       staged_ledger

@@ -171,6 +171,8 @@ val snarked_local_state :
 (** The staged ledger's merkle root. *)
 val staged_ledger_ledger_hash : Value.t -> Ledger_hash.t
 
+val blockchain_snarked_up_to_height : Value.t -> Mina_numbers.Length.t
+
 val genesis_ledger_hash :
      (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
   -> 'snarked_ledger_hash
