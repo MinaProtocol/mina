@@ -95,7 +95,7 @@ module Value = struct
       type t =
         ( Blockchain_state_inputs.Value.Stable.V1.t
         , Consensus.Data.Consensus_transition.Value.Stable.V1.t
-        , Pending_coinbase.Update.Stable.V1.t )
+        , Pending_coinbase.Update.Stable.V2.t )
         Poly.Stable.V1.t
       [@@deriving sexp, to_yojson]
 
@@ -111,10 +111,13 @@ module Value = struct
       [@@deriving sexp, to_yojson]
 
       let to_latest (t : t) : Latest.t =
-        { t with
-          blockchain_state =
+        { blockchain_state =
             Blockchain_state_inputs.of_blockchain_state
               (Blockchain_state.Value.Stable.V2.to_latest t.blockchain_state)
+        ; consensus_transition = t.consensus_transition
+        ; pending_coinbase_update =
+            Pending_coinbase.Update.Stable.V1.to_latest
+              t.pending_coinbase_update
         }
     end
   end]
