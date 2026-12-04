@@ -82,6 +82,25 @@ module type Full = sig
     val dummy : t
   end
 
+  module Non_snark : sig
+    type t [@@deriving sexp, equal, compare, hash, yojson]
+
+    module Stable : sig
+      module V1 : sig
+        type nonrec t = t
+        [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+      end
+
+      module Latest : module type of V1
+    end
+
+    type var
+
+    val typ : (var, t) Typ.t
+  end
+
+  val non_snark : t -> Non_snark.t
+
   val ledger_hash : t -> Ledger_hash.t
 
   val aux_hash : t -> Aux_hash.t
@@ -92,7 +111,10 @@ module type Full = sig
 
   val pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var
 
-  val with_pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var -> var
+  val create_var :
+       non_snark:Non_snark.var
+    -> pending_coinbase_hash:Pending_coinbase.Hash.var
+    -> var
 
   val of_aux_ledger_and_coinbase_hash :
     Aux_hash.t -> Ledger_hash.t -> Pending_coinbase.t -> t

@@ -79,11 +79,10 @@ let honest_blockchain_state =
   }
 
 let check ?(txn_snark = verified_statement) blockchain_state =
-  let transition : Mina_state.Snark_transition.Value.t =
-    { blockchain_state
-    ; consensus_transition = Consensus.Data.Consensus_transition.genesis
-    ; pending_coinbase_update = Mina_base.Pending_coinbase.Update.genesis
-    }
+  let transition =
+    Mina_state.Snark_transition.create_value ~blockchain_state
+      ~consensus_transition:Consensus.Data.Consensus_transition.genesis
+      ~pending_coinbase_update:Mina_base.Pending_coinbase.Update.genesis ()
   in
   let new_state =
     Mina_state.Protocol_state.create_value

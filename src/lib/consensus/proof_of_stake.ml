@@ -3215,9 +3215,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                              and type consensus_state := Consensus_state.Value.t
                              and type consensus_state_var := Consensus_state.var)
         (Snark_transition : Intf.Snark_transition
-                              with type blockchain_state_var :=
-                                Blockchain_state.var
-                               and type consensus_transition_var :=
+                              with type consensus_transition_var :=
                                 Consensus_transition.var) :
       State_hooks_intf
         with type blockchain_state := Blockchain_state.Value.t
