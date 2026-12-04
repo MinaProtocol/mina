@@ -874,6 +874,22 @@ resolve_prefork_config_hash() {
   echo "$config_hash"
 }
 
+# Writes the network config ($1) for the prefork daemon to $2, with the fork
+# point under proof.fork.
+#
+# A prefork daemon that does not know the genesis.fork key drops it without an
+# error, and then starts from a genesis block at height 1 and not from the fork
+# block. proof.fork is the key that every prefork daemon reads, so the fork
+# point of a config that carries genesis.fork is moved there.
+write_prefork_config() {
+  local network_config="$1"
+  local prefork_config="$2"
+
+  jq '(.genesis.fork? // null) as $fork
+    | if $fork == null then . else .proof.fork = $fork | del(.genesis.fork) end' \
+    "${network_config}" > "${prefork_config}"
+}
+
 # Copies common binaries and configuration for postfork automode packages
 # Includes only binaries without configuration files or genesisledgers
 # Places binaries in /usr/lib/mina/<network_name> directory
@@ -907,7 +923,7 @@ copy_common_daemon_post_automode_apps_and_configs() {
     if [[ -n "$config_hash" ]]; then
       echo "Copying config for prefork daemon as config_${config_hash}.json"
       mkdir -p "${BUILDDIR}/var/lib/coda"
-      cp "../genesis_ledgers/${prefork_network}.json" \
+      write_prefork_config "../genesis_ledgers/${prefork_network}.json" \
          "${BUILDDIR}/var/lib/coda/config_${config_hash}.json"
     fi
   fi
