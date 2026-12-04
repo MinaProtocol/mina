@@ -78,16 +78,27 @@ let bootstrap ~logger ~pool (blocks : Config.blocks)
   in
   log_top_blocks ~logger ~pool ~when_:"after the recovery"
 
-(* Exits 0 when no block is missing and 1 when some are. *)
+(* Runs every check of the audit. The exit code has a bit for each problem
+   found, see [Audit.exit_code]: it is 0 for an archive with no problem. An
+   audit that cannot finish exits with 1. *)
 let audit ~logger archive_uri =
   let pool = connect ~logger archive_uri in
-  match%bind check ~logger ~pool with
-  | Some _ ->
-      [%log info] "Some blocks are missing" ;
-      exit 1
-  | None ->
-      [%log info] "The archive has no missing blocks back to genesis" ;
+  let%bind report = Auditor.audit ~logger ~pool >>= or_exit ~logger in
+  match Audit.exit_code report with
+  | 0 ->
+      [%log info] "The audit found no problem in the archive" ;
       return ()
+  | exit_code ->
+      [%log info] "The audit found problems in the archive"
+        ~metadata:
+          [ ("missing_blocks", `Int (List.length report.missing_blocks))
+          ; ( "pending_blocks_below_canonical"
+            , `Bool report.pending_blocks_below_canonical )
+          ; ("chain_length_differs", `Bool report.chain_length_differs)
+          ; ("chain_status_invalid", `Bool report.chain_status_invalid)
+          ; ("exit_code", `Int exit_code)
+          ] ;
+      exit exit_code
 
 let recover ~logger ~pool blocks =
   match%bind check ~logger ~pool with
@@ -124,7 +135,10 @@ let daemon ~logger ~interval archive blocks =
   loop ()
 
 let audit_command =
-  Command.async ~summary:"Check whether the archive has missing blocks"
+  Command.async
+    ~summary:
+      "Check the archive for missing blocks and for problems in the chain \
+       statuses and the canonical chain"
     (let%map_open.Command setup_log = Cli.log and archive = Cli.archive in
      fun () ->
        setup_log () ;

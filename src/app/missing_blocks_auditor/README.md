@@ -9,6 +9,9 @@ with the archive database.
 This tool is crucial for maintaining the integrity of archive databases,
 especially those used for transaction history, analytics, or network monitoring.
 
+`mina-missing-blocks-guardian audit` runs the same checks and exits with the
+same code.
+
 Problems Detected
 ----------------
 
