@@ -186,8 +186,8 @@ let verifier =
 
 (* The protocol state a producer would build on [prev_state] after applying a
    block that leaves [staged_ledger] and verifies [txn_snark], if any. *)
-let produce ~prev_state ~staged_ledger ~staged_total_supply ~slot_won
-    ~supercharge_coinbase ~pending_coinbase_update
+let produce ?staged_ledger_hash ~prev_state ~staged_ledger ~staged_total_supply
+    ~slot_won ~supercharge_coinbase ~pending_coinbase_update
     ~(txn_snark : Transaction_snark.Statement.With_sok.t option) =
   let prev_blockchain_state = Protocol_state.blockchain_state prev_state in
   let genesis_ledger_hash =
@@ -203,7 +203,9 @@ let produce ~prev_state ~staged_ledger ~staged_total_supply ~slot_won
             (Protocol_state.consensus_state prev_state) )
   in
   let blockchain_state =
-    Blockchain_state.create_value ~staged_ledger_hash:(Sl.hash staged_ledger)
+    Blockchain_state.create_value
+      ~staged_ledger_hash:
+        (Option.value staged_ledger_hash ~default:(Sl.hash staged_ledger))
       ~staged_total_supply
       ~pending_coinbase_stack_index:
         (Pending_coinbase.current_index
@@ -415,10 +417,11 @@ let test_chain () =
                 Ledger_proof.statement_with_sok
                   (Ledger_proof.Cached.read_proof_from_disk proof) )
           in
-          let produce txn_snark =
-            produce ~prev_state ~staged_ledger:next_staged_ledger
-              ~staged_total_supply ~slot_won ~supercharge_coinbase
-              ~pending_coinbase_update ~txn_snark
+          let produce ?staged_ledger_hash
+              ?(staged_total_supply = staged_total_supply) txn_snark =
+            produce ?staged_ledger_hash ~prev_state
+              ~staged_ledger:next_staged_ledger ~staged_total_supply ~slot_won
+              ~supercharge_coinbase ~pending_coinbase_update ~txn_snark
           in
           let honest = produce txn_snark in
           ( match
@@ -441,6 +444,38 @@ let test_chain () =
                         slot ()
                   | Error _ ->
                       () ) ) ;
+          ( match pending_coinbase_update.action with
+          | Update_none ->
+              let other_supply =
+                Option.value_exn
+                  (Currency.Amount.add staged_total_supply
+                     (Currency.Amount.of_nanomina_int_exn 1) )
+              in
+              let other_ledger_hash =
+                Staged_ledger_hash.with_ledger_hash
+                  (Sl.hash next_staged_ledger)
+                  (Quickcheck.random_value Ledger_hash.gen)
+              in
+              List.iter
+                [ ( "staged_total_supply"
+                  , produce ~staged_total_supply:other_supply txn_snark )
+                ; ( "the staged ledger hash"
+                  , produce ~staged_ledger_hash:other_ledger_hash txn_snark )
+                ]
+                ~f:(fun (name, block) ->
+                  match
+                    check_step ~prev_state ~prev_staged_ledger:staged_ledger
+                      block
+                  with
+                  | Ok () ->
+                      failwithf
+                        "a block without a coinbase changing %s was accepted \
+                         at slot %d"
+                        name slot ()
+                  | Error _ ->
+                      () )
+          | Update_one | Update_two_coinbase_in_second ->
+              () ) ;
           let next_state, _, _, _ = honest in
           go ~blocks:(blocks + 1)
             ~proofs:(proofs + Bool.to_int (Option.is_some proof))
