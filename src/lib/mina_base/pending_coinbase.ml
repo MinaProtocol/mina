@@ -143,6 +143,50 @@ module Make_str (A : Wire_types.Concrete) = struct
     val gen : t Quickcheck.Generator.t
   end
 
+  (* What a block asserts about itself, recorded by the coinbase that ends it.
+
+     Every value here is one the blockchain snark knows for the block it is
+     producing and the transaction snark knows from the statement it is
+     proving, so pushing it from both sides is what ties a block's claims to
+     the transactions it contains. None of it depends on the pending coinbase
+     root, so committing to it from inside a block is not circular. *)
+  module Block_commitment = struct
+    type t =
+      { height : Mina_numbers.Length.t
+      ; staged_ledger_hash : Field.t
+      ; total_supply : Amount.t
+      }
+
+    type var =
+      { height : Mina_numbers.Length.Checked.t
+      ; staged_ledger_hash : Field.Var.t
+      ; total_supply : Amount.var
+      }
+
+    let to_input ({ height; staged_ledger_hash; total_supply } : t) =
+      let open Random_oracle.Input.Chunked in
+      List.reduce_exn ~f:append
+        [ Mina_numbers.Length.to_input height
+        ; field staged_ledger_hash
+        ; Amount.to_input total_supply
+        ]
+
+    (*For tests and for the genesis stack, where no block is making a claim.*)
+    let dummy : t =
+      { height = Mina_numbers.Length.zero
+      ; staged_ledger_hash = Field.zero
+      ; total_supply = Amount.zero
+      }
+
+    let var_to_input ({ height; staged_ledger_hash; total_supply } : var) =
+      let open Random_oracle.Input.Chunked in
+      List.reduce_exn ~f:append
+        [ Mina_numbers.Length.Checked.to_input height
+        ; field staged_ledger_hash
+        ; Amount.var_to_input total_supply
+        ]
+  end
+
   (* a coinbase stack has two components, data and a state_hash
      we create modules for each component
   *)
@@ -176,12 +220,16 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let (_ : (t, Stable.Latest.t) Type_equal.t) = Type_equal.T
 
-    let push (h : t) cb =
+    let push (h : t) cb ~(block : Block_commitment.t) =
       let coinbase = Coinbase_data.of_coinbase cb in
       let open Random_oracle in
       hash ~init:Hash_prefix.coinbase_stack
         (pack_input
-           (Input.Chunked.append (Coinbase_data.to_input coinbase) (to_input h)) )
+           (Input.Chunked.append
+              (Input.Chunked.append
+                 (Coinbase_data.to_input coinbase)
+                 (Block_commitment.to_input block) )
+              (to_input h) ) )
       |> of_hash
 
     let empty = Hash_prefix_create.salt "CoinbaseStack" |> Random_oracle.digest
@@ -189,13 +237,16 @@ module Make_str (A : Wire_types.Concrete) = struct
     module Checked = struct
       type t = var
 
-      let push (h : t) (cb : Coinbase_data.var) =
+      let push (h : t) (cb : Coinbase_data.var) ~(block : Block_commitment.var)
+          =
         let open Random_oracle.Checked in
         make_checked (fun () ->
             hash ~init:Hash_prefix.coinbase_stack
               (pack_input
                  (Random_oracle.Input.Chunked.append
-                    (Coinbase_data.Checked.to_input cb)
+                    (Random_oracle.Input.Chunked.append
+                       (Coinbase_data.Checked.to_input cb)
+                       (Block_commitment.var_to_input block) )
                     (var_to_input h) ) )
             |> var_of_hash_packed )
 
@@ -716,8 +767,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         in
         coinbase_stack_connected && state_stack_connected
 
-      let push_coinbase (cb : Coinbase.t) t =
-        let data = Coinbase_stack.push t.Poly.data cb in
+      let push_coinbase (cb : Coinbase.t) ~block t =
+        let data = Coinbase_stack.push t.Poly.data cb ~block in
         { t with data }
 
       let push_state (state_body_hash : State_body_hash.t)
@@ -737,9 +788,9 @@ module Make_str (A : Wire_types.Concrete) = struct
       module Checked = struct
         type t = var
 
-        let push_coinbase (coinbase : Coinbase_data.var) (t : t) :
+        let push_coinbase (coinbase : Coinbase_data.var) ~block (t : t) :
             t Tick0.Checked.t =
-          let%map data = Coinbase_stack.Checked.push t.data coinbase in
+          let%map data = Coinbase_stack.Checked.push t.data coinbase ~block in
           { t with data }
 
         let push_state (state_body_hash : State_body_hash.var)
@@ -918,7 +969,8 @@ module Make_str (A : Wire_types.Concrete) = struct
       let%snarkydef_ add_coinbase
           ~(constraint_constants : Genesis_constants.Constraint_constants.t) t
           ({ action; coinbase_amount = amount } : Update.var) ~coinbase_receiver
-          ~supercharge_coinbase ~current ~next state_body_hash global_slot =
+          ~supercharge_coinbase ~current ~next ~(block : Block_commitment.var)
+          state_body_hash global_slot =
         let depth = constraint_constants.pending_coinbase_depth in
         let%bind after_current = next_index ~constraint_constants current in
         let%bind addr1 = address_of_index ~depth current in
@@ -984,7 +1036,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             Boolean.(no_update ||| no_coinbase_in_this_stack)
           in
           let%bind stack_with_coinbase =
-            Stack.Checked.push_coinbase (coinbase_receiver, amount) stack
+            Stack.Checked.push_coinbase (coinbase_receiver, amount) ~block stack
           in
           Stack.if_ no_coinbase ~then_:stack ~else_:stack_with_coinbase
         in
@@ -1011,7 +1063,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             Stack.if_ update_state ~then_:stack_with_state ~else_:stack0
           in
           let%bind stack_with_coinbase =
-            Stack.Checked.push_coinbase (coinbase_receiver, amount) stack
+            Stack.Checked.push_coinbase (coinbase_receiver, amount) ~block stack
           in
           Stack.if_ add_coinbase ~then_:stack_with_coinbase ~else_:stack
         in
@@ -1201,8 +1253,8 @@ module Make_str (A : Wire_types.Concrete) = struct
       let%bind stack_before = get_stack t stack_index in
       set_stack t stack_index (f stack_before)
 
-    let add_coinbase t ~coinbase =
-      update_current_stack' t ~f:(Stack.push_coinbase coinbase)
+    let add_coinbase t ~coinbase ~block =
+      update_current_stack' t ~f:(Stack.push_coinbase coinbase ~block)
 
     let add_state t state_body_hash global_slot =
       update_current_stack' t ~f:(Stack.push_state state_body_hash global_slot)
@@ -1325,7 +1377,8 @@ module Make_str (A : Wire_types.Concrete) = struct
             let after_adding =
               List.fold cbs ~init:!pending_coinbases
                 ~f:(fun acc (coinbase, _) ->
-                  add_coinbase acc ~coinbase |> Or_error.ok_exn )
+                  add_coinbase acc ~coinbase ~block:Block_commitment.dummy
+                  |> Or_error.ok_exn )
               |> advance ~ring_size:2 |> Or_error.ok_exn
             in
             let _, after_del =
@@ -1338,7 +1391,8 @@ module Make_str (A : Wire_types.Concrete) = struct
   module type Pending_coinbase_intf = sig
     type t [@@deriving sexp]
 
-    val add_coinbase : t -> coinbase:Coinbase.t -> t Or_error.t
+    val add_coinbase :
+      t -> coinbase:Coinbase.t -> block:Block_commitment.t -> t Or_error.t
 
     val add_state :
          t
@@ -1369,14 +1423,28 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let add_coinbase_with_zero_checks (type t)
       (module T : Pending_coinbase_intf with type t = t) (t : t) ~coinbase
-      ~state_body_hash ~global_slot =
+      ~block ~state_body_hash ~global_slot =
     if Amount.equal coinbase.Coinbase.amount Amount.zero then t
     else
       let t_with_state =
         T.add_state t state_body_hash global_slot |> Or_error.ok_exn
       in
       (*add coinbase to the same stack*)
-      T.add_coinbase t_with_state ~coinbase |> Or_error.ok_exn
+      T.add_coinbase t_with_state ~coinbase ~block |> Or_error.ok_exn
+
+  (*Not the dummy: the block's claims are part of what the coinbase hashes, so
+    the checked and unchecked sides of a test have to agree on them.*)
+  let test_block : Block_commitment.t =
+    { height = Mina_numbers.Length.of_int 7
+    ; staged_ledger_hash = Field.of_int 42
+    ; total_supply = Amount.of_nanomina_int_exn 1_000
+    }
+
+  let test_block_var : Block_commitment.var =
+    { height = Mina_numbers.Length.Checked.constant test_block.height
+    ; staged_ledger_hash = Field.Var.constant test_block.staged_ledger_hash
+    ; total_supply = Amount.var_of_t test_block.total_supply
+    }
 
   let%test_unit "Checked_stack = Unchecked_stack" =
     let open Quickcheck in
@@ -1387,13 +1455,14 @@ module Make_str (A : Wire_types.Concrete) = struct
       (Generator.tuple2 Stack.gen (Coinbase.Gen.gen ~constraint_constants))
       ~f:(fun (base, (cb, _supercharged_coinbase)) ->
         let coinbase_data = Coinbase_data.of_coinbase cb in
-        let unchecked = Stack.push_coinbase cb base in
+        let unchecked = Stack.push_coinbase cb ~block:test_block base in
         let checked =
           let comp =
             let open Snark_params.Tick in
             let cb_var = Coinbase_data.(var_of_t coinbase_data) in
             let%map res =
-              Stack.Checked.push_coinbase cb_var (Stack.var_of_t base)
+              Stack.Checked.push_coinbase cb_var ~block:test_block_var
+                (Stack.var_of_t base)
             in
             As_prover.read Stack.typ res
           in
@@ -1434,7 +1503,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         let unchecked =
           add_coinbase_with_zero_checks
             (module T)
-            pending_coinbases ~coinbase ~state_body_hash ~global_slot
+            pending_coinbases ~coinbase ~block:test_block ~state_body_hash
+            ~global_slot
         in
         (* inside the `open' below, Checked means something else, so define this function *)
         let f_add_coinbase = Checked.add_coinbase ~constraint_constants in
@@ -1468,7 +1538,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     ~supercharge_coinbase:supercharge_coinbase_var
                     ~current:(index_var pending_coinbases)
                     ~next:(index_var pending_coinbases)
-                    state_body_hash_var global_slot_var )
+                    ~block:test_block_var state_body_hash_var global_slot_var )
                 (unstage (handler pending_coinbases))
             in
             As_prover.read Hash.typ result
@@ -1516,7 +1586,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         let unchecked =
           add_coinbase_with_zero_checks
             (module T)
-            pending_coinbases ~coinbase ~state_body_hash ~global_slot
+            pending_coinbases ~coinbase ~block:test_block ~state_body_hash
+            ~global_slot
         in
         (* inside the `open' below, Checked means something else, so define these functions *)
         let f_add_coinbase = Checked.add_coinbase ~constraint_constants in
@@ -1551,7 +1622,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     ~supercharge_coinbase:supercharge_coinbase_var
                     ~current:(index_var pending_coinbases)
                     ~next:(index_var pending_coinbases)
-                    state_body_hash_var global_slot_var )
+                    ~block:test_block_var state_body_hash_var global_slot_var )
                 (unstage (handler pending_coinbases))
             in
             As_prover.read Hash.typ result
@@ -1607,6 +1678,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             Pending_coinbase.add_state t state_body_hash global_slot
             |> Or_error.ok_exn
             |> Pending_coinbase.add_coinbase ~coinbase:initial_coinbase
+                 ~block:test_block
             |> Or_error.ok_exn
           in
           let updated =
@@ -1619,7 +1691,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                  ->
                 add_coinbase_with_zero_checks
                   (module Pending_coinbase)
-                  pending_coinbases ~coinbase ~state_body_hash ~global_slot )
+                  pending_coinbases ~coinbase ~block:test_block ~state_body_hash
+                  ~global_slot )
           in
           let new_stack =
             Or_error.ok_exn @@ Pending_coinbase.current_stack updated
@@ -1709,6 +1782,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               (Public_key.Compressed.var_of_t coinbase.receiver)
             ~supercharge_coinbase:(Boolean.var_of_value supercharged_coinbase)
             ~current:(index_constant current) ~next:(index_constant next)
+            ~block:test_block_var
             (State_body_hash.var_of_t state_body_hash)
             (Mina_numbers.Global_slot_since_genesis.Checked.constant global_slot)
         in
@@ -1757,7 +1831,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             in
             add_coinbase_with_zero_checks
               (module T)
-              t ~coinbase ~state_body_hash ~global_slot
+              t ~coinbase ~block:test_block ~state_body_hash ~global_slot
           in
           let checked =
             checked_root t ~current ~next ~proof_emitted

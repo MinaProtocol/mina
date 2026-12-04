@@ -158,10 +158,6 @@ let suite () =
             push_state state_body_hash global_slot pending_coinbase_init)
         else pending_coinbase_init
       in
-      let pending_coinbase_stack_target =
-        U.pending_coinbase_stack_target transaction U.genesis_state_body_hash
-          Mina_numbers.Global_slot_since_genesis.zero pending_coinbase_init
-      in
       let txn_in_block =
         { Transaction_protocol_state.Poly.transaction
         ; block_data = state_body
@@ -204,9 +200,7 @@ let suite () =
             ~target_first_pass_ledger:
               (Sparse_ledger.merkle_root sparse_ledger_after)
             ~init_stack:pending_coinbase_init
-            ~pending_coinbase_stack_state:
-              { source = source_stack; target = pending_coinbase_stack_target }
-            ~supply_increase )
+            ~pending_coinbase_stack_source:source_stack ~supply_increase )
 
     let () =
       test "coinbase with new state body hash"
@@ -283,7 +277,9 @@ let suite () =
                 ~constraint_constants ~sok_message
                 ~source_first_pass_ledger:(Ledger.merkle_root ledger)
                 ~target_first_pass_ledger ~init_stack:pending_coinbase_stack
-                ~pending_coinbase_stack_state
+                ~pending_coinbase_stack_source:
+                  pending_coinbase_stack_state
+                    .Transaction_snark.Pending_coinbase_stack_state.source
                 ~supply_increase:user_command_supply_increase
                 { transaction = t1
                 ; block_data = state_body

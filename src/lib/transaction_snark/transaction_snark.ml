@@ -2258,7 +2258,8 @@ module Make_str (A : Wire_types.Concrete) = struct
     let%snarkydef_ apply_tagged_transaction ~signature_kind
         ~(constraint_constants : Genesis_constants.Constraint_constants.t)
         fee_payment_root global_slot pending_coinbase_stack_init
-        pending_coinbase_stack_before pending_coinbase_after state_body
+        pending_coinbase_stack_before pending_coinbase_after
+        ~(block : Pending_coinbase.Block_commitment.var) state_body
         ({ signer; signature; payload; fee_remainder } as txn :
           Transaction_union.var ) =
       let tag = payload.body.tag in
@@ -2415,7 +2416,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               in
               let coinbase = (Account_id.Checked.public_key receiver, minted) in
               let%bind stack' =
-                Pending_coinbase.Stack.Checked.push_coinbase coinbase
+                Pending_coinbase.Stack.Checked.push_coinbase coinbase ~block
                   pending_coinbase_stack_with_state
               in
               Pending_coinbase.Stack.Checked.if_ is_coinbase ~then_:stack'
@@ -3186,7 +3187,18 @@ module Make_str (A : Wire_types.Concrete) = struct
         apply_tagged_transaction ~signature_kind ~constraint_constants
           statement.source.first_pass_ledger global_slot pending_coinbase_init
           statement.source.pending_coinbase_stack
-          statement.target.pending_coinbase_stack state_body t
+          statement.target.pending_coinbase_stack
+          (*What the block claims about itself is what its own registers say
+              at this coinbase, so recording them here is what ties the claim
+              to the transactions the block contains.*)
+          ~block:
+            { height = statement.target.blockchain_snarked_up_to_height
+            ; staged_ledger_hash =
+                Frozen_ledger_hash.var_to_hash_packed
+                  statement.target.ledger_after_coinbase
+            ; total_supply = statement.target.total_supply_after_coinbase
+            }
+          state_body t
       in
       let fee_excess = Amount.Signed.Checked.to_fee fee_excess in
       let is_coinbase =
@@ -3591,7 +3603,8 @@ module Make_str (A : Wire_types.Concrete) = struct
   let check_transaction_union ~signature_kind ?(preeval = false)
       ~constraint_constants ~supply_increase ~source_first_pass_ledger
       ~target_first_pass_ledger sok_message init_stack
-      pending_coinbase_stack_state transaction state_body global_slot handler =
+      ~pending_coinbase_stack_source transaction state_body global_slot handler
+      =
     if preeval then failwith "preeval currently disabled" ;
     let sok_digest = Sok_message.digest sok_message in
     let handler =
@@ -3646,6 +3659,35 @@ module Make_str (A : Wire_types.Concrete) = struct
         Mina_numbers.Length.succ source_blockchain_snarked_up_to_height
       else source_blockchain_snarked_up_to_height
     in
+    (*The stack a coinbase leaves behind follows from the initial stack, the
+      protocol state and what the block claims about itself, all of which are
+      settled here. Deriving it rather than taking it from the caller keeps the
+      expected value and the circuit's from drifting apart.*)
+    let pending_coinbase_stack_state =
+      let with_state =
+        Pending_coinbase.Stack.push_state
+          (Mina_state.Protocol_state.Body.hash state_body)
+          global_slot init_stack
+      in
+      let target =
+        match transaction.payload.body.tag with
+        | Transaction_union_tag.Coinbase ->
+            Pending_coinbase.Stack.push_coinbase
+              (Transaction_union.to_coinbase_exn transaction)
+              ~block:
+                { height = target_blockchain_snarked_up_to_height
+                ; staged_ledger_hash =
+                    (target_ledger_after_coinbase :> Snark_params.Tick.Field.t)
+                ; total_supply = target_total_supply_after_coinbase
+                }
+              with_state
+        | Payment | Stake_delegation | Fee_transfer ->
+            with_state
+      in
+      { Pending_coinbase_stack_state.source = pending_coinbase_stack_source
+      ; target
+      }
+    in
     let statement : Statement.With_sok.t =
       Statement.Poly.with_empty_local_state ~source_total_currency
         ~target_total_currency ~source_ledger_after_coinbase
@@ -3677,7 +3719,7 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let check_transaction ~signature_kind ?preeval ~constraint_constants
       ~sok_message ~source_first_pass_ledger ~target_first_pass_ledger
-      ~init_stack ~pending_coinbase_stack_state ~supply_increase
+      ~init_stack ~pending_coinbase_stack_source ~supply_increase
       (transaction_in_block : Transaction.Valid.t Transaction_protocol_state.t)
       handler =
     let transaction =
@@ -3696,24 +3738,24 @@ module Make_str (A : Wire_types.Concrete) = struct
     | `Transaction t ->
         check_transaction_union ~signature_kind ?preeval ~constraint_constants
           ~supply_increase ~source_first_pass_ledger ~target_first_pass_ledger
-          sok_message init_stack pending_coinbase_stack_state
+          sok_message init_stack ~pending_coinbase_stack_source
           (Transaction_union.of_transaction t)
           state_body global_slot handler
 
   let check_user_command ~signature_kind ~constraint_constants ~sok_message
       ~source_first_pass_ledger ~target_first_pass_ledger ~init_stack
-      ~pending_coinbase_stack_state ~supply_increase t_in_block handler =
+      ~pending_coinbase_stack_source ~supply_increase t_in_block handler =
     let user_command = Transaction_protocol_state.transaction t_in_block in
     check_transaction ~signature_kind ~constraint_constants ~sok_message
       ~source_first_pass_ledger ~target_first_pass_ledger ~init_stack
-      ~pending_coinbase_stack_state ~supply_increase
+      ~pending_coinbase_stack_source ~supply_increase
       { t_in_block with transaction = Command (Signed_command user_command) }
       handler
 
   let generate_transaction_union_witness ~signature_kind ?(preeval = false)
       ~constraint_constants ~supply_increase ~source_first_pass_ledger
       ~target_first_pass_ledger sok_message transaction_in_block init_stack
-      pending_coinbase_stack_state handler =
+      ~pending_coinbase_stack_source handler =
     if preeval then failwith "preeval currently disabled" ;
     let transaction =
       Transaction_protocol_state.transaction transaction_in_block
@@ -3774,6 +3816,35 @@ module Make_str (A : Wire_types.Concrete) = struct
         Mina_numbers.Length.succ source_blockchain_snarked_up_to_height
       else source_blockchain_snarked_up_to_height
     in
+    (*The stack a coinbase leaves behind follows from the initial stack, the
+      protocol state and what the block claims about itself, all of which are
+      settled here. Deriving it rather than taking it from the caller keeps the
+      expected value and the circuit's from drifting apart.*)
+    let pending_coinbase_stack_state =
+      let with_state =
+        Pending_coinbase.Stack.push_state
+          (Mina_state.Protocol_state.Body.hash state_body)
+          global_slot init_stack
+      in
+      let target =
+        match transaction.payload.body.tag with
+        | Transaction_union_tag.Coinbase ->
+            Pending_coinbase.Stack.push_coinbase
+              (Transaction_union.to_coinbase_exn transaction)
+              ~block:
+                { height = target_blockchain_snarked_up_to_height
+                ; staged_ledger_hash =
+                    (target_ledger_after_coinbase :> Snark_params.Tick.Field.t)
+                ; total_supply = target_total_supply_after_coinbase
+                }
+              with_state
+        | Payment | Stake_delegation | Fee_transfer ->
+            with_state
+      in
+      { Pending_coinbase_stack_state.source = pending_coinbase_stack_source
+      ; target
+      }
+    in
     let statement : Statement.With_sok.t =
       Statement.Poly.with_empty_local_state ~source_total_currency
         ~target_total_currency ~source_ledger_after_coinbase
@@ -3801,7 +3872,7 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let generate_transaction_witness ~signature_kind ?preeval
       ~constraint_constants ~sok_message ~source_first_pass_ledger
-      ~target_first_pass_ledger ~init_stack ~pending_coinbase_stack_state
+      ~target_first_pass_ledger ~init_stack ~pending_coinbase_stack_source
       ~supply_increase
       (transaction_in_block : Transaction.Valid.t Transaction_protocol_state.t)
       handler =
@@ -3820,7 +3891,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           { transaction_in_block with
             transaction = Transaction_union.of_transaction t
           }
-          init_stack pending_coinbase_stack_state handler
+          init_stack ~pending_coinbase_stack_source handler
 
   let verify_impl ~f ts =
     f

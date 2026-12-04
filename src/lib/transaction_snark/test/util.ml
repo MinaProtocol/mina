@@ -584,7 +584,8 @@ let pending_coinbase_stack_target (t : Mina_transaction.Transaction.Valid.t)
   in
   match t with
   | Coinbase c ->
-      Pending_coinbase.(Stack.push_coinbase c stack_with_state)
+      Pending_coinbase.(
+        Stack.push_coinbase c ~block:Block_commitment.dummy stack_with_state)
   | _ ->
       stack_with_state
 
@@ -611,7 +612,7 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
   let source_first_pass_ledger = Ledger.merkle_root ledger in
   let pending_coinbase_stack = Pending_coinbase.Stack.empty in
   let txn_unchecked = Transaction.forget txn in
-  let state_body, state_body_hash =
+  let state_body, _state_body_hash =
     match txn_global_slot with
     | None ->
         (genesis_state_body, genesis_state_body_hash)
@@ -650,22 +651,18 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
     Option.value txn_global_slot
       ~default:Mina_numbers.Global_slot_since_genesis.zero
   in
-  let mentioned_keys, pending_coinbase_stack_target =
-    let pending_coinbase_stack =
-      Pending_coinbase.Stack.push_state state_body_hash global_slot
-        pending_coinbase_stack
-    in
+  (*The pending coinbase transition is derived by [check_transaction] itself,
+    so only the accounts the transaction touches are needed here.*)
+  let mentioned_keys =
     match txn_unchecked with
     | Command (Signed_command uc) ->
-        ( Signed_command.accounts_referenced (uc :> Signed_command.t)
-        , pending_coinbase_stack )
+        Signed_command.accounts_referenced (uc :> Signed_command.t)
     | Command (Zkapp_command _) ->
         failwith "Zkapp_command commands not supported here"
     | Fee_transfer ft ->
-        (Fee_transfer.receivers ft, pending_coinbase_stack)
+        Fee_transfer.receivers ft
     | Coinbase cb ->
-        ( Coinbase.accounts_referenced cb
-        , Pending_coinbase.Stack.push_coinbase cb pending_coinbase_stack )
+        Coinbase.accounts_referenced cb
   in
   let sok_signer =
     match to_preunion txn_unchecked with
@@ -739,12 +736,7 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
     Transaction_snark.check_transaction ~constraint_constants ~sok_message
       ~source_first_pass_ledger ~target_first_pass_ledger
       ~init_stack:pending_coinbase_stack
-      ~pending_coinbase_stack_state:
-        { Transaction_snark.Pending_coinbase_stack_state.source =
-            pending_coinbase_stack
-        ; target = pending_coinbase_stack_target
-        }
-      ~supply_increase
+      ~pending_coinbase_stack_source:pending_coinbase_stack ~supply_increase
       { transaction = txn; block_data = state_body; global_slot }
       (unstage @@ Sparse_ledger.handler sparse_ledger)
       ~signature_kind
