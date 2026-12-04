@@ -4,6 +4,8 @@
 -- + drop the user_commands.{fee_payer_id,source_id,receiver_id} indexes
 -- + token_symbols.value, zkapp_uris.value: bytea -> text
 -- + drop genesis_accounts (4.0.2 does not have it)
+-- + drop the content constraints of zkapp_states, zkapp_action_states and
+--   zkapp_accounts (4.0.2 does not have them)
 -- + record status in migration_history
 --
 -- Reverse further steps of upgrade.sql here as they are added, and bump
@@ -26,7 +28,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '4.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.3';
+SET archive.migration_version = '0.0.4';
 
 -- TODO: put below in a common script
 
@@ -101,7 +103,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the zkapp_{states,action_states,accounts} content constraints.',
             'starting'::migration_status
         );
     ELSIF
@@ -118,7 +120,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; drop the zkapp_{states,action_states,accounts} content constraints.',
             'starting'::migration_status
         );
     ELSIF
@@ -172,7 +174,18 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Update schema_history
+-- 5. Drop the content constraints of zkapp_states, zkapp_action_states and
+-- zkapp_accounts: release 4.0.2 does not have them. The rows that upgrade.sql
+-- merged stay merged. No data is lost: each duplicate row had the same content
+-- as the row that is kept. The archive runs without the constraints, but
+-- then two writers can insert the same content again.
+
+ALTER TABLE zkapp_states DROP CONSTRAINT IF EXISTS zkapp_states_elements_key;
+ALTER TABLE zkapp_action_states
+  DROP CONSTRAINT IF EXISTS zkapp_action_states_elements_key;
+DROP INDEX IF EXISTS zkapp_accounts_content_key;
+
+-- 6. Update schema_history
 
 DO $$
 BEGIN

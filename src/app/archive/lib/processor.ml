@@ -518,10 +518,13 @@ module Zkapp_states = struct
 
   let table_name = "zkapp_states"
 
+  (* [zkapp_states_elements_key] makes this atomic. A SELECT and then a plain
+     INSERT is not: two writers can both find no row and both insert, and
+     after that a lookup that accepts one row at most fails with "Received 2
+     tuples, expected at most one". *)
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
     in
     fun (module Conn : Mina_caqti.CONNECTION)
         (fps : (Pickles.Backend.Tick.Field.t, 'n) Vector.vec) ->
@@ -534,7 +537,7 @@ module Zkapp_states = struct
         Pickles_types.Vector.of_list_and_length_exn element_ids
           Mina_base.Zkapp_state.Max_state_size.n
       in
-      select_insert.run (module Conn) t
+      find_or_insert.run (module Conn) t
 
   let load =
     let query =
@@ -558,10 +561,11 @@ module Zkapp_action_states = struct
 
   let table_name = "zkapp_action_states"
 
+  (* [zkapp_action_states_elements_key] makes this atomic; see
+     [Zkapp_states.add_if_doesn't_exist]. *)
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(names, typ) ()
     in
     fun (module Conn : Mina_caqti.CONNECTION)
         (fps : (Pickles.Backend.Tick.Field.t, 'n) Vector.vec) ->
@@ -575,7 +579,7 @@ module Zkapp_action_states = struct
         Pickles_types.Vector.of_list_and_length_exn element_ids
           Pickles_types.Nat.N5.n
       in
-      select_insert.run (module Conn) t
+      find_or_insert.run (module Conn) t
 
   let load =
     let query =
@@ -2830,10 +2834,12 @@ module Zkapp_account = struct
 
   let table_name = "zkapp_accounts"
 
+  (* The unique index [zkapp_accounts_content_key] makes this atomic; see
+     [Zkapp_states.add_if_doesn't_exist]. *)
   let add_if_doesn't_exist =
-    let select_insert =
-      Mina_caqti.select_insert_into_cols ~select:("id", Caqti_type.int)
-        ~table_name ~cols:(Fields.names, typ) ()
+    let find_or_insert =
+      Mina_caqti.find_or_insert_into_cols ~table_name ~cols:(Fields.names, typ)
+        ()
     in
     fun (module Conn : Mina_caqti.CONNECTION) zkapp_account ->
       let open Deferred.Result.Let_syntax in
@@ -2869,7 +2875,7 @@ module Zkapp_account = struct
       let%bind zkapp_uri_id =
         Zkapp_uri.add_if_doesn't_exist (module Conn) zkapp_uri
       in
-      select_insert.run
+      find_or_insert.run
         (module Conn)
         { app_state_id
         ; verification_key_id

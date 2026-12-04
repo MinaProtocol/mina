@@ -465,6 +465,172 @@ let%test_module "Archive node unit tests" =
         ~add:Processor.Zkapp_uri.add_if_doesn't_exist
         ~load:Processor.Zkapp_uri.load conn
 
+    let ok_exn result = Mina_caqti.ok_exn result
+
+    (* [zkapp_states] had no UNIQUE constraint, and its content dedup was a
+       SELECT and then an INSERT, which is not atomic: two writers could both
+       find no row and both insert. After that, each lookup of that content
+       failed with "Received 2 tuples, expected at most one"; that broke
+       [mina-archive-hardfork-toolbox populate-genesis-accounts]. Now
+       [zkapp_states_elements_key] rejects the second row, and the archive
+       inserts with ON CONFLICT DO NOTHING. *)
+    let%test_unit "Zkapp_states: the same content is stored once, a duplicate \
+                   row is rejected" =
+      let conn = Lazy.force conn_lazy in
+      Thread_safe.block_on_async_exn
+      @@ fun () ->
+      (* Any app state is good: the assertions hold if the row is there from an
+         earlier run or not. *)
+      let app_state = Zkapp_account.default.app_state in
+      let%bind id =
+        Processor.Zkapp_states.add_if_doesn't_exist conn app_state >>| ok_exn
+      in
+      let%bind id_again =
+        Processor.Zkapp_states.add_if_doesn't_exist conn app_state >>| ok_exn
+      in
+      [%test_eq: int] ~message:"stored once" id id_again ;
+      (* A plain INSERT of the same content, as the archive did after a lookup
+         that found no row. *)
+      let%bind row = Processor.Zkapp_states.load conn id >>| ok_exn in
+      let plain_insert =
+        Mina_caqti.insert_into_cols_returning ~returning:("id", Caqti_type.int)
+          ~table_name:Processor.Zkapp_states.table_name
+          ~cols:(Processor.Zkapp_states.names, Processor.Zkapp_states.typ)
+          ()
+      in
+      match%map plain_insert.run conn row with
+      | Ok _ ->
+          failwith
+            "a duplicate zkapp_states row was accepted: \
+             zkapp_states_elements_key is missing"
+      | Error _ ->
+          ()
+
+    (* The same defect one level up, and the reason why a plain UNIQUE is not
+       sufficient there: [zkapp_accounts.verification_key_id] is nullable, and a
+       btree unique index treats two NULLs as distinct. [Zkapp_account.default]
+       has no verification key, so this test uses the NULL case. The unique
+       index [zkapp_accounts_content_key] is over an expression that replaces
+       the NULL. *)
+    let%test_unit "Zkapp_account: the same content is stored once, a duplicate \
+                   row is rejected, with a NULL verification_key_id" =
+      let conn = Lazy.force conn_lazy in
+      Thread_safe.block_on_async_exn
+      @@ fun () ->
+      let zkapp_account = Zkapp_account.default in
+      assert (Option.is_none zkapp_account.verification_key) ;
+      let%bind id =
+        Processor.Zkapp_account.add_if_doesn't_exist conn zkapp_account
+        >>| ok_exn
+      in
+      let%bind id_again =
+        Processor.Zkapp_account.add_if_doesn't_exist conn zkapp_account
+        >>| ok_exn
+      in
+      [%test_eq: int] ~message:"stored once" id id_again ;
+      let%bind row = Processor.Zkapp_account.load conn id >>| ok_exn in
+      [%test_eq: int option] None row.verification_key_id ;
+      let plain_insert =
+        Mina_caqti.insert_into_cols_returning ~returning:("id", Caqti_type.int)
+          ~table_name:Processor.Zkapp_account.table_name
+          ~cols:
+            (Processor.Zkapp_account.Fields.names, Processor.Zkapp_account.typ)
+          ()
+      in
+      match%map plain_insert.run conn row with
+      | Ok _ ->
+          failwith
+            "a duplicate zkapp_accounts row was accepted: \
+             zkapp_accounts_content_key is missing, or it treats two NULL \
+             verification_key_id values as distinct"
+      | Error _ ->
+          ()
+
+    (* The archive must also run on a database that does not have the
+       constraints: one that [upgrade.sql] did not change yet, or one after
+       [downgrade.sql]. Such a database can hold duplicate rows. A lookup must
+       then give the row with the lowest id, the row that [upgrade.sql] keeps,
+       and must not fail. The constraint is dropped in a transaction that is
+       rolled back, so the database is not changed. *)
+    let%test_unit "Zkapp_states: without the constraint, duplicate rows do not \
+                   break the lookup" =
+      let (module Conn : Mina_caqti.CONNECTION) = Lazy.force conn_lazy in
+      let conn = (module Conn : Mina_caqti.CONNECTION) in
+      Thread_safe.block_on_async_exn
+      @@ fun () ->
+      let app_state = Zkapp_account.default.app_state in
+      let%bind id =
+        Processor.Zkapp_states.add_if_doesn't_exist conn app_state >>| ok_exn
+      in
+      let%bind row = Processor.Zkapp_states.load conn id >>| ok_exn in
+      let plain_insert =
+        Mina_caqti.insert_into_cols_returning ~returning:("id", Caqti_type.int)
+          ~table_name:Processor.Zkapp_states.table_name
+          ~cols:(Processor.Zkapp_states.names, Processor.Zkapp_states.typ)
+          ()
+      in
+      let%bind () = Conn.start () >>| ok_exn in
+      let%bind result =
+        let open Deferred.Result.Let_syntax in
+        let%bind () =
+          Conn.exec
+            (Mina_caqti.exec_req Caqti_type.unit
+               "ALTER TABLE zkapp_states DROP CONSTRAINT \
+                zkapp_states_elements_key" )
+            ()
+        in
+        let%bind duplicate_id = plain_insert.run conn row in
+        let%map found =
+          Processor.Zkapp_states.add_if_doesn't_exist conn app_state
+        in
+        (duplicate_id, found)
+      in
+      let%map () = Conn.rollback () >>| ok_exn in
+      let duplicate_id, found = Mina_caqti.ok_exn result in
+      assert (duplicate_id > id) ;
+      [%test_eq: int] ~message:"the row with the lowest id" id found
+
+    (* The race itself: writers on different connections add the same new
+       content at the same time. Each must get the same id. With the SELECT and
+       then INSERT, more than one of them found no row and inserted. *)
+    let%test_unit "Zkapp_account: concurrent writers of the same new content \
+                   get the same row" =
+      let conn = Lazy.force conn_lazy in
+      let pool = Lazy.force conn_pool_lazy in
+      Thread_safe.block_on_async_exn
+      @@ fun () ->
+      (* An app state that no row has yet, so that zkapp_states and
+         zkapp_accounts both get a new row. *)
+      let zkapp_account =
+        { Zkapp_account.default with
+          app_state =
+            Zkapp_state.V.init ~f:(fun _ -> Snark_params.Tick.Field.random ())
+        }
+      in
+      (* The tables below the three under test are written first, one writer at
+         a time: zkapp_field still has the SELECT and then INSERT, and a race
+         there is not what this test is about. *)
+      let%bind _ =
+        Processor.Zkapp_account.add_if_doesn't_exist conn Zkapp_account.default
+        >>| ok_exn
+      in
+      let%bind _ =
+        Mina_caqti.deferred_result_list_map
+          (Zkapp_state.V.to_list zkapp_account.app_state)
+          ~f:(Processor.Zkapp_field.add_if_doesn't_exist conn)
+        >>| ok_exn
+      in
+      let%map ids =
+        Deferred.List.init ~how:`Parallel 8 ~f:(fun _ ->
+            Mina_caqti.Pool.use
+              (fun conn ->
+                Processor.Zkapp_account.add_if_doesn't_exist conn zkapp_account
+                )
+              pool
+            >>| ok_exn )
+      in
+      [%test_eq: int list] (List.init 8 ~f:(Fn.const (List.hd_exn ids))) ids
+
     (* A test that [Processor.Token.add_all_if_don't_exist] will succeed for an
        arbitrary tree of token IDs, and that calling it makes it safe for
        [Processor.Token.add_all_if_don't_exist] to be run on the tokens in the
@@ -635,10 +801,61 @@ let%test_module "Archive node unit tests" =
           ~runtime_config_opt:(Some runtime_config) ~genesis_constants
           ~chunks_length:100 ~constraint_constants pool
       in
-      let%map after = count_accounts_accessed genesis_block_id in
+      let%bind after = count_accounts_accessed genesis_block_id in
       (* The fix: every fork genesis ledger account is now attached to the
          fork genesis block. *)
-      [%test_result: int] ~expect:num_accounts after
+      [%test_result: int] ~expect:num_accounts after ;
+      (* A second run must be safe. When a run stops part way (for example on
+         a duplicate zkApp row, which fails only the accounts that hit it),
+         the operator runs the command again on a block that already has most
+         of its accounts. Reproduce that: delete one account, then give the
+         full ledger to the batch insert that [add_genesis_accounts] uses. The
+         missing row must come back. The rows that are there must be found by
+         content and not inserted again, which would violate
+         accounts_accessed_pkey.
+
+         [add_genesis_accounts] is not called a second time here: it loads the
+         genesis ledger again, and a second RocksDB handle on the same ledger
+         directory in one process fails on the LOCK file. Each toolbox run is a
+         new process, so this is a limit of the test, not of the command. *)
+      let%bind batch =
+        let ledger =
+          Precomputed_values.genesis_ledger precomputed_values |> Lazy.force
+        in
+        let%map account_ids = Mina_ledger.Ledger.accounts ledger in
+        Account_id.Set.to_list account_ids
+        |> List.map ~f:(fun acct_id ->
+               let loc =
+                 Option.value_exn
+                   (Mina_ledger.Ledger.location_of_account ledger acct_id)
+               in
+               ( Mina_ledger.Ledger.index_of_account_exn ledger acct_id
+               , Option.value_exn (Mina_ledger.Ledger.get ledger loc) ) )
+      in
+      let%bind () =
+        Mina_caqti.Pool.use
+          (fun (module Conn : Mina_caqti.CONNECTION) ->
+            Conn.exec
+              (Mina_caqti.exec_req Caqti_type.int
+                 "DELETE FROM accounts_accessed WHERE ctid IN (SELECT ctid \
+                  FROM accounts_accessed WHERE block_id = ? LIMIT 1)" )
+              genesis_block_id )
+          pool
+        >>| ok_exn
+      in
+      let%bind partial = count_accounts_accessed genesis_block_id in
+      [%test_result: int] ~expect:(num_accounts - 1) partial ;
+      let%bind _ =
+        Mina_caqti.Pool.use
+          (fun (module Conn : Mina_caqti.CONNECTION) ->
+            Processor.Accounts_accessed.add_accounts_if_don't_exist
+              (module Conn)
+              genesis_block_id batch )
+          pool
+        >>| ok_exn
+      in
+      let%map after_rerun = count_accounts_accessed genesis_block_id in
+      [%test_result: int] ~expect:num_accounts after_rerun
 
     (*
     let%test_unit "Block: read and write with pruning" =

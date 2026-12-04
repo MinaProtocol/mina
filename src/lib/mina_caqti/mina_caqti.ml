@@ -380,6 +380,19 @@ let select_cols_from_id ~(table_name : string) ~(cols : string list) : string =
   let comma_cols = String.concat cols ~sep:"," in
   sprintf "SELECT %s FROM %s WHERE id = ?" comma_cols table_name
 
+(* `"INSERT INTO t0 (col0, col1, ...) VALUES (?, ?, ...)"`, with the type
+   annotations of `tannot`. *)
+let insert_values ~(table_name : string) ~(tannot : string -> string option)
+    ~(cols : string list) : string =
+  let values =
+    List.map cols ~f:(fun col ->
+        match tannot col with None -> "?" | Some tannot -> "?::" ^ tannot )
+    |> String.concat ~sep:", "
+  in
+  sprintf "INSERT INTO %s (%s) VALUES (%s)" table_name
+    (String.concat ~sep:", " cols)
+    values
+
 (* `insert_into_cols ~returning:ret0 ~table_name:t0 ~cols:["col0";"col1";...]`
    creates the string
    `"INSERT INTO t0 (col0, col1, ...) VALUES (?, ?, ...) RETURNING ret0"`.
@@ -388,16 +401,7 @@ let select_cols_from_id ~(table_name : string) ~(cols : string list) : string =
 let insert_into_cols ~(returning : string) ~(table_name : string)
     ?(tannot : string -> string option = Fn.const None) ~(cols : string list)
     ?(on_conflict : string option) () : string =
-  let values =
-    List.map cols ~f:(fun col ->
-        match tannot col with None -> "?" | Some tannot -> "?::" ^ tannot )
-    |> String.concat ~sep:", "
-  in
-  let insert =
-    sprintf "INSERT INTO %s (%s) VALUES (%s)" table_name
-      (String.concat ~sep:", " cols)
-      values
-  in
+  let insert = insert_values ~table_name ~tannot ~cols in
   match on_conflict with
   | Some col ->
       let assignments =
@@ -445,6 +449,52 @@ let select_insert_into_cols ~(select : string * 'select Caqti_type.t)
         Conn.find_opt select_req value
         >>= function Some id -> return id | None -> Conn.find insert_req value
         )
+  }
+
+(* Like [select_insert_into_cols], for a table that keeps each content in one
+   row and is read by [id]:
+
+   1. SELECT the row with this content. With more than one such row, the
+      lowest [id] is the result, so duplicate rows do not make the lookup fail.
+   2. If there is none, INSERT .. ON CONFLICT DO NOTHING.
+   3. If that inserted nothing, a different writer inserted the same content
+      at the same time. SELECT it.
+
+   When the table has a UNIQUE constraint or a unique index on the content,
+   this is atomic: two writers cannot both insert. ON CONFLICT has no conflict
+   target here, so it uses each unique index of the table, also an index on
+   expressions. Without such a constraint the statements are still valid and
+   the behaviour is that of [select_insert_into_cols]; thus the same code runs
+   on a database before and after the migration that adds the constraint. *)
+let find_or_insert_into_cols ~(table_name : string)
+    ?(tannot : string -> string option = Fn.const None)
+    ~(cols : string list * 'cols Caqti_type.t) () : ('cols, int) prepared =
+  let select =
+    sprintf "%s ORDER BY id LIMIT 1"
+      (select_cols ~select:"id" ~table_name ~tannot ~cols:(fst cols) ())
+  in
+  let select_req = Caqti_request.Infix.(snd cols ->? Caqti_type.int) select in
+  (* step 3: the row is there, so no row is an error *)
+  let select_existing_req =
+    Caqti_request.Infix.(snd cols ->! Caqti_type.int) select
+  in
+  let insert_req =
+    Caqti_request.Infix.(snd cols ->? Caqti_type.int)
+    @@ sprintf "%s ON CONFLICT DO NOTHING RETURNING id"
+         (insert_values ~table_name ~tannot ~cols:(fst cols))
+  in
+  { run =
+      (fun (module Conn : CONNECTION) (value : 'cols) ->
+        let open Deferred.Result.Let_syntax in
+        match%bind Conn.find_opt select_req value with
+        | Some id ->
+            return id
+        | None -> (
+            match%bind Conn.find_opt insert_req value with
+            | Some id ->
+                return id
+            | None ->
+                Conn.find select_existing_req value ) )
   }
 
 (* A [text[]] query parameter. Every element is double-quoted and escaped, so
