@@ -121,12 +121,11 @@ the background transaction sets a limit on that one insert. The upgrade script o
 
 ### Stage 3 — the guardian in the archive node
 
-**The code today.** `src/app/missing_blocks_guardian` holds two libraries and one program:
+**The code today.** `src/app/missing_blocks_guardian` holds one library and one program:
 
 | Part | Content | Depends on `archive_lib` |
 | --- | --- | --- |
-| `missing_blocks_audit_lib` (PR #20144) | `Audit`: the checks of an archive database | no |
-| `missing_blocks_guardian_lib` | `Auditor`, `Recovery`, `Bucket`, `Download`, `Sql`, `Archive_blocks`, `Cli`, `Config` | yes, through `archive_blocks_lib` |
+| `missing_blocks_guardian_lib` | `Audit` (the checks of an archive database, PR #20144), `Auditor`, `Recovery`, `Bucket`, `Download`, `Sql`, `Archive_blocks`, `Cli`, `Config` | yes, through `archive_blocks_lib` |
 | `mina-missing-blocks-guardian` | the commands `audit`, `single-run` and `daemon` | yes |
 
 The recovery loop does not depend on the method that writes a block:
@@ -144,12 +143,16 @@ Recovery.restore ~logger ~add_block ~check blocks parent
 
 Thus the archive can call the recovery as a library, with no child program and no new channel.
 
-**Precondition: split the guardian library.** The archive node cannot link
-`missing_blocks_guardian_lib`, because that library depends on `archive_blocks_lib`, which depends
-on `archive_lib`: a dependency cycle. The modules `Auditor`, `Recovery`, `Bucket` and `Download`
-need only `missing_blocks_audit_lib`, the HTTP client, the database pool and the logger. They move
-to a library that does not depend on `archive_lib`. `Archive_blocks`, `Cli` and `Config` stay with
-the program. This is a move with no change in behaviour, in a PR of its own.
+**Precondition: the guardian library must not depend on `archive_lib`.** The archive node cannot
+link `missing_blocks_guardian_lib` today, because that library depends on `archive_blocks_lib`,
+which depends on `archive_lib`: a dependency cycle. Only one module causes this dependency:
+`Archive_blocks`, the 36 lines that give `add_block` to the recovery. `Audit`, `Auditor`,
+`Recovery`, `Bucket`, `Download`, `Sql`, `Cli` and `Config` need only the HTTP client, the database
+pool, the shared health queries (`archive_health_queries`), the command-line helpers (`cli_lib`)
+and the logger. Thus `Archive_blocks` moves out of the library and into the program
+`mina-missing-blocks-guardian`, and the archive node gives its own `add_block`. The guardian stays
+one library. This is a move with no change in behaviour, in a PR of its own. It also brings
+`mina-missing-blocks-auditor` back to a small set of dependencies.
 
 **The split of the work.** Stage 2 makes a boundary. The work of the guardian goes on the two sides
 of it:
