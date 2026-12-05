@@ -121,6 +121,8 @@ Modules
 - `cli.ml`: the flags, the log setup, the check of the settings and the
   report of the settings in use.
 - `config.ml`: the settings, their sources and their validation.
+- `audit.ml`: the checks of an archive database.
+  `mina-missing-blocks-auditor` runs all of them.
 - `auditor.ml`: runs the missing-blocks check of the audit and takes the
   first missing parent.
 - `archive_blocks.ml`: writes a block file to the database with the library

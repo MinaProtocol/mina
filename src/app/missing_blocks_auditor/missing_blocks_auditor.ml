@@ -2,7 +2,7 @@
 
 open Core_kernel
 open Async
-open Missing_blocks_auditor_lib
+module Audit = Missing_blocks_guardian_lib.Audit
 
 let main ~archive_uri () =
   let logger = Logger.create () in
