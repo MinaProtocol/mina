@@ -1,0 +1,43 @@
+; Defined only in the deb context of dune-workspace.packaging. The package is
+; not built in the other build variants.
+
+(rule
+ (enabled_if
+  (= %{context_name} deb))
+ (alias debs)
+ (targets
+  mina-test-executive_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
+ (deps
+  (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
+  (:test_executive
+   %{workspace_root}/src/app/test_executive/test_executive.exe)
+  /etc/os-release
+  (env_var MINA_COMMIT_SHA1)
+  (env_var BUILDKITE_BUILD_URL))
+ (action
+  (run
+   %{mkdeb}
+   --output
+   %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
+   --package
+   mina-test-executive
+   --version
+   %{env:MINA_DEB_VERSION=0.0.0-experimental}
+   --architecture
+   %{architecture}
+   --description
+   "Tool to run automated tests against a full mina testnet with multiple nodes."
+   --depends
+   "tzdata, mina-logproc, python3, docker-ce"
+   --githash
+   %{env:MINA_COMMIT_SHA1=}
+   --buildurl
+   %{env:BUILDKITE_BUILD_URL=}
+   %{test_executive}:/usr/local/bin/mina-test-executive)))
+
+(include ../check.inc)

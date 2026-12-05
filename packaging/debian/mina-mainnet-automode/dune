@@ -1,0 +1,6 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK mainnet))))
+
+(include ../network/automode.inc)

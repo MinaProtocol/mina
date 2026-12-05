@@ -1,0 +1,8 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK devnet))))
+
+(include ../network/tent.inc)
+
+(include ../check.inc)

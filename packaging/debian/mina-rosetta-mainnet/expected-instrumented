@@ -1,0 +1,8 @@
+Package: mina-rosetta-mainnet-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: mina-rosetta-generic-instrumented (= @VERSION@), mina-mainnet-profile (= @VERSION@)
+Shared-Libraries: no
+Description: Mina Protocol Rosetta Client for mainnet
+Files:
+drwxr-xr-x root/root /

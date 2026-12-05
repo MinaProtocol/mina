@@ -1,0 +1,9 @@
+(env
+ (_
+  (env-vars
+   (DEB_PROFILE lightnet)
+   (DEB_PROFILE_PACKAGE mina-lightnet))))
+
+(include ../network/profile.inc)
+
+(include ../check.inc)

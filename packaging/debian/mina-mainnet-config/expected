@@ -1,0 +1,22 @@
+Package: mina-mainnet-config
+Version: @VERSION@
+Architecture: all
+Shared-Libraries: no
+Replaces: mina-mainnet (<< @VERSION@)
+Breaks: mina-mainnet (<< @VERSION@)
+Description: Mina Protocol Config for daemons running under mainnet
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/lib/
+drwxr-xr-x root/root /usr/lib/systemd/
+drwxr-xr-x root/root /usr/lib/systemd/user/
+-rw-r--r-- root/root /usr/lib/systemd/user/mina.service
+drwxr-xr-x root/root /var/
+drwxr-xr-x root/root /var/lib/
+drwxr-xr-x root/root /var/lib/coda/
+-rw-r--r-- root/root /var/lib/coda/config_@GITHASH_CONFIG@.json
+-rw-r--r-- root/root /var/lib/coda/epoch_ledger_7ceaa1961cbb1630f98cbb17ac8fe04aeeadbe7b72b302d09789537b15474f3d.tar.gz
+-rw-r--r-- root/root /var/lib/coda/epoch_ledger_cd423fcdf17f7aeb5db014e4782756ecd12b9e5ac31c3201f3023e8cc9721d71.tar.gz
+-rw-r--r-- root/root /var/lib/coda/genesis_ledger_8f90b767376bb0196dc19cad67793299d5d51691c446e512b246ca5d8259e00d.tar.gz
+-rw-r--r-- root/root /var/lib/coda/mainnet.json

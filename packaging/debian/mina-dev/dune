@@ -1,0 +1,9 @@
+(env
+ (_
+  (env-vars
+   (DEB_PROFILE dev)
+   (DEB_PROFILE_PACKAGE mina-dev))))
+
+(include ../network/profile.inc)
+
+(include ../check.inc)

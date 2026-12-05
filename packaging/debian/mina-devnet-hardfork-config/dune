@@ -1,0 +1,7 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK devnet)
+   (DEB_SEED_LIST seed-lists/devnet_seeds.txt))))
+
+(include ../network/hardfork-config.inc)

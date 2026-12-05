@@ -1,0 +1,41 @@
+Package: mina-mainnet-postfork-mesa
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl, mina-mainnet-profile (= @VERSION@)
+Shared-Libraries: computed
+Suggests: jq, wget
+Replaces: mina-generic
+Breaks: mina-generic
+Description: Mina Protocol Client and Daemon
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/default/
+-rw-r--r-- root/root /etc/default/mina-dispatch
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/lib/
+drwxr-xr-x root/root /usr/lib/mina/
+drwxr-xr-x root/root /usr/lib/mina/berkeley/
+drwxr-xr-x root/root /usr/lib/mina/mesa/
+-rwxr-xr-x root/root /usr/lib/mina/mesa/coda-libp2p_helper
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-create-genesis
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-generate-keypair
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-graphql-client
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-healthcheck
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-rocksdb-scanner
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-standalone-snark-worker
+-rwxr-xr-x root/root /usr/lib/mina/mesa/mina-validate-keypair
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+lrwxrwxrwx root/root /usr/local/bin/coda-libp2p_helper -> mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina -> mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina-create-genesis -> mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina-create-legacy-genesis -> ../../lib/mina/berkeley/mina-create-genesis
+-rwxr-xr-x root/root /usr/local/bin/mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina-generate-keypair -> mina-dispatch
+-rwxr-xr-x root/root /usr/local/bin/mina-hf-create-runtime-config
+lrwxrwxrwx root/root /usr/local/bin/mina-rocksdb-scanner -> mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina-standalone-snark-worker -> mina-dispatch
+lrwxrwxrwx root/root /usr/local/bin/mina-validate-keypair -> mina-dispatch
+-rwxr-xr-x root/root /usr/local/bin/mina-verify-packaged-fork-config

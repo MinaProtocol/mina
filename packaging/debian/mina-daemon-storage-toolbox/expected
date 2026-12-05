@@ -1,0 +1,18 @@
+Package: mina-daemon-storage-toolbox
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl
+Shared-Libraries: computed
+Description: Toolbox for Mina Daemon storage compatible with rocksdb in version 10.5.2 and mina in @GITTAG@
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/lib/
+drwxr-xr-x root/root /usr/lib/mina/
+drwxr-xr-x root/root /usr/lib/mina/storage/
+drwxr-xr-x root/root /usr/lib/mina/storage/10.5.2/
+drwxr-xr-x root/root /usr/lib/mina/storage/10.5.2/@GITTAG@/
+-rwxr-xr-x root/root /usr/lib/mina/storage/10.5.2/@GITTAG@/mina-rocksdb-scanner
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-storage-converter

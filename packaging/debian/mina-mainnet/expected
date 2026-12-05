@@ -1,0 +1,9 @@
+Package: mina-mainnet
+Version: @VERSION@
+Architecture: any
+Depends: mina-mainnet-generic (= @VERSION@), mina-mainnet-config (= @VERSION@)
+Shared-Libraries: no
+Conflicts: mina-mainnet-automode
+Description: Mina Protocol metapackage for mainnet (installs generic, profile and config packages)
+Files:
+drwxr-xr-x root/root /

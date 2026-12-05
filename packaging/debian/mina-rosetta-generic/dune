@@ -1,0 +1,73 @@
+; Defined only in the contexts of dune-workspace.packaging, so the default
+; build never makes packages.
+
+(rule
+ (enabled_if
+  (or
+   (= %{context_name} deb)
+   (= %{context_name} deb-instrumented)))
+ (alias debs)
+ (targets
+  mina-rosetta-generic%{env:DEB_SUFFIX=}_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
+ (deps
+  (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
+  (:rosetta %{workspace_root}/src/app/rosetta/rosetta.exe)
+  (:signer %{workspace_root}/src/app/rosetta/ocaml-signer/signer.exe)
+  (:rosetta_healthcheck
+   %{workspace_root}/src/app/rosetta/healthcheck/rosetta_healthcheck.exe)
+  (:rosetta_client
+   %{workspace_root}/src/app/rosetta/client/rosetta_client_cli.exe)
+  (:indexer_test
+   %{workspace_root}/src/app/rosetta/indexer_test/indexer_test.exe)
+  (:search_test
+   %{workspace_root}/src/app/rosetta/search_test/rosetta_search_test.exe)
+  (:scripts
+   (glob_files %{workspace_root}/src/app/rosetta/scripts/*))
+  (:config_json
+   (glob_files %{workspace_root}/src/app/rosetta/rosetta-cli-config/*.json))
+  (:config_ros
+   (glob_files %{workspace_root}/src/app/rosetta/rosetta-cli-config/*.ros))
+  /etc/os-release
+  (env_var MINA_COMMIT_SHA1)
+  (env_var BUILDKITE_BUILD_URL))
+ (action
+  (run
+   %{mkdeb}
+   --output
+   %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
+   --package
+   mina-rosetta-generic%{env:DEB_SUFFIX=}
+   --version
+   %{env:MINA_DEB_VERSION=0.0.0-experimental}
+   --architecture
+   %{architecture}
+   --description
+   "Mina Protocol Rosetta Generic"
+   --depends
+   tzdata
+   --suggests
+   "jq, wget"
+   --githash
+   %{env:MINA_COMMIT_SHA1=}
+   --buildurl
+   %{env:BUILDKITE_BUILD_URL=}
+   %{rosetta}:/usr/local/bin/mina-rosetta
+   %{signer}:/usr/local/bin/mina-ocaml-signer
+   %{rosetta_healthcheck}:/usr/local/bin/rosetta-healthcheck
+   %{rosetta_client}:/usr/local/bin/rosetta-client
+   %{indexer_test}:/usr/local/bin/mina-rosetta-indexer-test
+   %{search_test}:/usr/local/bin/mina-rosetta-search-test
+   --into
+   /etc/mina/rosetta/scripts
+   %{scripts}
+   --into
+   /etc/mina/rosetta/rosetta-cli-config
+   %{config_json}
+   %{config_ros})))
+
+(include ../check-variants.inc)

@@ -1,0 +1,10 @@
+(env
+ (_
+  (env-vars
+   (DEB_PROFILE mainnet)
+   (DEB_PROFILE_PACKAGE mina-mainnet-profile)
+   (DEB_PROFILE_SUPERSEDES "mina-mainnet (<< @VERSION@)"))))
+
+(include ../network/profile.inc)
+
+(include ../check.inc)
