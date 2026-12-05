@@ -1,0 +1,16 @@
+Package: mina-delegation-verify
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl
+Shared-Libraries: computed
+Description: Utility to verify delegation in Mina GraphQL format
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/mina/
+drwxr-xr-x root/root /etc/mina/aws/
+-rwxr-xr-x root/root /etc/mina/aws/authenticate.sh
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-delegation-verify

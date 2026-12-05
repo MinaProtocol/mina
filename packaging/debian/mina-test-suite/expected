@@ -1,0 +1,62 @@
+Package: mina-test-suite
+Version: @VERSION@
+Architecture: any
+Depends: tzdata
+Shared-Libraries: computed
+Description: Test suite apps for mina.
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/mina/
+drwxr-xr-x root/root /etc/mina/test/
+drwxr-xr-x root/root /etc/mina/test/archive/
+-rw-r--r-- root/root /etc/mina/test/archive/README.md
+drwxr-xr-x root/root /etc/mina/test/archive/archive_memory_bench/
+-rw-r--r-- root/root /etc/mina/test/archive/archive_memory_bench/archive_memory_bench.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_memory_bench/dune
+drwxr-xr-x root/root /etc/mina/test/archive/archive_node_tests/
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/archive_node_tests.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/archive_precomputed_blocks_test.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/archive_v3_precomputed_blocks_test.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/archive_v3_precomputed_blocks_through_daemon_test.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/common.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/dune
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/live_upgrade_archive.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/load_genesis_ledger.ml
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/non_utf8_token_symbol.ml
+drwxr-xr-x root/root /etc/mina/test/archive/archive_node_tests/test_data/
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/test_data/mainnet-565083-3NLSAECx1Z9wsk7EWNjtf8LZp4fyHq2ruffw1f8SBU9MTwYAHV6T.json
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/test_data/mainnet-565084-3NK4rMyPyvhanvYUCp2WRtGRTPEozxC2LMCBzhnXGm4sJJtj6cRx.json
+-rw-r--r-- root/root /etc/mina/test/archive/archive_node_tests/upgrade_archive.ml
+drwxr-xr-x root/root /etc/mina/test/archive/patch_archive_test/
+-rw-r--r-- root/root /etc/mina/test/archive/patch_archive_test/dune
+-rw-r--r-- root/root /etc/mina/test/archive/patch_archive_test/patch_archive_test.ml
+drwxr-xr-x root/root /etc/mina/test/archive/sample_db/
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/README.md
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/archive_db.sql
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/convert_chain_to_canonical.sh
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/genesis.json
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/precomputed_blocks.tar.xz
+-rw-r--r-- root/root /etc/mina/test/archive/sample_db/replayer_input_file.json
+drwxr-xr-x root/root /etc/mina/test/archive/sample_mesa_hf_db/
+-rw-r--r-- root/root /etc/mina/test/archive/sample_mesa_hf_db/expected-mesa-hf-replayer-output.json
+-rw-r--r-- root/root /etc/mina/test/archive/sample_mesa_hf_db/mesa_hf_dry_run_db.sql.tar.gz
+-rw-r--r-- root/root /etc/mina/test/archive/sample_mesa_hf_db/replayer-init.json
+-rw-r--r-- root/root /etc/mina/test/archive/sample_mesa_hf_db/stop-slot-config.json
+drwxr-xr-x root/root /etc/mina/test/archive/sample_zkapp_heavy/
+-rw-r--r-- root/root /etc/mina/test/archive/sample_zkapp_heavy/README.md
+-rwxr-xr-x root/root /etc/mina/test/archive/sample_zkapp_heavy/generate_corpus.py
+-rw-r--r-- root/root /etc/mina/test/archive/sample_zkapp_heavy/genesis.json
+-rw-r--r-- root/root /etc/mina/test/archive/sample_zkapp_heavy/precomputed_blocks.tar.xz
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-archive-node-test
+-rwxr-xr-x root/root /usr/local/bin/mina-benchmarks
+-rwxr-xr-x root/root /usr/local/bin/mina-command-line-tests
+-rwxr-xr-x root/root /usr/local/bin/mina-disk-caching-stats
+-rwxr-xr-x root/root /usr/local/bin/mina-heap-usage
+-rwxr-xr-x root/root /usr/local/bin/mina-ledger-export-benchmark
+-rwxr-xr-x root/root /usr/local/bin/mina-node-status-mock-server
+-rwxr-xr-x root/root /usr/local/bin/mina-patch-archive-test
+-rwxr-xr-x root/root /usr/local/bin/mina-zkapp-limits

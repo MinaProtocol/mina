@@ -1,0 +1,24 @@
+Package: mina-generic-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl
+Shared-Libraries: computed
+Suggests: jq, wget
+Provides: mina-generic (= @VERSION@)
+Description: Mina Protocol Client and Daemon for the Generic usage
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/coda-libp2p_helper
+-rwxr-xr-x root/root /usr/local/bin/mina
+-rwxr-xr-x root/root /usr/local/bin/mina-create-genesis
+-rwxr-xr-x root/root /usr/local/bin/mina-generate-keypair
+-rwxr-xr-x root/root /usr/local/bin/mina-graphql-client
+-rwxr-xr-x root/root /usr/local/bin/mina-healthcheck
+-rwxr-xr-x root/root /usr/local/bin/mina-hf-create-runtime-config
+-rwxr-xr-x root/root /usr/local/bin/mina-rocksdb-scanner
+-rwxr-xr-x root/root /usr/local/bin/mina-standalone-snark-worker
+-rwxr-xr-x root/root /usr/local/bin/mina-validate-keypair
+-rwxr-xr-x root/root /usr/local/bin/mina-verify-packaged-fork-config

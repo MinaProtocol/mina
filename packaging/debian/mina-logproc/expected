@@ -1,0 +1,12 @@
+Package: mina-logproc
+Version: @VERSION@
+Architecture: any
+Depends: tzdata
+Shared-Libraries: computed
+Description: Utility for processing mina-daemon log output
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-logproc

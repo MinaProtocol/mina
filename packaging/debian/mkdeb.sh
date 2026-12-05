@@ -2,18 +2,31 @@
 # Builds one .deb from files that a dune rule has already built.
 #
 # Usage:
-#   mkdeb.sh --output <file.deb> --package <name> --version <version>
+#   mkdeb.sh --output <file.deb> --deb-toolkit <program> --defaults <file.json>
+#            --package <name> --version <version>
 #            --architecture <arch> --description <text>
 #            [--depends <extra Depends>] [--suggests <pkgs>] [--provides <pkgs>]
-#            [--replaces <pkgs>] [--breaks <pkgs>] [--base-name <name>]
-#            [--githash <hash>] [--buildurl <url>]
+#            [--replaces <pkgs>] [--breaks <pkgs>] [--conflicts <pkgs>]
+#            [--base-name <name>] [--githash <hash>] [--buildurl <url>]
+#            [--symlink <path>:<target>] [--dir <directory>]
+#            [--tree <archive.tar>:<directory>]
 #            <source>:<destination> ... [--into <directory> <source> ...]
 #
 # <source>:<destination> installs <source> at <destination>. After
 # --into <directory>, a <source> on its own is installed in <directory> under
 # its own name, and a <source> that is a directory has each of its files
-# installed there. An ELF file or a script starting with #! is installed with
-# mode 0755, and anything else with 0644, whatever the mode of <source>.
+# installed there. --tree installs every file of a tar archive below
+# <directory>, at the path it has in the archive. An ELF file or a script
+# starting with #! is installed with mode 0755, and anything else with 0644,
+# whatever the mode of <source>. --symlink makes <path> a symbolic link to
+# <target>, and --dir makes an empty directory. Directories have mode 0755.
+#
+# A package with no files is a metapackage: it holds only the control fields.
+#
+# deb-toolkit (MinaProtocol/mina-release-toolkit) writes the control file and
+# builds the package. --deb-toolkit is the program to run, normally dune's
+# %{bin:deb-toolkit}, and --defaults is its defaults file: the control fields
+# that are the same for every package (Maintainer, Vendor, License, ...).
 #
 # --architecture is what the package must be built for, normally dune's
 # %{architecture}: the target of the compiler that built the binaries. Every
@@ -30,9 +43,14 @@
 # newer system than this one fails the build: the package could not be
 # installed on the system it was built for.
 #
+# In --depends, --suggests, --provides, --replaces, --breaks and --conflicts,
+# @VERSION@ stands for the --version of this package.
+#
 # --base-name is the package's name without a variant suffix. A package whose
 # name has a suffix (mina-generic-instrumented) provides its base name
 # (mina-generic) at its own version, so it satisfies what depends on that.
+#
+# --output must be named <package>_<version>_<architecture>.deb.
 #
 # Codename is the VERSION_CODENAME of /etc/os-release, which is where the
 # library dependencies come from.
@@ -43,13 +61,16 @@
 set -euo pipefail
 
 output="" package="" version="" architecture="" description=""
-depends="" suggests="" provides="" replaces="" breaks=""
+deb_toolkit="" defaults=""
+depends="" suggests="" provides="" replaces="" breaks="" conflicts=""
 githash="" buildurl="" into="" base_name=""
-installs=()
+installs=() symlinks=() trees=() dirs=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --output) output="$2"; shift 2 ;;
+    --deb-toolkit) deb_toolkit="$2"; shift 2 ;;
+    --defaults) defaults="$2"; shift 2 ;;
     --package) package="$2"; shift 2 ;;
     --version) version="$2"; shift 2 ;;
     --architecture) architecture="$2"; shift 2 ;;
@@ -59,9 +80,13 @@ while [[ $# -gt 0 ]]; do
     --provides) provides="$2"; shift 2 ;;
     --replaces) replaces="$2"; shift 2 ;;
     --breaks) breaks="$2"; shift 2 ;;
+    --conflicts) conflicts="$2"; shift 2 ;;
     --base-name) base_name="$2"; shift 2 ;;
     --githash) githash="$2"; shift 2 ;;
     --buildurl) buildurl="$2"; shift 2 ;;
+    --symlink) symlinks+=("$2"); shift 2 ;;
+    --dir) dirs+=("$2"); shift 2 ;;
+    --tree) trees+=("$2"); shift 2 ;;
     --into) into="$2"; shift 2 ;;
     --*) echo "mkdeb: unknown option $1" >&2; exit 2 ;;
     *:*) installs+=("$1"); shift ;;
@@ -81,11 +106,21 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-for v in output package version architecture description; do
+for v in output deb_toolkit defaults package version architecture description; do
   if [[ -z "${!v}" ]]; then
-    echo "mkdeb: --${v} is required" >&2
+    echo "mkdeb: --${v//_/-} is required" >&2
     exit 2
   fi
+done
+
+deb_file="${package}_${version}_${architecture}.deb"
+if [[ "$(basename "$output")" != "$deb_file" ]]; then
+  echo "mkdeb: --output is $(basename "$output"), but this package is ${deb_file}" >&2
+  exit 2
+fi
+
+for v in depends suggests provides replaces breaks conflicts; do
+  printf -v "$v" '%s' "${!v//@VERSION@/${version}}"
 done
 
 if [[ -n "$base_name" && "$base_name" != "$package" ]]; then
@@ -107,16 +142,20 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="${work}/debian/${package}"
 mkdir -p "${root}/DEBIAN"
-chmod 0755 "$root"
 
 elfs=()
-for entry in "${installs[@]}"; do
-  src="${entry%%:*}"
-  dest="${entry#*:}"
+
+# Installs the file $1 in the package at the path $2.
+install_file() {
+  local src="$1" dest="$2" magic mode machine
   magic=$(head -c 4 "$src" | tr -d '\0')
   mode=0644
   if [[ "$magic" == $'\x7fELF' || "$magic" == '#!'* ]]; then
     mode=0755
+  fi
+  if [[ -e "${root}${dest}" || -L "${root}${dest}" ]]; then
+    echo "mkdeb: ${dest} is installed more than once" >&2
+    exit 1
   fi
   install -D -m "$mode" "$src" "${root}${dest}"
   if [[ "$magic" == $'\x7fELF' ]]; then
@@ -127,7 +166,39 @@ for entry in "${installs[@]}"; do
     fi
     elfs+=("${root}${dest}")
   fi
+}
+
+for entry in "${installs[@]}"; do
+  install_file "${entry%%:*}" "${entry#*:}"
 done
+
+tree_number=0
+for entry in "${trees[@]}"; do
+  tree_number=$((tree_number + 1))
+  tree="${work}/tree-${tree_number}"
+  mkdir "$tree"
+  tar -xf "${entry%%:*}" -C "$tree"
+  dest="${entry#*:}"
+  while IFS= read -r f; do
+    install_file "$f" "${dest%/}/${f#"${tree}/"}"
+  done < <(find "$tree" -type f | LC_ALL=C sort)
+done
+
+for dir in "${dirs[@]}"; do
+  mkdir -p "${root}${dir}"
+done
+
+for entry in "${symlinks[@]}"; do
+  path="${entry%%:*}"
+  if [[ -e "${root}${path}" || -L "${root}${path}" ]]; then
+    echo "mkdeb: ${path} is installed more than once" >&2
+    exit 1
+  fi
+  mkdir -p "$(dirname "${root}${path}")"
+  ln -s "${entry#*:}" "${root}${path}"
+done
+
+find "$root" -type d -exec chmod 0755 {} +
 
 shlib_depends=""
 if [[ ${#elfs[@]} -gt 0 ]]; then
@@ -159,42 +230,50 @@ if [[ "$unmet" -ne 0 ]]; then
 fi
 all_depends="${shlib_depends}${depends:+${shlib_depends:+, }${depends}}"
 
-installed_size=$(du -sk --exclude=DEBIAN "$root" | cut -f1)
+control_args=(
+  --build-dir "$root"
+  --output-dir "${work}/out"
+  --defaults-file "$defaults"
+  --package-name "$package"
+  --version "$version"
+  --codename "$codename"
+  --architecture "$architecture"
+  --description "$description"
+  --githash "$githash"
+  --buildurl "$buildurl"
+)
+if [[ -n "$all_depends" ]]; then
+  control_args+=(--depends "$all_depends")
+fi
+if [[ -n "$suggests" ]]; then
+  control_args+=(--suggested-depends "$suggests")
+fi
+if [[ -n "$provides" ]]; then
+  control_args+=(--provides "$provides")
+fi
+if [[ -n "$replaces" ]]; then
+  control_args+=(--replaces "$replaces")
+fi
+if [[ -n "$breaks" ]]; then
+  control_args+=(--breaks "$breaks")
+fi
+if [[ -n "$conflicts" ]]; then
+  control_args+=(--conflicts "$conflicts")
+fi
 
-{
-  echo "Package: ${package}"
-  echo "Version: ${version}"
-  echo "License: Apache-2.0"
-  echo "Origin: MinaProtocol"
-  echo "Label: MinaProtocol"
-  echo "Vendor: O(1)Labs"
-  echo "Codename: ${codename}"
-  echo "Architecture: ${architecture}"
-  echo "Maintainer: O(1)Labs <build@o1labs.org>"
-  echo "Installed-Size: ${installed_size}"
-  if [[ -n "$all_depends" ]]; then
-    echo "Depends: ${all_depends}"
-  fi
-  if [[ -n "$suggests" ]]; then
-    echo "Suggests: ${suggests}"
-  fi
-  if [[ -n "$provides" ]]; then
-    echo "Provides: ${provides}"
-  fi
-  if [[ -n "$replaces" ]]; then
-    echo "Replaces: ${replaces}"
-  fi
-  if [[ -n "$breaks" ]]; then
-    echo "Breaks: ${breaks}"
-  fi
-  echo "Section: base"
-  echo "Priority: optional"
-  echo "Homepage: https://minaprotocol.com/"
-  echo "Description: ${description}"
-  if [[ -n "$githash" ]]; then
-    echo " Built from ${githash}${buildurl:+ by ${buildurl}}"
-  fi
-} > "${root}/DEBIAN/control"
-
+# deb-toolkit runs `fakeroot dpkg-deb -Zgzip --build`. dpkg-deb gives every
+# file that is newer than SOURCE_DATE_EPOCH that time, the control file
+# included.
 find "$root" -exec touch -h -d @0 {} +
-SOURCE_DATE_EPOCH=0 dpkg-deb --root-owner-group -Zgzip --build "$root" "$output" >/dev/null
+if ! SOURCE_DATE_EPOCH=0 "$deb_toolkit" build "${control_args[@]}" \
+  > "${work}/deb-toolkit.log" 2>&1; then
+  cat "${work}/deb-toolkit.log" >&2
+  echo "mkdeb: '${deb_toolkit} build' failed for ${deb_file}" >&2
+  exit 1
+fi
+if [[ ! -f "${work}/out/${deb_file}" ]]; then
+  cat "${work}/deb-toolkit.log" >&2
+  echo "mkdeb: ${deb_toolkit} did not write ${deb_file}" >&2
+  exit 1
+fi
+mv "${work}/out/${deb_file}" "$output"

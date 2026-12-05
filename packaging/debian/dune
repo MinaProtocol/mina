@@ -1,0 +1,33 @@
+; An overview of the packages of a build variant, as summarize-debs.sh prints
+; it, and the comparison of that with the file summary.expected here.
+; `dune promote` copies the new output to that file.
+;
+;   dune build --workspace dune-workspace.packaging @packaging/debs
+;     builds every package.
+;   dune build --workspace dune-workspace.packaging @packaging/deb-check
+;     also compares each package, and the overview, with the files in the
+;     repository.
+
+(rule
+ (enabled_if
+  (or
+   (= %{context_name} deb)
+   (= %{context_name} deb-instrumented)))
+ (targets summary)
+ (deps
+  (:summarize summarize-debs.sh)
+  (:listings
+   (glob_files_rec listing)))
+ (action
+  (with-stdout-to
+   %{targets}
+   (run %{summarize} %{listings}))))
+
+(rule
+ (enabled_if
+  (or
+   (= %{context_name} deb)
+   (= %{context_name} deb-instrumented)))
+ (alias deb-check)
+ (action
+  (diff summary%{env:DEB_SUFFIX=}.expected summary)))

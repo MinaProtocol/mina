@@ -1,0 +1,50 @@
+; Defined only in the deb context of dune-workspace.packaging. The package is
+; not built in the other build variants.
+
+(rule
+ (enabled_if
+  (= %{context_name} deb))
+ (alias debs)
+ (targets
+  mina-tx-tools_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
+ (deps
+  (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
+  (:batch_txn_tool
+   %{workspace_root}/src/app/batch_txn_tool/batch_txn_tool.exe)
+  (:zkapp_test_transaction
+   %{workspace_root}/src/app/zkapp_test_transaction/zkapp_test_transaction.exe)
+  /etc/os-release
+  (env_var MINA_COMMIT_SHA1)
+  (env_var BUILDKITE_BUILD_URL))
+ (action
+  (run
+   %{mkdeb}
+   --output
+   %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
+   --package
+   mina-tx-tools
+   --version
+   %{env:MINA_DEB_VERSION=0.0.0-experimental}
+   --architecture
+   %{architecture}
+   --description
+   "Mina transaction testing tools: load-test (batch-txn) and zkApp transaction generator."
+   --depends
+   "tzdata, mina-logproc, curl"
+   --replaces
+   "mina-batch-txn (<< @VERSION@), mina-zkapp-test-transaction (<< @VERSION@)"
+   --breaks
+   "mina-batch-txn (<< @VERSION@), mina-zkapp-test-transaction (<< @VERSION@)"
+   --githash
+   %{env:MINA_COMMIT_SHA1=}
+   --buildurl
+   %{env:BUILDKITE_BUILD_URL=}
+   %{batch_txn_tool}:/usr/local/bin/mina-batch-txn
+   %{zkapp_test_transaction}:/usr/local/bin/mina-zkapp-test-transaction)))
+
+(include ../check.inc)

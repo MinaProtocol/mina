@@ -1,0 +1,8 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK mainnet))))
+
+(include ../network/archive.inc)
+
+(include ../check-variants.inc)

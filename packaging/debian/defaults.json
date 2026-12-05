@@ -1,0 +1,10 @@
+{
+  "license": "Apache-2.0",
+  "origin": "MinaProtocol",
+  "label": "MinaProtocol",
+  "vendor": "O(1)Labs",
+  "package_maintainer": "O(1)Labs <build@o1labs.org>",
+  "package_section": "base",
+  "package_priority": "optional",
+  "package_homepage": "https://minaprotocol.com/"
+}

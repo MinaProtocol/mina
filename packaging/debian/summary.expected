@@ -1,0 +1,46 @@
+Packages:
+  mina-archive-devnet (any): 0 files
+  mina-archive-generic (any): 13 files
+  mina-archive-mainnet (any): 0 files
+  mina-create-devnet-prefork-genesis-ledger (any): 1 files
+  mina-create-mainnet-prefork-genesis-ledger (any): 1 files
+  mina-daemon-storage-toolbox (any): 2 files
+  mina-delegation-verify (any): 2 files
+  mina-dev (any): 1 files
+  mina-devnet (any): 0 files
+  mina-devnet-automode (any): 0 files
+  mina-devnet-config (all): 6 files
+  mina-devnet-generic (any): 0 files
+  mina-devnet-postfork-mesa (any): 21 files
+  mina-devnet-prefork-mesa (any): 9 files
+  mina-devnet-profile (any): 1 files
+  mina-generic (any): 11 files
+  mina-lightnet (any): 1 files
+  mina-logproc (any): 1 files
+  mina-mainnet (any): 0 files
+  mina-mainnet-automode (any): 0 files
+  mina-mainnet-config (all): 6 files
+  mina-mainnet-generic (any): 0 files
+  mina-mainnet-postfork-mesa (any): 21 files
+  mina-mainnet-prefork-mesa (any): 9 files
+  mina-mainnet-profile (any): 1 files
+  mina-rosetta-devnet (any): 0 files
+  mina-rosetta-generic (any): 18 files
+  mina-rosetta-mainnet (any): 0 files
+  mina-test-executive (any): 1 files
+  mina-test-suite (any): 40 files
+  mina-tx-tools (any): 2 files
+
+Dependencies on a mina package that no package here provides:
+
+Packages that install the same file, with no Conflicts, Replaces or Breaks:
+  mina-create-devnet-prefork-genesis-ledger and mina-create-mainnet-prefork-genesis-ledger: 1 files, the first is /usr/local/bin/mina-create-prefork-genesis
+  mina-dev and mina-devnet-profile: 1 files, the first is /etc/coda/build_config/PROFILE
+  mina-dev and mina-lightnet: 1 files, the first is /etc/coda/build_config/PROFILE
+  mina-dev and mina-mainnet-profile: 1 files, the first is /etc/coda/build_config/PROFILE
+  mina-devnet-config and mina-mainnet-config: 2 files, the first is /usr/lib/systemd/user/mina.service
+  mina-devnet-postfork-mesa and mina-mainnet-postfork-mesa: 21 files, the first is /etc/default/mina-dispatch
+  mina-devnet-prefork-mesa and mina-mainnet-prefork-mesa: 9 files, the first is /usr/lib/mina/berkeley/coda-libp2p_helper
+  mina-devnet-profile and mina-lightnet: 1 files, the first is /etc/coda/build_config/PROFILE
+  mina-devnet-profile and mina-mainnet-profile: 1 files, the first is /etc/coda/build_config/PROFILE
+  mina-lightnet and mina-mainnet-profile: 1 files, the first is /etc/coda/build_config/PROFILE

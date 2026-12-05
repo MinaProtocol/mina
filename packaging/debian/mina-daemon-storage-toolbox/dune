@@ -1,0 +1,51 @@
+; Defined only in the deb context of dune-workspace.packaging. The package is
+; not built in the other build variants.
+;
+; GITTAG is the Mina version that the storage format belongs to. It is part of
+; the path of the scanner, so the rule stops when it is not set.
+
+(rule
+ (enabled_if
+  (= %{context_name} deb))
+ (alias debs)
+ (targets
+  mina-daemon-storage-toolbox_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
+ (deps
+  (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
+  (:rocksdb_scanner
+   %{workspace_root}/src/app/rocksdb-scanner/rocksdb_scanner.exe)
+  (:convert_to_legacy %{workspace_root}/scripts/rocksdb/convert-to-legacy.sh)
+  (:require_env ../require-env.sh)
+  /etc/os-release
+  (env_var MINA_COMMIT_SHA1)
+  (env_var BUILDKITE_BUILD_URL))
+ (action
+  (progn
+   (run %{require_env} GITTAG)
+   (run
+    %{mkdeb}
+    --output
+    %{targets}
+    --deb-toolkit
+    %{bin:deb-toolkit}
+    --defaults
+    %{defaults}
+    --package
+    mina-daemon-storage-toolbox
+    --version
+    %{env:MINA_DEB_VERSION=0.0.0-experimental}
+    --architecture
+    %{architecture}
+    --description
+    "Toolbox for Mina Daemon storage compatible with rocksdb in version 10.5.2 and mina in %{env:GITTAG=}"
+    --depends
+    "tzdata, mina-logproc, curl"
+    --githash
+    %{env:MINA_COMMIT_SHA1=}
+    --buildurl
+    %{env:BUILDKITE_BUILD_URL=}
+    %{rocksdb_scanner}:/usr/lib/mina/storage/10.5.2/%{env:GITTAG=}/mina-rocksdb-scanner
+    %{convert_to_legacy}:/usr/local/bin/mina-storage-converter))))
+
+(include ../check.inc)

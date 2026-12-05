@@ -1,0 +1,15 @@
+Package: mina-tx-tools
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl
+Shared-Libraries: computed
+Replaces: mina-batch-txn (<< @VERSION@), mina-zkapp-test-transaction (<< @VERSION@)
+Breaks: mina-batch-txn (<< @VERSION@), mina-zkapp-test-transaction (<< @VERSION@)
+Description: Mina transaction testing tools: load-test (batch-txn) and zkApp transaction generator.
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-batch-txn
+-rwxr-xr-x root/root /usr/local/bin/mina-zkapp-test-transaction

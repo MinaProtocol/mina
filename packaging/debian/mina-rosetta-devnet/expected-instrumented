@@ -1,0 +1,8 @@
+Package: mina-rosetta-devnet-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: mina-rosetta-generic-instrumented (= @VERSION@), mina-devnet-profile (= @VERSION@)
+Shared-Libraries: no
+Description: Mina Protocol Rosetta Client for devnet
+Files:
+drwxr-xr-x root/root /

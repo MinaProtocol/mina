@@ -1,0 +1,10 @@
+Package: mina-devnet-generic
+Version: @VERSION@
+Architecture: any
+Depends: mina-generic (= @VERSION@), mina-devnet-profile (= @VERSION@)
+Shared-Libraries: no
+Replaces: mina-devnet (<< @VERSION@)
+Breaks: mina-devnet (<< @VERSION@)
+Description: Mina Protocol metapackage for devnet (installs generic and profile packages)
+Files:
+drwxr-xr-x root/root /

@@ -502,6 +502,120 @@ EXE
 }
 
 ################################################################################
+# Tests: MINA_DEB_BUILDER=dune (the rules of packaging/debian)
+################################################################################
+
+# Every token that resolve_deb_output knows.
+ALL_TOKENS=(
+  logproc tx_tools test_executive functional_test_suite delegation_verify
+  daemon_storage_toolbox
+  rosetta_generic rosetta_mainnet rosetta_devnet
+  archive_generic archive_mainnet archive_devnet
+  daemon_mainnet daemon_devnet
+  daemon_mainnet_config daemon_devnet_config
+  daemon_mainnet_hardfork_config daemon_devnet_hardfork_config
+  daemon_generic daemon_mainnet_generic daemon_devnet_generic
+  daemon_mainnet_prefork daemon_devnet_prefork
+  daemon_mainnet_postfork daemon_devnet_postfork
+  daemon_mainnet_automode daemon_devnet_automode
+  profile_mainnet profile_devnet profile_lightnet profile_dev
+  profile_mainnet_generic profile_devnet_generic
+  prefork_mainnet_genesis_ledger prefork_devnet_genesis_ledger
+)
+
+test_dune_alias_of_token() {
+  assert_eq "logproc" "mina-logproc debs" "$(dune_alias_of_token logproc)"
+  assert_eq "daemon_generic" "mina-generic debs" "$(dune_alias_of_token daemon_generic)"
+  assert_eq "daemon_devnet" "mina-devnet debs" "$(dune_alias_of_token daemon_devnet)"
+  assert_eq "profile_lightnet" "mina-lightnet debs" "$(dune_alias_of_token profile_lightnet)"
+  assert_eq "daemon_devnet_config" \
+    "mina-devnet-config debs" "$(dune_alias_of_token daemon_devnet_config)"
+  assert_eq "daemon_devnet_hardfork_config" \
+    "mina-devnet-hardfork-config hardfork-debs" \
+    "$(dune_alias_of_token daemon_devnet_hardfork_config)"
+  assert_eq "daemon_mainnet_hardfork_config" \
+    "mina-mainnet-hardfork-config hardfork-debs" \
+    "$(dune_alias_of_token daemon_mainnet_hardfork_config)"
+}
+
+test_dune_alias_has_no_variant_suffix() {
+  local saved_suffix="${DEB_SUFFIX:-}"
+  local saved_archive_name="${MINA_ARCHIVE_DEB_NAME}"
+  DEB_SUFFIX="-instrumented"
+  MINA_ARCHIVE_DEB_NAME="mina-archive-devnet-instrumented"
+  assert_eq "daemon_generic" "mina-generic debs" "$(dune_alias_of_token daemon_generic)"
+  assert_eq "archive_generic" \
+    "mina-archive-generic debs" "$(dune_alias_of_token archive_generic)"
+  assert_eq "archive_devnet" \
+    "mina-archive-devnet debs" "$(dune_alias_of_token archive_devnet)"
+  assert_eq "rosetta_mainnet" \
+    "mina-rosetta-mainnet debs" "$(dune_alias_of_token rosetta_mainnet)"
+  assert_eq "logproc" "mina-logproc debs" "$(dune_alias_of_token logproc)"
+  DEB_SUFFIX="${saved_suffix}"
+  MINA_ARCHIVE_DEB_NAME="${saved_archive_name}"
+}
+
+test_every_token_has_a_dune_rule() {
+  local token directory alias dune_file
+  for token in "${ALL_TOKENS[@]}"; do
+    read -r directory alias < <(dune_alias_of_token "$token")
+    dune_file="${REAL_REPO_ROOT}/packaging/debian/${directory}/dune"
+    if [[ -f "$dune_file" ]]; then
+      log_pass
+    else
+      log_fail "token ${token}: no ${dune_file}"
+    fi
+  done
+}
+
+test_every_token_is_in_the_list() {
+  local tokens_in_build_sh
+  tokens_in_build_sh=$(sed -n '/^resolve_deb_output()/,/^}/p' "${REAL_SCRIPTS_DIR}/build.sh" \
+    | grep -oE '^ +[a-z_|]+\)' | tr -d ' )' | tr '|' '\n' | LC_ALL=C sort)
+  assert_eq "tokens of resolve_deb_output" \
+    "$tokens_in_build_sh" "$(printf '%s\n' "${ALL_TOKENS[@]}" | LC_ALL=C sort)"
+}
+
+test_dune_builder_rejects_another_codename() {
+  local codename
+  # shellcheck disable=SC1091
+  codename=$(. /etc/os-release && echo "${VERSION_CODENAME:-}")
+  MINA_DEB_CODENAME_GIVEN="not-${codename}"
+  ARCHITECTURE_GIVEN=""
+  if (check_dune_build_system) 2>/dev/null; then
+    echo "FAIL: check_dune_build_system accepted a codename of another system" >&2
+    exit 1
+  fi
+  MINA_DEB_CODENAME_GIVEN="${codename}"
+  check_dune_build_system
+  MINA_DEB_CODENAME_GIVEN=""
+  check_dune_build_system
+}
+
+test_dune_builder_rejects_another_architecture() {
+  MINA_DEB_CODENAME_GIVEN=""
+  ARCHITECTURE_GIVEN="not-an-architecture"
+  if (check_dune_build_system) 2>/dev/null; then
+    echo "FAIL: check_dune_build_system accepted an architecture of another system" >&2
+    exit 1
+  fi
+  ARCHITECTURE_GIVEN="$(dpkg --print-architecture)"
+  check_dune_build_system
+}
+
+test_unknown_builder_is_rejected() {
+  local output
+  if output=$(MINA_DEB_BUILDER="make" main logproc 2>&1); then
+    echo "FAIL: main accepted MINA_DEB_BUILDER=make" >&2
+    exit 1
+  fi
+  if [[ "$output" != *"is not 'bash' or 'dune'"* ]]; then
+    echo "FAIL: main stopped for another reason: ${output}" >&2
+    exit 1
+  fi
+}
+
+################################################################################
 # Main
 ################################################################################
 
@@ -547,6 +661,15 @@ main_tests() {
 
   # build_deb memoization replaced with error (may exit)
   run_test_in_subshell test_build_deb_errors_on_existing_deb
+
+  # MINA_DEB_BUILDER=dune
+  run_test_direct test_dune_alias_of_token
+  run_test_direct test_dune_alias_has_no_variant_suffix
+  run_test_direct test_every_token_has_a_dune_rule
+  run_test_direct test_every_token_is_in_the_list
+  run_test_in_subshell test_dune_builder_rejects_another_codename
+  run_test_in_subshell test_dune_builder_rejects_another_architecture
+  run_test_in_subshell test_unknown_builder_is_rejected
 
   # Cleanup
   teardown_parallel_test_env

@@ -1,0 +1,10 @@
+Package: mina-mainnet-generic
+Version: @VERSION@
+Architecture: any
+Depends: mina-generic (= @VERSION@), mina-mainnet-profile (= @VERSION@)
+Shared-Libraries: no
+Replaces: mina-mainnet (<< @VERSION@)
+Breaks: mina-mainnet (<< @VERSION@)
+Description: Mina Protocol metapackage for mainnet (installs generic and profile packages)
+Files:
+drwxr-xr-x root/root /

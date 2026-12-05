@@ -1,0 +1,12 @@
+Package: mina-test-executive
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, python3, docker-ce
+Shared-Libraries: computed
+Description: Tool to run automated tests against a full mina testnet with multiple nodes.
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-test-executive

@@ -1,0 +1,8 @@
+Package: mina-archive-mainnet-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: mina-archive-generic-instrumented (= @VERSION@), mina-mainnet-profile (= @VERSION@)
+Shared-Libraries: no
+Description: Mina Archive Node for network mainnet
+Files:
+drwxr-xr-x root/root /

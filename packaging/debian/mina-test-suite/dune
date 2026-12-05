@@ -1,0 +1,94 @@
+; Defined only in the deb context of dune-workspace.packaging. The package is
+; not built in the other build variants.
+
+; The source files of src/test/archive, as one archive. The rule runs in a
+; sandbox, where only its dependencies are: so the archive has the source
+; files, and nothing that another rule built in that directory.
+
+(rule
+ (enabled_if
+  (= %{context_name} deb))
+ (targets archive-tests.tar)
+ (deps
+  (sandbox always)
+  (source_tree %{workspace_root}/src/test/archive))
+ (action
+  (run
+   tar
+   --create
+   --file
+   %{targets}
+   --dereference
+   --sort=name
+   --mtime=@0
+   --owner=0
+   --group=0
+   --numeric-owner
+   --directory
+   %{workspace_root}/src/test/archive
+   .)))
+
+(rule
+ (enabled_if
+  (= %{context_name} deb))
+ (alias debs)
+ (targets
+  mina-test-suite_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
+ (deps
+  (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
+  (:command_line_tests
+   %{workspace_root}/src/test/command_line_tests/command_line_tests.exe)
+  (:benchmarks %{workspace_root}/src/app/benchmarks/benchmarks.exe)
+  (:ledger_export_benchmark
+   %{workspace_root}/src/app/ledger_export_bench/ledger_export_benchmark.exe)
+  (:disk_caching_stats
+   %{workspace_root}/src/app/disk_caching_stats/disk_caching_stats.exe)
+  (:heap_usage %{workspace_root}/src/app/heap_usage/heap_usage.exe)
+  (:zkapp_limits %{workspace_root}/src/app/zkapp_limits/zkapp_limits.exe)
+  (:patch_archive_test
+   %{workspace_root}/src/test/archive/patch_archive_test/patch_archive_test.exe)
+  (:archive_node_tests
+   %{workspace_root}/src/test/archive/archive_node_tests/archive_node_tests.exe)
+  (:node_status_mock_server
+   %{workspace_root}/src/test/node_status_mock_server/node_status_mock_server.exe)
+  (:archive_tests archive-tests.tar)
+  /etc/os-release
+  (env_var MINA_COMMIT_SHA1)
+  (env_var BUILDKITE_BUILD_URL))
+ (action
+  (run
+   %{mkdeb}
+   --output
+   %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
+   --package
+   mina-test-suite
+   --version
+   %{env:MINA_DEB_VERSION=0.0.0-experimental}
+   --architecture
+   %{architecture}
+   --description
+   "Test suite apps for mina."
+   --depends
+   tzdata
+   --githash
+   %{env:MINA_COMMIT_SHA1=}
+   --buildurl
+   %{env:BUILDKITE_BUILD_URL=}
+   %{command_line_tests}:/usr/local/bin/mina-command-line-tests
+   %{benchmarks}:/usr/local/bin/mina-benchmarks
+   %{ledger_export_benchmark}:/usr/local/bin/mina-ledger-export-benchmark
+   %{disk_caching_stats}:/usr/local/bin/mina-disk-caching-stats
+   %{heap_usage}:/usr/local/bin/mina-heap-usage
+   %{zkapp_limits}:/usr/local/bin/mina-zkapp-limits
+   %{patch_archive_test}:/usr/local/bin/mina-patch-archive-test
+   %{archive_node_tests}:/usr/local/bin/mina-archive-node-test
+   %{node_status_mock_server}:/usr/local/bin/mina-node-status-mock-server
+   --tree
+   %{archive_tests}:/etc/mina/test/archive)))
+
+(include ../check.inc)

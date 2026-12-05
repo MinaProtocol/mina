@@ -1,0 +1,13 @@
+Package: mina-mainnet-profile
+Version: @VERSION@
+Architecture: any
+Shared-Libraries: no
+Replaces: mina-mainnet (<< @VERSION@)
+Breaks: mina-mainnet (<< @VERSION@)
+Description: Mina profile for network mainnet
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/coda/
+drwxr-xr-x root/root /etc/coda/build_config/
+-rw-r--r-- root/root /etc/coda/build_config/PROFILE

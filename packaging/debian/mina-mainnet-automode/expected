@@ -1,0 +1,12 @@
+Package: mina-mainnet-automode
+Version: @VERSION@
+Architecture: any
+Depends: mina-mainnet-postfork-mesa (= @VERSION@), mina-mainnet-prefork-mesa (= @PREFORK_VERSION@), mina-mainnet-config (= @VERSION@)
+Shared-Libraries: no
+Provides: mina-mainnet
+Replaces: mina-mainnet, mina-generic
+Breaks: mina-mainnet, mina-generic
+Conflicts: mina-mainnet, mina-generic
+Description: Transitional metapackage for Mina mainnet automode (installs both prefork and postfork runtimes)
+Files:
+drwxr-xr-x root/root /

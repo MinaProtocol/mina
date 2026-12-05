@@ -20,6 +20,11 @@ if [[ ! -d "$BUILD_DIR" ]]; then
   exit 1
 fi
 
+# The codename and architecture the caller asked for. The scripts sourced
+# below give both a default value, so they are read before them.
+MINA_DEB_CODENAME_GIVEN="${MINA_DEB_CODENAME:-}"
+ARCHITECTURE_GIVEN="${ARCHITECTURE:-}"
+
 source "${SCRIPTPATH}"/../export-git-env-vars.sh
 
 # shellcheck disable=SC1090
@@ -183,6 +188,150 @@ validate_unique_outputs() {
 }
 
 # ---------------------------------------------------------------------------
+# Build with the dune rules of packaging/debian
+# ---------------------------------------------------------------------------
+
+# MINA_DEB_BUILDER selects what builds the packages:
+#
+#   bash (default)  The functions of builder-helpers.sh. They take the
+#                   binaries that are already in BUILD_DIR.
+#   dune            The rules of packaging/debian, in the workspace
+#                   dune-workspace.packaging. dune builds the binaries and the
+#                   packages, and builds again only what has a changed input.
+#
+# With dune, a package is built for the system and the architecture the build
+# runs on. DUNE_INSTRUMENT_WITH selects the instrumented variant, which is the
+# dune context deb-instrumented.
+
+# dune_alias_of_token: prints the directory of packaging/debian that has the
+# rule for a build token, and the alias the rule is in.
+dune_alias_of_token() {
+  local token="$1" package
+
+  case "$token" in
+    daemon_mainnet_hardfork_config)
+      echo "mina-mainnet-hardfork-config hardfork-debs"
+      return ;;
+    daemon_devnet_hardfork_config)
+      echo "mina-devnet-hardfork-config hardfork-debs"
+      return ;;
+  esac
+
+  package=$(resolve_deb_output "$token") || return 1
+  # A directory has the name of its package without the variant suffix.
+  echo "${package%"${DEB_SUFFIX}"} debs"
+}
+
+# check_dune_build_system: stops if the caller asked for a codename or an
+# architecture that is not the one of this system.
+check_dune_build_system() {
+  local codename architecture
+
+  # shellcheck disable=SC1091
+  codename=$(. /etc/os-release && echo "${VERSION_CODENAME:-}")
+  if [[ -n "$MINA_DEB_CODENAME_GIVEN" && "$MINA_DEB_CODENAME_GIVEN" != "$codename" ]]; then
+    echo "ERROR: MINA_DEB_CODENAME is '${MINA_DEB_CODENAME_GIVEN}', but this system is '${codename}'." >&2
+    echo "  The dune rules build packages for the system they run on." >&2
+    return 1
+  fi
+
+  architecture=$(dpkg --print-architecture)
+  if [[ -n "$ARCHITECTURE_GIVEN" && "$ARCHITECTURE_GIVEN" != "$architecture" ]]; then
+    echo "ERROR: ARCHITECTURE is '${ARCHITECTURE_GIVEN}', but this system is '${architecture}'." >&2
+    echo "  The dune rules build packages for the architecture they run on." >&2
+    return 1
+  fi
+}
+
+# build_with_dune: builds the packages of the given tokens with the dune
+# rules, and copies each .deb to BUILD_DIR.
+build_with_dune() {
+  local -a tokens=("$@")
+  local repo_root context token directory alias deb
+  local -a directories=() aliases=() debs=()
+  local found
+
+  repo_root="$(cd "${SCRIPTPATH}/../.." && pwd -P)"
+
+  if [[ "${DUNE_PROFILE}" == lightnet ]]; then
+    echo "ERROR: MINA_DEB_BUILDER=dune has no lightnet variant of the packages." >&2
+    return 1
+  fi
+
+  check_dune_build_system
+
+  context=deb
+  if [[ -v DUNE_INSTRUMENT_WITH ]]; then
+    context="deb-instrumented"
+  fi
+
+  for token in "${tokens[@]}"; do
+    read -r directory alias < <(dune_alias_of_token "$token")
+    directories+=("$directory")
+    aliases+=("@_build/${context}/packaging/debian/${directory}/${alias}")
+    case "$token" in
+      *_hardfork_config)
+        # A rule runs in the build directory of dune, so it needs absolute
+        # paths. A relative path here starts at BUILD_DIR, as it does for
+        # builder-helpers.sh.
+        local tarball
+        local -a tarballs=()
+        RUNTIME_CONFIG_JSON=$(realpath "${RUNTIME_CONFIG_JSON:?must be set to build ${token}}")
+        for tarball in ${LEDGER_TARBALLS:?must be set to build ${token}}; do
+          tarballs+=("$(realpath "$tarball")")
+        done
+        LEDGER_TARBALLS="${tarballs[*]}"
+        export RUNTIME_CONFIG_JSON LEDGER_TARBALLS
+        ;;
+      *_postfork)
+        if [[ -n "${PREFORK_LEGACY_VERSION:-}" ]]; then
+          PREFORK_GITHASH_CONFIG=$(resolve_prefork_config_hash "${PREFORK_LEGACY_VERSION##*-}")
+          export PREFORK_GITHASH_CONFIG
+        fi
+        ;;
+    esac
+  done
+
+  # The values the rules read from the environment.
+  export MINA_DEB_VERSION GITHASH_CONFIG GITTAG LEDGER_TARBALLS_DIR
+  export MINA_COMMIT_SHA1="${MINA_COMMIT_SHA1:-$(git rev-parse --verify HEAD)}"
+  export BUILDKITE_BUILD_URL="${BUILD_URL}"
+  if [[ -n "${PREFORK_LEGACY_VERSION:-}" ]]; then
+    export PREFORK_LEGACY_VERSION
+  fi
+
+  "${repo_root}/packaging/debian/ensure-deb-toolkit.sh"
+
+  echo "--- Building ${#tokens[@]} debian package(s) with dune (context ${context})"
+  # The context sets the instrumentation. With DUNE_INSTRUMENT_WITH in the
+  # environment, dune also instruments the deb context.
+  (cd "$repo_root" \
+    && env -u DUNE_INSTRUMENT_WITH \
+      dune build --workspace dune-workspace.packaging "${aliases[@]}")
+
+  for directory in "${directories[@]}"; do
+    found=0
+    for deb in "${repo_root}/_build/${context}/packaging/debian/${directory}"/*.deb; do
+      if [[ -f "$deb" ]]; then
+        install -m 0644 "$deb" "${BUILD_DIR}/"
+        debs+=("${BUILD_DIR}/$(basename "$deb")")
+        found=1
+      fi
+    done
+    if [[ "$found" -eq 0 ]]; then
+      echo "ERROR: packaging/debian/${directory} has no rule that builds a .deb in the dune context ${context}." >&2
+      return 1
+    fi
+  done
+
+  echo "--- Built ${#debs[@]} debian package(s):"
+  for deb in "${debs[@]}"; do
+    printf '%s  %s  %s\n' "$(sha256sum "$deb" | cut -d' ' -f1)" \
+      "$(du -h "$deb" | cut -f1)" "$(basename "$deb")"
+  done
+}
+
+# ---------------------------------------------------------------------------
 # Build execution
 # ---------------------------------------------------------------------------
 
@@ -242,6 +391,18 @@ main() {
 
   # Phase 1: Validate unique outputs.
   validate_unique_outputs targets
+
+  case "${MINA_DEB_BUILDER:-bash}" in
+    bash) ;;
+    dune)
+      build_with_dune "${targets[@]}"
+      return
+      ;;
+    *)
+      echo "ERROR: MINA_DEB_BUILDER='${MINA_DEB_BUILDER}' is not 'bash' or 'dune'." >&2
+      exit 1
+      ;;
+  esac
 
   # Phase 2: Build.
   local mina_deb_jobs

@@ -1,0 +1,35 @@
+Package: mina-rosetta-generic-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: tzdata
+Shared-Libraries: computed
+Suggests: jq, wget
+Description: Mina Protocol Rosetta Generic
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/mina/
+drwxr-xr-x root/root /etc/mina/rosetta/
+drwxr-xr-x root/root /etc/mina/rosetta/rosetta-cli-config/
+-rw-r--r-- root/root /etc/mina/rosetta/rosetta-cli-config/config.json
+-rw-r--r-- root/root /etc/mina/rosetta/rosetta-cli-config/mina-no-delegation-test.ros
+-rw-r--r-- root/root /etc/mina/rosetta/rosetta-cli-config/mina-with-return-funds.ros
+-rw-r--r-- root/root /etc/mina/rosetta/rosetta-cli-config/mina.ros
+drwxr-xr-x root/root /etc/mina/rosetta/scripts/
+-rw-r--r-- root/root /etc/mina/rosetta/scripts/devnet.env
+-rwxr-xr-x root/root /etc/mina/rosetta/scripts/docker-demo-start.sh
+-rwxr-xr-x root/root /etc/mina/rosetta/scripts/docker-standalone-start.sh
+-rwxr-xr-x root/root /etc/mina/rosetta/scripts/docker-start.sh
+-rwxr-xr-x root/root /etc/mina/rosetta/scripts/init-db.sh
+-rw-r--r-- root/root /etc/mina/rosetta/scripts/mainnet.env
+-rw-r--r-- root/root /etc/mina/rosetta/scripts/postgresql.conf
+-rwxr-xr-x root/root /etc/mina/rosetta/scripts/run-demo.sh
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-ocaml-signer
+-rwxr-xr-x root/root /usr/local/bin/mina-rosetta
+-rwxr-xr-x root/root /usr/local/bin/mina-rosetta-indexer-test
+-rwxr-xr-x root/root /usr/local/bin/mina-rosetta-search-test
+-rwxr-xr-x root/root /usr/local/bin/rosetta-client
+-rwxr-xr-x root/root /usr/local/bin/rosetta-healthcheck

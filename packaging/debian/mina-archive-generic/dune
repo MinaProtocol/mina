@@ -11,6 +11,7 @@
   mina-archive-generic%{env:DEB_SUFFIX=}_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
  (deps
   (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
   (:archive %{workspace_root}/src/app/archive/archive.exe)
   (:archive_blocks
    %{workspace_root}/src/app/archive_blocks/archive_blocks.exe)
@@ -37,6 +38,10 @@
    %{mkdeb}
    --output
    %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
    --package
    mina-archive-generic%{env:DEB_SUFFIX=}
    --version
@@ -63,3 +68,5 @@
    --into
    /etc/mina/archive
    %{sql})))
+
+(include ../check-variants.inc)

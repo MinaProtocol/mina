@@ -1,0 +1,9 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK mainnet)
+   (DEB_SEED_LIST mina-seed-lists/mainnet_seeds.txt))))
+
+(include ../network/config.inc)
+
+(include ../check.inc)

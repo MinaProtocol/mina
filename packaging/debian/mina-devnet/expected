@@ -1,0 +1,9 @@
+Package: mina-devnet
+Version: @VERSION@
+Architecture: any
+Depends: mina-devnet-generic (= @VERSION@), mina-devnet-config (= @VERSION@)
+Shared-Libraries: no
+Conflicts: mina-devnet-automode
+Description: Mina Protocol metapackage for devnet (installs generic, profile and config packages)
+Files:
+drwxr-xr-x root/root /

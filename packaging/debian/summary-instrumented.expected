@@ -1,0 +1,18 @@
+Packages:
+  mina-archive-devnet-instrumented (any): 0 files
+  mina-archive-generic-instrumented (any): 13 files
+  mina-archive-mainnet-instrumented (any): 0 files
+  mina-generic-instrumented (any): 11 files
+  mina-logproc-instrumented (any): 1 files
+  mina-rosetta-devnet-instrumented (any): 0 files
+  mina-rosetta-generic-instrumented (any): 18 files
+  mina-rosetta-mainnet-instrumented (any): 0 files
+
+Dependencies on a mina package that no package here provides:
+  mina-archive-devnet-instrumented -> mina-devnet-profile
+  mina-archive-mainnet-instrumented -> mina-mainnet-profile
+  mina-generic-instrumented -> mina-logproc
+  mina-rosetta-devnet-instrumented -> mina-devnet-profile
+  mina-rosetta-mainnet-instrumented -> mina-mainnet-profile
+
+Packages that install the same file, with no Conflicts, Replaces or Breaks:

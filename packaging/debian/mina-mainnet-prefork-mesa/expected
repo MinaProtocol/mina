@@ -1,0 +1,22 @@
+Package: mina-mainnet-prefork-mesa
+Version: @VERSION@
+Architecture: any
+Depends: tzdata, mina-logproc, curl
+Shared-Libraries: computed
+Suggests: jq, wget
+Description: Mina Protocol Client and Daemon for prefork under network mainnet
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/lib/
+drwxr-xr-x root/root /usr/lib/mina/
+drwxr-xr-x root/root /usr/lib/mina/berkeley/
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/coda-libp2p_helper
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-create-genesis
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-generate-keypair
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-graphql-client
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-healthcheck
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-rocksdb-scanner
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-standalone-snark-worker
+-rwxr-xr-x root/root /usr/lib/mina/berkeley/mina-validate-keypair

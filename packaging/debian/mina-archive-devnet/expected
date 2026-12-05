@@ -1,0 +1,8 @@
+Package: mina-archive-devnet
+Version: @VERSION@
+Architecture: any
+Depends: mina-archive-generic (= @VERSION@), mina-devnet-profile (= @VERSION@)
+Shared-Libraries: no
+Description: Mina Archive Node for network devnet
+Files:
+drwxr-xr-x root/root /

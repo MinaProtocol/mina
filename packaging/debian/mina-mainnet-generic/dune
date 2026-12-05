@@ -1,0 +1,8 @@
+(env
+ (_
+  (env-vars
+   (DEB_NETWORK mainnet))))
+
+(include ../network/profile-generic.inc)
+
+(include ../check.inc)
