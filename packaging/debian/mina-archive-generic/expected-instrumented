@@ -1,0 +1,27 @@
+Package: mina-archive-generic-instrumented
+Version: @VERSION@
+Architecture: any
+Depends: curl
+Shared-Libraries: computed
+Description: Mina Archive Node for generic usage
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /etc/
+drwxr-xr-x root/root /etc/mina/
+drwxr-xr-x root/root /etc/mina/archive/
+-rw-r--r-- root/root /etc/mina/archive/create_schema.sql
+-rw-r--r-- root/root /etc/mina/archive/downgrade.sql
+-rw-r--r-- root/root /etc/mina/archive/drop_tables.sql
+-rw-r--r-- root/root /etc/mina/archive/upgrade.sql
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/local/
+drwxr-xr-x root/root /usr/local/bin/
+-rwxr-xr-x root/root /usr/local/bin/mina-archive
+-rwxr-xr-x root/root /usr/local/bin/mina-archive-blocks
+-rwxr-xr-x root/root /usr/local/bin/mina-archive-hardfork-toolbox
+-rwxr-xr-x root/root /usr/local/bin/mina-archive-healthcheck
+-rwxr-xr-x root/root /usr/local/bin/mina-dump-slot-ledger
+-rwxr-xr-x root/root /usr/local/bin/mina-extract-blocks
+-rwxr-xr-x root/root /usr/local/bin/mina-missing-blocks-auditor
+-rwxr-xr-x root/root /usr/local/bin/mina-missing-blocks-guardian
+-rwxr-xr-x root/root /usr/local/bin/mina-replayer

@@ -11,6 +11,7 @@
   mina-logproc%{env:DEB_SUFFIX=}_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
  (deps
   (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
   (:logproc %{workspace_root}/src/app/logproc/logproc.exe)
   /etc/os-release
   (env_var MINA_COMMIT_SHA1)
@@ -20,6 +21,10 @@
    %{mkdeb}
    --output
    %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
    --package
    mina-logproc%{env:DEB_SUFFIX=}
    --version
@@ -35,3 +40,5 @@
    --buildurl
    %{env:BUILDKITE_BUILD_URL=}
    %{logproc}:/usr/local/bin/mina-logproc)))
+
+(include ../check-variants.inc)

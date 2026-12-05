@@ -1,0 +1,22 @@
+Package: mina-devnet-config
+Version: @VERSION@
+Architecture: all
+Shared-Libraries: no
+Replaces: mina-devnet (<< @VERSION@)
+Breaks: mina-devnet (<< @VERSION@)
+Description: Mina Protocol Config for daemons running under devnet
+Files:
+drwxr-xr-x root/root /
+drwxr-xr-x root/root /usr/
+drwxr-xr-x root/root /usr/lib/
+drwxr-xr-x root/root /usr/lib/systemd/
+drwxr-xr-x root/root /usr/lib/systemd/user/
+-rw-r--r-- root/root /usr/lib/systemd/user/mina.service
+drwxr-xr-x root/root /var/
+drwxr-xr-x root/root /var/lib/
+drwxr-xr-x root/root /var/lib/coda/
+-rw-r--r-- root/root /var/lib/coda/config_@GITHASH_CONFIG@.json
+-rw-r--r-- root/root /var/lib/coda/devnet.json
+-rw-r--r-- root/root /var/lib/coda/epoch_ledger_2051e48942a85d0a7862124aae7aae84899a1c38028bc7201c8f4fe16904f99b.tar.gz
+-rw-r--r-- root/root /var/lib/coda/epoch_ledger_508eb7483a18650ccf5c9b31b443dc2877459e628279a30de3d490fb18cf5cd6.tar.gz
+-rw-r--r-- root/root /var/lib/coda/genesis_ledger_e4b922d4b44b62973b5f75a18d2e32305fe81ed76ec4a49b250e1987e169cf00.tar.gz

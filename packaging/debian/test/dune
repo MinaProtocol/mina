@@ -1,0 +1,16 @@
+; Tests of the scripts that the package rules run. They are cram tests: each
+; .t file holds commands and the output they must give, and `dune promote`
+; accepts a new output.
+;
+;   dune build --workspace dune-workspace.packaging @packaging/debian/test/runtest
+
+(cram
+ (enabled_if
+  (= %{context_name} deb))
+ (deps
+  ../mkdeb.sh
+  ../describe-deb.sh
+  ../summarize-debs.sh
+  ../require-env.sh
+  ../defaults.json
+  %{bin:deb-toolkit}))

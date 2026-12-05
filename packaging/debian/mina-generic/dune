@@ -14,6 +14,7 @@
   mina-generic%{env:DEB_SUFFIX=}_%{env:MINA_DEB_VERSION=0.0.0-experimental}_%{architecture}.deb)
  (deps
   (:mkdeb ../mkdeb.sh)
+  (:defaults ../defaults.json)
   (:mina %{workspace_root}/src/app/cli/src/mina.exe)
   (:runtime_genesis_ledger
    %{workspace_root}/src/app/runtime_genesis_ledger/runtime_genesis_ledger.exe)
@@ -43,6 +44,10 @@
    %{mkdeb}
    --output
    %{targets}
+   --deb-toolkit
+   %{bin:deb-toolkit}
+   --defaults
+   %{defaults}
    --package
    mina-generic%{env:DEB_SUFFIX=}
    --base-name
@@ -72,3 +77,5 @@
    %{libp2p_helper}:/usr/local/bin/coda-libp2p_helper
    %{create_runtime_config}:/usr/local/bin/mina-hf-create-runtime-config
    %{verify_packaged_fork_config}:/usr/local/bin/mina-verify-packaged-fork-config)))
+
+(include ../check-variants.inc)
