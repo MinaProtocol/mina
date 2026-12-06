@@ -4,27 +4,18 @@ let Profile = ./Profiles.dhall
 
 let Package
     : Type
-    = < Daemon
-      | Archive
-      | Rosetta
-      | TestExecutive
-      | TxTools
-      | LogProc
-      | FunctionalTestSuite
-      >
+    = < Daemon | Archive | Rosetta | TxTools | LogProc | FunctionalTestSuite >
 
 let MainPackages =
       [ Package.Daemon, Package.Archive, Package.LogProc, Package.Rosetta ]
 
-let AuxiliaryPackages =
-      [ Package.TestExecutive, Package.TxTools, Package.FunctionalTestSuite ]
+let AuxiliaryPackages = [ Package.TxTools, Package.FunctionalTestSuite ]
 
 let capitalName =
           \(package : Package)
       ->  merge
             { Daemon = "Daemon"
             , Archive = "Archive"
-            , TestExecutive = "TestExecutive"
             , TxTools = "TxTools"
             , LogProc = "Logproc"
             , Rosetta = "Rosetta"
@@ -37,7 +28,6 @@ let lowerName =
       ->  merge
             { Daemon = "daemon"
             , Archive = "archive"
-            , TestExecutive = "test_executive"
             , TxTools = "tx_tools"
             , LogProc = "logproc"
             , Rosetta = "rosetta"
@@ -57,7 +47,6 @@ let debianName =
                 "mina--rosetta-${Network.lowerName
                                    network}${Profile.toLabelSegment profile}"
             , Archive = "mina-archive"
-            , TestExecutive = "mina-test-executive"
             , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
             , FunctionalTestSuite = "mina-test-suite"
