@@ -15,8 +15,8 @@ blocks from a source other than the daemon. It sets one requirement above all ot
 > construction, not avoided by tuning.
 
 The RFC describes five stages, in the order in which they must land, and states what each stage can
-and cannot assume. Stage 1 is done. The audit that the guardian needs is a library, which is a
-precondition of Stage 3.
+and cannot assume. Stage 1 is done. The audit of an archive database is one module of the guardian
+library, and the guardian is the only program that runs it.
 
 ## Motivation
 [motivation]: #motivation
@@ -125,7 +125,7 @@ the background transaction sets a limit on that one insert. The upgrade script o
 
 | Part | Content | Depends on `archive_lib` |
 | --- | --- | --- |
-| `missing_blocks_guardian_lib` | `Audit` (the checks of an archive database, PR #20144), `Auditor`, `Recovery`, `Bucket`, `Download`, `Sql`, `Archive_blocks`, `Cli`, `Config` | yes, through `archive_blocks_lib` |
+| `missing_blocks_guardian_lib` | `Audit` (the checks of an archive database, PRs #20144 and #20145), `Recovery`, `Bucket`, `Download`, `Sql`, `Archive_blocks`, `Cli`, `Config` | yes, through `archive_blocks_lib` |
 | `mina-missing-blocks-guardian` | the commands `audit`, `single-run` and `daemon` | yes |
 
 The recovery loop does not depend on the method that writes a block:
@@ -134,8 +134,8 @@ The recovery loop does not depend on the method that writes a block:
 Recovery.restore ~logger ~add_block ~check blocks parent
 ```
 
-- `check` finds the next missing parent. The program gives `Auditor.check ~logger ~pool`, which
-  runs `Audit.missing_blocks` in the process.
+- `check` finds the next missing parent. The program gives `Audit.check ~logger ~pool`, which runs
+  the missing-blocks check of the audit in the process.
 - `add_block` writes one block file. The program gives `Archive_blocks.add_block`, which calls
   `Archive_blocks_lib.Block_file.add`, and that function calls
   `Processor.add_block_aux_precomputed`: the function that the precomputed block handler of the
@@ -146,13 +146,12 @@ Thus the archive can call the recovery as a library, with no child program and n
 **Precondition: the guardian library must not depend on `archive_lib`.** The archive node cannot
 link `missing_blocks_guardian_lib` today, because that library depends on `archive_blocks_lib`,
 which depends on `archive_lib`: a dependency cycle. Only one module causes this dependency:
-`Archive_blocks`, the 36 lines that give `add_block` to the recovery. `Audit`, `Auditor`,
-`Recovery`, `Bucket`, `Download`, `Sql`, `Cli` and `Config` need only the HTTP client, the database
-pool, the shared health queries (`archive_health_queries`), the command-line helpers (`cli_lib`)
-and the logger. Thus `Archive_blocks` moves out of the library and into the program
+`Archive_blocks`, the 36 lines that give `add_block` to the recovery. `Audit`, `Recovery`,
+`Bucket`, `Download`, `Sql`, `Cli` and `Config` need only the HTTP client, the database pool, the
+shared health queries (`archive_health_queries`), the command-line helpers (`cli_lib`) and the
+logger. Thus `Archive_blocks` moves out of the library and into the program
 `mina-missing-blocks-guardian`, and the archive node gives its own `add_block`. The guardian stays
-one library. This is a move with no change in behaviour, in a PR of its own. It also brings
-`mina-missing-blocks-auditor` back to a small set of dependencies.
+one library. This is a move with no change in behaviour, in a PR of its own.
 
 **The split of the work.** Stage 2 makes a boundary. The work of the guardian goes on the two sides
 of it:
@@ -199,8 +198,9 @@ in one run. In the archive it needs two things:
 
 1. **It changes what the archive is.** Today the archive writes only what it is given. With the flag
    set, it makes requests to the network. For that reason the flag is off by default, and the
-   program `mina-missing-blocks-guardian` continues to work from the same libraries. A deployment
-   moves when its operator decides.
+   program `mina-missing-blocks-guardian` continues to work from the same library. From the release
+   that has the flag, the program logs a deprecation warning at start. It stays for some releases
+   after that, so that a deployment moves when its operator decides, and then it is removed.
 2. **One guardian for each database.** The priority queue is in one process. Two archive nodes on
    one database, each with the guardian on, bring back the concurrent writes that Stage 2 removed. A
    guardian job that runs outside the archive on the same database has the same effect, so it is
@@ -210,10 +210,13 @@ in one run. In the archive it needs two things:
 the stages above:
 
 1. from the bash script `missing-blocks-guardian.sh`, which starts `mina-missing-blocks-auditor` and
-   reads its log, to `mina-missing-blocks-guardian single-run` (releases from 4.0.5-beta1);
-2. `mina-missing-blocks-guardian audit` runs all the checks of `mina-missing-blocks-auditor` with
-   the same exit code (PR #20145). When no job starts the auditor program, it can be removed;
-3. from the guardian job to the flag of this stage.
+   reads its log, to `mina-missing-blocks-guardian single-run` (releases from 4.0.5-beta1). A job
+   must do this step before it gets a release with PR #20145: without the auditor program, the
+   script reports an archive with no missing blocks;
+2. `mina-missing-blocks-guardian audit` replaces `mina-missing-blocks-auditor`, with the same checks
+   and the same exit code, and the auditor program is removed (PR #20145);
+3. from the guardian job to the flag of this stage. The guardian program is deprecated from that
+   release and removed some releases later.
 
 ### Stage 4 — ask a peer archive, do not build a file name
 
