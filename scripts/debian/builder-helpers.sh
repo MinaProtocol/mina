@@ -477,10 +477,10 @@ build_profile_deb() {
   # The per-profile daemon layer that sits between the network-free
   # mina-generic package and the per-network mina-${network} config package:
   #   mina-generic  ->  mina-${profile}-profile  ->  mina-${network}
-  # Devnet/Mainnet carry the "-profile" suffix; Lightnet and Dev do not
-  # (mina-lightnet, mina-dev). breaks_pkgs supersedes the legacy monolithic
+  # Devnet/Mainnet carry the "-profile" suffix; Lightnet does not
+  # (mina-lightnet). breaks_pkgs supersedes the legacy monolithic
   # mina-${profile} package, but only where that name differs from the package
-  # we are building (avoids a self-conflict for the lightnet/dev names).
+  # we are building (avoids a self-conflict for the lightnet name).
   local package_name
   local breaks_pkgs
   case "${profile}" in
@@ -488,7 +488,7 @@ build_profile_deb() {
       package_name="mina-${profile}-profile"
       breaks_pkgs="mina-${profile} (<< ${MINA_DEB_VERSION})"
       ;;
-    lightnet|dev)
+    lightnet)
       package_name="mina-${profile}"
       breaks_pkgs=""
       ;;
@@ -500,7 +500,7 @@ build_profile_deb() {
 
   echo "--- Building package ${package_name}"
   echo "build_profile_deb inputs:"
-  echo "Profile Name: ${1} (like mainnet, devnet, lightnet, dev)"
+  echo "Profile Name: ${1} (like mainnet, devnet, lightnet)"
 
   # The profile package ships only the PROFILE hint file; the actual daemon
   # binaries live in the network-free mina-generic package. The profile
@@ -521,7 +521,7 @@ build_profile_deb() {
 
 #
 # Builds mina-${PROFILE}-generic convenience tent for Devnet/Mainnet profiles.
-# Lightnet and Dev don't use this — they ship directly as mina-${profile}.
+# Lightnet doesn't use this — it ships directly as mina-lightnet.
 #
 # This is an empty metapackage that depends on mina-generic (the daemon
 # binaries) and mina-${PROFILE}-profile (the PROFILE hint file), so that

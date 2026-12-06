@@ -230,7 +230,6 @@ let dockerTag =
                         { Devnet = Network.toLabelSegment spec.network
                         , Mainnet = Network.toLabelSegment spec.network
                         , Lightnet = ""
-                        , Dev = ""
                         }
                         spec.profile
 
@@ -245,7 +244,6 @@ let dockerTag =
                         { Devnet = "-devnet-generic"
                         , Mainnet = "-mainnet-generic"
                         , Lightnet = "-lightnet"
-                        , Dev = "-dev"
                         }
                         spec.profile
 

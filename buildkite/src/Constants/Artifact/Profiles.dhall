@@ -2,36 +2,24 @@ let Network = ../Network.dhall
 
 let Profile
     : Type
-    = < Devnet | Mainnet | Lightnet | Dev >
+    = < Devnet | Mainnet | Lightnet >
 
 let capitalName =
           \(profile : Profile)
       ->  merge
-            { Devnet = "Devnet"
-            , Mainnet = "Mainnet"
-            , Lightnet = "Lightnet"
-            , Dev = "Dev"
-            }
+            { Devnet = "Devnet", Mainnet = "Mainnet", Lightnet = "Lightnet" }
             profile
 
 let lowerName =
           \(profile : Profile)
       ->  merge
-            { Devnet = "devnet"
-            , Mainnet = "mainnet"
-            , Lightnet = "lightnet"
-            , Dev = "dev"
-            }
+            { Devnet = "devnet", Mainnet = "mainnet", Lightnet = "lightnet" }
             profile
 
 let duneProfile =
           \(profile : Profile)
       ->  merge
-            { Devnet = "devnet"
-            , Mainnet = "mainnet"
-            , Lightnet = "lightnet"
-            , Dev = "dev"
-            }
+            { Devnet = "devnet", Mainnet = "mainnet", Lightnet = "lightnet" }
             profile
 
 let fromNetwork =
@@ -41,38 +29,24 @@ let fromNetwork =
 let toSuffixUppercase =
           \(profile : Profile)
       ->  merge
-            { Devnet = "Devnet"
-            , Mainnet = "Mainnet"
-            , Lightnet = "Lightnet"
-            , Dev = "Dev"
-            }
+            { Devnet = "Devnet", Mainnet = "Mainnet", Lightnet = "Lightnet" }
             profile
 
 let toSuffixLowercase =
           \(profile : Profile)
       ->  merge
-            { Devnet = "devnet"
-            , Mainnet = "mainnet"
-            , Lightnet = "lightnet"
-            , Dev = "dev"
-            }
+            { Devnet = "devnet", Mainnet = "mainnet", Lightnet = "lightnet" }
             profile
 
 let toLabelSegment =
           \(profile : Profile)
       ->  merge
-            { Devnet = "-devnet"
-            , Mainnet = "-mainnet"
-            , Lightnet = "-lightnet"
-            , Dev = "-dev"
-            }
+            { Devnet = "-devnet", Mainnet = "-mainnet", Lightnet = "-lightnet" }
             profile
 
 let toExtraLabelSegment =
           \(profile : Profile)
-      ->  merge
-            { Devnet = "", Mainnet = "", Lightnet = "-lightnet", Dev = "-dev" }
-            profile
+      ->  merge { Devnet = "", Mainnet = "", Lightnet = "-lightnet" } profile
 
 let profileName =
           \(profile : Profile)
@@ -80,7 +54,6 @@ let profileName =
             { Devnet = "mina-devnet-profile"
             , Mainnet = "mina-mainnet-profile"
             , Lightnet = "mina-lightnet"
-            , Dev = "mina-dev"
             }
             profile
 

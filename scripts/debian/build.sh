@@ -81,7 +81,6 @@ resolve_deb_output() {
     profile_mainnet) echo "mina-mainnet-profile" ;;
     profile_devnet)  echo "mina-devnet-profile" ;;
     profile_lightnet) echo "mina-lightnet" ;;
-    profile_dev)      echo "mina-dev" ;;
 
     # Profile-generic tent metapackages
     profile_mainnet_generic) echo "mina-mainnet-generic" ;;
@@ -136,7 +135,7 @@ resolve_and_build_package() {
     return
   fi
 
-  if [[ "$package" =~ ^profile_(mainnet|devnet|lightnet|dev)$ ]]; then
+  if [[ "$package" =~ ^profile_(mainnet|devnet|lightnet)$ ]]; then
     "build_profile_deb" "${BASH_REMATCH[1]}"
     return
   fi

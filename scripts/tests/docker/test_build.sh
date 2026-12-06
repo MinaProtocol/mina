@@ -666,7 +666,6 @@ test_profiled_lightnet_suffix() {
 test_profiled_images_of_two_profiles_differ() {
     local devnet_args="${STUB_DIR}/profiled-two-devnet.args"
     local mainnet_args="${STUB_DIR}/profiled-two-mainnet.args"
-    local dev_args="${STUB_DIR}/profiled-two-dev.args"
 
     run_build "$devnet_args" \
         --service mina-daemon-profiled --version 3.1.0 --network devnet \
@@ -674,21 +673,11 @@ test_profiled_images_of_two_profiles_differ() {
     run_build "$mainnet_args" \
         --service mina-daemon-profiled --version 3.1.0 --network devnet \
         --docker-registry testreg --deb-build-flags none --deb-profile mainnet
-    run_build "$dev_args" \
-        --service mina-daemon-profiled --version 3.1.0 --network devnet \
-        --docker-registry testreg --deb-build-flags none --deb-profile dev
 
     assert_has_line "devnet profile" "$devnet_args" \
         "testreg/mina-daemon:abcdefg-bullseye-devnet-generic"
     assert_has_line "mainnet profile on the devnet network" "$mainnet_args" \
         "testreg/mina-daemon:abcdefg-bullseye-mainnet-generic"
-    # dev is not a network, and its profile package is "mina-dev" with no
-    # -generic, so neither part appears in the tag.
-    assert_has_line "dev profile, which is no network" "$dev_args" \
-        "testreg/mina-daemon:abcdefg-bullseye-dev"
-    assert_has_line "dev readable tag" "$dev_args" \
-        "testreg/mina-daemon:3.0.0-test-branch-abcdefg-bullseye-dev"
-    assert_has_line "dev installs mina-dev" "$dev_args" "deb_suffix=dev"
 }
 
 # Instrumented builds append to both suffixes, and the network still appears
