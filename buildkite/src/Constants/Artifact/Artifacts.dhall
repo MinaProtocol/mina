@@ -1,7 +1,5 @@
 let Prelude = ../../External/Prelude.dhall
 
-let List/map = Prelude.List.map
-
 let List/concatMap = Prelude.List.concatMap
 
 let Debian = ../Debian/Package.dhall
@@ -29,84 +27,6 @@ let Artifact
       | DelegationVerifier
       | Toolchain
       >
-
-let capitalName =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> "Daemon"
-            , DaemonGeneric = "DaemonGeneric"
-            , DaemonProfiled =
-                \(a : { profile : Profiles.Type }) -> "DaemonProfiled"
-            , DaemonLegacyHardfork =
-                \(a : { network : Network.Type }) -> "DaemonLegacyHardfork"
-            , DaemonAutoHardfork =
-                \(a : { network : Network.Type }) -> "DaemonAutoHardfork"
-            , DaemonPrefork =
-                \(a : { network : Network.Type }) -> "DaemonPrefork"
-            , DaemonPostfork =
-                \(a : { network : Network.Type }) -> "DaemonPostfork"
-            , CreatePreforkGenesis =
-                \(a : { network : Network.Type }) -> "CreatePreforkGenesis"
-            , DaemonStorageToolbox = "DaemonStorageToolbox"
-            , LogProc = "LogProc"
-            , ArchiveGeneric = "ArchiveGeneric"
-            , Archive = \(a : { network : Network.Type }) -> "Archive"
-            , RosettaGeneric = "RosettaGeneric"
-            , Rosetta = \(a : { network : Network.Type }) -> "Rosetta"
-            , DelegationVerifier = "DelegationVerifier"
-            , Toolchain = "Toolchain"
-            }
-            artifact
-
-let lowerName =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> "daemon"
-            , DaemonGeneric = "daemonGeneric"
-            , DaemonProfiled =
-                \(a : { profile : Profiles.Type }) -> "daemonProfiled"
-            , DaemonLegacyHardfork =
-                \(a : { network : Network.Type }) -> "daemonLegacyHardfork"
-            , DaemonAutoHardfork =
-                \(a : { network : Network.Type }) -> "daemonAutoHardfork"
-            , DaemonPrefork =
-                \(a : { network : Network.Type }) -> "daemonPrefork"
-            , DaemonPostfork =
-                \(a : { network : Network.Type }) -> "daemonPostfork"
-            , CreatePreforkGenesis =
-                \(a : { network : Network.Type }) -> "createPreforkGenesis"
-            , DaemonStorageToolbox = "daemonStorageToolbox"
-            , LogProc = "logProc"
-            , ArchiveGeneric = "archiveGeneric"
-            , Archive = \(a : { network : Network.Type }) -> "archive"
-            , RosettaGeneric = "rosettaGeneric"
-            , Rosetta = \(a : { network : Network.Type }) -> "rosetta"
-            , DelegationVerifier = "delegationVerifier"
-            , Toolchain = "toolchain"
-            }
-            artifact
-
-let isNetworked =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> True
-            , DaemonGeneric = False
-            , DaemonProfiled = \(a : { profile : Profiles.Type }) -> False
-            , DaemonLegacyHardfork = \(a : { network : Network.Type }) -> True
-            , DaemonAutoHardfork = \(a : { network : Network.Type }) -> True
-            , DaemonPrefork = \(a : { network : Network.Type }) -> True
-            , DaemonPostfork = \(a : { network : Network.Type }) -> True
-            , CreatePreforkGenesis = \(a : { network : Network.Type }) -> True
-            , DaemonStorageToolbox = False
-            , LogProc = False
-            , ArchiveGeneric = False
-            , Archive = \(a : { network : Network.Type }) -> True
-            , RosettaGeneric = False
-            , Rosetta = \(a : { network : Network.Type }) -> True
-            , DelegationVerifier = False
-            , Toolchain = False
-            }
-            artifact
 
 let network =
           \(artifact : Artifact)
@@ -210,10 +130,6 @@ let toDebian =
             , Toolchain = Debian.Type.DaemonGeneric
             }
             artifact
-
-let toDebians =
-          \(artifacts : List Artifact)
-      ->  List/map Artifact Debian.Type toDebian artifacts
 
 let toDebianToken =
           \(artifact : Artifact)
@@ -351,14 +267,8 @@ let networks =
                 ([] : List Network.Type)
 
 in  { Type = Artifact
-    , capitalName = capitalName
-    , lowerName = lowerName
-    , isNetworked = isNetworked
-    , network = network
     , resolvedNetwork = resolvedNetwork
     , profile = profile
-    , toDebian = toDebian
-    , toDebians = toDebians
     , toDebianToken = toDebianToken
     , networks = networks
     , profileTents = profileTents
