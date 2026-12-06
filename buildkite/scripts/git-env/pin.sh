@@ -48,7 +48,10 @@ set -euo pipefail
 CLEAR='\033[0m'
 RED='\033[0;31m'
 
-GIT_ENV_CACHE_PATH="git-env.json"
+# buildkite-cache-manager writes a file into a folder of the cache root.
+GIT_ENV_FILE_NAME="git-env.json"
+GIT_ENV_CACHE_DIR="git-env"
+GIT_ENV_CACHE_PATH="${GIT_ENV_CACHE_DIR}/${GIT_ENV_FILE_NAME}"
 
 # --from on an artifact run means "take the binaries and the packages from that
 # build", which makes that build's commit the one to describe. It arrives as
@@ -61,18 +64,25 @@ GIT_ENV_CACHE_PATH="git-env.json"
 # shell expansion through Dhall's escaping.
 FROM_BUILD="${MINA_READ_CACHE_ROOT:-${BUILDKITE_PIPELINE_FROM_BUILD:-}}"
 
+# The pin belongs to a Buildkite build. An entrypoint rendered outside one (a
+# laptop, a test) has no build to pin, and its jobs never run.
+if [[ -z "${BUILDKITE_BUILD_ID:-}" ]]; then
+  echo "--- BUILDKITE_BUILD_ID is not set: no build to pin the git environment for" >&2
+  exit 0
+fi
+
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 function already_pinned () {
-  ./buildkite/scripts/cache/manager.sh read \
+  buildkite-cache-manager read \
     --root "${BUILDKITE_BUILD_ID}" "$GIT_ENV_CACHE_PATH" "$TMP_DIR" >/dev/null 2>&1
 }
 
 function publish () {
   echo "--- Pinning the git environment of this build" >&2
   cat "$1" >&2
-  ./buildkite/scripts/cache/manager.sh write --override "$1" "$GIT_ENV_CACHE_PATH" >&2
+  buildkite-cache-manager write --override "$1" "$GIT_ENV_CACHE_DIR" >&2
 }
 
 # Take the identity of the build whose output this one is wrapping. Its absence
@@ -84,7 +94,7 @@ function inherit_from () {
 
   echo "--- Taking the git environment from ${__why} (${__root})" >&2
 
-  if ! ./buildkite/scripts/cache/manager.sh read \
+  if ! buildkite-cache-manager read \
         --root "${__root}" "$GIT_ENV_CACHE_PATH" "$TMP_DIR" >/dev/null 2>&1; then
     echo -e "${RED}❌ Build ${__root} has no ${GIT_ENV_CACHE_PATH}.${CLEAR}" >&2
     echo "   ${__why} is ${__root}, so this build must describe that build's" >&2
@@ -93,12 +103,12 @@ function inherit_from () {
     exit 1
   fi
 
-  publish "${TMP_DIR}/${GIT_ENV_CACHE_PATH}"
+  publish "${TMP_DIR}/${GIT_ENV_FILE_NAME}"
 }
 
 if already_pinned; then
   echo "--- This build is already pinned" >&2
-  cat "${TMP_DIR}/${GIT_ENV_CACHE_PATH}" >&2
+  cat "${TMP_DIR}/${GIT_ENV_FILE_NAME}" >&2
   exit 0
 fi
 
@@ -114,7 +124,7 @@ else
   # shellcheck disable=SC1090,SC1091
   source ./buildkite/scripts/export-git-env-vars.sh >&2
 
-  LOCAL_FILE="${TMP_DIR}/${GIT_ENV_CACHE_PATH}"
+  LOCAL_FILE="${TMP_DIR}/${GIT_ENV_FILE_NAME}"
   write_git_env_file "$LOCAL_FILE"
   publish "$LOCAL_FILE"
 fi

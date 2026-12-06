@@ -102,7 +102,7 @@ else
 fi
 
 # Write the derived facts in the shape read back above, for callers pinning an
-# identity for other jobs. See buildkite/scripts/git-env/write_to_cache.sh.
+# identity for other jobs. See buildkite/scripts/git-env/pin.sh.
 function write_git_env_file() {
     cat > "$1" <<GIT_ENV_JSON
 {

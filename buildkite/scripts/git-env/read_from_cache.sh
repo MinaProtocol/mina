@@ -20,7 +20,8 @@ set -euo pipefail
 
 DEST_DIR="${1:?Usage: $0 <destination-directory>}"
 
-GIT_ENV_CACHE_PATH="git-env.json"
+GIT_ENV_FILE_NAME="git-env.json"
+GIT_ENV_CACHE_PATH="git-env/${GIT_ENV_FILE_NAME}"
 
 [[ -v BUILDKITE_BUILD_ID ]] || exit 1
 
@@ -31,12 +32,12 @@ mkdir -p "$DEST_DIR"
 # MINA_READ_CACHE_ROOT set -- a detached publish -- still reads the pin this
 # build resolved, rather than the one belonging to the build it reads debians
 # from.
-if ! ./buildkite/scripts/cache/manager.sh read --root "${BUILDKITE_BUILD_ID}" \
+if ! buildkite-cache-manager read --root "${BUILDKITE_BUILD_ID}" \
       "$GIT_ENV_CACHE_PATH" "$DEST_DIR" >/dev/null 2>&1; then
   exit 1
 fi
 
-FETCHED="${DEST_DIR}/${GIT_ENV_CACHE_PATH}"
+FETCHED="${DEST_DIR}/${GIT_ENV_FILE_NAME}"
 [[ -r "$FETCHED" ]] || exit 1
 
 echo "$FETCHED"

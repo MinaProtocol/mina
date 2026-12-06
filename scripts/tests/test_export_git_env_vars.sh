@@ -348,6 +348,19 @@ test_a_cache_without_a_pin_is_not_an_error() {
     assert_eq "the wrapper still works" "1.1.1" "$out"
 }
 
+# An entrypoint rendered outside a Buildkite build has no build to pin.
+test_no_build_means_no_pin() {
+    local cache="${TMP_ROOT}/no-build" out
+    mkdir -p "$cache"
+
+    out="$( cd "$REPO_ROOT" && \
+      env -u BUILDKITE_BUILD_ID CACHE_BASE_URL="$cache" \
+      ./buildkite/scripts/git-env/pin.sh 2>/dev/null )"
+    assert_eq "the pin succeeds" "0" "$?"
+    assert_eq "it prints nothing on standard output" "" "$out"
+    assert_eq "it writes nothing to the cache" "" "$(find "$cache" -type f)"
+}
+
 ################################################################################
 # Step keys
 ################################################################################
@@ -403,6 +416,7 @@ main() {
     run_test test_the_pin_says_nothing_on_standard_output
     run_test test_wrapping_an_unpinned_build_is_an_error
     run_test test_a_cache_without_a_pin_is_not_an_error
+    run_test test_no_build_means_no_pin
     run_test test_each_stage_renders_its_own_pin_key
 
     teardown
