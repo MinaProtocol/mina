@@ -2,7 +2,6 @@ open Async
 open Core
 open Mina_automation
 module Audit = Missing_blocks_guardian_lib.Audit
-module Auditor = Missing_blocks_guardian_lib.Auditor
 
 (**
  * The audit of an archive database on real databases: the library, the
@@ -78,7 +77,7 @@ let expect_failure ~name ~uri ~message =
             failure.message failure.error message ()
   in
   let%bind () =
-    match%map Auditor.check ~logger ~pool with
+    match%map Audit.check ~logger ~pool with
     | Ok _ ->
         failwithf "%s: the check succeeded, expected \"%s\"" name message ()
     | Error reason ->
@@ -90,7 +89,7 @@ let expect_failure ~name ~uri ~message =
   expect_exit_code ~name ~uri 1
 
 type expected =
-  { missing : Auditor.missing_parent option
+  { missing : Audit.missing_parent option
   ; pending_blocks_below_canonical : bool
   ; chain_length_differs : bool
   ; chain_status_invalid : bool
@@ -113,12 +112,11 @@ let expect_report ~name ~uri expected =
   let show = function
     | None ->
         "none"
-    | Some { Auditor.hash; height } ->
+    | Some { Audit.hash; height } ->
         sprintf "%s at height %d" hash height
   in
   let expect_missing ~by found =
-    if not (Option.equal Auditor.equal_missing_parent found expected.missing)
-    then
+    if not (Option.equal Audit.equal_missing_parent found expected.missing) then
       failwithf "%s: the %s found the missing parent %s, expected %s" name by
         (show found) (show expected.missing) ()
   in
@@ -131,7 +129,7 @@ let expect_report ~name ~uri expected =
     match%map Audit.run ~logger ~pool with
     | Ok report ->
         expect_missing ~by:"audit"
-          (Auditor.first_missing_parent report.missing_blocks) ;
+          (Audit.first_missing_parent report.missing_blocks) ;
         expect_flag ~what:"pending blocks below the highest canonical block"
           report.pending_blocks_below_canonical
           expected.pending_blocks_below_canonical ;
@@ -147,7 +145,7 @@ let expect_report ~name ~uri expected =
           failure.error ()
   in
   let%bind () =
-    match%map Auditor.check ~logger ~pool with
+    match%map Audit.check ~logger ~pool with
     | Ok found ->
         expect_missing ~by:"check" found
     | Error reason ->

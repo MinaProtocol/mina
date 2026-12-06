@@ -45,7 +45,7 @@ let or_exit ~logger = function
       [%log fatal] "%s" reason ;
       exit 1
 
-let check ~logger ~pool = Auditor.check ~logger ~pool >>= or_exit ~logger
+let check ~logger ~pool = Audit.check ~logger ~pool >>= or_exit ~logger
 
 (* The bucket must answer at start, so that a wrong URL is reported as such
    and not later as a block that cannot be downloaded. *)
@@ -62,7 +62,7 @@ let check_bucket ~logger (blocks : Config.blocks) =
       exit 1
 
 let bootstrap ~logger ~pool (blocks : Config.blocks)
-    (parent : Auditor.missing_parent) =
+    (parent : Audit.missing_parent) =
   [%log info] "Some blocks are missing, moving to recovery" ;
   let%bind () = log_top_blocks ~logger ~pool ~when_:"before the recovery" in
   [%log info] "Restoring blocks one by one from $url"
@@ -72,7 +72,7 @@ let bootstrap ~logger ~pool (blocks : Config.blocks)
   in
   let%bind () =
     Recovery.restore ~logger ~add_block
-      ~check:(fun () -> Auditor.check ~logger ~pool)
+      ~check:(fun () -> Audit.check ~logger ~pool)
       blocks parent
     >>= or_exit ~logger
   in
@@ -83,7 +83,11 @@ let bootstrap ~logger ~pool (blocks : Config.blocks)
    audit that cannot finish exits with 1. *)
 let audit ~logger archive_uri =
   let pool = connect ~logger archive_uri in
-  let%bind report = Auditor.audit ~logger ~pool >>= or_exit ~logger in
+  let%bind report =
+    Audit.run ~logger ~pool
+    >>| Result.map_error ~f:Audit.reason
+    >>= or_exit ~logger
+  in
   match Audit.exit_code report with
   | 0 ->
       [%log info] "The audit found no problem in the archive" ;
