@@ -23,7 +23,6 @@ let Package
       | Rosetta
       | TxTools
       | LogProc
-      | FunctionalTestSuite
       | DelegationVerifier
       >
 
@@ -43,7 +42,6 @@ let All =
       , Package.Rosetta
       , Package.TxTools
       , Package.LogProc
-      , Package.FunctionalTestSuite
       , Package.DelegationVerifier
       ]
 
@@ -66,7 +64,6 @@ let AuxiliaryPackages =
       , Package.DaemonStorageToolbox
       , Package.PreforkGenesisLedger
       , Package.TxTools
-      , Package.FunctionalTestSuite
       , Package.DelegationVerifier
       ]
 
@@ -88,8 +85,7 @@ let index =
             , Rosetta = 12
             , TxTools = 13
             , LogProc = 14
-            , FunctionalTestSuite = 15
-            , DelegationVerifier = 16
+            , DelegationVerifier = 15
             }
             package
 
@@ -111,7 +107,6 @@ let isNetworked =
             , Rosetta = True
             , TxTools = False
             , LogProc = False
-            , FunctionalTestSuite = False
             , DelegationVerifier = False
             }
             package
@@ -134,7 +129,6 @@ let capitalName =
             , Rosetta = "Rosetta"
             , TxTools = "TxTools"
             , LogProc = "LogProc"
-            , FunctionalTestSuite = "FunctionalTestSuite"
             , DelegationVerifier = "DelegationVerifier"
             }
             package
@@ -157,7 +151,6 @@ let lowerName =
             , Rosetta = "rosetta"
             , TxTools = "tx_tools"
             , LogProc = "logproc"
-            , FunctionalTestSuite = "functional_test_suite"
             , DelegationVerifier = "delegation_verify"
             }
             package
@@ -184,7 +177,6 @@ let buildToken =
             , Rosetta = "rosetta_${Network.lowerName network}"
             , TxTools = "tx_tools"
             , LogProc = "logproc"
-            , FunctionalTestSuite = "functional_test_suite"
             , DelegationVerifier = "delegation_verify"
             }
             package
@@ -224,7 +216,6 @@ let aptName =
             , Rosetta = "mina-rosetta-${Network.lowerName network}"
             , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
-            , FunctionalTestSuite = "mina-test-suite"
             , DelegationVerifier = "mina-delegation-verifier"
             }
             package
@@ -277,14 +268,6 @@ let test_archive_apt =
         assert
       :     "mina-archive-mainnet"
         ===  aptName Package.Archive Profile.Type.Mainnet Network.Type.Mainnet
-
-let test_functional_suite_apt =
-        assert
-      :     "mina-test-suite"
-        ===  aptName
-               Package.FunctionalTestSuite
-               Profile.Type.Devnet
-               Network.Type.Devnet
 
 in  { Type = Package
     , All = All

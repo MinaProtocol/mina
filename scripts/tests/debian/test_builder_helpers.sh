@@ -394,14 +394,6 @@ MOCKEXE
     # All .exe files referenced by builder-helpers.sh (relative to BUILD_DIR)
     create_mock_exe "default/src/app/logproc/logproc.exe"
     create_mock_exe "default/src/app/batch_txn_tool/batch_txn_tool.exe"
-    create_mock_exe "default/src/test/command_line_tests/command_line_tests.exe"
-    create_mock_exe "default/src/app/benchmarks/benchmarks.exe"
-    create_mock_exe "default/src/app/ledger_export_bench/ledger_export_benchmark.exe"
-    create_mock_exe "default/src/app/disk_caching_stats/disk_caching_stats.exe"
-    create_mock_exe "default/src/app/heap_usage/heap_usage.exe"
-    create_mock_exe "default/src/app/zkapp_limits/zkapp_limits.exe"
-    create_mock_exe "default/src/test/archive/patch_archive_test/patch_archive_test.exe"
-    create_mock_exe "default/src/test/archive/archive_node_tests/archive_node_tests.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_mainnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_testnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/ocaml-signer/signer_mainnet_signatures.exe"
@@ -425,7 +417,6 @@ MOCKEXE
     # Unified (profile-dispatched-at-runtime) mina binary, used by
     # copy_common_daemon_apps.
     create_mock_exe "default/src/app/cli/src/mina.exe"
-    create_mock_exe "default/src/test/node_status_mock_server/node_status_mock_server.exe"
     create_mock_exe "default/src/app/mina_archive_healthcheck/mina_archive_healthcheck.exe"
     create_mock_exe "default/src/app/archive/archive.exe"
     create_mock_exe "default/src/app/archive_blocks/archive_blocks.exe"
@@ -488,11 +479,6 @@ SVCEOF
     mkdir -p "${PROJECT_ROOT}/src/app/archive"
     echo "CREATE TABLE test;" > "${PROJECT_ROOT}/src/app/archive/create_schema.sql"
     echo "ALTER TABLE test;" > "${PROJECT_ROOT}/src/app/archive/migrations.sql"
-
-    # test archive files
-    mkdir -p "${PROJECT_ROOT}/src/test/archive/sample_db"
-    echo "test-data" > "${PROJECT_ROOT}/src/test/archive/sample_db/data.txt"
-    echo "archive-test-file" > "${PROJECT_ROOT}/src/test/archive/test_config.txt"
 
     # delegation verify scripts
     create_mock_exe "src/app/delegation_verify/scripts/authenticate.sh" "$PROJECT_ROOT"
@@ -611,33 +597,6 @@ test_build_tx_tools_deb() {
     assert_control_contains "$CAPTURED_CONTROL" "Replaces" "mina-zkapp-test-transaction"
     assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-batch-txn"
     assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-zkapp-test-transaction"
-}
-
-################################################################################
-# Tests: Multi-binary packages
-################################################################################
-
-test_build_functional_test_suite_deb() {
-    safe_build build_functional_test_suite_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-test-suite" "$CAPTURED_DEB_NAME"
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-test-suite"
-
-    # Test binaries
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-command-line-tests"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-benchmarks"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-ledger-export-benchmark"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-disk-caching-stats"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-heap-usage"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-zkapp-limits"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-patch-archive-test"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-archive-node-test"
-
-    # Archive test data (copied via cp -r and rsync)
-    assert_file_captured "$CAPTURED_FILES" "etc/mina/test/archive/test_config.txt"
-    assert_file_captured "$CAPTURED_FILES" "etc/mina/test/archive/sample_db/data.txt"
 }
 
 ################################################################################
@@ -1447,9 +1406,6 @@ main() {
     run_test test_build_logproc_deb
     run_test test_build_daemon_storage_toolbox_deb
     run_test test_build_tx_tools_deb
-
-    # Multi-binary packages
-    run_test test_build_functional_test_suite_deb
 
     # Rosetta packages
     run_test test_build_rosetta_mainnet_deb

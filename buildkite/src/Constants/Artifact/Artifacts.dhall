@@ -27,7 +27,6 @@ let Artifact
       | RosettaGeneric
       | Rosetta : { network : Network.Type }
       | TxTools
-      | FunctionalTestSuite
       | DelegationVerifier
       | Toolchain
       >
@@ -56,7 +55,6 @@ let capitalName =
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "Rosetta"
             , TxTools = "TxTools"
-            , FunctionalTestSuite = "FunctionalTestSuite"
             , DelegationVerifier = "DelegationVerifier"
             , Toolchain = "Toolchain"
             }
@@ -86,7 +84,6 @@ let lowerName =
             , RosettaGeneric = "rosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "rosetta"
             , TxTools = "txTools"
-            , FunctionalTestSuite = "functionalTestSuite"
             , DelegationVerifier = "delegationVerifier"
             , Toolchain = "toolchain"
             }
@@ -110,7 +107,6 @@ let isNetworked =
             , RosettaGeneric = False
             , Rosetta = \(a : { network : Network.Type }) -> True
             , TxTools = False
-            , FunctionalTestSuite = False
             , DelegationVerifier = False
             , Toolchain = False
             }
@@ -140,7 +136,6 @@ let network =
             , RosettaGeneric = None Network.Type
             , Rosetta = \(a : { network : Network.Type }) -> Some a.network
             , TxTools = None Network.Type
-            , FunctionalTestSuite = None Network.Type
             , DelegationVerifier = None Network.Type
             , Toolchain = None Network.Type
             }
@@ -186,7 +181,6 @@ let profile =
                     \(a : { network : Network.Type })
                 ->  Profiles.fromNetwork a.network
             , TxTools = Profiles.Type.Devnet
-            , FunctionalTestSuite = Profiles.Type.Devnet
             , DelegationVerifier = Profiles.Type.Devnet
             , Toolchain = Profiles.Type.Devnet
             }
@@ -219,7 +213,6 @@ let toDebian =
             , RosettaGeneric = Debian.Type.RosettaGeneric
             , Rosetta = \(a : { network : Network.Type }) -> Debian.Type.Rosetta
             , TxTools = Debian.Type.TxTools
-            , FunctionalTestSuite = Debian.Type.FunctionalTestSuite
             , DelegationVerifier = Debian.Type.DelegationVerifier
             , Toolchain = Debian.Type.DaemonGeneric
             }
@@ -277,7 +270,6 @@ let profileTentTokens =
             , RosettaGeneric = [] : List Text
             , Rosetta = \(a : { network : Network.Type }) -> [] : List Text
             , TxTools = [] : List Text
-            , FunctionalTestSuite = [] : List Text
             , DelegationVerifier = [] : List Text
             , Toolchain = [] : List Text
             }
@@ -323,7 +315,6 @@ let networkTents =
                     , Rosetta =
                         \(a : { network : Network.Type }) -> [] : List Text
                     , TxTools = [] : List Text
-                    , FunctionalTestSuite = [] : List Text
                     , DelegationVerifier = [] : List Text
                     , Toolchain = [] : List Text
                     }

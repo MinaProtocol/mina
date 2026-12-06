@@ -162,7 +162,7 @@ export MINA_PRIVKEY_PASS="naughty blue worm"
 ./_build/default/src/test/command_line_tests/command_line_tests.exe test -v
 ```
 
-In CI this is handled by `buildkite/scripts/single-node-tests.sh`, which installs the `mina-test-suite` and `mina-testnet-generic-lightnet` debian packages and then runs `mina-command-line-tests test -v`.
+In CI this is handled by `buildkite/scripts/single-node-tests.sh`, which restores the `mina`, `libp2p_helper`, `command_line_tests.exe` and `node_status_mock_server.exe` binaries from the apps cache of the build and then runs `mina-command-line-tests test -v`.
 
 ---
 
