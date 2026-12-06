@@ -176,18 +176,19 @@ HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
        "--postgres-uri", "postgres://user@localhost:5432/archive"]
 ```
 
-## Relationship to missing-blocks-auditor
+## Relationship to missing-blocks-guardian
 
 Both tools share SQL queries via the `archive_health_queries` library.
 
 - **mina-archive-healthcheck**: Fast, lightweight probes for operational health.
   Answers "is the archive working right now?"
-- **mina-missing-blocks-auditor**: Deep integrity audit with bitmask exit codes.
-  Answers "is the archive data complete and consistent?"
-  Paired with the guardian script for auto-repair.
+- **mina-missing-blocks-guardian audit**: Deep integrity audit with bitmask
+  exit codes. Answers "is the archive data complete and consistent?"
+  The `single-run` and `daemon` commands of the same program restore the
+  missing blocks.
 
-Use the healthcheck for k8s probes (every 10-30s) and the auditor for
-periodic deep checks (every 10min via the guardian daemon).
+Use the healthcheck for k8s probes (every 10-30s) and the guardian for
+periodic deep checks (every 10min with the `daemon` command).
 
 ## Building
 

@@ -25,8 +25,9 @@ Subcommands
      canonical block;
   4. blocks on the canonical chain whose status is not canonical.
 
-  It changes nothing in the database. `mina-missing-blocks-auditor` runs
-  the same checks and exits with the same code.
+  It changes nothing in the database. It replaces the program
+  `mina-missing-blocks-auditor`, which is removed: the checks and the exit
+  codes are the same.
 - `single-run`: run the missing-blocks check, then restore the missing
   blocks once. The recovery repairs no other problem, so it does not run
   the other checks.
@@ -132,11 +133,9 @@ Modules
 - `cli.ml`: the flags, the log setup, the check of the settings and the
   report of the settings in use.
 - `config.ml`: the settings, their sources and their validation.
-- `audit.ml`: the checks of an archive database. The `audit` command and
-  `mina-missing-blocks-auditor` run all of them.
-- `auditor.ml`: runs the audit: every check for `audit`, and for the
-  recovery only the missing-blocks check, of which it takes the first
-  missing parent.
+- `audit.ml`: the checks of an archive database. The `audit` command runs
+  all of them. The recovery runs only the missing-blocks check, of which it
+  takes the first missing parent.
 - `archive_blocks.ml`: writes a block file to the database with the library
   `archive_blocks_lib`.
 - `bucket.ml`: the names and the URLs of the block files in a bucket.
