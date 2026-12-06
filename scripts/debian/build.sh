@@ -38,7 +38,6 @@ resolve_deb_output() {
   case "$token" in
     # Simple single-name packages
     logproc)               echo "mina-logproc" ;;
-    tx_tools)              echo "mina-tx-tools" ;;
     delegation_verify)     echo "mina-delegation-verify" ;;
     daemon_storage_toolbox) echo "mina-daemon-storage-toolbox" ;;
 
@@ -194,7 +193,6 @@ default_targets=(
   archive_generic
   archive_devnet
   archive_mainnet
-  tx_tools
   daemon_mainnet
   daemon_mainnet_config
   daemon_generic

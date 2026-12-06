@@ -21,7 +21,6 @@ let Package
       | ArchiveGeneric
       | RosettaGeneric
       | Rosetta
-      | TxTools
       | LogProc
       | DelegationVerifier
       >
@@ -40,7 +39,6 @@ let All =
       , Package.ArchiveGeneric
       , Package.RosettaGeneric
       , Package.Rosetta
-      , Package.TxTools
       , Package.LogProc
       , Package.DelegationVerifier
       ]
@@ -63,7 +61,6 @@ let AuxiliaryPackages =
       , Package.DaemonPrefork
       , Package.DaemonStorageToolbox
       , Package.PreforkGenesisLedger
-      , Package.TxTools
       , Package.DelegationVerifier
       ]
 
@@ -83,9 +80,8 @@ let index =
             , ArchiveGeneric = 10
             , RosettaGeneric = 11
             , Rosetta = 12
-            , TxTools = 13
-            , LogProc = 14
-            , DelegationVerifier = 15
+            , LogProc = 13
+            , DelegationVerifier = 14
             }
             package
 
@@ -105,7 +101,6 @@ let isNetworked =
             , ArchiveGeneric = False
             , RosettaGeneric = False
             , Rosetta = True
-            , TxTools = False
             , LogProc = False
             , DelegationVerifier = False
             }
@@ -127,7 +122,6 @@ let capitalName =
             , ArchiveGeneric = "ArchiveGeneric"
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = "Rosetta"
-            , TxTools = "TxTools"
             , LogProc = "LogProc"
             , DelegationVerifier = "DelegationVerifier"
             }
@@ -149,7 +143,6 @@ let lowerName =
             , ArchiveGeneric = "archive_generic"
             , RosettaGeneric = "rosetta_generic"
             , Rosetta = "rosetta"
-            , TxTools = "tx_tools"
             , LogProc = "logproc"
             , DelegationVerifier = "delegation_verify"
             }
@@ -175,7 +168,6 @@ let buildToken =
             , ArchiveGeneric = "archive_generic"
             , RosettaGeneric = "rosetta_generic"
             , Rosetta = "rosetta_${Network.lowerName network}"
-            , TxTools = "tx_tools"
             , LogProc = "logproc"
             , DelegationVerifier = "delegation_verify"
             }
@@ -214,7 +206,6 @@ let aptName =
             , ArchiveGeneric = "mina-archive-generic"
             , RosettaGeneric = "mina-rosetta-generic"
             , Rosetta = "mina-rosetta-${Network.lowerName network}"
-            , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
             , DelegationVerifier = "mina-delegation-verifier"
             }

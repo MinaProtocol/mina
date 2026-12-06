@@ -393,7 +393,6 @@ MOCKEXE
 
     # All .exe files referenced by builder-helpers.sh (relative to BUILD_DIR)
     create_mock_exe "default/src/app/logproc/logproc.exe"
-    create_mock_exe "default/src/app/batch_txn_tool/batch_txn_tool.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_mainnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_testnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/ocaml-signer/signer_mainnet_signatures.exe"
@@ -425,7 +424,6 @@ MOCKEXE
     create_mock_exe "default/src/app/missing_blocks_auditor/missing_blocks_auditor.exe"
     create_mock_exe "default/src/app/missing_blocks_guardian/missing_blocks_guardian.exe"
     create_mock_exe "default/src/app/replayer/replayer.exe"
-    create_mock_exe "default/src/app/zkapp_test_transaction/zkapp_test_transaction.exe"
     create_mock_exe "default/src/app/delegation_verify/delegation_verify.exe"
     create_mock_exe "default/src/app/dump_slot_ledger/dump_slot_ledger.exe"
     create_mock_exe "default/src/app/mina_graphql_client/mina_graphql_client_app.exe"
@@ -576,27 +574,6 @@ test_build_daemon_storage_toolbox_deb() {
     assert_control_no_field "$CAPTURED_CONTROL" "Breaks"
     assert_control_no_field "$CAPTURED_CONTROL" "Conflicts"
     assert_control_no_field "$CAPTURED_CONTROL" "Replaces"
-}
-
-test_build_tx_tools_deb() {
-    # Real package containing both tx-tooling binaries.
-    safe_build build_tx_tools_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-tx-tools" "$CAPTURED_DEB_NAME"
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-tx-tools"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libssl1.1"
-
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-batch-txn"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-zkapp-test-transaction"
-
-    # Must Replaces/Breaks the older standalone mina-batch-txn and
-    # mina-zkapp-test-transaction so apt can take over their binaries on upgrade.
-    assert_control_contains "$CAPTURED_CONTROL" "Replaces" "mina-batch-txn"
-    assert_control_contains "$CAPTURED_CONTROL" "Replaces" "mina-zkapp-test-transaction"
-    assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-batch-txn"
-    assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-zkapp-test-transaction"
 }
 
 ################################################################################
@@ -1405,7 +1382,6 @@ main() {
     # Simple packages
     run_test test_build_logproc_deb
     run_test test_build_daemon_storage_toolbox_deb
-    run_test test_build_tx_tools_deb
 
     # Rosetta packages
     run_test test_build_rosetta_mainnet_deb

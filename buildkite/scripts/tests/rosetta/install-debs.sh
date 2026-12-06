@@ -38,7 +38,6 @@ DEBS=(
   "mina-archive-generic"
   "mina-rosetta-generic"
   "${PROFILE_DEB}"
-  "mina-tx-tools"
 )
 
 DEBS_CSV="$(IFS=,; echo "${DEBS[*]}")"
