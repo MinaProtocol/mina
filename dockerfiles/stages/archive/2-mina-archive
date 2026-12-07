@@ -83,7 +83,7 @@ ENV MINA_ARCHIVE_GENERIC_DEB=mina-archive-generic${BUILD_FLAGS_SUFFIX}
 COPY scripts/install-mina-debs.sh /usr/local/bin/install-mina-debs.sh
 RUN --mount=type=bind,source=_debs,target=/opt/mina-local-debs \
   chmod +x /usr/local/bin/install-mina-debs.sh \
-  && case "${deb_profile}" in lightnet|dev) PROFILE_DEB="mina-${deb_profile}" ;; *) PROFILE_DEB="mina-${deb_profile}-profile" ;; esac \
+  && case "${deb_profile}" in lightnet) PROFILE_DEB="mina-${deb_profile}" ;; *) PROFILE_DEB="mina-${deb_profile}-profile" ;; esac \
   && APT_NO_DOWNGRADE=1 \
      /usr/local/bin/install-mina-debs.sh \
        "${MINA_DEB}=$deb_version" \

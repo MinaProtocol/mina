@@ -232,7 +232,7 @@ let profileTentTokens =
     -- therefore belongs to the job that builds that profile, which is the job
     -- that holds the matching DaemonProfiled artifact, and to no other.
     --
-    -- Lightnet and Dev have no tent: they ship directly as mina-<profile>.
+    -- Lightnet has no tent: it ships directly as mina-lightnet.
           \(artifact : Artifact)
       ->  merge
             { Daemon = \(a : { network : Network.Type }) -> [] : List Text
@@ -243,7 +243,6 @@ let profileTentTokens =
                       { Devnet = [ "profile_devnet_generic" ]
                       , Mainnet = [ "profile_mainnet_generic" ]
                       , Lightnet = [] : List Text
-                      , Dev = [] : List Text
                       }
                       a.profile
             , DaemonLegacyHardfork =

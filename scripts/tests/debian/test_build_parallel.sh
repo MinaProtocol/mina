@@ -199,7 +199,6 @@ test_resolve_profile_tokens() {
   assert_eq "profile_mainnet"         "mina-mainnet-profile"  "$(resolve_deb_output profile_mainnet)"
   assert_eq "profile_devnet"          "mina-devnet-profile"   "$(resolve_deb_output profile_devnet)"
   assert_eq "profile_lightnet"        "mina-lightnet"         "$(resolve_deb_output profile_lightnet)"
-  assert_eq "profile_dev"             "mina-dev"              "$(resolve_deb_output profile_dev)"
   assert_eq "profile_mainnet_generic" "mina-mainnet-generic"  "$(resolve_deb_output profile_mainnet_generic)"
   assert_eq "profile_devnet_generic"  "mina-devnet-generic"   "$(resolve_deb_output profile_devnet_generic)"
 }

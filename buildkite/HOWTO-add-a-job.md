@@ -161,7 +161,7 @@ hand-rolling strings.
 |---|---|---|
 | `Constants/Artifacts.dhall` | Build targets (Daemon, Archive, Rosetta, …) and their Docker/Debian naming | [`buildkite/src/Constants/Artifacts.dhall`](./src/Constants/Artifacts.dhall) |
 | `Constants/DebianPackage.dhall` | Subset of artifacts that ship as `.deb` packages | [`buildkite/src/Constants/DebianPackage.dhall`](./src/Constants/DebianPackage.dhall) |
-| `Constants/Profiles.dhall` | Build profiles: `Devnet`, `Mainnet`, `Lightnet`, `Dev` | [`buildkite/src/Constants/Profiles.dhall`](./src/Constants/Profiles.dhall) |
+| `Constants/Profiles.dhall` | Build profiles: `Devnet`, `Mainnet`, `Lightnet` | [`buildkite/src/Constants/Profiles.dhall`](./src/Constants/Profiles.dhall) |
 | `Constants/Network.dhall` | Networks: `Devnet`, `Mainnet`, … | [`buildkite/src/Constants/Network.dhall`](./src/Constants/Network.dhall) |
 | `Constants/DockerVersions.dhall` | Debian codenames the daemon image is built for: `Bullseye`, `Bookworm`, `Jammy`, `Focal`, `Noble`. Also the `dependsOn` helper. | [`buildkite/src/Constants/DockerVersions.dhall`](./src/Constants/DockerVersions.dhall) |
 | `Constants/DebianVersions.dhall` | Bridge between codenames and Debian versions. | [`buildkite/src/Constants/DebianVersions.dhall`](./src/Constants/DebianVersions.dhall) |
@@ -173,7 +173,7 @@ Relationships at a glance:
   like `Toolchain` and `DaemonPrefork` are Artifacts but **not**
   DebianPackages.)
 - A **Profile** parameterizes how the Artifact is built (mainnet vs
-  devnet vs lightnet vs dev).
+  devnet vs lightnet).
 - A **Network** is the runtime network the binary connects to.
   `Profiles.fromNetwork` projects a Network onto a Profile when needed.
 - A **Codename** (DockerVersions.Docker) selects the Debian base image
