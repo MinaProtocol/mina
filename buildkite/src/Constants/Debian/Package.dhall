@@ -21,7 +21,6 @@ let Package
       | ArchiveGeneric
       | RosettaGeneric
       | Rosetta
-      | TestExecutive
       | TxTools
       | LogProc
       | FunctionalTestSuite
@@ -42,7 +41,6 @@ let All =
       , Package.ArchiveGeneric
       , Package.RosettaGeneric
       , Package.Rosetta
-      , Package.TestExecutive
       , Package.TxTools
       , Package.LogProc
       , Package.FunctionalTestSuite
@@ -67,7 +65,6 @@ let AuxiliaryPackages =
       , Package.DaemonPrefork
       , Package.DaemonStorageToolbox
       , Package.PreforkGenesisLedger
-      , Package.TestExecutive
       , Package.TxTools
       , Package.FunctionalTestSuite
       , Package.DelegationVerifier
@@ -89,11 +86,10 @@ let index =
             , ArchiveGeneric = 10
             , RosettaGeneric = 11
             , Rosetta = 12
-            , TestExecutive = 13
-            , TxTools = 14
-            , LogProc = 15
-            , FunctionalTestSuite = 16
-            , DelegationVerifier = 17
+            , TxTools = 13
+            , LogProc = 14
+            , FunctionalTestSuite = 15
+            , DelegationVerifier = 16
             }
             package
 
@@ -113,7 +109,6 @@ let isNetworked =
             , ArchiveGeneric = False
             , RosettaGeneric = False
             , Rosetta = True
-            , TestExecutive = False
             , TxTools = False
             , LogProc = False
             , FunctionalTestSuite = False
@@ -137,7 +132,6 @@ let capitalName =
             , ArchiveGeneric = "ArchiveGeneric"
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = "Rosetta"
-            , TestExecutive = "TestExecutive"
             , TxTools = "TxTools"
             , LogProc = "LogProc"
             , FunctionalTestSuite = "FunctionalTestSuite"
@@ -161,7 +155,6 @@ let lowerName =
             , ArchiveGeneric = "archive_generic"
             , RosettaGeneric = "rosetta_generic"
             , Rosetta = "rosetta"
-            , TestExecutive = "test_executive"
             , TxTools = "tx_tools"
             , LogProc = "logproc"
             , FunctionalTestSuite = "functional_test_suite"
@@ -189,7 +182,6 @@ let buildToken =
             , ArchiveGeneric = "archive_generic"
             , RosettaGeneric = "rosetta_generic"
             , Rosetta = "rosetta_${Network.lowerName network}"
-            , TestExecutive = "test_executive"
             , TxTools = "tx_tools"
             , LogProc = "logproc"
             , FunctionalTestSuite = "functional_test_suite"
@@ -230,7 +222,6 @@ let aptName =
             , ArchiveGeneric = "mina-archive-generic"
             , RosettaGeneric = "mina-rosetta-generic"
             , Rosetta = "mina-rosetta-${Network.lowerName network}"
-            , TestExecutive = "mina-test-executive"
             , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
             , FunctionalTestSuite = "mina-test-suite"

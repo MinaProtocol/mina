@@ -393,7 +393,6 @@ MOCKEXE
 
     # All .exe files referenced by builder-helpers.sh (relative to BUILD_DIR)
     create_mock_exe "default/src/app/logproc/logproc.exe"
-    create_mock_exe "default/src/app/test_executive/test_executive.exe"
     create_mock_exe "default/src/app/batch_txn_tool/batch_txn_tool.exe"
     create_mock_exe "default/src/test/command_line_tests/command_line_tests.exe"
     create_mock_exe "default/src/app/benchmarks/benchmarks.exe"
@@ -591,25 +590,6 @@ test_build_daemon_storage_toolbox_deb() {
     assert_control_no_field "$CAPTURED_CONTROL" "Breaks"
     assert_control_no_field "$CAPTURED_CONTROL" "Conflicts"
     assert_control_no_field "$CAPTURED_CONTROL" "Replaces"
-}
-
-test_build_test_executive_deb() {
-    safe_build build_test_executive_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-test-executive" "$CAPTURED_DEB_NAME"
-
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-test-executive"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libssl1.1"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "mina-logproc"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "python3"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "docker-ce"
-    # test_executive reaches libpq through mina_graphql -> archive_lib ->
-    # caqti-driver-postgresql, so it needs libpq5 at run time.
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libpq5"
-
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-test-executive"
 }
 
 test_build_tx_tools_deb() {
@@ -1466,7 +1446,6 @@ main() {
     # Simple packages
     run_test test_build_logproc_deb
     run_test test_build_daemon_storage_toolbox_deb
-    run_test test_build_test_executive_deb
     run_test test_build_tx_tools_deb
 
     # Multi-binary packages

@@ -26,7 +26,6 @@ let Artifact
       | Archive : { network : Network.Type }
       | RosettaGeneric
       | Rosetta : { network : Network.Type }
-      | TestExecutive
       | TxTools
       | FunctionalTestSuite
       | DelegationVerifier
@@ -56,7 +55,6 @@ let capitalName =
             , Archive = \(a : { network : Network.Type }) -> "Archive"
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "Rosetta"
-            , TestExecutive = "TestExecutive"
             , TxTools = "TxTools"
             , FunctionalTestSuite = "FunctionalTestSuite"
             , DelegationVerifier = "DelegationVerifier"
@@ -87,7 +85,6 @@ let lowerName =
             , Archive = \(a : { network : Network.Type }) -> "archive"
             , RosettaGeneric = "rosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "rosetta"
-            , TestExecutive = "testExecutive"
             , TxTools = "txTools"
             , FunctionalTestSuite = "functionalTestSuite"
             , DelegationVerifier = "delegationVerifier"
@@ -112,7 +109,6 @@ let isNetworked =
             , Archive = \(a : { network : Network.Type }) -> True
             , RosettaGeneric = False
             , Rosetta = \(a : { network : Network.Type }) -> True
-            , TestExecutive = False
             , TxTools = False
             , FunctionalTestSuite = False
             , DelegationVerifier = False
@@ -143,7 +139,6 @@ let network =
             , Archive = \(a : { network : Network.Type }) -> Some a.network
             , RosettaGeneric = None Network.Type
             , Rosetta = \(a : { network : Network.Type }) -> Some a.network
-            , TestExecutive = None Network.Type
             , TxTools = None Network.Type
             , FunctionalTestSuite = None Network.Type
             , DelegationVerifier = None Network.Type
@@ -190,7 +185,6 @@ let profile =
             , Rosetta =
                     \(a : { network : Network.Type })
                 ->  Profiles.fromNetwork a.network
-            , TestExecutive = Profiles.Type.Devnet
             , TxTools = Profiles.Type.Devnet
             , FunctionalTestSuite = Profiles.Type.Devnet
             , DelegationVerifier = Profiles.Type.Devnet
@@ -224,7 +218,6 @@ let toDebian =
             , Archive = \(a : { network : Network.Type }) -> Debian.Type.Archive
             , RosettaGeneric = Debian.Type.RosettaGeneric
             , Rosetta = \(a : { network : Network.Type }) -> Debian.Type.Rosetta
-            , TestExecutive = Debian.Type.TestExecutive
             , TxTools = Debian.Type.TxTools
             , FunctionalTestSuite = Debian.Type.FunctionalTestSuite
             , DelegationVerifier = Debian.Type.DelegationVerifier
@@ -283,7 +276,6 @@ let profileTentTokens =
             , Archive = \(a : { network : Network.Type }) -> [] : List Text
             , RosettaGeneric = [] : List Text
             , Rosetta = \(a : { network : Network.Type }) -> [] : List Text
-            , TestExecutive = [] : List Text
             , TxTools = [] : List Text
             , FunctionalTestSuite = [] : List Text
             , DelegationVerifier = [] : List Text
@@ -330,7 +322,6 @@ let networkTents =
                     , RosettaGeneric = [] : List Text
                     , Rosetta =
                         \(a : { network : Network.Type }) -> [] : List Text
-                    , TestExecutive = [] : List Text
                     , TxTools = [] : List Text
                     , FunctionalTestSuite = [] : List Text
                     , DelegationVerifier = [] : List Text

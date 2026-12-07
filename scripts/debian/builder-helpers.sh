@@ -45,8 +45,6 @@ source "${SCRIPTPATH}/../export-git-env-vars.sh"
 # SUGGESTED_DEPS should only be used for Suggests, not Depends.
 SUGGESTED_DEPS="jq, wget"
 
-TEST_EXECUTIVE_DEPS=", mina-logproc, python3, docker-ce, libpq5 "
-
 case "${MINA_DEB_CODENAME}" in
   noble)
     SHARED_DEPS="libssl3t64, libgmp10, libgomp1, tzdata, liblmdb0"
@@ -387,32 +385,6 @@ build_logproc_deb() {
   build_deb mina-logproc
 }
 ## END LOGPROC PACKAGE ##
-
-## GENERATE TEST_EXECUTIVE PACKAGE ##
-
-#
-# Builds mina-test-executive package for automated testing
-#
-# Output: mina-test-executive_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${TEST_EXECUTIVE_DEPS} (includes docker, python3)
-#
-# Package for running automated tests against full mina testnets.
-#
-build_test_executive_deb () {
-  create_control_file mina-test-executive \
-    "${SHARED_DEPS}${TEST_EXECUTIVE_DEPS}" \
-    'Tool to run automated tests against a full mina testnet with multiple \
-    nodes.'
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/test_executive/test_executive.exe \
-    "${BUILDDIR}/usr/local/bin/mina-test-executive"
-
-  build_deb mina-test-executive
-}
-## END TEST_EXECUTIVE PACKAGE ##
 
 ## GENERATE TX TOOLS PACKAGE ##
 
