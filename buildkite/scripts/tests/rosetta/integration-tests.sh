@@ -1,10 +1,10 @@
 #!/bin/bash
 set -eox pipefail
 
-# Install mina, mina-archive, mina-rosetta and mina-zkapp-test-transaction
-# debs onto the host (toolchain container), plus the rosetta-cli golang
-# binary. Replaces the previous setup of running this whole script inside
-# the prebuilt mina-rosetta docker image. Both helpers run as child
+# Provision mina, mina-archive, mina-rosetta and mina-zkapp-test-transaction on
+# the host (toolchain container), plus the rosetta-cli golang binary.
+# mina-zkapp-test-transaction comes only from the apps cache of the build
+# (APPS_BARE_BINARIES): no Debian package holds it. Both helpers run as child
 # processes so their strict-mode flags don't leak into this shell.
 ./buildkite/scripts/tests/rosetta/install-debs.sh
 ./buildkite/scripts/tests/rosetta/install-cli.sh

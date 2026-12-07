@@ -187,7 +187,6 @@ let generateStep =
                   , RosettaGeneric = ""
                   , Rosetta =
                       \(args : { network : Network.Type }) -> archCustomSuffix
-                  , TxTools = ""
                   , DelegationVerifier = ""
                   , Toolchain = ""
                   }

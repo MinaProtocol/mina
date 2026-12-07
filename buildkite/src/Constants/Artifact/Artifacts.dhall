@@ -26,7 +26,6 @@ let Artifact
       | Archive : { network : Network.Type }
       | RosettaGeneric
       | Rosetta : { network : Network.Type }
-      | TxTools
       | DelegationVerifier
       | Toolchain
       >
@@ -54,7 +53,6 @@ let capitalName =
             , Archive = \(a : { network : Network.Type }) -> "Archive"
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "Rosetta"
-            , TxTools = "TxTools"
             , DelegationVerifier = "DelegationVerifier"
             , Toolchain = "Toolchain"
             }
@@ -83,7 +81,6 @@ let lowerName =
             , Archive = \(a : { network : Network.Type }) -> "archive"
             , RosettaGeneric = "rosettaGeneric"
             , Rosetta = \(a : { network : Network.Type }) -> "rosetta"
-            , TxTools = "txTools"
             , DelegationVerifier = "delegationVerifier"
             , Toolchain = "toolchain"
             }
@@ -106,7 +103,6 @@ let isNetworked =
             , Archive = \(a : { network : Network.Type }) -> True
             , RosettaGeneric = False
             , Rosetta = \(a : { network : Network.Type }) -> True
-            , TxTools = False
             , DelegationVerifier = False
             , Toolchain = False
             }
@@ -135,7 +131,6 @@ let network =
             , Archive = \(a : { network : Network.Type }) -> Some a.network
             , RosettaGeneric = None Network.Type
             , Rosetta = \(a : { network : Network.Type }) -> Some a.network
-            , TxTools = None Network.Type
             , DelegationVerifier = None Network.Type
             , Toolchain = None Network.Type
             }
@@ -180,7 +175,6 @@ let profile =
             , Rosetta =
                     \(a : { network : Network.Type })
                 ->  Profiles.fromNetwork a.network
-            , TxTools = Profiles.Type.Devnet
             , DelegationVerifier = Profiles.Type.Devnet
             , Toolchain = Profiles.Type.Devnet
             }
@@ -212,7 +206,6 @@ let toDebian =
             , Archive = \(a : { network : Network.Type }) -> Debian.Type.Archive
             , RosettaGeneric = Debian.Type.RosettaGeneric
             , Rosetta = \(a : { network : Network.Type }) -> Debian.Type.Rosetta
-            , TxTools = Debian.Type.TxTools
             , DelegationVerifier = Debian.Type.DelegationVerifier
             , Toolchain = Debian.Type.DaemonGeneric
             }
@@ -269,7 +262,6 @@ let profileTentTokens =
             , Archive = \(a : { network : Network.Type }) -> [] : List Text
             , RosettaGeneric = [] : List Text
             , Rosetta = \(a : { network : Network.Type }) -> [] : List Text
-            , TxTools = [] : List Text
             , DelegationVerifier = [] : List Text
             , Toolchain = [] : List Text
             }
@@ -314,7 +306,6 @@ let networkTents =
                     , RosettaGeneric = [] : List Text
                     , Rosetta =
                         \(a : { network : Network.Type }) -> [] : List Text
-                    , TxTools = [] : List Text
                     , DelegationVerifier = [] : List Text
                     , Toolchain = [] : List Text
                     }

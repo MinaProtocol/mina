@@ -386,40 +386,6 @@ build_logproc_deb() {
 }
 ## END LOGPROC PACKAGE ##
 
-## GENERATE TX TOOLS PACKAGE ##
-
-#
-# Builds mina-tx-tools package containing both transaction-testing binaries
-#
-# Output: mina-tx-tools_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${DAEMON_DEPS} (zkapp tool needs daemon deps)
-#
-# Ships both binaries that previously lived in the standalone mina-batch-txn
-# and mina-zkapp-test-transaction packages, which no longer exist.
-#
-build_tx_tools_deb() {
-  echo "--- Building mina-tx-tools (batch-txn + zkapp-test-transaction):"
-
-  # Replaces/Breaks lets apt cleanly take over /usr/local/bin/mina-batch-txn
-  # and /usr/local/bin/mina-zkapp-test-transaction from the older standalone
-  # packages of those names (removed in favour of this consolidated package).
-  create_control_file mina-tx-tools "${SHARED_DEPS}${DAEMON_DEPS}" \
-    'Mina transaction testing tools: load-test (batch-txn) and zkApp transaction generator.' \
-    "" \
-    "mina-batch-txn (<< ${MINA_DEB_VERSION}), mina-zkapp-test-transaction (<< ${MINA_DEB_VERSION})"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/batch_txn_tool/batch_txn_tool.exe \
-    "${BUILDDIR}/usr/local/bin/mina-batch-txn"
-  cp ./default/src/app/zkapp_test_transaction/zkapp_test_transaction.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-test-transaction"
-
-  build_deb mina-tx-tools
-}
-## END TX TOOLS PACKAGE ##
-
 ## ROSETTA GENERIC PACKAGE ##
 
 #

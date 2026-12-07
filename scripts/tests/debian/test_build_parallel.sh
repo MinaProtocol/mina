@@ -164,7 +164,6 @@ teardown_parallel_test_env() {
 
 test_resolve_simple_tokens() {
   assert_eq "logproc"               "mina-logproc"            "$(resolve_deb_output logproc)"
-  assert_eq "tx_tools"              "mina-tx-tools"           "$(resolve_deb_output tx_tools)"
   assert_eq "delegation_verify"     "mina-delegation-verify"  "$(resolve_deb_output delegation_verify)"
   assert_eq "daemon_storage_toolbox" "mina-daemon-storage-toolbox" "$(resolve_deb_output daemon_storage_toolbox)"
 }
@@ -270,7 +269,7 @@ test_validate_rejects_hardfork_config_duplicate() {
 }
 
 test_validate_accepts_distinct_tokens() {
-  local -a good=("logproc" "tx_tools" "daemon_mainnet" "archive_devnet")
+  local -a good=("logproc" "delegation_verify" "daemon_mainnet" "archive_devnet")
   if ! validate_unique_outputs good; then
     echo "FAIL: expected acceptance" >&2
     exit 1

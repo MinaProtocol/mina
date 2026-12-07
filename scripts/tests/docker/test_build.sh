@@ -891,12 +891,12 @@ test_DEFECT_a_partial_service_name_passes_the_check() {
     fi
 }
 
-# DEFECT: VALID_SERVICES holds four names that the "case" statement does not
+# DEFECT: VALID_SERVICES holds three names that the "case" statement does not
 # know, so they pass the check and then always stop the build. Delete them.
 test_DEFECT_valid_services_holds_names_that_cannot_build() {
     local args="${STUB_DIR}/ghost.args"
     local service
-    for service in mina-daemon-generic mina-rosetta-generic mina-tx-tools leaderboard; do
+    for service in mina-daemon-generic mina-rosetta-generic leaderboard; do
         if grep -q "'${service}'" "${REPO_ROOT}/scripts/docker/helper.sh"; then
             log_pass
         else

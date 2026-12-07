@@ -702,10 +702,6 @@ debian-build-prefork-genesis-ledger: ## Build the Debian Create Legacy Genesis p
 debian-build-rosetta-generic: ## Build the Debian Rosetta generic package
 	$(call build_debian_package,rosetta_generic)
 
-.PHONY: debian-build-tx-tools
-debian-build-tx-tools: ## Build the Debian tx-tools package (batch_txn + zkapp_test_transaction)
-	$(call build_debian_package,tx_tools)
-
 .PHONY: debian-build-rosetta-devnet
 debian-build-rosetta-devnet: ## Build the Debian Rosetta package for devnet
 	$(call build_debian_package,rosetta_devnet)

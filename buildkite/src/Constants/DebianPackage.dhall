@@ -4,19 +4,18 @@ let Profile = ./Profiles.dhall
 
 let Package
     : Type
-    = < Daemon | Archive | Rosetta | TxTools | LogProc >
+    = < Daemon | Archive | Rosetta | LogProc >
 
 let MainPackages =
       [ Package.Daemon, Package.Archive, Package.LogProc, Package.Rosetta ]
 
-let AuxiliaryPackages = [ Package.TxTools ]
+let AuxiliaryPackages = [] : List Package
 
 let capitalName =
           \(package : Package)
       ->  merge
             { Daemon = "Daemon"
             , Archive = "Archive"
-            , TxTools = "TxTools"
             , LogProc = "Logproc"
             , Rosetta = "Rosetta"
             }
@@ -27,7 +26,6 @@ let lowerName =
       ->  merge
             { Daemon = "daemon"
             , Archive = "archive"
-            , TxTools = "tx_tools"
             , LogProc = "logproc"
             , Rosetta = "rosetta"
             }
@@ -45,7 +43,6 @@ let debianName =
                 "mina--rosetta-${Network.lowerName
                                    network}${Profile.toLabelSegment profile}"
             , Archive = "mina-archive"
-            , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
             }
             package

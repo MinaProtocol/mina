@@ -99,11 +99,6 @@ let sets
         , debians = [ "delegation_verify" ]
         , description = "the delegation verifier"
         }
-      , { name = "test-tools"
-        , dockers = [] : List Text
-        , debians = [ "tx_tools" ]
-        , description = "the transaction tools. Package only, no image"
-        }
       , { name = "all"
         , dockers = [ "*-docker-image" ]
         , debians = [ "*" ]
