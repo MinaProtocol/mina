@@ -693,10 +693,6 @@ debian-build-config-mainnet: ## Build the Debian config package for mainnet
 debian-build-logproc: ## Build the Debian logproc package
 	$(call build_debian_package,logproc)
 
-.PHONY: debian-build-functional-tests
-debian-build-functional-tests: ## Build the Debian Functional tests package
-	$(call build_debian_package,functional_test_suite)
-
 .PHONY: debian-build-prefork-genesis-ledger
 debian-build-prefork-genesis-ledger: ## Build the Debian Create Legacy Genesis package
 	$(call check_env_var,NETWORK_NAME)

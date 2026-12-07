@@ -19,7 +19,6 @@ in  Pipeline.build
             , Artifacts.Type.RosettaGeneric
             , Artifacts.Type.LogProc
             , Artifacts.Type.TxTools
-            , Artifacts.Type.FunctionalTestSuite
             , Artifacts.Type.DaemonStorageToolbox
             ]
           , generic = True

@@ -101,9 +101,8 @@ let sets
         }
       , { name = "test-tools"
         , dockers = [] : List Text
-        , debians = [ "functional_test_suite", "tx_tools" ]
-        , description =
-            "the functional test suite and the transaction tools. Packages only, no image"
+        , debians = [ "tx_tools" ]
+        , description = "the transaction tools. Package only, no image"
         }
       , { name = "all"
         , dockers = [ "*-docker-image" ]

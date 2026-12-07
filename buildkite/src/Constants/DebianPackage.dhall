@@ -4,12 +4,12 @@ let Profile = ./Profiles.dhall
 
 let Package
     : Type
-    = < Daemon | Archive | Rosetta | TxTools | LogProc | FunctionalTestSuite >
+    = < Daemon | Archive | Rosetta | TxTools | LogProc >
 
 let MainPackages =
       [ Package.Daemon, Package.Archive, Package.LogProc, Package.Rosetta ]
 
-let AuxiliaryPackages = [ Package.TxTools, Package.FunctionalTestSuite ]
+let AuxiliaryPackages = [ Package.TxTools ]
 
 let capitalName =
           \(package : Package)
@@ -19,7 +19,6 @@ let capitalName =
             , TxTools = "TxTools"
             , LogProc = "Logproc"
             , Rosetta = "Rosetta"
-            , FunctionalTestSuite = "FunctionalTestSuite"
             }
             package
 
@@ -31,7 +30,6 @@ let lowerName =
             , TxTools = "tx_tools"
             , LogProc = "logproc"
             , Rosetta = "rosetta"
-            , FunctionalTestSuite = "functional_test_suite"
             }
             package
 
@@ -49,7 +47,6 @@ let debianName =
             , Archive = "mina-archive"
             , TxTools = "mina-tx-tools"
             , LogProc = "mina-logproc"
-            , FunctionalTestSuite = "mina-test-suite"
             }
             package
 

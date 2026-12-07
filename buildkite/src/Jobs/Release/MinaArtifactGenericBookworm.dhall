@@ -17,7 +17,6 @@ in  Pipeline.build
             , Artifacts.Type.TxTools
             , Artifacts.Type.DelegationVerifier
             , Artifacts.Type.DaemonStorageToolbox
-            , Artifacts.Type.FunctionalTestSuite
             ]
           , generic = True
           , tags =

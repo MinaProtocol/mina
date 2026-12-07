@@ -39,7 +39,6 @@ resolve_deb_output() {
     # Simple single-name packages
     logproc)               echo "mina-logproc" ;;
     tx_tools)              echo "mina-tx-tools" ;;
-    functional_test_suite) echo "mina-test-suite" ;;
     delegation_verify)     echo "mina-delegation-verify" ;;
     daemon_storage_toolbox) echo "mina-daemon-storage-toolbox" ;;
 
@@ -204,7 +203,6 @@ default_targets=(
   rosetta_generic
   rosetta_mainnet
   rosetta_devnet
-  functional_test_suite
   delegation_verify
 )
 

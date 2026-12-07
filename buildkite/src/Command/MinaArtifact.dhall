@@ -310,7 +310,6 @@ let expandDockerServices =
                         , mk (Docker.Type.Rosetta { network = net })
                         ]
                 , TxTools = none
-                , FunctionalTestSuite = none
                 , DelegationVerifier = [ mk Docker.Type.DelegationVerifier ]
                 , Toolchain = none
                 }

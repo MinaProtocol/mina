@@ -420,55 +420,6 @@ build_tx_tools_deb() {
 }
 ## END TX TOOLS PACKAGE ##
 
-## GENERATE TEST SUITE PACKAGE ##
-
-#
-# Builds mina-test-suite package containing various testing utilities
-#
-# Output: mina-test-suite_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}
-#
-# Comprehensive package with command line tests, benchmarks, archive tests,
-# and performance analysis tools. Includes sample database for archive testing.
-#
-build_functional_test_suite_deb() {
-  create_control_file mina-test-suite "${SHARED_DEPS}" \
-    'Test suite apps for mina.'
-
-  mkdir -p "${BUILDDIR}/etc/mina/test/archive"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  cp -r ../src/test/archive/* "${BUILDDIR}"/etc/mina/test/archive/
-
-  # Binaries
-  cp ./default/src/test/command_line_tests/command_line_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-command-line-tests"
-  cp ./default/src/app/benchmarks/benchmarks.exe \
-    "${BUILDDIR}/usr/local/bin/mina-benchmarks"
-  cp ./default/src/app/ledger_export_bench/ledger_export_benchmark.exe \
-    "${BUILDDIR}/usr/local/bin/mina-ledger-export-benchmark"
-  cp ./default/src/app/disk_caching_stats/disk_caching_stats.exe \
-    "${BUILDDIR}/usr/local/bin/mina-disk-caching-stats"
-  cp ./default/src/app/heap_usage/heap_usage.exe \
-    "${BUILDDIR}/usr/local/bin/mina-heap-usage"
-  cp ./default/src/app/zkapp_limits/zkapp_limits.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-limits"
-  cp ./default/src/test/archive/patch_archive_test/patch_archive_test.exe \
-    "${BUILDDIR}/usr/local/bin/mina-patch-archive-test"
-  cp ./default/src/test/archive/archive_node_tests/archive_node_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-archive-node-test"
-  cp ./default/src/test/node_status_mock_server/node_status_mock_server.exe \
-    "${BUILDDIR}/usr/local/bin/mina-node-status-mock-server"
-
-  mkdir -p ${BUILDDIR}/etc/mina/test/archive/sample_db
-  rsync -Huav ../src/test/archive/sample_db* "${BUILDDIR}/etc/mina/test/archive"
-
-  build_deb mina-test-suite
-
-}
-## END TEST SUITE PACKAGE ##
-
 ## ROSETTA GENERIC PACKAGE ##
 
 #
