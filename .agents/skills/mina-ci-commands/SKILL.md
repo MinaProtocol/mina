@@ -1,6 +1,6 @@
 ---
 name: mina-ci-commands
-description: Use when the user asks to trigger Mina CI, Buildkite CI, PR CI, rerun a failed Mina build, run one Buildkite job, or rebuild the shared base/toolchain docker images — !ci-build-me, !ci-single-me, !ci-docker-me, !ci-docker-base-me, !ci-toolchain-me, !ci-debian-me, !ci-artifacts-me, !ci-nightly-me, !ci-nix-me, !approved-for-mainnet — and when a posted !ci-* comment produced no build, or a build looks failed but its artifact may be fine. Also covers casual phrasings: "kick off CI on that PR", "republish mina-base", "why did nothing start", "add the ci-build-me label". Use this skill to choose the right magic comment and post it with gh CLI on Mina PRs instead of guessing command syntax.
+description: Use when the user asks to trigger Mina CI, Buildkite CI, PR CI, rerun a failed Mina build, run one Buildkite job, or rebuild the shared base/toolchain docker images — !ci-build-me, !ci-single-me, !ci-docker-me, !ci-docker-base-me, !ci-toolchain-me, !ci-debian-me, !ci-artifacts-me, !ci-nightly-me, !ci-nix-me — and when a posted !ci-* comment produced no build, or a build looks failed but its artifact may be fine. Also covers casual phrasings: "kick off CI on that PR", "republish mina-base", "why did nothing start", "add the ci-build-me label". Use this skill to choose the right magic comment and post it with gh CLI on Mina PRs instead of guessing command syntax.
 ---
 
 # Mina CI Commands
@@ -11,7 +11,7 @@ The Mina repo uses GitHub PR comments as CI control commands. Prefer `gh` CLI; d
 
 ## Post a comment — never add a label
 
-Trigger CI by creating an **issue comment**; do not use `gh pr edit --add-label`. Every handler in `frontend/ci-build-me/src/index.js` gates on `issue_comment.created` — there is no label handler. A label named after a command does not exist in the repo, so `gh` creates it, leaving junk on the org's label list and starting no build.
+Trigger CI by creating an **issue comment**; do not use `gh pr edit --add-label`. Every handler of the ci-build-me webhook (`src/index.js` in the o1Labs repository `o1-labs/ci-build-me`) gates on `issue_comment.created` — there is no label handler. A label named after a command does not exist in the repo, so `gh` creates it, leaving junk on the org's label list and starting no build.
 
 ## Safety checks before posting
 
@@ -45,22 +45,24 @@ For multiline comments, use `-F body=/path/to/body.txt`.
 
 ## Comment must match exactly, or by prefix
 
-Each handler in `frontend/ci-build-me/src/index.js` tests the **whole comment body**. Two shapes exist, and mixing them up is the quietest way to get no build at all:
+Each handler in the ci-build-me `src/index.js` tests the **whole comment body**. Two shapes exist, and mixing them up is the quietest way to get no build at all:
 
-- **Exact (`==`)** — the comment must be *nothing but* the command: `!ci-build-me`, `!ci-nightly-me`, `!ci-nix-me`, `!ci-debian-me`, `!ci-toolchain-me`, `!ci-docker-base-me`, `!approved-for-mainnet`. A trailing "rebuilding the base images because X" makes the handler skip it silently.
+- **Exact (`==`)** — the comment must be *nothing but* the command: `!ci-build-me`, `!ci-nightly-me`, `!ci-nix-me`, `!ci-debian-me`, `!ci-toolchain-me`, `!ci-docker-base-me`. A trailing "rebuilding the base images because X" makes the handler skip it silently.
 - **Prefix (`startsWith`)** — arguments allowed: `!ci-single-me`, `!ci-docker-me`, `!ci-artifacts-me`.
 
 Check which shape a command has before adding any prose to the comment:
 
 ```bash
-grep -n 'comment.body ==\|comment.body.startsWith' frontend/ci-build-me/src/index.js
+# needs read access to o1-labs/ci-build-me; without it, use the table below
+gh api repos/o1-labs/ci-build-me/contents/src/index.js --jq .content | base64 -d \
+  | grep -n 'comment.body ==\|comment.body.startsWith'
 ```
 
 `!ci-docker-base-me` is deliberately handled *above* the `!ci-docker-me` prefix branch, since it shares that prefix.
 
-## Commands handled by `frontend/ci-build-me`
+## Commands handled by ci-build-me
 
-These commands are handled by the Mina `frontend/ci-build-me` webhook on `issue_comment.created` for PRs. Every one of them requires the comment author be a **public** member of the `MinaProtocol` GitHub org.
+These commands are handled by the ci-build-me webhook (`o1-labs/ci-build-me`) on `issue_comment.created` for PRs. Every one of them requires the comment author be a **public** member of the `MinaProtocol` GitHub org.
 
 | Command | Buildkite pipeline | Use when |
 |---|---|---|
@@ -73,7 +75,6 @@ These commands are handled by the Mina `frontend/ci-build-me` webhook on `issue_
 | `!ci-docker-base-me` | `mina-docker-base-build` | Rebuild the shared `mina-base` images (tag `Base`) for all codenames. Use after changing `dockerfiles/stages/1-base-deps`, or to publish/refresh the `minaBase*` pins. |
 | `!ci-single-me <JobName>` | `mina-single-job` | Run one generated job and its dependencies. Passed as `JOB_NAME`. |
 | `!ci-artifacts-me <layer> [k=v]` | `mina-artifacts` | Build a named artifact layer (`docker`/`debian`/`apps`) with no triage. `develop` only — its entrypoint exists on no other branch. |
-| `!approved-for-mainnet` | `mina-pr-gating` | Mainnet approval/gating command; restricted to specific approvers. |
 
 Examples:
 
@@ -170,7 +171,7 @@ Do not use old examples like `network=testnet-generic`; the current handler igno
 
 ## `!ci-single-me <JobName>`
 
-Handled by `frontend/ci-build-me` as a **prefix** command: the job name is the last whitespace-separated word of the comment, checked against an allow-list of characters in `src/safe-input.js`, then passed to the `mina-single-job` pipeline as `JOB_NAME`. That pipeline runs `buildkite/scripts/run-single-job-with-deps.sh`.
+Handled by ci-build-me as a **prefix** command: the job name is the last whitespace-separated word of the comment, checked against an allow-list of characters in `src/safe-input.js`, then passed to the `mina-single-job` pipeline as `JOB_NAME`. That pipeline runs `buildkite/scripts/run-single-job-with-deps.sh`.
 
 Use it to trigger one generated Buildkite job and its dependencies:
 
@@ -215,7 +216,7 @@ The effective names come from generated Buildkite YAML under `buildkite/src/gen/
 
 Previously observed examples include:
 
-- Test: `HardForkTestMixed`, `HardForkTestLegacy`, `TestnetIntegrationTests`, `TestnetIntegrationTestsLocalApps`, `TestnetIntegrationTestsLong`, `SingleNodeTest`, `RosettaIntegrationTests`, `ArchiveNodeTest`, `DaemonUnitTest`, `Libp2pUnitTest`, `ZkappsExamplesTest`, `MonorepoTest`, `NixBuildTest`, `VersionLint`.
+- Test: `HardForkTestMixed`, `HardForkTestLegacy`, `TestnetIntegrationTests`, `TestnetIntegrationTestsLocalApps`, `TestnetIntegrationTestsLong`, `SingleNodeTest`, `RosettaIntegrationTests`, `ArchiveNodeTest`, `DaemonUnitTest`, `Libp2pUnitTest`, `ZkappsExamplesTest`, `MonorepoTest`, `VersionLint`.
 - Lint: `OCaml`, `Rust`, `Dhall`, `Docker`, `Bash`, `Changelog`, `Fast`, `Merge`, `Xrefcheck`, `ArchiveUpgrade`.
 - Bench: `ArchiveStable`, `ArchiveUnstable`, `HeapUsageStable`, `HeapUsageUnstable`, `LedgerApplyStable`, `LedgerApplyUnstable`, `MinaBaseStable`, `MinaBaseUnstable`, `SnarkProfilerStable`, `SnarkProfilerUnstable`, `ZkappLimitsStable`, `ZkappLimitsUnstable`.
 - Release: `MinaArtifactBookworm`, `MinaArtifactBookwormArm64`, `MinaArtifactBullseye`, `MinaArtifactBullseyeApps`, `MinaArtifactBullseyeInstrumented`, `MinaArtifactMainnetBullseye`, `MinaArtifactNoble`, `MinaToolchainArtifactBookworm`, `MinaToolchainArtifactNoble`, `TraceTool`.
@@ -315,7 +316,7 @@ The real causes, in order of likelihood:
 
 1. **The comment body was not an exact match.** For an `==` command, any extra character — a trailing note, a second line, a stray space — means no handler matched and nothing was logged. Re-post the command alone. See "Comment must match exactly, or by prefix".
 2. **Author not a public org member.** Every command requires the comment author be a *public* member of the `MinaProtocol` org — private membership does not count, because the handler reads the sender's public `organizations_url`. Check with `gh api orgs/MinaProtocol/public_members/<login> -i` (204 = yes).
-3. **The deployed webhook is older than the repo.** `frontend/ci-build-me` is one Google Cloud Function serving every branch, deployed by hand (see `frontend/ci-build-me/README.md`). A command that exists in `src/index.js` on your branch does nothing until someone redeploys. Suspect this first for a recently added command; ask whoever owns the deploy rather than retrying.
+3. **The deployed webhook is older than the repo.** ci-build-me (`o1-labs/ci-build-me`) is one Google Cloud Function serving every branch, deployed by the platform team. A command that exists in its `src/index.js` does nothing until someone redeploys. Suspect this first for a recently added command; ask whoever owns the deploy rather than retrying.
 4. **PR not cleanly mergeable.** Empirically, a trigger sent seconds after a `git push` — while GitHub reports `mergeStateStatus: UNKNOWN` — can vanish, and the identical command a minute later succeeds. Nothing in the current `src/index.js` gates on mergeability, so treat this as observed behaviour rather than a documented rule: poll until it settles, then re-post.
    ```bash
    gh pr view "$pr" --repo MinaProtocol/mina --json mergeable,mergeStateStatus \

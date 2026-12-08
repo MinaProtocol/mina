@@ -89,7 +89,10 @@ module Make (Inputs : Inputs_intf) :
           None
       | Ledger_root ledger ->
           Some (Root_ledger.as_unmasked ledger)
-    else None
+    else
+      Option.map
+        (Transition_frontier.find_ledger_below_root frontier ledger_hash)
+        ~f:(Ledger.Any_ledger.cast (module Ledger))
 
   let answer_query :
          frontier:Inputs.Transition_frontier.t
@@ -189,10 +192,7 @@ module Make (Inputs : Inputs_intf) :
       in
       With_hash.data @@ Mina_block.Validated.forget validated_transition
     in
-    match Transition_frontier.catchup_state frontier with
-    | Full _ ->
-        (* Super catchup *)
-        Option.return @@ List.filter_map hashes ~f:get
+    Option.return @@ List.filter_map hashes ~f:get
 
   let best_tip_path ~frontier =
     let rec go acc b =

@@ -139,9 +139,6 @@ module Make_base (Inputs : Intf.Inputs.Intf) :
     let get_all_accounts_rooted_at_exn (T ((module Base), t)) =
       Base.get_all_accounts_rooted_at_exn t
 
-    let set_all_accounts_rooted_at_exn (T ((module Base), t)) =
-      Base.set_all_accounts_rooted_at_exn t
-
     let set_batch_accounts (T ((module Base), t)) = Base.set_batch_accounts t
 
     let get_inner_hash_at_addr_exn (T ((module Base), t)) =
@@ -156,7 +153,11 @@ module Make_base (Inputs : Intf.Inputs.Intf) :
      * time *)
     let depth (T ((module Base), t)) = Base.depth t
 
-    let detached_signal (T ((module Base), t)) = Base.detached_signal t
+    let is_attached (T ((module Base), t)) = Base.is_attached t
+
+    let level (T ((module Base), t)) = Base.level t
+
+    let handle_mutations (T ((module Base), t)) = Base.handle_mutations t
 
     let all_accounts_on_masks (T ((module Base), t)) =
       Base.all_accounts_on_masks t

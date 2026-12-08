@@ -246,6 +246,18 @@ query get_peers {
 }
 |}]
 
+module Protocol_version_signals =
+[%graphql
+{|
+query ($max_length: Int) {
+  bestChain(maxLength: $max_length) {
+    creatorAccount { publicKey }
+    protocolState { consensusState { blockHeight } }
+    proposedProtocolVersion { transaction network patch }
+  }
+}
+|}]
+
 module Add_peers =
 [%graphql
 {|
@@ -263,6 +275,16 @@ module Archive_precomputed_block =
 {|
 mutation ($block: PrecomputedBlock!) @encoders(module: "Encoders"){
   archivePrecomputedBlock(block: $block) {
+      applied
+  }
+}
+|}]
+
+module Archive_versioned_precomputed_block =
+[%graphql
+{|
+mutation ($block: VersionedPrecomputedBlock!) @encoders(module: "Encoders"){
+  archiveVersionedPrecomputedBlock(block: $block) {
       applied
   }
 }

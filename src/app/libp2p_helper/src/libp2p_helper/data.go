@@ -9,9 +9,6 @@ import (
 	"sync"
 	"time"
 
-	// importing this automatically registers the pprof api to our metrics server
-	_ "net/http/pprof"
-
 	"codanet"
 
 	capnp "capnproto.org/go/capnp/v3"
@@ -64,6 +61,9 @@ type app struct {
 	NoUpcalls     bool
 	metricsServer *codaMetricsServer
 
+	// Serve /debug/pprof/ on the metrics port (LIBP2P_ENABLE_PPROF=true)
+	EnablePprof bool
+
 	// Counter for id generation
 	counter uint64
 	// Mutex for id generation
@@ -102,9 +102,12 @@ type mdnsListener struct {
 }
 
 func (l *mdnsListener) HandlePeerFound(info peer.AddrInfo) {
-	l.FoundPeer <- peerDiscovery{
+	select {
+	case l.FoundPeer <- peerDiscovery{
 		info:   info,
 		source: PEER_DISCOVERY_SOURCE_MDNS,
+	}:
+	case <-l.app.Ctx.Done():
 	}
 }
 

@@ -6,7 +6,7 @@
  (instrumentation
   (backend bisect_ppx))
  (preprocess
-  (pps ppx_mina ppx_version ppx_jane))
+  (pps mina_ppx))
  (libraries
   ;; opam libraries
   async
@@ -55,6 +55,7 @@
   kimchi_pasta
   kimchi_pasta.basic
   o1trace
+  otp_lib
   mina_net2
   internal_tracing
   mina_runtime_config

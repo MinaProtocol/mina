@@ -8,6 +8,8 @@ let Pipeline = ../../Pipeline/Dsl.dhall
 
 let PipelineTag = ../../Pipeline/Tag.dhall
 
+let PipelineScope = ../../Pipeline/Scope.dhall
+
 in  Pipeline.build
       ( ArtifactPipelines.packagePipeline
           ArtifactPipelines.PackagingSpec::{
@@ -16,12 +18,11 @@ in  Pipeline.build
             , Artifacts.Type.ArchiveGeneric
             , Artifacts.Type.RosettaGeneric
             , Artifacts.Type.LogProc
-            , Artifacts.Type.TxTools
-            , Artifacts.Type.FunctionalTestSuite
             , Artifacts.Type.DaemonStorageToolbox
             ]
           , generic = True
           , buildFlags = BuildFlags.Type.Instrumented
+          , scope = PipelineScope.AllButRelease
           , tags =
             [ PipelineTag.Type.Packaging
             , PipelineTag.Type.Generic

@@ -5,7 +5,7 @@ set -eox pipefail
 source "$(dirname "$0")/../export-git-env-vars.sh"
 
 # Array of valid service names
-export VALID_SERVICES=('mina-base' 'mina-archive' 'mina-daemon' 'mina-daemon-generic' 'mina-daemon-profiled' 'mina-daemon-configured' 'mina-daemon-legacy-hardfork' 'mina-daemon-auto-hardfork' 'mina-rosetta' 'mina-rosetta-generic' 'mina-rosetta-configured' 'mina-tx-tools' 'mina-toolchain' 'leaderboard' 'delegation-backend' 'mina-delegation-verifier' 'delegation-backend-toolchain')
+export VALID_SERVICES=('mina-base' 'mina-archive' 'mina-daemon' 'mina-daemon-generic' 'mina-daemon-profiled' 'mina-daemon-configured' 'mina-daemon-legacy-hardfork' 'mina-daemon-auto-hardfork' 'mina-rosetta' 'mina-rosetta-generic' 'mina-rosetta-configured' 'mina-toolchain' 'leaderboard' 'delegation-backend' 'mina-delegation-verifier' 'delegation-backend-toolchain')
 
 function export_base_image () {
     # Determine the proper image for ubuntu or debian.
@@ -59,10 +59,10 @@ function export_suffixes () {
     if [[ "${PROFILED_TAG:-0}" == "1" ]]; then
         # Profiled daemon images: the suffix names the profile package the image
         # holds. Devnet and mainnet ship as "mina-${profile}-generic"; lightnet
-        # and dev ship as "mina-${profile}", with no -generic
+        # ships as "mina-lightnet", with no -generic
         # (dockerfiles/Dockerfile-install-profile).
         case "${DEB_PROFILE:-}" in
-            lightnet|dev)
+            lightnet)
                 __raw_suffix="${DEB_PROFILE}"
                 ;;
             *)
@@ -153,12 +153,12 @@ function export_docker_tag() {
 
     # A network-free image (the generic daemon, and every profiled daemon) must
     # not name a network in the hash tag either. The network and the profile are
-    # two axes: a "dev" or "lightnet" profile has no network at all, and a
+    # two axes: a "lightnet" profile has no network at all, and a
     # mainnet-profiled image can be built with --network devnet. Naming the
     # network here, and dropping the profile from the suffix to keep it from
     # appearing twice, gave one hash tag to images that differ:
     #
-    #   generic, devnet-profiled, mainnet-profiled and dev-profiled all became
+    #   generic, devnet-profiled and mainnet-profiled all became
     #   "<githash>-<codename>-devnet-generic"
     #
     # The profile is in COMBINED_SUFFIX, so the readable tag and the hash tag

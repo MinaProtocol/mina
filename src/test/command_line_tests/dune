@@ -23,10 +23,12 @@
   mina_automation
   mina_automation.fixture
   mina_automation.runner
+  mina_base
   mina_graphql_client
   mina_healthcheck_lib
+  mina_runtime_config
   sync_status)
  (instrumentation
   (backend bisect_ppx))
  (preprocess
-  (pps ppx_version ppx_jane ppx_compare ppx_mina)))
+  (pps mina_ppx)))

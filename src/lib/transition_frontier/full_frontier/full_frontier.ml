@@ -82,6 +82,10 @@ type t =
   ; context : (module CONTEXT)
   ; time_controller : Block_time.Controller.t
   ; persistent_root_instance : Persistent_root.Instance.t
+  ; mutable masks_below_root : Ledger.t list
+        (** The masks between the root snarked ledger and the root's mask,
+            lowest first. Some of them hold snarked ledgers that later proofs
+            will target. *)
   }
 
 let persistent_root_instance { persistent_root_instance; _ } =
@@ -123,6 +127,10 @@ let find_protocol_state (t : t) hash =
   | Some breadcrumb ->
       Some (Breadcrumb.protocol_state breadcrumb)
 
+let find_ledger_below_root t ledger_hash =
+  List.find t.masks_below_root ~f:(fun mask ->
+      Ledger_hash.equal (Ledger.merkle_root mask) ledger_hash )
+
 let root t = find_exn ~message:"root" t t.root
 
 let protocol_states_for_root_scan_state t =
@@ -132,10 +140,13 @@ let best_tip t = find_exn ~message:"best_tip" t t.best_tip
 
 let close ~loc t =
   Mina_metrics.(Gauge.set Transition_frontier.active_breadcrumbs 0.0) ;
-  ignore
-    ( Ledger.Maskable.unregister_mask_exn ~loc ~grandchildren:`Recursive
-        (Breadcrumb.mask (root t))
-      : Ledger.unattached_mask )
+  Mina_metrics.Transition_frontier.update_proposed_protocol_versions [] ;
+  List.iter
+    (Breadcrumb.mask (root t) :: List.rev t.masks_below_root)
+    ~f:(fun mask ->
+      ignore
+        (Ledger.Maskable.unregister_mask_exn ~loc mask : Ledger.unattached_mask)
+      )
 
 let create ~context:(module Context : CONTEXT) ~root_data ~root_ledger
     ~consensus_local_state ~max_length ~persistent_root_instance
@@ -188,6 +199,10 @@ let create ~context:(module Context : CONTEXT) ~root_data ~root_ledger
   ; protocol_states_for_root_scan_state
   ; persistent_root_instance
   ; time_controller
+  ; masks_below_root =
+      List.map
+        (Staged_ledger.snarked_ledgers_below root_data.staged_ledger)
+        ~f:Mina_ledger.Immutable_ledger.unsafe_to_ledger
   }
 
 let root_data t =
@@ -308,6 +323,13 @@ let visualize ~filename (t : t) =
       let graph = Visualizor.to_graph t in
       Visualizor.output_graph output_channel graph )
 
+let visualize_masks ~filename t =
+  Ledger.Debug.visualize ~filename
+    (List.map (Hashtbl.data t.table) ~f:(fun (node : Node.t) ->
+         ( Breadcrumb.mask node.breadcrumb
+         , List.filter_map node.successor_hashes ~f:(fun hash ->
+               Option.map (find t hash) ~f:Breadcrumb.mask ) ) ) )
+
 let visualize_to_string t =
   let graph = Visualizor.to_graph t in
   let buf = Buffer.create 0 in
@@ -351,16 +373,10 @@ module Util = struct
         protocol_states_for_root_scan_state ~new_scan_state
         ~old_root_state:(Breadcrumb.protocol_state_with_hashes parent)
     in
-    let heir_transition =
-      Breadcrumb.validated_transition heir
-      |> Mina_block.Validated.read_all_proofs_from_disk
-    in
-    let new_scan_state_unwrapped =
-      Staged_ledger.Scan_state.read_all_proofs_from_disk new_scan_state
-    in
     let new_root_data =
-      Root_data.Limited.Stable.Latest.create ~transition:heir_transition
-        ~scan_state:new_scan_state_unwrapped
+      Root_data.Limited.create
+        ~transition:(Breadcrumb.validated_transition heir)
+        ~scan_state:new_scan_state
         ~pending_coinbase:
           (Staged_ledger.pending_coinbase_collection heir_staged_ledger)
         ~protocol_states
@@ -379,6 +395,51 @@ module Util = struct
     |> State_hash.Map.of_alist_exn
 end
 
+(** If [new_root]'s block completed a tree of the scan state, end a segment at
+    the snarked ledger that the tree's proof will target, which is the parent
+    of [new_root]'s mask, and return [true]. *)
+let end_snarked_segment t ~old_root ~new_root =
+  match
+    Staged_ledger.snarked_ledgers_below (Breadcrumb.staged_ledger new_root)
+  with
+  | [] ->
+      false
+  | snarked_ledgers ->
+      t.masks_below_root <-
+        t.masks_below_root
+        @ Breadcrumb.mask old_root
+          :: List.map snarked_ledgers
+               ~f:Mina_ledger.Immutable_ledger.unsafe_to_ledger ;
+      true
+
+(** Commit the mask below the root that holds [snarked_ledger_hash], and every
+    mask below it, into the root snarked ledger, lowest first. Each mask is
+    removed from under the mask above it once it is committed. *)
+let commit_snarked_segments t ~root_mask snarked_ledger_hash =
+  match
+    List.findi t.masks_below_root ~f:(fun _ mask ->
+        Ledger_hash.equal (Ledger.merkle_root mask) snarked_ledger_hash )
+  with
+  | None ->
+      failwithf
+        !"No mask below the root holds the snarked ledger %{sexp: \
+          Ledger_hash.t} that a proof targets"
+        snarked_ledger_hash ()
+  | Some (index, _) ->
+      let committed, kept = List.split_n t.masks_below_root (index + 1) in
+      let masks_above =
+        List.tl_exn committed
+        @ [ Option.value (List.hd kept) ~default:root_mask ]
+      in
+      List.iter2_exn committed masks_above ~f:(fun mask mask_above ->
+          Ledger.commit mask ;
+          Ledger.remove_parent mask_above ~parent:mask ) ;
+      t.masks_below_root <- kept ;
+      [%test_result: Ledger_hash.t]
+        ~message:"Root snarked ledger has the proof's hash after committing"
+        ~expect:snarked_ledger_hash
+        (Ledger.Any_ledger.M.merkle_root t.root_ledger)
+
 let move_root ({ context = (module Context); _ } as t) ~new_root_hash
     ~new_root_protocol_states ~garbage ~enable_epoch_ledger_sync =
   (* The transition frontier at this point in time has the following mask topology:
@@ -392,10 +453,14 @@ let move_root ({ context = (module Context); _ } as t) ~new_root_hash
    *       m0 -> m1 -> [m...]
    *       ^
    *       |
+   *    [segments]
+   *       ^
+   *       |
    *       s
    *
    * In this diagram, the old root's mask (`m0`) is parented off of the root snarked
-   * ledger database, and the new root's mask (`m1`) is parented off of the `m0`.
+   * ledger database, through the masks of any segments that end at snarked ledgers
+   * later proofs will target, and the new root's mask (`m1`) is parented off of the `m0`.
    * There is also some garbage parented off of `m0`, and some successors that will
    * be kept in the tree after transition which are parented off of `m1`.
    *
@@ -410,15 +475,16 @@ let move_root ({ context = (module Context); _ } as t) ~new_root_hash
    * the following operations on masks in order:
    *
    *     0) notify consensus that root transitioned
-   *     1) unattach and destroy all the garbage (to avoid unnecessary trickling of
-   *        invalidations from `m0` during the next step)
-   *     2) commit `m1` into `m0`, making `m0` into `m1'` (same merkle root as `m1`), and
-   *        making `m1` into an identity mask (an empty mask on top of `m1'`).
-   *     3) safely remove `m1` and reparent all the successors of `m1` onto `m1'`
-   *     4) create a new temporary mask `mt` with `s` as it's parent
-   *     5) apply any transactions to `mt` that appear in the transition between `s` and `s'`
-   *     6) commit `mt` into `s`, turning `s` into `s'`
-   *     7) unattach and destroy `mt`
+   *     1) unattach and destroy all the garbage
+   *     2) if the new root's block completed a tree of the scan state, end a segment
+   *        at the snarked ledger the tree's proof will target, which `m1` is
+   *        attached to, keeping `m1` as `m1'`, and skip step 3.
+   *        Otherwise, commit `m1` into `m0`, making `m0` into `m1'` (same merkle root
+   *        as `m1`)
+   *     3) put `m1'` in `m1`'s place, so that the successors of `m1` are parented off
+   *        of `m1'` without being moved, and orphan `m0`
+   *     4) commit the segment ending at `s'` and the segments below it into `s`,
+   *        turning `s` into `s'`
    *)
   let old_root_node = Hashtbl.find_exn t.table t.root in
   let new_root_node = Hashtbl.find_exn t.table new_root_hash in
@@ -454,32 +520,22 @@ let move_root ({ context = (module Context); _ } as t) ~new_root_hash
           ( Ledger.Maskable.unregister_mask_exn ~loc:__LOC__ mask
             : Ledger.unattached_mask ) ;
         Hashtbl.remove t.table hash ) ;
-    (* STEP 2 *)
+    (* STEPS 2-3 *)
     (* go ahead and remove the old root from the frontier *)
     Hashtbl.remove t.table t.root ;
-    O1trace.sync_thread "commit_frontier_root_snarked_ledger" (fun () ->
-        Ledger.commit m1 ) ;
+    if
+      not
+        (end_snarked_segment t ~old_root:old_root_node.breadcrumb
+           ~new_root:new_root_node.breadcrumb )
+    then
+      O1trace.sync_thread "commit_frontier_root_snarked_ledger" (fun () ->
+          Ledger.commit_and_replace_parent ~loc:__LOC__ m1 ~parent:m0 ) ;
     [%test_result: Ledger_hash.t]
       ~message:
-        "Merkle root of new root's staged ledger mask is the same after \
-         committing"
+        "Merkle root of new root's staged ledger mask is the same after moving \
+         the root"
       ~expect:m1_hash_pre_commit (Ledger.merkle_root m1) ;
-    [%test_result: Ledger_hash.t]
-      ~message:
-        "Merkle root of old root's staged ledger mask is the same as the new \
-         root's staged ledger mask after committing"
-      ~expect:m1_hash_pre_commit (Ledger.merkle_root m0) ;
-    (* STEP 3 *)
-    (* the staged ledger's mask needs replaced before m1 is made invalid *)
-    let new_staged_ledger =
-      Staged_ledger.replace_ledger_exn
-        (Breadcrumb.staged_ledger new_root_node.breadcrumb)
-        m0
-    in
-    Ledger.remove_and_reparent_exn m1 m1 ;
-    (* STEPS 4-7 *)
-    (* we need to perform steps 4-7 iff there was a proof emitted in the scan
-     * state we are transitioning to *)
+    let new_staged_ledger = Breadcrumb.staged_ledger new_root_node.breadcrumb in
     if Breadcrumb.just_emitted_a_proof new_root_node.breadcrumb then (
       let config =
         Persistent_root.Config.make_potential_snarked_ledger
@@ -498,60 +554,13 @@ let move_root ({ context = (module Context); _ } as t) ~new_root_hash
           ]
         "Enqueued a snarked ledger" ;
       Persistent_root.Instance.enqueue_snarked_ledger ~config
-        t.persistent_root_instance ;
-      let s = t.root_ledger in
-      (* STEP 4 *)
-      let mt =
-        Ledger.Maskable.register_mask s
-          (Ledger.Mask.create ~depth:(Ledger.Any_ledger.M.depth s) ())
-      in
-      let signature_kind = Mina_signature_kind.t_DEPRECATED in
-      (* STEP 5 *)
-      (*Validate transactions against the protocol state associated with the transaction*)
-      let apply_first_pass =
-        Ledger.apply_transaction_first_pass ~signature_kind
-          ~constraint_constants:Context.constraint_constants
-      in
-      let apply_second_pass = Ledger.apply_transaction_second_pass in
-      let apply_first_pass_sparse_ledger ~global_slot ~txn_state_view
-          sparse_ledger txn =
-        let open Or_error.Let_syntax in
-        let%map _ledger, partial_txn =
-          Mina_ledger.Sparse_ledger.apply_transaction_first_pass
-            ~constraint_constants:Context.constraint_constants ~txn_state_view
-            ~global_slot sparse_ledger txn
-        in
-        partial_txn
-      in
-      let get_protocol_state state_hash =
-        match find_protocol_state t state_hash with
-        | Some s ->
-            Ok s
-        | None ->
-            Or_error.errorf "Failed to find protocol state for hash %s"
-              (State_hash.to_base58_check state_hash)
-      in
-      Or_error.ok_exn
-        (Staged_ledger.Scan_state.get_snarked_ledger_sync ~ledger:mt
-           ~get_protocol_state ~apply_first_pass ~apply_second_pass
-           ~apply_first_pass_sparse_ledger ~signature_kind
-           (Staged_ledger.scan_state
-              (Breadcrumb.staged_ledger new_root_node.breadcrumb) ) ) ;
-      (*Check that the new snarked ledger is as expected*)
-      let new_snarked_ledger_hash = Ledger.merkle_root mt in
-      let expected_snarked_ledger_hash =
-        Breadcrumb.protocol_state new_root_node.breadcrumb
+        t.persistent_root_instance ) ;
+    (* STEP 4 *)
+    if Breadcrumb.just_emitted_a_proof new_root_node.breadcrumb then
+      commit_snarked_segments t ~root_mask:m1
+        ( Breadcrumb.protocol_state new_root_node.breadcrumb
         |> Protocol_state.blockchain_state
-        |> Blockchain_state.snarked_ledger_hash
-      in
-      assert (
-        Ledger_hash.equal new_snarked_ledger_hash expected_snarked_ledger_hash ) ;
-      (* STEP 6 *)
-      Ledger.commit mt ;
-      (* STEP 7 *)
-      ignore
-        ( Ledger.Maskable.unregister_mask_exn ~loc:__LOC__ mt
-          : Ledger.unattached_mask ) ) ;
+        |> Blockchain_state.snarked_ledger_hash ) ;
     new_staged_ledger
   in
   (* rewrite the new root breadcrumb to contain the new root mask *)
@@ -581,7 +590,28 @@ let move_root ({ context = (module Context); _ } as t) ~new_root_hash
   t.root <- new_root_hash
 
 (* calculates the diffs which need to be applied in order to add a breadcrumb to the frontier *)
-let calculate_diffs ({ context = (module Context); _ } as t) breadcrumb =
+
+(** The root transition that adding [breadcrumb] makes due, if any: when
+    [breadcrumb] would extend the frontier past its maximum length, the root
+    moves to the next block on the path to [breadcrumb]. *)
+let calculate_root_transition t breadcrumb =
+  let parent_node =
+    Hashtbl.find_exn t.table (Breadcrumb.parent_hash breadcrumb)
+  in
+  let root_node = Hashtbl.find_exn t.table t.root in
+  if parent_node.length + 1 - root_node.length > t.max_length then
+    let heir =
+      find_exn ~message:"heir" t (List.hd_exn (hash_path t breadcrumb))
+    in
+    Some
+      (Util.calculate_root_transition_diff ~parent:(root t)
+         ~protocol_states_for_root_scan_state:
+           t.protocol_states_for_root_scan_state ~successors:(successors t) heir )
+  else None
+
+(** The diffs that add [breadcrumb] to the frontier: the new node, and a new
+    best tip if consensus selects it over the current one. *)
+let calculate_add_diffs ({ context = (module Context); _ } as t) breadcrumb =
   let module Context = struct
     include Context
 
@@ -591,44 +621,28 @@ let calculate_diffs ({ context = (module Context); _ } as t) breadcrumb =
         ]
   end in
   let open Diff in
+  let breadcrumb_hash = Breadcrumb.state_hash breadcrumb in
+  let current_best_tip = best_tip t in
+  let new_node = Full.E.E (New_node (Full breadcrumb)) in
+  if
+    Consensus.Hooks.equal_select_status
+      (Consensus.Hooks.select
+         ~context:(module Context)
+         ~existing:(Breadcrumb.consensus_state_with_hashes current_best_tip)
+         ~candidate:(Breadcrumb.consensus_state_with_hashes breadcrumb) )
+      `Take
+  then (new_node, Some (Full.E.E (Best_tip_changed breadcrumb_hash)))
+  else (new_node, None)
+
+let calculate_diffs t breadcrumb =
   O1trace.sync_thread "calculate_diff_frontier_diffs" (fun () ->
-      let breadcrumb_hash = Breadcrumb.state_hash breadcrumb in
-      let parent_node =
-        Hashtbl.find_exn t.table (Breadcrumb.parent_hash breadcrumb)
-      in
-      let root_node = Hashtbl.find_exn t.table t.root in
-      let current_best_tip = best_tip t in
-      let diffs = [ Full.E.E (New_node (Full breadcrumb)) ] in
-      (* check if new breadcrumb extends frontier to longer than k *)
-      let diffs =
-        if parent_node.length + 1 - root_node.length > t.max_length then
-          let heir =
-            find_exn ~message:"heir" t (List.hd_exn (hash_path t breadcrumb))
-          in
-          let root_transition =
-            Util.calculate_root_transition_diff ~parent:(root t)
-              ~protocol_states_for_root_scan_state:
-                t.protocol_states_for_root_scan_state ~successors:(successors t)
-              heir
-          in
-          Diff.Full.E.E (Root_transitioned root_transition) :: diffs
-        else diffs
-      in
-      (* check if new breadcrumb will be best tip *)
-      let diffs =
-        if
-          Consensus.Hooks.equal_select_status
-            (Consensus.Hooks.select
-               ~context:(module Context)
-               ~existing:
-                 (Breadcrumb.consensus_state_with_hashes current_best_tip)
-               ~candidate:(Breadcrumb.consensus_state_with_hashes breadcrumb) )
-            `Take
-        then Full.E.E (Best_tip_changed breadcrumb_hash) :: diffs
-        else diffs
-      in
-      (* reverse diffs so that they are applied in the correct order *)
-      List.rev diffs )
+      let root_transition = calculate_root_transition t breadcrumb in
+      let new_node, best_tip_changed = calculate_add_diffs t breadcrumb in
+      new_node
+      :: Option.to_list
+           (Option.map root_transition ~f:(fun root_transition ->
+                Diff.Full.E.E (Root_transitioned root_transition) ) )
+      @ Option.to_list best_tip_changed )
 
 type 'mutant apply_diff_result =
   | Applied of { mutant : 'mutant; new_root : State_hash.t option }
@@ -669,12 +683,10 @@ let apply_diff (type mutant) t (diff : (Diff.full, mutant) Diff.t)
       t.best_tip <- new_best_tip ;
       Applied { mutant = old_best_tip; new_root = None }
   | Root_transitioned { new_root; garbage = Full garbage; _ } ->
-      let new_root_hash =
-        (Root_data.Limited.Stable.Latest.hashes new_root).state_hash
-      in
+      let new_root_hash = (Root_data.Limited.hashes new_root).state_hash in
       let old_root_hash = t.root in
       let new_root_protocol_states =
-        Root_data.Limited.Stable.Latest.protocol_states new_root
+        Root_data.Limited.protocol_states new_root
       in
       [%log' internal t.logger] "Move_frontier_root" ;
       move_root t ~new_root_hash ~new_root_protocol_states ~garbage
@@ -879,7 +891,13 @@ let update_metrics_with_diff (type mutant)
         Gauge.set Transition_frontier.best_tip_block_height
           (Mina_numbers.Length.to_int height |> Int.to_float) ;
         Gauge.set Transition_frontier.empty_blocks_at_best_tip
-          (Int.to_float (empty_blocks_at_best_tip t)))
+          (Int.to_float (empty_blocks_at_best_tip t)) ;
+        Transition_frontier.update_proposed_protocol_versions
+          (List.map (root t :: best_tip_path t) ~f:(fun breadcrumb ->
+               Breadcrumb.block breadcrumb
+               |> Mina_block.header
+               |> Mina_block.Header.proposed_protocol_version_opt
+               |> Option.map ~f:Protocol_version.to_string ) ))
 
 let apply_diffs ({ context = (module Context); _ } as t) diffs
     ~enable_epoch_ledger_sync ~has_long_catchup_job =
@@ -957,6 +975,11 @@ module For_tests = struct
              !"Protocol state with hash %s not found"
              (State_body_hash.to_yojson hash |> Yojson.Safe.to_string) )
 
+  let root_ledger_hash t = Ledger.Any_ledger.M.merkle_root t.root_ledger
+
+  let ledger_hashes_below_root t =
+    List.map t.masks_below_root ~f:Ledger.merkle_root
+
   (* TODO: Don't force here!! *)
 
   let precomputed_values = Lazy.force Precomputed_values.for_unit_tests
@@ -993,18 +1016,29 @@ module For_tests = struct
     Breadcrumb.For_tests.gen ~logger ~precomputed_values ~verifier
       ?trust_system:None ~accounts_with_secret_keys
 
-  let gen_breadcrumb_seq ~verifier =
-    Breadcrumb.For_tests.gen_seq ~logger ~precomputed_values ~verifier
-      ?trust_system:None ~accounts_with_secret_keys
+  let gen_breadcrumb_seq ?include_snark_work ~verifier =
+    Breadcrumb.For_tests.gen_seq ~logger ?include_snark_work ~precomputed_values
+      ~verifier ?trust_system:None ~accounts_with_secret_keys
 
   module Transfer =
     Mina_ledger.Ledger_transfer.Make (Mina_ledger.Ledger) (Mina_ledger.Ledger)
+
+  let temp_root_dir =
+    let open Core in
+    lazy
+      (let dir = Filename.temp_dir "coda_unit_test" "" in
+       at_exit (fun () ->
+           let process_info =
+             Unix.create_process ~prog:"rm" ~args:[ "-rf"; dir ]
+           in
+           ignore (Unix.waitpid process_info.pid : Unix.Exit_or_signal.t) ) ;
+       dir )
 
   let create_frontier ~epoch_ledger_backing_type () =
     let open Core in
     let open Async.Deferred.Let_syntax in
     let epoch_ledger_location =
-      Filename.temp_dir_name ^/ "epoch_ledger"
+      Lazy.force temp_root_dir ^/ "epoch_ledger"
       ^ (Uuid_unix.create () |> Uuid.to_string)
     in
     let consensus_local_state =
@@ -1026,7 +1060,10 @@ module For_tests = struct
            ~dest:(Mina_ledger.Ledger.create ~depth:ledger_depth ()) )
     in
     let staged_ledger =
-      Staged_ledger.create_exn ~constraint_constants ~ledger:root_ledger
+      Staged_ledger.create_exn ~constraint_constants
+        ~ledger:
+          (Mina_ledger.Ledger.register_mask root_ledger
+             (Mina_ledger.Ledger.Mask.create ~depth:ledger_depth ()) )
     in
     let root_data =
       let open Root_data in
@@ -1038,7 +1075,9 @@ module For_tests = struct
     in
     let persistent_root =
       Persistent_root.create ~logger ~backing_type:Stable_db
-        ~directory:(Filename.temp_file "snarked_ledger" "")
+        ~directory:
+          (Filename.temp_dir ~in_dir:(Lazy.force temp_root_dir) "snarked_ledger"
+             "" )
         ~ledger_depth
     in
     let%map () =
@@ -1057,6 +1096,44 @@ module For_tests = struct
       ~consensus_local_state ~max_length
       ~time_controller:(Block_time.Controller.basic ~logger)
       ~persistent_root_instance
+
+  let reload_frontier t =
+    let open Async.Deferred.Let_syntax in
+    let root = root t in
+    let root_staged_ledger = Breadcrumb.staged_ledger root in
+    let get_state hash =
+      match find_protocol_state t hash with
+      | Some protocol_state ->
+          Ok protocol_state
+      | None ->
+          Or_error.errorf "Protocol state for %s not found"
+            (State_hash.to_base58_check hash)
+    in
+    let%map staged_ledger =
+      Staged_ledger.of_scan_state_pending_coinbases_and_snarked_ledger_unchecked
+        ~constraint_constants ~logger
+        ~scan_state:(Staged_ledger.scan_state root_staged_ledger)
+        ~snarked_ledger:(Ledger.of_any_ledger t.root_ledger)
+        ~snarked_local_state:
+          ( Breadcrumb.protocol_state root
+          |> Protocol_state.blockchain_state
+          |> Blockchain_state.snarked_local_state )
+        ~expected_merkle_root:(Ledger.merkle_root (Breadcrumb.mask root))
+        ~pending_coinbases:
+          (Staged_ledger.pending_coinbase_collection root_staged_ledger)
+        ~get_state ~signature_kind:Mina_signature_kind.t_DEPRECATED
+      >>| Or_error.ok_exn
+    in
+    create
+      ~context:(module Context)
+      ~root_data:
+        { transition = Breadcrumb.validated_transition root
+        ; staged_ledger
+        ; protocol_states = Map.data t.protocol_states_for_root_scan_state
+        }
+      ~root_ledger:t.root_ledger ~consensus_local_state:t.consensus_local_state
+      ~max_length ~persistent_root_instance:t.persistent_root_instance
+      ~time_controller:t.time_controller
 
   let clean_up_persistent_root ~frontier =
     let persistent_root_instance = persistent_root_instance frontier in

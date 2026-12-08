@@ -16,6 +16,7 @@
   integers
   result
   ;; local libraries
+  block_outcome_log
   error_json
   data_hash_lib
   block_time
@@ -58,4 +59,4 @@
  (instrumentation
   (backend bisect_ppx))
  (preprocess
-  (pps ppx_mina ppx_version ppx_jane)))
+  (pps mina_ppx)))

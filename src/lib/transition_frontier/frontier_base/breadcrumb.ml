@@ -108,8 +108,8 @@ let compute_block_trace_metadata transition_with_validation =
     ; ("coinbase_receiver", Account.key_to_yojson @@ coinbase_receiver cs)
     ]
 
-let build ?skip_staged_ledger_verification ?transaction_pool_proxy ~logger
-    ~precomputed_values ~verifier ~trust_system ~parent
+let build_or_raise ?skip_staged_ledger_verification ?transaction_pool_proxy
+    ~logger ~precomputed_values ~verifier ~trust_system ~parent
     ~transition:(transition_with_validation : Mina_block.almost_valid_block)
     ~get_completed_work ~sender ~transition_receipt_time () =
   let state_hash =
@@ -156,7 +156,7 @@ let build ?skip_staged_ledger_verification ?transaction_pool_proxy ~logger
                   record trust_system logger peer
                     Actions.(Gossiped_invalid_transition, Some (message, [])))
           in
-          Error (`Invalid_staged_ledger_diff (Error.of_string message))
+          Error `Invalid_body_reference
       | Error (`Invalid_staged_ledger_diff errors) ->
           let reasons =
             String.concat ~sep:" && "
@@ -164,7 +164,9 @@ let build ?skip_staged_ledger_verification ?transaction_pool_proxy ~logger
                 | `Incorrect_target_staged_ledger_hash ->
                     "staged ledger hash"
                 | `Incorrect_target_snarked_ledger_hash ->
-                    "snarked ledger hash" ) )
+                    "snarked ledger hash"
+                | `Incorrect_protocol_state e ->
+                    "protocol state (" ^ Error.to_string_hum e ^ ")" ) )
           in
           let message = "invalid staged ledger diff: incorrect " ^ reasons in
           let%map () =
@@ -220,6 +222,29 @@ let build ?skip_staged_ledger_verification ?transaction_pool_proxy ~logger
             (`Invalid_staged_ledger_diff
               (Staged_ledger.Staged_ledger_error.to_error staged_ledger_error)
               ) )
+
+let build ?skip_staged_ledger_verification ?transaction_pool_proxy ~logger
+    ~precomputed_values ~verifier ~trust_system ~parent
+    ~(transition : Mina_block.almost_valid_block) ~get_completed_work ~sender
+    ~transition_receipt_time () =
+  match%map.Deferred
+    Monitor.try_with ~here:[%here] ~extract_exn:true ~rest:`Log (fun () ->
+        build_or_raise ?skip_staged_ledger_verification ?transaction_pool_proxy
+          ~logger ~precomputed_values ~verifier ~trust_system ~parent
+          ~transition ~get_completed_work ~sender ~transition_receipt_time () )
+  with
+  | Ok result ->
+      result
+  | Error exn ->
+      [%log error] "Exception while building the breadcrumb for $state_hash"
+        ~metadata:
+          [ ( "state_hash"
+            , State_hash.to_yojson
+                (State_hash.With_state_hashes.state_hash
+                   (Mina_block.Validation.block_with_hash transition) ) )
+          ; ("exn", Error_json.error_to_yojson (Error.of_exn exn))
+          ] ;
+      Error (`Fatal_error exn)
 
 let block_with_hash =
   Fn.compose Mina_block.Validated.forget validated_transition
@@ -347,15 +372,14 @@ module For_tests = struct
         Signed_command.sign ~signature_kind:Testnet sender_keypair payload )
 
   let gen ?(logger = Logger.null ()) ?(send_to_random_pk = false)
-      ~(precomputed_values : Precomputed_values.t) ~verifier
-      ?(trust_system = Trust_system.null ()) ~accounts_with_secret_keys () :
-      (t -> t Deferred.t) Quickcheck.Generator.t =
+      ?(include_snark_work = false) ~(precomputed_values : Precomputed_values.t)
+      ~verifier ?(trust_system = Trust_system.null ())
+      ~accounts_with_secret_keys () : (t -> t Deferred.t) Quickcheck.Generator.t
+      =
     let open Quickcheck.Let_syntax in
     let%bind slot_advancement = Int.gen_incl 1 10 in
     let%bind make_next_consensus_state =
       Consensus_state_hooks.For_tests.gen_consensus_state ~slot_advancement
-        ~constraint_constants:
-          precomputed_values.Precomputed_values.constraint_constants
         ~constants:precomputed_values.consensus_constants
     in
     let zkapp_cmd_limit = None in
@@ -375,8 +399,14 @@ module For_tests = struct
       in
       let largest_account_public_key = Account.public_key largest_account in
       let get_completed_work stmts =
-        let { Keypair.public_key; _ } = Keypair.create () in
-        let prover = Public_key.compress public_key in
+        let prover =
+          if include_snark_work then largest_account_public_key
+          else
+            (* The fee can't create this key's account, so the work is never
+               included. *)
+            let { Keypair.public_key; _ } = Keypair.create () in
+            Public_key.compress public_key
+        in
         Some
           (Transaction_snark_work.Checked.create_unsafe
              { fee = Fee.of_nanomina_int_exn 1
@@ -450,6 +480,13 @@ module For_tests = struct
         Option.value_map ledger_proof_opt ~f:Ledger_proof.Cached.statement
           ~default:previous_ledger_proof_stmt
       in
+      let supply_increase =
+        match ledger_proof_opt with
+        | Some proof ->
+            (Ledger_proof.Cached.statement proof).supply_increase
+        | None ->
+            Currency.Amount.Signed.zero
+      in
       let genesis_ledger_hash =
         previous_protocol_state |> Protocol_state.blockchain_state
         |> Blockchain_state.genesis_ledger_hash
@@ -474,7 +511,7 @@ module For_tests = struct
           ~previous_protocol_state:
             With_hash.
               { data = previous_protocol_state; hash = previous_state_hashes }
-          ~coinbase_receiver ~supercharge_coinbase
+          ~coinbase_receiver ~supercharge_coinbase ~supply_increase
       in
       let genesis_state_hash =
         Protocol_state.genesis_state_hash
@@ -529,6 +566,8 @@ module For_tests = struct
           failwithf !"Invalid staged ledger diff: %{sexp:Error.t}" e ()
       | Error (`Invalid_staged_ledger_hash e) ->
           failwithf !"Invalid staged ledger hash: %{sexp:Error.t}" e ()
+      | Error `Invalid_body_reference ->
+          failwith "Invalid body reference"
 
   let gen_non_deferred ?logger ~precomputed_values ~verifier ?trust_system
       ~accounts_with_secret_keys () =
@@ -539,13 +578,13 @@ module For_tests = struct
     in
     fun x -> Async.Thread_safe.block_on_async_exn (fun () -> make_deferred x)
 
-  let gen_seq ?logger ~precomputed_values ~verifier ?trust_system
-      ~accounts_with_secret_keys n =
+  let gen_seq ?logger ?include_snark_work ~precomputed_values ~verifier
+      ?trust_system ~accounts_with_secret_keys n =
     let open Quickcheck.Generator.Let_syntax in
     let gen_list =
       List.gen_with_length n
-        (gen ?logger ~precomputed_values ~verifier ?trust_system
-           ~accounts_with_secret_keys () )
+        (gen ?logger ?include_snark_work ~precomputed_values ~verifier
+           ?trust_system ~accounts_with_secret_keys () )
     in
     let%map breadcrumbs_constructors = gen_list in
     fun root ->

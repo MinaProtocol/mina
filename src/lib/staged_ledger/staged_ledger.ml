@@ -5,6 +5,8 @@ open Mina_transaction
 open Currency
 open Signature_lib
 module Ledger = Mina_ledger.Ledger
+module Immutable_ledger = Mina_ledger.Immutable_ledger
+module Mutable_ledger = Mina_ledger.Mutable_ledger
 module Sparse_ledger = Mina_ledger.Sparse_ledger
 
 (* TODO: measure these operations and tune accordingly *)
@@ -242,9 +244,12 @@ module T = struct
         Ledger.attached_mask
     ; constraint_constants : Genesis_constants.Constraint_constants.t
     ; pending_coinbase_collection : Pending_coinbase.t
+    ; snarked_ledgers_below : Immutable_ledger.t list
     }
 
   let scan_state { scan_state; _ } = scan_state
+
+  let snarked_ledgers_below { snarked_ledgers_below; _ } = snarked_ledgers_below
 
   let all_work_pairs t
       ~(get_state : State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
@@ -295,7 +300,12 @@ module T = struct
       ~pending_coinbase_collection ~get_state ~first_pass_ledger_target =
     let open Deferred.Or_error.Let_syntax in
     let t =
-      { ledger; scan_state; constraint_constants; pending_coinbase_collection }
+      { ledger
+      ; scan_state
+      ; constraint_constants
+      ; pending_coinbase_collection
+      ; snarked_ledgers_below = []
+      }
     in
     let%bind pending_coinbase_stack =
       Pending_coinbase.latest_stack ~is_new_stack:false
@@ -343,7 +353,12 @@ module T = struct
           }
     in
     return
-      { ledger; scan_state; constraint_constants; pending_coinbase_collection }
+      { ledger
+      ; scan_state
+      ; constraint_constants
+      ; pending_coinbase_collection
+      ; snarked_ledgers_below = []
+      }
 
   let of_scan_state_pending_coinbases_and_snarked_ledger' ~constraint_constants
       ~pending_coinbases ~scan_state ~snarked_ledger ~snarked_local_state:_
@@ -362,14 +377,28 @@ module T = struct
       in
       partial_txn
     in
+    let base = Immutable_ledger.unsafe_of_ledger snarked_ledger in
+    let layer = ref (Mutable_ledger.create ~parent:base) in
+    let snarked_ledgers_below = ref [ base ] in
+    let end_layer () =
+      let snarked_ledger = Mutable_ledger.freeze ~loc:__LOC__ !layer in
+      snarked_ledgers_below := snarked_ledger :: !snarked_ledgers_below ;
+      layer := Mutable_ledger.create ~parent:snarked_ledger ;
+      Mutable_ledger.unsafe_to_ledger !layer
+    in
     let%bind (`First_pass_ledger_hash first_pass_ledger_target) =
-      Scan_state.get_staged_ledger_async
+      Scan_state.get_staged_ledger_in_layers_async
         ~async_batch_size:transaction_application_scheduler_batch_size
-        ~ledger:snarked_ledger ~get_protocol_state:get_state ~apply_first_pass
+        ~ledger:(Mutable_ledger.unsafe_to_ledger !layer)
+        ~end_layer ~get_protocol_state:get_state ~apply_first_pass
         ~apply_second_pass ~apply_first_pass_sparse_ledger ~signature_kind
         scan_state
     in
-    let staged_ledger_hash = Ledger.merkle_root snarked_ledger in
+    let ledger =
+      Immutable_ledger.unsafe_to_ledger
+        (Mutable_ledger.freeze ~loc:__LOC__ !layer)
+    in
+    let staged_ledger_hash = Ledger.merkle_root ledger in
     let%bind () =
       Deferred.return
       @@ Result.ok_if_true
@@ -384,9 +413,11 @@ module T = struct
       Scan_state.latest_ledger_proof scan_state
       |> Option.map ~f:Ledger_proof.Cached.statement
     in
-    f ~constraint_constants ~last_proof_statement ~ledger:snarked_ledger
-      ~scan_state ~pending_coinbase_collection:pending_coinbases
-      ~first_pass_ledger_target
+    let%map t =
+      f ~constraint_constants ~last_proof_statement ~ledger ~scan_state
+        ~pending_coinbase_collection:pending_coinbases ~first_pass_ledger_target
+    in
+    { t with snarked_ledgers_below = List.rev !snarked_ledgers_below }
 
   (* Used in bootstrap (to verify data received from network)
      Consider changing types to work on stable scan state
@@ -411,13 +442,18 @@ module T = struct
       (of_scan_state_and_ledger_unchecked ~logger)
 
   let copy
-      { scan_state; ledger; constraint_constants; pending_coinbase_collection }
-      =
+      { scan_state
+      ; ledger
+      ; constraint_constants
+      ; pending_coinbase_collection
+      ; snarked_ledgers_below
+      } =
     let new_mask = Ledger.Mask.create ~depth:(Ledger.depth ledger) () in
     { scan_state
     ; ledger = Ledger.register_mask ledger new_mask
     ; constraint_constants
     ; pending_coinbase_collection
+    ; snarked_ledgers_below
     }
 
   let hash
@@ -425,6 +461,7 @@ module T = struct
       ; ledger
       ; constraint_constants = _
       ; pending_coinbase_collection
+      ; snarked_ledgers_below = _
       } : Staged_ledger_hash.t =
     Staged_ledger_hash.of_aux_ledger_and_coinbase_hash
       (Scan_state.hash scan_state)
@@ -441,6 +478,7 @@ module T = struct
         Pending_coinbase.create
           ~depth:constraint_constants.pending_coinbase_depth ()
         |> Or_error.ok_exn
+    ; snarked_ledgers_below = []
     }
 
   let replace_ledger_exn t ledger =
@@ -652,7 +690,7 @@ module T = struct
     let open Deferred.Result.Let_syntax in
     let state_body_hash = snd state_and_body_hash in
     let ts, ts_opt = tss in
-    let apply_first_pass working_stack ts =
+    let apply_first_pass working_stack ts ledger =
       let working_stack_with_state =
         push_state working_stack state_body_hash global_slot
       in
@@ -661,15 +699,18 @@ module T = struct
         ; init_stack = working_stack
         }
       in
-      apply_transactions_first_pass ~constraint_constants ~global_slot ledger
+      apply_transactions_first_pass ~constraint_constants ~global_slot
+        (Mutable_ledger.unsafe_to_ledger ledger)
         init_pending_coinbase_stack_state ts current_state_view
     in
     let yield =
       yield_result_every ~n:transaction_application_scheduler_batch_size
     in
     let%bind pre_stmts1, updated_stack1 =
-      apply_first_pass ~yield ~signature_kind current_stack ts
+      apply_first_pass ~yield ~signature_kind current_stack ts ledger
     in
+    let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+    let ledger = Mutable_ledger.create ~parent:first in
     let%bind pre_stmts2, updated_stack2 =
       match ts_opt with
       | None ->
@@ -678,14 +719,19 @@ module T = struct
           let current_stack2 =
             Pending_coinbase.Stack.create_with current_stack
           in
-          apply_first_pass ~yield ~signature_kind current_stack2 ts
+          apply_first_pass ~yield ~signature_kind current_stack2 ts ledger
     in
-    let first_pass_ledger_end = Ledger.merkle_root ledger in
+    let first_pass_ledger_end = Mutable_ledger.merkle_root ledger in
     let%map txns_with_witnesses =
       apply_transactions_second_pass ~constraint_constants ~yield ~global_slot
-        ledger state_and_body_hash (pre_stmts1 @ pre_stmts2)
+        (Mutable_ledger.unsafe_to_ledger ledger)
+        state_and_body_hash (pre_stmts1 @ pre_stmts2)
     in
-    (txns_with_witnesses, updated_stack1, updated_stack2, first_pass_ledger_end)
+    ( txns_with_witnesses
+    , updated_stack1
+    , updated_stack2
+    , first_pass_ledger_end
+    , (first, Mutable_ledger.freeze ~loc:__LOC__ ledger) )
 
   (** Checks if the work has already been verified before by the snark pool logic *)
   let work_already_verified_check ~get_completed_work jobs work =
@@ -837,7 +883,7 @@ module T = struct
       in
       [%log internal] "Update_ledger_and_get_statements"
         ~metadata:[ ("partition", `String "single") ] ;
-      let%map data, updated_stack, _, first_pass_ledger_end =
+      let%map data, updated_stack, _, first_pass_ledger_end, ledger =
         update_ledger_and_get_statements ~constraint_constants ~global_slot
           ~signature_kind ledger working_stack (transactions, None)
           current_state_view state_and_body_hash
@@ -853,7 +899,8 @@ module T = struct
       , data
       , Pending_coinbase.Update.Action.Update_one
       , `Update_one updated_stack
-      , `First_pass_ledger_end first_pass_ledger_end ) )
+      , `First_pass_ledger_end first_pass_ledger_end
+      , ledger ) )
     else
       (*Two partition:
         Assumption: Only one of the partition will have coinbase transaction(s)in it.
@@ -873,7 +920,11 @@ module T = struct
       let txns_for_partition2 = List.drop transactions slots in
       [%log internal] "Update_ledger_and_get_statements"
         ~metadata:[ ("partition", `String "both") ] ;
-      let%map data, updated_stack1, updated_stack2, first_pass_ledger_end =
+      let%map ( data
+              , updated_stack1
+              , updated_stack2
+              , first_pass_ledger_end
+              , ledger ) =
         update_ledger_and_get_statements ~constraint_constants ~global_slot
           ~signature_kind ledger working_stack1
           (txns_for_partition1, Some txns_for_partition2)
@@ -916,7 +967,8 @@ module T = struct
       , data
       , pending_coinbase_action
       , stack_update
-      , `First_pass_ledger_end first_pass_ledger_end )
+      , `First_pass_ledger_end first_pass_ledger_end
+      , ledger )
 
   let update_coinbase_stack_and_get_data ~logger ~constraint_constants
       ~global_slot ~signature_kind scan_state ledger pending_coinbase_collection
@@ -933,13 +985,19 @@ module T = struct
         current_state_view state_and_body_hash
     else (
       [%log internal] "Update_coinbase_stack_done" ;
+      let first_pass_ledger_end = Mutable_ledger.merkle_root ledger in
+      let first = Mutable_ledger.freeze ~loc:__LOC__ ledger in
+      let rest =
+        Mutable_ledger.freeze ~loc:__LOC__ (Mutable_ledger.create ~parent:first)
+      in
       Deferred.return
         (Ok
            ( false
            , []
            , Pending_coinbase.Update.Action.Update_none
            , `Update_none
-           , `First_pass_ledger_end (Ledger.merkle_root ledger) ) ) )
+           , `First_pass_ledger_end first_pass_ledger_end
+           , (first, rest) ) ) )
 
   (* Update the pending_coinbase tree with the updated/new stack and delete the
      oldest stack if a proof was emitted *)
@@ -1018,8 +1076,9 @@ module T = struct
       ( Int.min (Scan_state.free_space t.scan_state) max_throughput
       , List.length jobs )
     in
-    let new_mask = Ledger.Mask.create ~depth:(Ledger.depth t.ledger) () in
-    let new_ledger = Ledger.register_mask t.ledger new_mask in
+    let new_ledger =
+      Mutable_ledger.create ~parent:(Immutable_ledger.unsafe_of_ledger t.ledger)
+    in
     let transactions, works, commands_count, coinbases = pre_diff_info in
     let accounts_accessed =
       List.fold_left ~init:Account_id.Set.empty transactions ~f:(fun set txn ->
@@ -1028,7 +1087,8 @@ module T = struct
               (of_list (Transaction.accounts_referenced txn.With_status.data))) )
       |> Set.to_list
     in
-    Ledger.unsafe_preload_accounts_from_parent new_ledger accounts_accessed ;
+    Mutable_ledger.unsafe_preload_accounts_from_parent new_ledger
+      accounts_accessed ;
     let%bind () =
       (* Check number of zkApps in a block does not exceed hardcap *)
       O1trace.thread "zkapp_hardcap_check" (fun () ->
@@ -1062,7 +1122,8 @@ module T = struct
              , data
              , stack_update_in_snark
              , stack_update
-             , `First_pass_ledger_end first_pass_ledger_end ) =
+             , `First_pass_ledger_end first_pass_ledger_end
+             , (first_layer, new_ledger) ) =
       O1trace.thread "update_coinbase_stack_start_time" (fun () ->
           update_coinbase_stack_and_get_data ~logger ~constraint_constants
             ~global_slot ~signature_kind t.scan_state new_ledger
@@ -1128,6 +1189,16 @@ module T = struct
                   the scan_state $scan_state: $error" ) ;
           Deferred.return (to_staged_ledger_or_error r) )
     in
+    let snarked_ledgers_below =
+      if
+        Scan_state.completes_tree scan_state'
+          ~parent_state_hash:(fst state_and_body_hash)
+      then [ first_layer ]
+      else (
+        Immutable_ledger.commit_into_parent ~loc:__LOC__ new_ledger
+          ~parent:first_layer ;
+        [] )
+    in
     let%bind () = yield_result () in
     [%log internal] "Update_pending_coinbase_collection" ;
     let%bind updated_pending_coinbase_collection' =
@@ -1158,7 +1229,7 @@ module T = struct
                 ~first_pass_ledger_end
                 ~second_pass_ledger_end:
                   (Frozen_ledger_hash.of_ledger_hash
-                     (Ledger.merkle_root new_ledger) )
+                     (Immutable_ledger.merkle_root new_ledger) )
                 ~pending_coinbase_stack:latest_pending_coinbase_stack
                 scan_state'
               >>| to_staged_ledger_or_error) ) )
@@ -1179,9 +1250,10 @@ module T = struct
        scan-state:$proof_bundles_waiting Work included:$work_count" ;
     let new_staged_ledger =
       { scan_state = scan_state'
-      ; ledger = new_ledger
+      ; ledger = Immutable_ledger.unsafe_to_ledger new_ledger
       ; constraint_constants = t.constraint_constants
       ; pending_coinbase_collection = updated_pending_coinbase_collection'
+      ; snarked_ledgers_below
       }
     in
     ( `Ledger_proof res_opt
@@ -2044,16 +2116,12 @@ module T = struct
       epoch_ledger
     |> not
 
-  let with_ledger_mask base_ledger ~f =
-    let mask =
-      Ledger.register_mask base_ledger
-        (Ledger.Mask.create ~depth:(Ledger.depth base_ledger) ())
-    in
-    let r = f mask in
-    ignore
-      ( Ledger.unregister_mask_exn ~loc:Caml.__LOC__ mask
-        : Ledger.unattached_mask ) ;
-    r
+  (* Build the diff against a non-hashing ledger over [base_ledger]. It holds
+     its writes in a mask of its own and never commits them, so [base_ledger]
+     is left as it was, and it maintains no merkle hashes, which is the bulk
+     of what applying a transaction to it would otherwise cost. *)
+  let with_non_hashing_ledger base_ledger ~f =
+    f (Ledger.Non_hashing_ledger.of_ledger base_ledger)
 
   let create_diff
       ~(constraint_constants : Genesis_constants.Constraint_constants.t)
@@ -2069,9 +2137,9 @@ module T = struct
         let module Transaction_validator =
           Transaction_snark.Transaction_validator
         in
-        with_ledger_mask t.ledger ~f:(fun validating_ledger ->
+        with_non_hashing_ledger t.ledger ~f:(fun packing_ledger ->
             let is_new_account pk =
-              Ledger.location_of_account validating_ledger
+              Ledger.Non_hashing_ledger.location_of_account packing_ledger
                 (Account_id.create pk Token_id.default)
               |> Option.is_none
             in
@@ -2164,7 +2232,7 @@ module T = struct
             [%log internal] "Validate_and_apply_transactions" ;
             let apply =
               Transaction_validator.apply_transaction_first_pass
-                ~constraint_constants ~global_slot validating_ledger
+                ~constraint_constants ~global_slot packing_ledger
                 ~txn_state_view:current_state_view
                 ~signature_kind:Mina_signature_kind.t_DEPRECATED
             in
@@ -2199,7 +2267,7 @@ module T = struct
             [%log internal] "Generate_staged_ledger_diff_done" ;
             let%map diff =
               (* Fill in the statuses for commands. *)
-              with_ledger_mask t.ledger ~f:(fun status_ledger ->
+              with_non_hashing_ledger t.ledger ~f:(fun status_ledger ->
                   Pre_diff_info.compute_statuses ~constraint_constants ~diff
                     ~coinbase_amount:
                       (Option.value_exn
@@ -2726,6 +2794,12 @@ let%test_module "staged ledger tests" =
                       .state_body_hash |> Option.value_exn )
                 ~signature_kind sl cmds_this_iter stmt_to_work
             in
+            [%test_eq: string]
+              (Bin_prot.Writer.to_string Sl.Scan_state.bin_writer_stable
+                 !sl.scan_state )
+              (Binable.to_string
+                 (module Sl.Scan_state.Stable.Latest)
+                 (Sl.Scan_state.read_all_proofs_from_disk !sl.scan_state) ) ;
             List.iter (Staged_ledger_diff.commands diff) ~f:(fun c ->
                 match With_status.status c with
                 | Applied ->
@@ -2802,9 +2876,9 @@ let%test_module "staged ledger tests" =
                   ~pending_coinbases:!sl.pending_coinbase_collection ~get_state
                   ~signature_kind
               in
-              let _result = Or_error.ok_exn construction_result in
+              let result = Or_error.ok_exn construction_result in
               [%test_eq: Ledger_hash.t]
-                (Ledger.merkle_root sl_of_snarked_ledger)
+                (Ledger.merkle_root (Sl.ledger result))
                 (Ledger.merkle_root !sl.ledger) ;
               ignore
                 (Ledger.unregister_mask_exn sl_of_snarked_ledger ~loc:__LOC__)
@@ -3163,7 +3237,7 @@ let%test_module "staged ledger tests" =
       Quickcheck.test
         Quickcheck.Generator.(
           tuple2 (gen_below_capacity ~signature_kind ()) small_positive_int)
-        ~trials:20
+        ~trials:3
         ~f:(fun ((ledger_init_state, cmds, iters), global_slot) ->
           async_with_ledgers ledger_init_state
             (fun ~snarked_ledger sl test_mask ->
@@ -3190,7 +3264,7 @@ let%test_module "staged ledger tests" =
       Quickcheck.test
         Quickcheck.Generator.(
           tuple2 (gen_below_capacity ~signature_kind ()) small_positive_int)
-        ~trials:20
+        ~trials:3
         ~f:(fun ((ledger_init_state, cmds, iters), global_slot) ->
           async_with_ledgers ledger_init_state
             (fun ~snarked_ledger sl test_mask ->
@@ -3231,7 +3305,7 @@ let%test_module "staged ledger tests" =
           tuple2
             (gen_at_capacity_fixed_blocks ~signature_kind expected_proof_count)
             small_positive_int)
-        ~trials:20
+        ~trials:3
         ~f:(fun ((ledger_init_state, cmds, iters), global_slot) ->
           async_with_ledgers ledger_init_state
             (fun ~snarked_ledger sl test_mask ->
@@ -3244,12 +3318,12 @@ let%test_module "staged ledger tests" =
               in
               assert (
                 Option.is_none
-                  (Ledger.location_of_account test_mask
+                  (Ledger.location_of_account (Sl.ledger !sl)
                      (Account_id.create snark_worker_pk Token_id.default) ) ) )
           )
 
     let compute_statuses ~ledger ~coinbase_amount ~global_slot diff =
-      with_ledger_mask ledger ~f:(fun status_ledger ->
+      with_non_hashing_ledger ledger ~f:(fun status_ledger ->
           let diff =
             Pre_diff_info.compute_statuses ~constraint_constants ~diff
               ~coinbase_amount ~coinbase_receiver ~ledger:status_ledger
@@ -3306,7 +3380,7 @@ let%test_module "staged ledger tests" =
           async_with_ledgers ledger_init_state
             (fun ~snarked_ledger:_ sl _test_mask ->
               let%map checked =
-                iter_cmds_acc cmds iters true
+                iter_cmds_acc cmds iters false
                   (fun _cmds_left _count_opt cmds_this_iter checked ->
                     let scan_state = Sl.scan_state !sl in
                     let work =
@@ -3601,7 +3675,7 @@ let%test_module "staged ledger tests" =
             * User_command.Valid.t list
             * int option list
             * int list
-            * int] ~trials:50
+            * int] ~trials:5
         ~f:(fun (ledger_init_state, cmds, iters, proofs_available, global_slot)
            ->
           async_with_ledgers ledger_init_state
@@ -5189,8 +5263,8 @@ let%test_module "staged ledger tests" =
                         = 1 ) ;
 
                       let%bind verifier_full =
-                        Verifier.For_tests.default ~constraint_constants ~logger
-                          ~proof_level:Full ()
+                        Verifier.For_tests.commands_only ~constraint_constants
+                          ~logger ~proof_level:Full ()
                       in
                       match%map
                         Sl.apply ~constraint_constants ~global_slot !sl

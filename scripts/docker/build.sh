@@ -338,7 +338,7 @@ case "${SERVICE}" in
         ;;
     mina-daemon-profiled)
         # Profiled image = the network-free generic base + a baked profile hint
-        # package (mina-${profile}-profile, or mina-lightnet / mina-dev).
+        # package (mina-${profile}-profile, or mina-lightnet).
         # Layered like the configured image.
         DOCKERFILE_PATH="dockerfiles/Dockerfile-install-profile"
         SERVICE="mina-daemon"

@@ -127,6 +127,13 @@ module Token_symbol = struct
 
   let default = ""
 
+  (* any bytes, as on chain: the protocol does no encoding check *)
+  let gen =
+    let open Quickcheck.Generator.Let_syntax in
+    let%bind len = Int.gen_incl 0 max_length in
+    String.gen_with_length len
+      (Char.gen_uniform_inclusive Char.min_value Char.max_value)
+
   (* 48 = max_length * 8 *)
   module Num_bits = Pickles_types.Nat.N48
 
@@ -660,9 +667,7 @@ let empty =
   ; delegate = None
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions =
-      Permissions.user_default
-      (* TODO: This should maybe be Permissions.empty *)
+  ; permissions = Permissions.user_default
   ; zkapp = None
   }
 
@@ -1130,23 +1135,33 @@ module Hardfork = struct
 
   let balance { balance; _ } = balance
 
-  (** An empty Mesa account. Note that this is not [of_stable] on the empty
-      Berkeley account, because [of_stable] deliberately avoids changing the
-      permissions of accounts. For that reason we use the anticipated Mesa
-      [Permissions.Hardfork.user_default] permissions explicitly.
-  *)
-  let empty : t =
-    { public_key = Public_key.Compressed.empty
-    ; token_id = Token_id.default
-    ; token_symbol = Token_symbol.default
-    ; balance = Balance.zero
-    ; nonce = Nonce.zero
-    ; receipt_chain_hash = Receipt.Chain_hash.empty
-    ; delegate = None
-    ; voting_for = State_hash.dummy
-    ; timing = Timing.Untimed
-    ; permissions = Permissions.Hardfork.user_default
-    ; zkapp = None
+  let empty =
+    let ({ public_key
+         ; token_id
+         ; token_symbol
+         ; balance
+         ; nonce
+         ; receipt_chain_hash
+         ; delegate
+         ; voting_for
+         ; timing
+         ; permissions
+         ; zkapp
+         }
+          : Stable.Latest.t ) =
+      empty
+    in
+    { public_key
+    ; token_id
+    ; token_symbol
+    ; balance
+    ; nonce
+    ; receipt_chain_hash
+    ; delegate
+    ; voting_for
+    ; timing
+    ; permissions
+    ; zkapp
     }
 
   let identifier ({ public_key; token_id; _ } : t) =
@@ -1216,9 +1231,7 @@ module Unstable = struct
     ; delegate = None
     ; voting_for = State_hash.dummy
     ; timing = Timing.Untimed
-    ; permissions =
-        Permissions.user_default
-        (* TODO: This should maybe be Permissions.empty *)
+    ; permissions = Permissions.user_default
     ; zkapp = None
     ; unstable_field = Nonce.zero
     }

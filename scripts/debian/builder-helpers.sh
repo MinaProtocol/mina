@@ -10,16 +10,15 @@ MINA_DEB_VERSION=${MINA_DEB_VERSION:-"0.0.0-experimental"}
 MINA_DEB_RELEASE=${MINA_DEB_RELEASE:-"unstable"}
 ARCHITECTURE=${ARCHITECTURE:-"amd64"}
 
-# MINA_DEB_RELEASE becomes the `Suite:` field of every package built here, and
-# the apt component they are published into. It can now be set by a release
-# pipeline rather than only by the job definition, so it is checked against the
-# channels that actually exist.
+# MINA_DEB_RELEASE is the channel: the apt component the packages built here
+# are published into. It can now be set by a release pipeline rather than only
+# by the job definition, so it is checked against the channels that actually
+# exist.
 #
 # The check lives here, in bash, because Dhall cannot do it: it has no Text
 # equality, so the value travels from the pipeline as an unvalidated string.
 # Without this a typo does not fail -- deb-s3 would create a component named
-# after it and publish there, and nothing downstream would notice, because the
-# package's own Suite field would agree with the typo.
+# after it and publish there, and nothing downstream would notice.
 #
 # Keep in step with Channel in buildkite/src/Constants/DebianChannel.dhall.
 MINA_DEB_KNOWN_RELEASES=(
@@ -29,8 +28,8 @@ MINA_DEB_KNOWN_RELEASES=(
 if [[ ! " ${MINA_DEB_KNOWN_RELEASES[*]} " == *" ${MINA_DEB_RELEASE} "* ]]; then
   echo "❌ MINA_DEB_RELEASE='${MINA_DEB_RELEASE}' is not a known channel." >&2
   echo "   Known: ${MINA_DEB_KNOWN_RELEASES[*]}" >&2
-  echo "   This becomes the Suite: field and the apt component, so a name" >&2
-  echo "   that is not a real channel would publish somewhere nobody reads." >&2
+  echo "   This becomes the apt component, so a name that is not a real" >&2
+  echo "   channel would publish somewhere nobody reads." >&2
   exit 1
 fi
 
@@ -45,8 +44,6 @@ source "${SCRIPTPATH}/../export-git-env-vars.sh"
 
 # SUGGESTED_DEPS should only be used for Suggests, not Depends.
 SUGGESTED_DEPS="jq, wget"
-
-TEST_EXECUTIVE_DEPS=", mina-logproc, python3, docker-ce, libpq5 "
 
 case "${MINA_DEB_CODENAME}" in
   noble)
@@ -108,7 +105,23 @@ BUILDDIR="${BUILDDIR:-deb_build}"
 # Ledger tarballs of the genesis configs, as <s3_data_hash>/<file name in S3>.
 LEDGER_TARBALLS_DIR="${LEDGER_TARBALLS_DIR:-/var/storagebox/ledger-tarballs}"
 
+# deb-toolkit (MinaProtocol/deb-toolkit) writes the control file and builds
+# the package. It comes from PATH (the toolchain image has it), or from
+# $DEB_TOOLKIT.
+DEB_TOOLKIT="${DEB_TOOLKIT:-deb-toolkit}"
+
+# Control fields of the next package, as `deb-toolkit build` arguments.
+# create_control_file sets them and build_deb uses them.
+DEB_CONTROL_ARGS=()
+
 # Function to ease creation of Debian package control files
+#   $1 - package name
+#   $2 - Depends
+#   $3 - description
+#   $4 - Suggests (optional)
+#   $5 - Replaces and Breaks (optional)
+#   $6 - Provides (optional)
+#   $7 - Conflicts (optional)
 create_control_file() {
 
   echo "create_control_file inputs:"
@@ -128,57 +141,59 @@ create_control_file() {
     echo "Conflicts: ${7}"
   fi
   # Make sure the directory exists
-  mkdir -p "${BUILDDIR}/DEBIAN"
+  mkdir -p "${BUILDDIR}"
 
   # Also clean the binary directory that all packages need
   rm -rf "${BUILDDIR}/usr/local/bin"
 
-  CONTROL="${BUILDDIR}/DEBIAN/control"
-
-  # Create the control file itself
-  cat << EOF > ${CONTROL}
-Package: ${1}
-Version: ${MINA_DEB_VERSION}
-License: Apache-2.0
-Origin: MinaProtocol
-Label: MinaProtocol
-Vendor: O(1)Labs
-Codename: ${MINA_DEB_CODENAME}
-Suite: ${MINA_DEB_RELEASE}
-Architecture: ${ARCHITECTURE}
-Maintainer: O(1)Labs <build@o1labs.org>
-Installed-Size:
-EOF
-
+  DEB_CONTROL_ARGS=(
+    --package-name "${1}"
+    --version "${MINA_DEB_VERSION}"
+    --codename "${MINA_DEB_CODENAME}"
+    --architecture "${ARCHITECTURE}"
+    --license "Apache-2.0"
+    --origin "MinaProtocol"
+    --label "MinaProtocol"
+    --vendor "O(1)Labs"
+    --maintainer "O(1)Labs <build@o1labs.org>"
+    --section "base"
+    --priority "optional"
+    --homepage "https://minaprotocol.com/"
+    --description "${3}"
+    --githash "${GITHASH}"
+    --buildurl "${BUILD_URL}"
+  )
   if [ -n "${2:-}" ]; then
-    echo "Depends: ${2}" >> ${CONTROL}
+    DEB_CONTROL_ARGS+=(--depends "${2}")
   fi
   if [ -n "${4:-}" ]; then
-    echo "Suggests: ${4}" >> ${CONTROL}
+    DEB_CONTROL_ARGS+=(--suggested-depends "${4}")
   fi
   if [ -n "${5:-}" ]; then
-    echo "Replaces: ${5}" >> ${CONTROL}
-    echo "Breaks: ${5}" >> ${CONTROL}
+    DEB_CONTROL_ARGS+=(--replaces "${5}" --breaks "${5}")
   fi
   if [ -n "${6:-}" ]; then
-    echo "Provides: ${6}" >> ${CONTROL}
+    DEB_CONTROL_ARGS+=(--provides "${6}")
   fi
   if [ -n "${7:-}" ]; then
-    echo "Conflicts: ${7}" >> ${CONTROL}
+    DEB_CONTROL_ARGS+=(--conflicts "${7}")
   fi
+}
 
-  cat <<EOF >> ${CONTROL}
-Section: base
-Priority: optional
-Homepage: https://minaprotocol.com/
-Description:
- ${3}
- Built from ${GITHASH} by ${BUILD_URL}
-EOF
-
-  echo "Control File:"
-  cat "${BUILDDIR}/DEBIAN/control"
-
+# Stops the package build with an error.
+#
+# It uses "exit", not "return". If a caller runs a build function in a
+# list ("build_x || ..."), or in an "if", bash ignores "set -e" in it. Some
+# build functions also run more commands after build_deb (for example, they
+# restore ARCHITECTURE), so a "return 1" from build_deb can be lost. "exit"
+# stops build.sh (serial build) or the worker subshell (parallel build) in
+# all cases.
+#   $1 - error message
+fail_build_deb() {
+  echo "ERROR: $1" >&2
+  rm -rf "${BUILDDIR}"
+  DEB_CONTROL_ARGS=()
+  exit 1
 }
 
 # Function to ease package build
@@ -191,14 +206,17 @@ build_deb() {
   # in normal use.  If it does, it is a bug in the upstream duplicate-
   # detection logic or this invocation has stale output from a previous run.
   if [[ -z "${BUILD_DEB_CAPTURE_DIR:-}" ]] && [[ -f "$deb_file" ]]; then
-    echo "ERROR: ${deb_file} already exists." >&2
-    echo "       build.sh validates that every requested token produces a unique" >&2
-    echo "       .deb output.  If you see this error:" >&2
-    echo "        - two tokens mapped to the same .deb (duplicate-output bug), or" >&2
-    echo "        - stale .deb files from a previous run are present." >&2
-    echo "       Clean _build/*.deb and retry." >&2
-    rm -rf "${BUILDDIR}"
-    return 1
+    echo "build.sh validates that every requested token produces a unique" >&2
+    echo ".deb output.  If you see the error below:" >&2
+    echo " - two tokens mapped to the same .deb (duplicate-output bug), or" >&2
+    echo " - stale .deb files from a previous run are present." >&2
+    fail_build_deb "${deb_file} already exists. Clean _build/*.deb and retry."
+  fi
+
+  # create_control_file sets the control fields. Without them, the package
+  # would get no fields, or the fields of the package built before it.
+  if [[ ${#DEB_CONTROL_ARGS[@]} -eq 0 ]]; then
+    fail_build_deb "build_deb ${package_name}: no control fields. Call create_control_file first."
   fi
 
   echo "Building ${deb_file}"
@@ -208,28 +226,45 @@ build_deb() {
   echo "Deb Contents:"
   find "${BUILDDIR}"
 
-  # If BUILD_DEB_CAPTURE_DIR is set (used by tests), capture the staging
-  # directory state to that directory instead of invoking fakeroot/dpkg-deb.
+  # If BUILD_DEB_CAPTURE_DIR is set (used by tests), the package is built into
+  # <BUILD_DEB_CAPTURE_DIR>/debs, and its name goes into
+  # <BUILD_DEB_CAPTURE_DIR>/deb_name. The tests read the built package.
+  local output_dir="."
+  if [[ -n "${BUILD_DEB_CAPTURE_DIR:-}" ]]; then
+    output_dir="${BUILD_DEB_CAPTURE_DIR}/debs"
+    rm -rf "${output_dir}"
+  fi
+
+  # deb-toolkit runs `fakeroot dpkg-deb -Zgzip --build`. The packages are
+  # gzip, not the zstd default of newer distributions (e.g. Noble), because
+  # the Docker image builds examine them on buildkite agents where zstd might
+  # not be available.
+  if ! "${DEB_TOOLKIT}" build \
+    --build-dir "${BUILDDIR}" \
+    --output-dir "${output_dir}" \
+    "${DEB_CONTROL_ARGS[@]}"; then
+    fail_build_deb "'${DEB_TOOLKIT} build' failed for ${deb_file}. deb-toolkit comes from PATH (the toolchain image has it) or from \$DEB_TOOLKIT."
+  fi
+  DEB_CONTROL_ARGS=()
+
+  # deb-toolkit names the file after the --package-name of create_control_file.
+  # If that name is not the name given to build_deb, the file is not here.
+  if [[ ! -f "${output_dir}/${deb_file}" ]]; then
+    fail_build_deb "deb-toolkit did not write ${output_dir}/${deb_file}. The package name in create_control_file and build_deb must be the same."
+  fi
+
+  echo "Control File:"
+  cat "${BUILDDIR}/DEBIAN/control"
+
   if [[ -n "${BUILD_DEB_CAPTURE_DIR:-}" ]]; then
     echo "${package_name}" > "${BUILD_DEB_CAPTURE_DIR}/deb_name"
-    cp "${BUILDDIR}/DEBIAN/control" "${BUILD_DEB_CAPTURE_DIR}/control"
-    (cd "${BUILDDIR}" && find . -type f | sort) > "${BUILD_DEB_CAPTURE_DIR}/files"
-    rm -rf "${BUILD_DEB_CAPTURE_DIR}/last_build"
-    cp -a "${BUILDDIR}" "${BUILD_DEB_CAPTURE_DIR}/last_build"
     rm -rf "${BUILDDIR}"
-    echo "Captured ${package_name} staging directory to ${BUILD_DEB_CAPTURE_DIR}"
+    echo "Captured ${deb_file} in ${output_dir}"
     return 0
   fi
 
-  # Build the package
-  # NOTE: the reason for `-Zgzip` is we might be building on newer Ubuntu, e.g.
-  # Noble. The default packaging format is `zstd`, but then when we're building
-  # Docker image, we're examining those packages in buildkite's agent, where
-  # `zstd` might not be available.
-  fakeroot dpkg-deb -Zgzip --build "${BUILDDIR}" \
-    "${package_name}"_"${MINA_DEB_VERSION}"_"${ARCHITECTURE}".deb
   echo "build_deb outputs:"
-  ls -lh "${package_name}"_*.deb
+  ls -lh "${deb_file}"
   echo "deleting BUILDDIR ${BUILDDIR}"
   rm -rf "${BUILDDIR}"
 }
@@ -351,115 +386,6 @@ build_logproc_deb() {
 }
 ## END LOGPROC PACKAGE ##
 
-## GENERATE TEST_EXECUTIVE PACKAGE ##
-
-#
-# Builds mina-test-executive package for automated testing
-#
-# Output: mina-test-executive_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${TEST_EXECUTIVE_DEPS} (includes docker, python3)
-#
-# Package for running automated tests against full mina testnets.
-#
-build_test_executive_deb () {
-  create_control_file mina-test-executive \
-    "${SHARED_DEPS}${TEST_EXECUTIVE_DEPS}" \
-    'Tool to run automated tests against a full mina testnet with multiple \
-    nodes.'
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/test_executive/test_executive.exe \
-    "${BUILDDIR}/usr/local/bin/mina-test-executive"
-
-  build_deb mina-test-executive
-}
-## END TEST_EXECUTIVE PACKAGE ##
-
-## GENERATE TX TOOLS PACKAGE ##
-
-#
-# Builds mina-tx-tools package containing both transaction-testing binaries
-#
-# Output: mina-tx-tools_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${DAEMON_DEPS} (zkapp tool needs daemon deps)
-#
-# Ships both binaries that previously lived in the standalone mina-batch-txn
-# and mina-zkapp-test-transaction packages, which no longer exist.
-#
-build_tx_tools_deb() {
-  echo "--- Building mina-tx-tools (batch-txn + zkapp-test-transaction):"
-
-  # Replaces/Breaks lets apt cleanly take over /usr/local/bin/mina-batch-txn
-  # and /usr/local/bin/mina-zkapp-test-transaction from the older standalone
-  # packages of those names (removed in favour of this consolidated package).
-  create_control_file mina-tx-tools "${SHARED_DEPS}${DAEMON_DEPS}" \
-    'Mina transaction testing tools: load-test (batch-txn) and zkApp transaction generator.' \
-    "" \
-    "mina-batch-txn (<< ${MINA_DEB_VERSION}), mina-zkapp-test-transaction (<< ${MINA_DEB_VERSION})"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/batch_txn_tool/batch_txn_tool.exe \
-    "${BUILDDIR}/usr/local/bin/mina-batch-txn"
-  cp ./default/src/app/zkapp_test_transaction/zkapp_test_transaction.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-test-transaction"
-
-  build_deb mina-tx-tools
-}
-## END TX TOOLS PACKAGE ##
-
-## GENERATE TEST SUITE PACKAGE ##
-
-#
-# Builds mina-test-suite package containing various testing utilities
-#
-# Output: mina-test-suite_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}
-#
-# Comprehensive package with command line tests, benchmarks, archive tests,
-# and performance analysis tools. Includes sample database for archive testing.
-#
-build_functional_test_suite_deb() {
-  create_control_file mina-test-suite "${SHARED_DEPS}" \
-    'Test suite apps for mina.'
-
-  mkdir -p "${BUILDDIR}/etc/mina/test/archive"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  cp -r ../src/test/archive/* "${BUILDDIR}"/etc/mina/test/archive/
-
-  # Binaries
-  cp ./default/src/test/command_line_tests/command_line_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-command-line-tests"
-  cp ./default/src/app/benchmarks/benchmarks.exe \
-    "${BUILDDIR}/usr/local/bin/mina-benchmarks"
-  cp ./default/src/app/ledger_export_bench/ledger_export_benchmark.exe \
-    "${BUILDDIR}/usr/local/bin/mina-ledger-export-benchmark"
-  cp ./default/src/app/disk_caching_stats/disk_caching_stats.exe \
-    "${BUILDDIR}/usr/local/bin/mina-disk-caching-stats"
-  cp ./default/src/app/heap_usage/heap_usage.exe \
-    "${BUILDDIR}/usr/local/bin/mina-heap-usage"
-  cp ./default/src/app/zkapp_limits/zkapp_limits.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-limits"
-  cp ./default/src/test/archive/patch_archive_test/patch_archive_test.exe \
-    "${BUILDDIR}/usr/local/bin/mina-patch-archive-test"
-  cp ./default/src/test/archive/archive_node_tests/archive_node_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-archive-node-test"
-  cp ./default/src/test/node_status_mock_server/node_status_mock_server.exe \
-    "${BUILDDIR}/usr/local/bin/mina-node-status-mock-server"
-
-  mkdir -p ${BUILDDIR}/etc/mina/test/archive/sample_db
-  rsync -Huav ../src/test/archive/sample_db* "${BUILDDIR}/etc/mina/test/archive"
-
-  build_deb mina-test-suite
-
-}
-## END TEST SUITE PACKAGE ##
-
 ## ROSETTA GENERIC PACKAGE ##
 
 #
@@ -551,10 +477,10 @@ build_profile_deb() {
   # The per-profile daemon layer that sits between the network-free
   # mina-generic package and the per-network mina-${network} config package:
   #   mina-generic  ->  mina-${profile}-profile  ->  mina-${network}
-  # Devnet/Mainnet carry the "-profile" suffix; Lightnet and Dev do not
-  # (mina-lightnet, mina-dev). breaks_pkgs supersedes the legacy monolithic
+  # Devnet/Mainnet carry the "-profile" suffix; Lightnet does not
+  # (mina-lightnet). breaks_pkgs supersedes the legacy monolithic
   # mina-${profile} package, but only where that name differs from the package
-  # we are building (avoids a self-conflict for the lightnet/dev names).
+  # we are building (avoids a self-conflict for the lightnet name).
   local package_name
   local breaks_pkgs
   case "${profile}" in
@@ -562,7 +488,7 @@ build_profile_deb() {
       package_name="mina-${profile}-profile"
       breaks_pkgs="mina-${profile} (<< ${MINA_DEB_VERSION})"
       ;;
-    lightnet|dev)
+    lightnet)
       package_name="mina-${profile}"
       breaks_pkgs=""
       ;;
@@ -574,7 +500,7 @@ build_profile_deb() {
 
   echo "--- Building package ${package_name}"
   echo "build_profile_deb inputs:"
-  echo "Profile Name: ${1} (like mainnet, devnet, lightnet, dev)"
+  echo "Profile Name: ${1} (like mainnet, devnet, lightnet)"
 
   # The profile package ships only the PROFILE hint file; the actual daemon
   # binaries live in the network-free mina-generic package. The profile
@@ -595,7 +521,7 @@ build_profile_deb() {
 
 #
 # Builds mina-${PROFILE}-generic convenience tent for Devnet/Mainnet profiles.
-# Lightnet and Dev don't use this — they ship directly as mina-${profile}.
+# Lightnet doesn't use this — it ships directly as mina-lightnet.
 #
 # This is an empty metapackage that depends on mina-generic (the daemon
 # binaries) and mina-${PROFILE}-profile (the PROFILE hint file), so that
@@ -1122,7 +1048,7 @@ copy_common_archive_configs() {
     "${BUILDDIR}/usr/local/bin/mina-archive-hardfork-toolbox"
 
   mkdir -p "${BUILDDIR}/etc/mina/archive"
-  cp ../scripts/archive/missing-blocks-guardian.sh \
+  cp ./default/src/app/missing_blocks_guardian/missing_blocks_guardian.exe \
     "${BUILDDIR}/usr/local/bin/mina-missing-blocks-guardian"
 
   cp ./default/src/app/missing_blocks_auditor/missing_blocks_auditor.exe \

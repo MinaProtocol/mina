@@ -23,8 +23,6 @@ in  Pipeline.build
             , Artifacts.Type.RosettaGeneric
             , Artifacts.Type.Rosetta { network = Network.Type.Devnet }
             , Artifacts.Type.LogProc
-            , Artifacts.Type.TxTools
-            , Artifacts.Type.TestExecutive
             ]
           , tags = [ PipelineTag.Type.Packaging, PipelineTag.Type.Docker ]
           , channel = DebianChannel.Type.Experimental

@@ -366,8 +366,8 @@ details.
 ### Crate downloads go through `static.crates.io`
 
 crates.io answers 403 to any `User-Agent` starting with `curl/`, which is what
-nixpkgs' `fetchurl` sends, so every crate fetched through
-`https://crates.io/api/v1/crates/...` fails on a binary-cache miss.
+nixpkgs' `fetchurl` sends, so every crate fetched through crates.io's
+download API (`/api/v1/crates/...`) fails on a binary-cache miss.
 [./rust.nix](./rust.nix) points the cargo fetches at `static.crates.io`
 instead, which has no such gate — the same change upstream nixpkgs made in
 `f830e6112` (nixos-25.11).
@@ -618,7 +618,7 @@ Update your `/etc/nix/nix.conf` with the following content (concatenating new
 values with possibly already existing):
 
 ```
-trusted-substituters = https://storage.googleapis.com/mina-nix-cache https://cache.nixos.org
+trusted-substituters = https://cache.nixos.org
 trusted-public-keys = nix-cache.minaprotocol.org:D3B1W+V7ND1Fmfii8EhbAbF1JXoe2Ct4N34OKChwk2c= nix-cache.minaprotocol.org:fdcuDzmnM0Kbf7yU4yywBuUEJWClySc1WIF6t6Mm8h4= nix-cache.minaprotocol.org:D3B1W+V7ND1Fmfii8EhbAbF1JXoe2Ct4N34OKChwk2c= cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
 ```
 

@@ -21,7 +21,8 @@ let fork_slot =
 
 let is_in_best_chain_command =
   Async.Command.async ~summary:"Verify fork block is in best chain"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and fork_state_hash = fork_state_hash
      and fork_height =
        Command.Param.(flag "--fork-height" (required int))
@@ -35,7 +36,8 @@ let is_in_best_chain_command =
 let confirmations_command =
   Async.Command.async
     ~summary:"Verify number of confirmations for the fork block"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and latest_state_hash =
        Command.Param.(flag "--latest-state-hash" (required string))
          ~doc:"String Hash of the latest state"
@@ -51,7 +53,8 @@ let confirmations_command =
 
 let no_commands_after_command =
   Async.Command.async ~summary:"Verify no commands after the fork block"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and fork_state_hash = fork_state_hash
      and fork_slot = fork_slot in
 
@@ -61,7 +64,8 @@ let no_commands_after_command =
 let verify_upgrade_command =
   Async.Command.async
     ~summary:"Verify upgrade from pre-fork to post-fork schema"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and expected_protocol_version =
        Command.Param.(flag "--protocol-version" (required string))
          ~doc:"String Protocol Version to upgrade to (e.g. 3.2.0 etc)"
@@ -75,7 +79,8 @@ let verify_upgrade_command =
 
 let validate_fork_command =
   Async.Command.async ~summary:"Validate fork block and its ancestors"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and fork_state_hash = fork_state_hash
      and fork_slot = fork_slot in
      run_check_and_exit
@@ -87,7 +92,8 @@ let convert_chain_to_canonical_command =
       "Mark the chain leading to the target block as canonical for a protocol \
        version. With no target/protocol flags, auto-detects the latest \
        hard-fork boundary."
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and target_block_hash =
        Command.Param.(flag "--target-block-hash" (optional string))
          ~doc:
@@ -121,25 +127,33 @@ let convert_chain_to_canonical_command =
        ?protocol_version_str ~json ~stop_at_slot ~dry_run )
 
 let fetch_last_filled_block_command =
-  Async.Command.async ~summary:"Select last filled block"
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres in
-     fetch_last_filled_block ~postgres_uri )
+  Async.Command.async
+    ~summary:"Select the last filled block of the chain ending at the tip"
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
+     and latest_state_hash =
+       Command.Param.(flag "--latest-state-hash" (optional string))
+         ~doc:
+           "String Hash of the tip of the chain to search (default: the \
+            highest block in the archive)"
+     in
+     fetch_last_filled_block ~postgres_uri ?latest_state_hash )
 
 let populate_genesis_accounts_command =
   Async.Command.async
     ~summary:
-      "Populate accounts_accessed for the genesis block (including a fork \
-       genesis) from the runtime config's genesis ledger. Repairs a hardfork \
-       archive whose fork genesis block is missing its ledger accounts."
-    (let%map_open.Command { value = postgres_uri; _ } = Uri.Archive.postgres
+      "Write the runtime config's genesis ledger (including a fork genesis \
+       ledger) to genesis_accounts, which balance queries read for accounts no \
+       block touched. Repairs a hardfork archive whose fork genesis ledger is \
+       missing."
+    (let%map_open.Command { value = postgres_uri; _ } =
+       Lazy.force Uri.Archive.postgres
      and runtime_config_file =
        Command.Param.(flag "--config-file" (required string))
          ~doc:"PATH runtime config file containing the (fork) genesis ledger"
      and chunks_length =
-       Command.Param.(flag "--chunks-length" (optional_with_default 100 int))
-         ~doc:
-           "Int number of accounts to insert per transaction, to avoid \
-            Postgres OOM on large ledgers (default 100)"
+       Command.Param.(flag "--chunks-length" (optional_with_default 5000 int))
+         ~doc:"Int number of accounts to write per transaction (default 5000)"
      in
      populate_genesis_accounts ~postgres_uri ~runtime_config_file ~chunks_length
     )

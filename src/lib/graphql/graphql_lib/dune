@@ -20,6 +20,7 @@
   result
   ;; local libraries
   graphql_wrapper
+  hex
   (re_export mina_numbers_graphql)
   mina_numbers
   (re_export currency_graphql)
@@ -44,4 +45,4 @@
  (instrumentation
   (backend bisect_ppx))
  (preprocess
-  (pps ppx_jane ppx_version ppx_compare ppx_deriving_yojson)))
+  (pps mina_ppx)))

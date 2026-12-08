@@ -731,19 +731,25 @@ module Update = struct
     in
     let%bind zkapp_uri =
       let uri_gen =
-        Quickcheck.Generator.of_list
-          [ "https://www.example.com"
-          ; "https://www.minaprotocol.com"
-          ; "https://www.gurgle.com"
-          ; "https://faceplant.com"
+        Quickcheck.Generator.union
+          [ Quickcheck.Generator.of_list
+              [ "https://www.example.com"
+              ; "https://www.minaprotocol.com"
+              ; "https://www.gurgle.com"
+              ; "https://faceplant.com"
+              ]
+          ; Zkapp_uri.gen
           ]
       in
       Set_or_keep.gen uri_gen
     in
     let%bind token_symbol =
       let token_gen =
-        Quickcheck.Generator.of_list
-          [ "MINA"; "TOKEN1"; "TOKEN2"; "TOKEN3"; "TOKEN4"; "TOKEN5" ]
+        Quickcheck.Generator.union
+          [ Quickcheck.Generator.of_list
+              [ "MINA"; "TOKEN1"; "TOKEN2"; "TOKEN3"; "TOKEN4"; "TOKEN5" ]
+          ; Account.Token_symbol.gen
+          ]
       in
       Set_or_keep.gen token_gen
     in
@@ -850,7 +856,8 @@ module Update = struct
       ; Set_or_keep.to_input
           (Set_or_keep.map verification_key ~f:With_hash.hash)
           ~dummy:Field.zero ~f:field
-      ; Set_or_keep.to_input permissions ~dummy:Permissions.empty
+      ; Set_or_keep.to_input permissions
+          ~dummy:Permissions.dummy_value_for_set_or_keep_placeholder_only
           ~f:Permissions.to_input
       ; Set_or_keep.to_input
           (Set_or_keep.map ~f:Zkapp_account.hash_zkapp_uri zkapp_uri)
@@ -891,7 +898,9 @@ module Update = struct
                    { Zkapp_basic.Flagged_option.data
                    ; is_some = Set_or_keep.Checked.is_set x
                    } ) )
-      ; Set_or_keep.typ ~dummy:Permissions.empty Permissions.typ
+      ; Set_or_keep.typ
+          ~dummy:Permissions.dummy_value_for_set_or_keep_placeholder_only
+          Permissions.typ
       ; Set_or_keep.optional_typ
           (Data_as_hash.lazy_optional_typ ~hash:Zkapp_account.hash_zkapp_uri
              ~non_preimage:(lazy (Zkapp_account.hash_zkapp_uri_opt None))

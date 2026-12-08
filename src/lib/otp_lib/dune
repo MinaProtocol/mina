@@ -6,11 +6,14 @@
  (libraries
   ;; opam libraries
   core_kernel
+  async
   async_kernel
+  async_unix
   ppx_inline_test.config
   ;; local libraries
+  o1trace
   pipe_lib)
  (instrumentation
   (backend bisect_ppx))
  (preprocess
-  (pps ppx_version ppx_jane)))
+  (pps mina_ppx)))

@@ -135,12 +135,20 @@ let write_graph (_ : t) =
 let validate_block_skipping_time_received ~genesis_state_hash (b, v) =
   let open Mina_block.Validation in
   let open Result.Let_syntax in
+  let block = With_hash.data b in
   let h = (With_hash.map ~f:Mina_block.header b, v) in
+  let%bind () =
+    Result.ok_if_true
+      (body_matches_reference ~header:(Mina_block.header block)
+         (Staged_ledger_diff.Body.read_all_proofs_from_disk
+            (Mina_block.body block) ) )
+      ~error:`Invalid_body_reference
+  in
   Mina_block.Validation.skip_time_received_validation
     `This_block_was_not_received_via_gossip h
   |> validate_genesis_protocol_state ~genesis_state_hash
   >>= validate_protocol_versions >>= validate_delta_block_chain
-  >>| Fn.flip with_body (Mina_block.body @@ With_hash.data b)
+  >>| Fn.flip with_body (Mina_block.body block)
 
 let validate_proofs_block ~verifier ~genesis_state_hash blocks =
   let open Mina_block.Validation in
@@ -154,8 +162,8 @@ let validate_proofs_block ~verifier ~genesis_state_hash blocks =
   >>| List.zip_exn blocks >>| List.map ~f
 
 let verify_transition ~context:(module Context : CONTEXT) ~trust_system
-    ~frontier ~unprocessed_transition_cache ~slot_tx_end ~slot_chain_end
-    enveloped_transition =
+    ~frontier ~block_registry ~slot_tx_end ~slot_chain_end enveloped_transition
+    =
   let open Context in
   let sender = Envelope.Incoming.sender enveloped_transition in
   let genesis_state_hash = Transition_frontier.genesis_state_hash frontier in
@@ -171,7 +179,7 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
     in
     Transition_handler.Validator.validate_transition_is_relevant
       ~context:(module Context)
-      ~frontier ~unprocessed_transition_cache ~slot_tx_end ~slot_chain_end
+      ~frontier ~block_registry ~valid_cb:None ~slot_tx_end ~slot_chain_end
       enveloped_initially_validated_transition
   in
   let state_hash =
@@ -252,6 +260,16 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
           , Some ("invalid delta transition chain witness", []) )
       in
       Error (Error.of_string "invalid delta transition chain witness")
+  | Error `Invalid_body_reference ->
+      [%log warn]
+        ~metadata:[ ("state_hash", state_hash) ]
+        "initial_validate: invalid body reference" ;
+      let%map () =
+        Trust_system.record_envelope_sender trust_system logger sender
+          ( Trust_system.Actions.Gossiped_invalid_transition
+          , Some ("invalid body reference", []) )
+      in
+      Error (Error.of_string "invalid body reference")
   | Error `Invalid_protocol_version ->
       [%log warn]
         ~metadata:[ ("state_hash", state_hash) ]
@@ -371,7 +389,7 @@ let try_to_connect_hash_chain t hashes ~frontier
       | Some node, None ->
           f (`Node node)
       | Some node, Some _ ->
-          finish t node ~is_error:false ;
+          block_added t node.state_hash ;
           f (`Node node)
       | None, Some b ->
           f (`Breadcrumb b)
@@ -618,8 +636,8 @@ module Verify_work_batcher = struct
 end
 
 let initial_validate ~context:(module Context : CONTEXT) ~trust_system
-    ~(batcher : _ Initial_validate_batcher.t) ~frontier
-    ~unprocessed_transition_cache transition =
+    ~(batcher : _ Initial_validate_batcher.t) ~frontier ~block_registry
+    transition =
   let open Context in
   let verification_start_time = Core.Time.now () in
   let open Deferred.Result.Let_syntax in
@@ -686,8 +704,7 @@ let initial_validate ~context:(module Context : CONTEXT) ~trust_system
   in
   verify_transition
     ~context:(module Context)
-    ~trust_system ~frontier ~unprocessed_transition_cache ~slot_tx_end
-    ~slot_chain_end tv
+    ~trust_system ~frontier ~block_registry ~slot_tx_end ~slot_chain_end tv
   |> Deferred.map ~f:(Result.map_error ~f:(fun e -> `Error e))
 
 open Frontier_base
@@ -709,24 +726,6 @@ let create_node ~logger ~downloader t x =
   let attempts = Attempt_history.empty in
   let state, h, blockchain_length, parent, result =
     match x with
-    | `Root root ->
-        let blockchain_length =
-          Breadcrumb.block root |> Mina_block.blockchain_length
-        in
-        Internal_tracing.with_state_hash (Breadcrumb.state_hash root)
-        @@ fun () ->
-        [%log internal] "@block_metadata"
-          ~metadata:
-            [ ( "blockchain_length"
-              , Mina_numbers.Length.to_yojson blockchain_length )
-            ] ;
-        [%log internal] "Catchup_job_finished" ;
-        ( Node.State.Finished
-        , Breadcrumb.state_hash root
-        , Breadcrumb.consensus_state root
-          |> Consensus.Data.Consensus_state.blockchain_length
-        , Breadcrumb.parent_hash root
-        , Ivar.create_full (Ok `Added_to_frontier) )
     | `Hash (h, l, parent) ->
         Internal_tracing.with_state_hash h
         @@ fun () ->
@@ -739,7 +738,7 @@ let create_node ~logger ~downloader t x =
         , l
         , parent
         , Ivar.create () )
-    | `Initial_validated (b, valid_cb) ->
+    | `Initial_validated b ->
         let t = (Cached.peek b).Envelope.Incoming.data in
         let state_hash =
           Mina_block.Validation.block_with_hash t
@@ -756,7 +755,7 @@ let create_node ~logger ~downloader t x =
               , Mina_numbers.Length.to_yojson blockchain_length )
             ] ;
         [%log internal] "To_verify" ;
-        ( Node.State.To_verify (b, valid_cb)
+        ( Node.State.To_verify b
         , state_hash
         , Mina_block.Validation.block t |> Mina_block.blockchain_length
         , Mina_block.Validation.block t
@@ -769,8 +768,12 @@ let create_node ~logger ~downloader t x =
   in
   upon (Ivar.read node.result) (fun _ ->
       Downloader.cancel downloader (h, blockchain_length) ) ;
-  Transition_frontier.Full_catchup_tree.add_state t.states node ;
-  Hashtbl.set t.nodes ~key:h ~data:node ;
+  ( match Hashtbl.find t.nodes h with
+  | Some { state = To_download job; _ } ->
+      Downloader.cancel downloader job.key
+  | Some _ | None ->
+      () ) ;
+  Transition_frontier.Full_catchup_tree.add_node t node ;
   ( try check_invariant ~downloader t
     with e ->
       [%log' debug t.logger]
@@ -799,8 +802,16 @@ let forest_pick forest =
       List.iter forest ~f:(Mina_stdlib.Rose_tree.iter ~f:return) ;
       assert false )
 
+(** Return the function that queues a node's resumption with [schedule],
+    which runs what it is given one at a time, in order. A resumption is
+    dropped if its node's [finished] has been filled by the time it would run:
+    the node has been removed or has finished, and whatever it was resuming
+    with has been released. *)
+let create_resumption_queue ~schedule ~finished resumption =
+  schedule (fun () -> if Ivar.is_empty finished then resumption ())
+
 let setup_state_machine_runner ~context:(module Context : CONTEXT) ~t ~verifier
-    ~downloader ~trust_system ~frontier ~unprocessed_transition_cache
+    ~schedule ~downloader ~trust_system ~frontier ~block_registry ~in_flight
     ~catchup_breadcrumbs_writer
     ~(build_func :
           ?skip_staged_ledger_verification:[ `All | `Proofs ]
@@ -817,6 +828,7 @@ let setup_state_machine_runner ~context:(module Context : CONTEXT) ~t ~verifier
        -> ( Breadcrumb.t
           , [> `Invalid_staged_ledger_diff of Error.t
             | `Invalid_staged_ledger_hash of Error.t
+            | `Invalid_body_reference
             | `Fatal_error of exn ] )
           Result.t
           Deferred.t ) =
@@ -837,292 +849,328 @@ let setup_state_machine_runner ~context:(module Context : CONTEXT) ~t ~verifier
         ~metadata:[ ("exn", `String (Exn.to_string e)) ]
         "set_state $exn"
   in
-  let rec run_node (node : Node.t) =
+  let resume =
+    let queue = create_resumption_queue ~schedule in
+    fun (node : Node.t) f ->
+      queue ~finished:node.result (fun () ->
+          if Transition_frontier.Full_catchup_tree.is_current t node then f () )
+  in
+  let rec failed (node : Node.t) ?error ~sender failure_reason =
+    [%log' debug t.logger] "failed with $error"
+      ~metadata:
+        [ ( "error"
+          , Option.value_map ~default:`Null error ~f:(fun e ->
+                `String (Error.to_string_hum e) ) )
+        ; ("reason", Attempt_history.Attempt.reason_to_yojson failure_reason)
+        ] ;
+    node.attempts <-
+      ( match sender with
+      | Envelope.Sender.Local ->
+          node.attempts
+      | Remote peer ->
+          Map.set node.attempts ~key:peer ~data:{ failure_reason } ) ;
+    set_state t node
+      (To_download
+         (download "failed" downloader
+            ~key:(node.state_hash, node.blockchain_length)
+            ~attempts:node.attempts ) ) ;
+    run_node node
+  and step
+        : 'a.
+             Node.t
+          -> ('a, [ `Finished ]) Deferred.Result.t
+          -> f:('a -> unit)
+          -> unit =
+   fun node d ~f ->
+    (* TODO: See if the bail out is happening. *)
+    upon
+      (Deferred.any [ (Ivar.read node.result >>| fun _ -> Error `Finished); d ])
+      (function Ok x -> resume node (fun () -> f x) | Error `Finished -> ())
+  and retry node =
+    step node
+      (after (Time.Span.of_sec 15.) |> Deferred.map ~f:Result.return)
+      ~f:(fun () -> run_node node)
+  and run_node (node : Node.t) =
     let state_hash = node.state_hash in
-    let failed ?error ~sender failure_reason =
-      [%log' debug t.logger] "failed with $error"
-        ~metadata:
-          [ ( "error"
-            , Option.value_map ~default:`Null error ~f:(fun e ->
-                  `String (Error.to_string_hum e) ) )
-          ; ("reason", Attempt_history.Attempt.reason_to_yojson failure_reason)
-          ] ;
-      node.attempts <-
-        ( match sender with
-        | Envelope.Sender.Local ->
-            node.attempts
-        | Remote peer ->
-            Map.set node.attempts ~key:peer ~data:{ failure_reason } ) ;
-      set_state t node
-        (To_download
-           (download "failed" downloader
-              ~key:(state_hash, node.blockchain_length)
-              ~attempts:node.attempts ) ) ;
-      run_node node
-    in
-    let step d : (_, [ `Finished ]) Deferred.Result.t =
-      (* TODO: See if the bail out is happening. *)
-      Deferred.any [ (Ivar.read node.result >>| fun _ -> Error `Finished); d ]
-    in
-    let open Deferred.Result.Let_syntax in
-    let retry () =
-      let%bind () =
-        step (after (Time.Span.of_sec 15.) |> Deferred.map ~f:Result.return)
-      in
-      run_node node
-    in
     match node.state with
     | Failed | Finished | Root _ ->
-        return ()
+        ()
     | To_download download_job ->
         let start_time = Time.now () in
-        let%bind external_block, attempts =
-          step (Downloader.Job.result download_job)
-        in
-        [%log' debug t.logger]
-          ~metadata:
-            [ ("state_hash", State_hash.to_yojson state_hash)
-            ; ( "donwload_number"
-              , `Int
-                  (Hashtbl.count t.nodes ~f:(fun node ->
-                       Node.State.Enum.equal
-                         (Node.State.enum node.state)
-                         To_download ) ) )
-            ; ("total_nodes", `Int (Hashtbl.length t.nodes))
-            ; ( "node_states"
-              , let s = Node.State.Enum.Table.create () in
-                Hashtbl.iter t.nodes ~f:(fun node ->
-                    Hashtbl.incr s (Node.State.enum node.state) ) ;
-                `List
-                  (List.map (Hashtbl.to_alist s) ~f:(fun (k, v) ->
-                       `List [ Node.State.Enum.to_yojson k; `Int v ] ) ) )
-            ; ("total_jobs", `Int (Downloader.total_jobs downloader))
-            ; ("downloader", Downloader.to_yojson downloader)
-            ]
-          "download finished $state_hash" ;
-        node.attempts <- attempts ;
-        Mina_metrics.(
-          Gauge.set Catchup.download_time
-            Time.(Span.to_ms @@ diff (now ()) start_time)) ;
-        set_state t node (To_initial_validate external_block) ;
-        run_node node
-    | To_initial_validate external_block -> (
+        step node
+          (Downloader.Job.result download_job)
+          ~f:(on_downloaded node ~start_time)
+    | To_initial_validate external_block ->
         let start_time = Time.now () in
-        match%bind
-          step
-            ( initial_validate
-                ~context:(module Context)
-                ~trust_system ~batcher:initial_validation_batcher ~frontier
-                ~unprocessed_transition_cache
-                { external_block with
-                  data =
-                    { With_hash.data = external_block.data; hash = state_hash }
-                }
-            |> Deferred.map ~f:(fun x -> Ok x) )
-        with
-        | Error (`Error e) ->
-            (* TODO: Log *)
-            (* Validation failed. Record the failure and go back to download. *)
-            failed ~error:e ~sender:external_block.sender `Initial_validate
-        | Error `Couldn't_reach_verifier ->
-            retry ()
-        | Ok result -> (
-            Mina_metrics.(
-              Gauge.set Catchup.initial_validation_time
-                Time.(Span.to_ms @@ diff (now ()) start_time)) ;
-            match result with
-            | `In_frontier hash -> (
-                match Transition_frontier.find frontier hash with
-                | None ->
-                    [%log' error t.logger]
-                      "Failed to find transition in frontier despite \
-                       In_frontier result"
-                      ~metadata:[ ("state_hash", State_hash.to_yojson hash) ] ;
-                    failwithf
-                      "Failed to find transition %s in frontier despite \
-                       In_frontier result"
-                      (State_hash.to_base58_check hash)
-                      ()
-                | Some _ ->
-                    finish t node ~is_error:false ;
-                    Deferred.return (Ok ()) )
-            | `Building_path tv ->
-                (* To_initial_validate may only occur for a downloaded block,
-                   hence there is no validation callback *)
-                set_state t node (To_verify (tv, None)) ;
-                run_node node ) )
-    | To_verify (tv, valid_cb) -> (
-        [%log debug] "To_verify $state_hash %s callback"
-          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ]
-          (Option.value_map valid_cb ~default:"without" ~f:(const "with")) ;
+        step node
+          ( Monitor.try_with ~here:[%here] ~extract_exn:true ~rest:`Log
+              (fun () ->
+                initial_validate
+                  ~context:(module Context)
+                  ~trust_system ~batcher:initial_validation_batcher ~frontier
+                  ~block_registry
+                  { external_block with
+                    data =
+                      { With_hash.data = external_block.data
+                      ; hash = state_hash
+                      }
+                  } )
+          |> Deferred.map ~f:(function
+               | Ok x ->
+                   Ok x
+               | Error exn ->
+                   let error = Error.tag ~tag:"exn" (Error.of_exn exn) in
+                   [%log' error t.logger]
+                     "Exception while initially validating catchup block \
+                      $state_hash"
+                     ~metadata:
+                       [ ("state_hash", State_hash.to_yojson state_hash)
+                       ; ("error", Error_json.error_to_yojson error)
+                       ] ;
+                   Ok (Error (`Error error)) ) )
+          ~f:
+            (on_initial_validated node ~start_time ~sender:external_block.sender)
+    | To_verify tv ->
+        [%log debug] "To_verify $state_hash"
+          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ] ;
         let start_time = Time.now () in
         let iv = Cached.peek tv in
         (* TODO: Set up job to invalidate tv on catchup_breadcrumbs_writer closing *)
-        match%bind
-          step
-            (* TODO: give the batch verifier a way to somehow throw away stuff if
-               this node gets removed from the tree. *)
-            ( Verify_work_batcher.verify verify_work_batcher iv
-            |> Deferred.map ~f:Result.return )
-        with
-        | Error _e ->
-            [%log' debug t.logger] "Couldn't reach verifier. Retrying"
-              ~metadata:[ ("state_hash", State_hash.to_yojson node.state_hash) ] ;
-            (* No need to redownload in this case. We just wait a little and try again. *)
-            retry ()
-        | Ok result -> (
-            Mina_metrics.(
-              Gauge.set Catchup.verification_time
-                Time.(Span.to_ms @@ diff (now ()) start_time)) ;
-            match result with
-            | Error err ->
-                [%log' warn t.logger] "verification failed! redownloading"
-                  ~metadata:
-                    [ ("state_hash", State_hash.to_yojson node.state_hash)
-                    ; ( "error"
-                      , Error_json.error_to_yojson
-                          (Verifier.invalid_to_error err) )
-                    ] ;
-                ( match iv.sender with
-                | Local ->
-                    ()
-                | Remote peer ->
-                    Trust_system.(
-                      record trust_system logger peer
-                        Actions.(Sent_invalid_proof, None))
-                    |> don't_wait_for ) ;
-                Option.value_map valid_cb ~default:ignore
-                  ~f:Mina_net2.Validation_callback.fire_if_not_already_fired
-                  `Reject ;
-                ignore
-                  ( Cached.invalidate_with_failure tv
-                    : Mina_block.initial_valid_block Envelope.Incoming.t ) ;
-                failed ~sender:iv.sender `Verify
-            | Ok av ->
-                let av =
-                  { av with
-                    data =
-                      Mina_block.Validation
-                      .skip_frontier_dependencies_validation
-                        `This_block_belongs_to_a_detached_subtree av.data
-                  }
-                in
-                let av = Cached.transform tv ~f:(fun _ -> av) in
-                set_state t node (Wait_for_parent (av, valid_cb)) ;
-                run_node node ) )
-    | Wait_for_parent (av, valid_cb) ->
-        [%log debug] "Wait_for_parent $state_hash %s callback"
-          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ]
-          (Option.value_map valid_cb ~default:"without" ~f:(const "with")) ;
-        let%bind parent =
-          step
-            (let parent = Hashtbl.find_exn t.nodes node.parent in
-             match%map.Async.Deferred Ivar.read parent.result with
-             | Ok `Added_to_frontier ->
-                 Ok parent.state_hash
-             | Error _ ->
-                 (* TODO consider rejecting the callback in some cases,
-                    see https://github.com/MinaProtocol/mina/issues/11087 *)
-                 Option.value_map valid_cb ~default:ignore
-                   ~f:Mina_net2.Validation_callback.fire_if_not_already_fired
-                   `Ignore ;
-                 if not (Cached.was_consumed av) then
-                   ignore
-                     ( Cached.invalidate_with_failure av
-                       : Mina_block.almost_valid_block Envelope.Incoming.t ) ;
-                 finish t node ~is_error:true ;
-                 Error `Finished )
-        in
-        set_state t node (To_build_breadcrumb (`Parent parent, av, valid_cb)) ;
-        run_node node
-    | To_build_breadcrumb (`Parent parent_hash, c, valid_cb) -> (
-        [%log debug] "To_build_breadcrumb $state_hash %s callback"
-          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ]
-          (Option.value_map valid_cb ~default:"without" ~f:(const "with")) ;
+        step node
+          (* TODO: give the batch verifier a way to somehow throw away stuff if
+             this node gets removed from the tree. *)
+          ( Verify_work_batcher.verify verify_work_batcher iv
+          |> Deferred.map ~f:Result.return )
+          ~f:(on_verified node ~start_time ~sender:iv.sender tv)
+    | Wait_for_parent av ->
+        [%log debug] "Wait_for_parent $state_hash"
+          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ] ;
+        step node
+          (let parent_failed () =
+             (* TODO consider rejecting the callback in some cases,
+                see https://github.com/MinaProtocol/mina/issues/11087 *)
+             Transition_handler.Block_registry.finish block_registry av `Ignored ;
+             finish t node ~is_error:true ;
+             Error `Finished
+           in
+           match Hashtbl.find t.nodes node.parent with
+           | Some parent -> (
+               match%map.Async.Deferred Ivar.read parent.result with
+               | Ok `Added_to_frontier ->
+                   Ok parent.state_hash
+               | Error _ ->
+                   parent_failed () )
+           | None ->
+               Deferred.return
+                 ( if
+                   Option.is_some
+                     (Transition_frontier.find frontier node.parent)
+                 then Ok node.parent
+                 else parent_failed () ) )
+          ~f:(on_parent_added node av)
+    | To_build_breadcrumb (`Parent parent_hash, c) ->
+        [%log debug] "To_build_breadcrumb $state_hash"
+          ~metadata:[ ("state_hash", node.state_hash |> State_hash.to_yojson) ] ;
         let start_time = Time.now () in
         let transition_receipt_time = Some start_time in
         let av = Cached.peek c in
-        match%bind
-          let s =
-            let open Deferred.Result.Let_syntax in
-            let%bind parent =
-              Deferred.return
-                ( match Transition_frontier.find frontier parent_hash with
-                | None ->
-                    Error `Parent_breadcrumb_not_found
-                | Some breadcrumb ->
-                    Ok breadcrumb )
-            in
-            build_func ~logger ~skip_staged_ledger_verification:`Proofs
-              ~precomputed_values ~verifier ~trust_system ~parent
-              ~transition:av.data ~sender:(Some av.sender)
-              ~transition_receipt_time ()
+        let s =
+          let open Deferred.Result.Let_syntax in
+          let%bind parent =
+            Deferred.return
+              ( match Transition_frontier.find frontier parent_hash with
+              | None ->
+                  Error `Parent_breadcrumb_not_found
+              | Some breadcrumb ->
+                  Ok breadcrumb )
           in
-          step (Deferred.map ~f:Result.return s)
-        with
-        | Error e ->
-            (* TODO consider rejecting the callback in some cases,
-               see https://github.com/MinaProtocol/mina/issues/11087 *)
-            Option.value_map valid_cb ~default:ignore
-              ~f:Mina_net2.Validation_callback.fire_if_not_already_fired `Ignore ;
-            ignore
-              ( Cached.invalidate_with_failure c
-                : Mina_block.almost_valid_block Envelope.Incoming.t ) ;
-            let e =
-              match e with
-              | `Exn e ->
-                  Error.tag (Error.of_exn e) ~tag:"exn"
-              | `Fatal_error e ->
-                  Error.tag (Error.of_exn e) ~tag:"fatal"
-              | `Invalid_staged_ledger_diff e ->
-                  Error.tag e ~tag:"invalid staged ledger diff"
-              | `Invalid_staged_ledger_hash e ->
-                  Error.tag e ~tag:"invalid staged ledger hash"
-              | `Parent_breadcrumb_not_found ->
-                  Error.tag
-                    (Error.of_string
-                       (sprintf "Parent breadcrumb with state_hash %s not found"
-                          (State_hash.to_base58_check parent_hash) ) )
-                    ~tag:"parent breadcrumb not found"
+          Otp_lib.In_flight.run in_flight (fun () ->
+              build_func ~logger ~skip_staged_ledger_verification:`Proofs
+                ~precomputed_values ~verifier ~trust_system ~parent
+                ~transition:av.data ~sender:(Some av.sender)
+                ~transition_receipt_time () )
+        in
+        step node
+          (Deferred.map ~f:Result.return s)
+          ~f:(on_built node ~start_time ~sender:av.sender ~parent_hash c)
+  and on_downloaded node ~start_time (external_block, attempts) =
+    let state_hash = node.state_hash in
+    [%log' debug t.logger]
+      ~metadata:
+        [ ("state_hash", State_hash.to_yojson state_hash)
+        ; ( "donwload_number"
+          , `Int
+              (Hashtbl.count t.nodes ~f:(fun node ->
+                   Node.State.Enum.equal
+                     (Node.State.enum node.state)
+                     To_download ) ) )
+        ; ("total_nodes", `Int (Hashtbl.length t.nodes))
+        ; ( "node_states"
+          , let s = Node.State.Enum.Table.create () in
+            Hashtbl.iter t.nodes ~f:(fun node ->
+                Hashtbl.incr s (Node.State.enum node.state) ) ;
+            `List
+              (List.map (Hashtbl.to_alist s) ~f:(fun (k, v) ->
+                   `List [ Node.State.Enum.to_yojson k; `Int v ] ) ) )
+        ; ("total_jobs", `Int (Downloader.total_jobs downloader))
+        ; ("downloader", Downloader.to_yojson downloader)
+        ]
+      "download finished $state_hash" ;
+    node.attempts <- attempts ;
+    Mina_metrics.(
+      Gauge.set Catchup.download_time
+        Time.(Span.to_ms @@ diff (now ()) start_time)) ;
+    set_state t node (To_initial_validate external_block) ;
+    run_node node
+  and on_initial_validated node ~start_time ~sender result =
+    match result with
+    | Error (`Error e) ->
+        (* TODO: Log *)
+        (* Validation failed. Record the failure and go back to download. *)
+        failed node ~error:e ~sender `Initial_validate
+    | Error `Couldn't_reach_verifier ->
+        retry node
+    | Ok result -> (
+        Mina_metrics.(
+          Gauge.set Catchup.initial_validation_time
+            Time.(Span.to_ms @@ diff (now ()) start_time)) ;
+        match result with
+        | `In_frontier hash -> (
+            match Transition_frontier.find frontier hash with
+            | None ->
+                [%log' info t.logger]
+                  "Block $state_hash was added to the frontier, but has since \
+                   left it"
+                  ~metadata:[ ("state_hash", State_hash.to_yojson hash) ] ;
+                finish t node ~is_error:true
+            | Some _ ->
+                finish t node ~is_error:false )
+        | `Building_path tv ->
+            (* To_initial_validate may only occur for a downloaded block,
+               hence there is no validation callback *)
+            set_state t node (To_verify tv) ;
+            run_node node )
+  and on_verified node ~start_time ~sender tv result =
+    match result with
+    | Error _e ->
+        [%log' debug t.logger] "Couldn't reach verifier. Retrying"
+          ~metadata:[ ("state_hash", State_hash.to_yojson node.state_hash) ] ;
+        (* No need to redownload in this case. We just wait a little and try again. *)
+        retry node
+    | Ok result -> (
+        Mina_metrics.(
+          Gauge.set Catchup.verification_time
+            Time.(Span.to_ms @@ diff (now ()) start_time)) ;
+        match result with
+        | Error err ->
+            [%log' warn t.logger] "verification failed! redownloading"
+              ~metadata:
+                [ ("state_hash", State_hash.to_yojson node.state_hash)
+                ; ( "error"
+                  , Error_json.error_to_yojson (Verifier.invalid_to_error err)
+                  )
+                ] ;
+            ( match sender with
+            | Local ->
+                ()
+            | Remote peer ->
+                Trust_system.(
+                  record trust_system logger peer
+                    Actions.(Sent_invalid_proof, None))
+                |> don't_wait_for ) ;
+            Transition_handler.Block_registry.finish block_registry tv `Rejected ;
+            failed node ~sender `Verify
+        | Ok av ->
+            let av =
+              { av with
+                data =
+                  Mina_block.Validation.skip_frontier_dependencies_validation
+                    `This_block_belongs_to_a_detached_subtree av.data
+              }
             in
-            failed ~error:e ~sender:av.sender `Build_breadcrumb
-        | Ok breadcrumb ->
-            Mina_metrics.(
-              Gauge.set Catchup.build_breadcrumb_time
-                Time.(Span.to_ms @@ diff (now ()) start_time)) ;
-            let%bind () = Scheduler.yield () |> Deferred.map ~f:Result.return in
-            let finished = Ivar.create () in
-            let c = Cached.transform c ~f:(fun _ -> breadcrumb) in
-            Strict_pipe.Writer.write catchup_breadcrumbs_writer
-              ( [ Mina_stdlib.Rose_tree.of_non_empty_list
-                    (Mina_stdlib.Nonempty_list.singleton (c, valid_cb))
-                ]
-              , `Ledger_catchup finished ) ;
-            let%bind () =
-              (* The cached value is "freed" by the transition processor in [add_and_finalize]. *)
-              step (Deferred.map (Ivar.read finished) ~f:Result.return)
-            in
-            Ivar.fill_if_empty node.result (Ok `Added_to_frontier) ;
-            set_state t node Finished ;
-            return () )
+            let av = Cached.transform tv ~f:(fun _ -> av) in
+            set_state t node (Wait_for_parent av) ;
+            run_node node )
+  and on_parent_added node av parent =
+    set_state t node (To_build_breadcrumb (`Parent parent, av)) ;
+    run_node node
+  and on_built node ~start_time ~sender ~parent_hash c result =
+    match result with
+    | Error `Parent_breadcrumb_not_found ->
+        [%log' info t.logger]
+          "Parent $parent_hash of block $state_hash has left the frontier"
+          ~metadata:
+            [ ("state_hash", State_hash.to_yojson node.state_hash)
+            ; ("parent_hash", State_hash.to_yojson parent_hash)
+            ] ;
+        Transition_handler.Block_registry.finish block_registry c `Ignored ;
+        finish t node ~is_error:true
+    | Error
+        ( ( `Exn _
+          | `Fatal_error _
+          | `Invalid_staged_ledger_diff _
+          | `Invalid_staged_ledger_hash _
+          | `Invalid_body_reference ) as e ) ->
+        (* TODO consider rejecting the callback in some cases,
+           see https://github.com/MinaProtocol/mina/issues/11087 *)
+        Transition_handler.Block_registry.finish block_registry c
+          ( match e with
+          | `Invalid_body_reference ->
+              `Rejected
+          | `Exn _
+          | `Fatal_error _
+          | `Invalid_staged_ledger_diff _
+          | `Invalid_staged_ledger_hash _ ->
+              `Ignored ) ;
+        let e =
+          match e with
+          | `Exn e ->
+              Error.tag (Error.of_exn e) ~tag:"exn"
+          | `Fatal_error e ->
+              Error.tag (Error.of_exn e) ~tag:"fatal"
+          | `Invalid_staged_ledger_diff e ->
+              Error.tag e ~tag:"invalid staged ledger diff"
+          | `Invalid_staged_ledger_hash e ->
+              Error.tag e ~tag:"invalid staged ledger hash"
+          | `Invalid_body_reference ->
+              Error.of_string "invalid body reference"
+        in
+        failed node ~error:e ~sender `Build_breadcrumb
+    | Ok breadcrumb ->
+        Mina_metrics.(
+          Gauge.set Catchup.build_breadcrumb_time
+            Time.(Span.to_ms @@ diff (now ()) start_time)) ;
+        upon (Scheduler.yield ()) (fun () ->
+            resume node (fun () -> on_yielded node c breadcrumb) )
+  and on_yielded node c breadcrumb =
+    if Cached.was_consumed c then ()
+    else
+      let finished = Ivar.create () in
+      let c = Cached.transform c ~f:(fun _ -> breadcrumb) in
+      Strict_pipe.Writer.write catchup_breadcrumbs_writer
+        ( [ Mina_stdlib.Rose_tree.of_non_empty_list
+              (Mina_stdlib.Nonempty_list.singleton c)
+          ]
+        , `Ledger_catchup finished ) ;
+      (* The cached value is "freed" by the transition processor in [add_and_finalize]. *)
+      step node
+        (Deferred.map (Ivar.read finished) ~f:Result.return)
+        ~f:(fun () -> on_handed_off node)
+  and on_handed_off node =
+    Ivar.fill_if_empty node.result (Ok `Added_to_frontier) ;
+    set_state t node Finished
   in
   run_node
 
 (* TODO: In the future, this could take over scheduling bootstraps too. *)
-let run_catchup ~context:(module Context : CONTEXT) ~trust_system ~verifier
-    ~network ~frontier ~build_func
-    ~(catchup_job_reader :
-       ( State_hash.t
-       * ( ( Mina_block.initial_valid_block Envelope.Incoming.t
-           , State_hash.t )
-           Cached.t
-         * Mina_net2.Validation_callback.t option )
-         Mina_stdlib.Rose_tree.t
-         list )
-       Strict_pipe.Reader.t ) ~unprocessed_transition_cache
+
+(** Set up super catchup for [frontier], and return the function that handles
+    one catchup job. *)
+let create_job_handler ~context:(module Context : CONTEXT) ~trust_system
+    ~verifier ~network ~frontier ~build_func ~block_registry ~in_flight
+    ~schedule
     ~(catchup_breadcrumbs_writer :
-       ( ( (Transition_frontier.Breadcrumb.t, State_hash.t) Cached.t
-         * Mina_net2.Validation_callback.t option )
+       ( (Transition_frontier.Breadcrumb.t, State_hash.t) Cached.t
          Mina_stdlib.Rose_tree.t
          list
          * [ `Ledger_catchup of unit Ivar.t | `Catchup_scheduler ]
@@ -1130,18 +1178,27 @@ let run_catchup ~context:(module Context : CONTEXT) ~trust_system ~verifier
        , unit )
        Strict_pipe.Writer.t ) =
   let open Context in
-  let (Full t) = Transition_frontier.catchup_state frontier in
+  let t =
+    Transition_frontier.Full_catchup_tree.create ~logger
+      ~release:
+        { release =
+            (fun c ->
+              Transition_handler.Block_registry.finish block_registry c `Ignored
+              )
+        }
+  in
+  Transition_frontier.attach_catchup_tree frontier t ;
   let stop = Transition_frontier.closed frontier in
   upon stop (fun () -> tear_down t) ;
   let combine = Option.merge ~f:(pick ~context:(module Context)) in
   let pre_context
       (trees :
-        ((Mina_block.initial_valid_block Envelope.Incoming.t, _) Cached.t * _)
+        (Mina_block.initial_valid_block Envelope.Incoming.t, _) Cached.t
         Mina_stdlib.Rose_tree.t
         list ) =
     let f tree =
       let best = ref None in
-      Mina_stdlib.Rose_tree.iter tree ~f:(fun (x, _vc) ->
+      Mina_stdlib.Rose_tree.iter tree ~f:(fun x ->
           let x, _ = Envelope.Incoming.data (Cached.peek x) in
           best :=
             combine !best
@@ -1222,234 +1279,266 @@ let run_catchup ~context:(module Context : CONTEXT) ~trust_system ~verifier
         "Catchup states $states") ;
   *)
   let run_state_machine =
-    setup_state_machine_runner ~t ~verifier ~downloader
+    setup_state_machine_runner ~t ~verifier ~schedule ~downloader
       ~context:(module Context)
-      ~trust_system ~frontier ~unprocessed_transition_cache
+      ~trust_system ~frontier ~block_registry ~in_flight
       ~catchup_breadcrumbs_writer ~build_func
   in
   (* TODO: Maybe add everything from transition frontier at the beginning? *)
   (* TODO: Print out the hashes you're adding *)
-  O1trace.thread "handle_super_catchup_jobs" (fun () ->
-      Strict_pipe.Reader.iter_without_pushback catchup_job_reader
-        ~f:(fun (target_parent_hash, forest) ->
-          (* whenever anything comes through the catchup_job_reader, this anonymous function is called. `target_parent_hash` is actually the parent of all the trees in `forest`, is in other words if one expands `target_parent_hash` and combines it with `forest` them one actually obtains a single tree. *)
-          don't_wait_for
-            (let prev_ctx = Broadcast_pipe.Reader.peek best_tip_r in
-             let ctx = combine prev_ctx (pre_context forest) in
-             let eq x y =
-               let f = Option.map ~f:State_hash.With_state_hashes.state_hash in
-               Option.equal State_hash.equal (f x) (f y)
-             in
-             if eq prev_ctx ctx then Deferred.unit
-             else Broadcast_pipe.Writer.write best_tip_w ctx ) ;
-          don't_wait_for
-            ( (* primary super_catchup business logic begins here, in this second `don't_wait_for` *)
-              [%log debug]
-                ~metadata:
-                  [ ( "target_parent_hash"
-                    , State_body_hash.to_yojson target_parent_hash )
-                  ]
-                "Catchup job started with $target_parent_hash " ;
-              let state_hashes =
-                let target_length =
-                  let len =
-                    forest_pick forest |> Tuple2.get1 |> Cached.peek
-                    |> Envelope.Incoming.data |> Mina_block.Validation.block
-                    |> Mina_block.blockchain_length
-                  in
-                  Option.value_exn (Length.sub len (Length.of_int 1))
+  let process_catchup_job (target_parent_hash, forest) =
+    (* whenever anything comes through the catchup_job_reader, this anonymous function is called. `target_parent_hash` is actually the parent of all the trees in `forest`, is in other words if one expands `target_parent_hash` and combines it with `forest` them one actually obtains a single tree. *)
+    don't_wait_for
+      (let prev_ctx = Broadcast_pipe.Reader.peek best_tip_r in
+       let ctx = combine prev_ctx (pre_context forest) in
+       let eq x y =
+         let f = Option.map ~f:State_hash.With_state_hashes.state_hash in
+         Option.equal State_hash.equal (f x) (f y)
+       in
+       if eq prev_ctx ctx then Deferred.unit
+       else Broadcast_pipe.Writer.write best_tip_w ctx ) ;
+    don't_wait_for
+      ( (* primary super_catchup business logic begins here, in this second `don't_wait_for` *)
+        [%log debug]
+          ~metadata:
+            [ ( "target_parent_hash"
+              , State_body_hash.to_yojson target_parent_hash )
+            ]
+          "Catchup job started with $target_parent_hash " ;
+        let state_hashes =
+          let target_length =
+            let len =
+              forest_pick forest |> Cached.peek |> Envelope.Incoming.data
+              |> Mina_block.Validation.block |> Mina_block.blockchain_length
+            in
+            Option.value_exn (Length.sub len (Length.of_int 1))
+          in
+          let blockchain_length_of_target_hash =
+            let blockchain_length_of_dangling_block =
+              List.hd_exn forest |> Mina_stdlib.Rose_tree.root |> Cached.peek
+              |> Envelope.Incoming.data |> Mina_block.Validation.block
+              |> Mina_block.blockchain_length
+            in
+            Unsigned.UInt32.pred blockchain_length_of_dangling_block
+          in
+          (* check if the target_parent_hash's own parent is a part of the transition frontier, or not *)
+          match
+            List.find_map
+              (List.concat_map ~f:Mina_stdlib.Rose_tree.flatten forest)
+              ~f:(fun c ->
+                let h =
+                  State_hash.With_state_hashes.state_hash
+                    (Mina_block.Validation.block_with_hash (Cached.peek c).data)
                 in
-                let blockchain_length_of_target_hash =
-                  let blockchain_length_of_dangling_block =
-                    List.hd_exn forest |> Mina_stdlib.Rose_tree.root
-                    |> Tuple2.get1 |> Cached.peek |> Envelope.Incoming.data
-                    |> Mina_block.Validation.block
-                    |> Mina_block.blockchain_length
-                  in
-                  Unsigned.UInt32.pred blockchain_length_of_dangling_block
+                ( match (Cached.peek c).sender with
+                | Local ->
+                    ()
+                | Remote peer ->
+                    Downloader.add_knowledge downloader peer
+                      [ (target_parent_hash, target_length) ] ) ;
+                let%bind.Option { proof = path, root_header; _ } =
+                  Best_tip_lru.get h
                 in
-                (* check if the target_parent_hash's own parent is a part of the transition frontier, or not *)
-                match
-                  List.find_map
-                    (List.concat_map ~f:Mina_stdlib.Rose_tree.flatten forest)
-                    ~f:(fun (c, _vc) ->
-                      let h =
-                        State_hash.With_state_hashes.state_hash
-                          (Mina_block.Validation.block_with_hash
-                             (Cached.peek c).data )
-                      in
-                      ( match (Cached.peek c).sender with
-                      | Local ->
-                          ()
-                      | Remote peer ->
-                          Downloader.add_knowledge downloader peer
-                            [ (target_parent_hash, target_length) ] ) ;
-                      let%bind.Option { proof = path, root_header; _ } =
-                        Best_tip_lru.get h
-                      in
-                      let%bind.Option p =
-                        Transition_chain_verifier.verify ~target_hash:h
-                          ~transition_chain_proof:
-                            ( ( Mina_block.Header.protocol_state root_header
-                              |> Mina_state.Protocol_state.hashes )
-                                .state_hash
-                            , path )
-                      in
-                      Result.ok
-                        (try_to_connect_hash_chain t p ~frontier
-                           ~blockchain_length_of_target_hash ) )
-                with
-                | None ->
-                    (* if the target_parent_hash's own parent is not a part of the transition frontier, then the entire chain of blocks connecting some node in the
-                       transition frontier to target_parent_hash needs to be downloaded *)
-                    let preferred_peers =
-                      List.fold
-                        (List.concat_map ~f:Mina_stdlib.Rose_tree.flatten forest)
-                        ~init:Peer.Set.empty ~f:(fun acc (c, _vc) ->
-                          match (Cached.peek c).sender with
-                          | Local ->
-                              acc
-                          | Remote peer ->
-                              Peer.Set.add acc peer )
-                    in
-                    download_state_hashes t ~logger ~trust_system ~network
-                      ~frontier ~downloader ~target_length
-                      ~target_hash:target_parent_hash
-                      ~blockchain_length_of_target_hash ~preferred_peers
-                | Some res ->
-                    [%log debug] "Succeeded in using cache." ;
-                    Deferred.Result.return res
+                let%bind.Option p =
+                  Transition_chain_verifier.verify ~target_hash:h
+                    ~transition_chain_proof:
+                      ( ( Mina_block.Header.protocol_state root_header
+                        |> Mina_state.Protocol_state.hashes )
+                          .state_hash
+                      , path )
+                in
+                Result.ok
+                  (try_to_connect_hash_chain t p ~frontier
+                     ~blockchain_length_of_target_hash ) )
+          with
+          | None ->
+              (* if the target_parent_hash's own parent is not a part of the transition frontier, then the entire chain of blocks connecting some node in the
+                 transition frontier to target_parent_hash needs to be downloaded *)
+              let preferred_peers =
+                List.fold
+                  (List.concat_map ~f:Mina_stdlib.Rose_tree.flatten forest)
+                  ~init:Peer.Set.empty ~f:(fun acc c ->
+                    match (Cached.peek c).sender with
+                    | Local ->
+                        acc
+                    | Remote peer ->
+                        Peer.Set.add acc peer )
               in
-              match%map state_hashes with
-              | Error errors ->
-                  [%log debug]
-                    ~metadata:
-                      [ ("target_hash", State_hash.to_yojson target_parent_hash)
-                      ]
-                    "Failed to download state hashes for $target_hash" ;
-                  if contains_no_common_ancestor errors then
-                    List.iter forest ~f:(fun subtree ->
-                        let transition =
-                          Mina_stdlib.Rose_tree.root subtree
-                          |> Tuple2.get1 |> Cached.peek
-                          |> Envelope.Incoming.data
-                        in
-                        let children_transitions =
-                          List.concat_map
-                            (Mina_stdlib.Rose_tree.children subtree)
-                            ~f:Mina_stdlib.Rose_tree.flatten
-                        in
-                        let children_state_hashes =
-                          List.map children_transitions
-                            ~f:(fun (cached_transition, _vc) ->
-                              Cached.peek cached_transition
-                              |> Envelope.Incoming.data
-                              |> Mina_block.Validation.block_with_hash
-                              |> State_hash.With_state_hashes.state_hash )
-                        in
-                        [%log error]
-                          ~metadata:
-                            [ ( "state_hashes_of_children"
-                              , `List
-                                  (List.map children_state_hashes
-                                     ~f:State_hash.to_yojson ) )
-                            ; ( "state_hash"
-                              , State_hash.to_yojson
-                                  ( Mina_block.Validation.block_with_hash
-                                      transition
-                                  |> State_hash.With_state_hashes.state_hash )
-                              )
-                            ; ( "reason"
-                              , `String
-                                  "no common ancestor with our transition \
-                                   frontier" )
-                            ; ( "protocol_state"
-                              , Mina_block.Validation.block transition
-                                |> Mina_block.header
-                                |> Mina_block.Header.protocol_state
-                                |> Mina_state.Protocol_state.value_to_yojson )
-                            ]
-                          "Validation error: external transition with state \
-                           hash $state_hash and its children were rejected for \
-                           reason $reason" ;
-                        Mina_metrics.(
-                          Counter.inc Rejected_blocks.no_common_ancestor
-                            ( Float.of_int
-                            @@ (1 + List.length children_transitions) )) ) ;
-                  List.iter forest ~f:(fun subtree ->
-                      Mina_stdlib.Rose_tree.iter subtree ~f:(fun (node, vc) ->
-                          (* TODO consider rejecting the callback in some cases,
-                             see https://github.com/MinaProtocol/mina/issues/11087 *)
-                          Option.value_map vc ~default:ignore
-                            ~f:
-                              Mina_net2.Validation_callback
-                              .fire_if_not_already_fired `Ignore ;
-                          ignore @@ Cached.invalidate_with_failure node ) )
-              | Ok (root, state_hashes) ->
-                  [%log' debug t.logger]
-                    ~metadata:
-                      [ ("downloader", Downloader.to_yojson downloader)
-                      ; ( "node_states"
-                        , let s = Node.State.Enum.Table.create () in
-                          Hashtbl.iter t.nodes ~f:(fun node ->
-                              Hashtbl.incr s (Node.State.enum node.state) ) ;
-                          `List
-                            (List.map (Hashtbl.to_alist s) ~f:(fun (k, v) ->
-                                 `List [ Node.State.Enum.to_yojson k; `Int v ] )
-                            ) )
-                      ]
-                    "before entering state machine.  node_states: $node_states" ;
-                  let root =
-                    match root with
-                    | `Breadcrumb root ->
-                        (* If we hit this case we should probably remove the parent from the
-                            table and prune, although in theory that should be handled by
-                           the frontier calling [Full_catchup_tree.apply_diffs]. *)
-                        create_node ~logger ~downloader t (`Root root)
-                    | `Node node ->
-                        (* TODO: Log what is going on with transition frontier. *)
-                        node
+              download_state_hashes t ~logger ~trust_system ~network ~frontier
+                ~downloader ~target_length ~target_hash:target_parent_hash
+                ~blockchain_length_of_target_hash ~preferred_peers
+          | Some res ->
+              [%log debug] "Succeeded in using cache." ;
+              Deferred.Result.return res
+        in
+        let release_forest () =
+          List.iter forest ~f:(fun subtree ->
+              Mina_stdlib.Rose_tree.iter subtree ~f:(fun node ->
+                  (* TODO consider rejecting the callback in some cases,
+                     see https://github.com/MinaProtocol/mina/issues/11087 *)
+                  Transition_handler.Block_registry.finish block_registry node
+                    `Ignored ) )
+        in
+        let attach_hash = function
+          | `Breadcrumb b ->
+              Breadcrumb.state_hash b
+          | `Node (node : Node.t) ->
+              node.state_hash
+        in
+        let attached root =
+          let h = attach_hash root in
+          Hashtbl.mem t.nodes h
+          || Option.is_some (Transition_frontier.find frontier h)
+        in
+        let finalized () =
+          List.exists forest ~f:(fun subtree ->
+              List.exists
+                (Mina_stdlib.Rose_tree.flatten subtree)
+                ~f:Cached.was_finalized )
+        in
+        match%map state_hashes with
+        | _ when finalized () ->
+            [%log debug]
+              ~metadata:
+                [ ("target_hash", State_hash.to_yojson target_parent_hash) ]
+              "Catchup job for $target_hash had its blocks finished while it \
+               downloaded state hashes" ;
+            release_forest ()
+        | Error errors ->
+            [%log debug]
+              ~metadata:
+                [ ("target_hash", State_hash.to_yojson target_parent_hash) ]
+              "Failed to download state hashes for $target_hash" ;
+            if contains_no_common_ancestor errors then
+              List.iter forest ~f:(fun subtree ->
+                  let transition =
+                    Mina_stdlib.Rose_tree.root subtree
+                    |> Cached.peek |> Envelope.Incoming.data
                   in
-                  [%log debug]
-                    ~metadata:[ ("n", `Int (List.length state_hashes)) ]
-                    "Adding $n nodes" ;
-                  (* if state_hashes is Ok, then we iterate through the forest and fold over state_hashes and call run_state_machine on each node.  order doesn't really matter because nodes called "out of order" will enter the `Wait_for_parent` state and begin running again when ready *)
-                  List.iter forest
-                    ~f:
-                      (Mina_stdlib.Rose_tree.iter ~f:(fun b_and_c ->
-                           let node =
-                             create_node ~logger ~downloader t
-                               (`Initial_validated b_and_c)
-                           in
-                           ignore
-                             ( run_state_machine node
-                               : (unit, [ `Finished ]) Deferred.Result.t ) ) ) ;
-                  ignore
-                    ( List.fold state_hashes
-                        ~init:(root.state_hash, root.blockchain_length)
-                        ~f:(fun (parent, l) h ->
-                          let l = Length.succ l in
-                          ( if not (Hashtbl.mem t.nodes h) then
-                            let node =
-                              create_node ~logger t ~downloader
-                                (`Hash (h, l, parent))
-                            in
-                            don't_wait_for (run_state_machine node >>| ignore)
-                          ) ;
-                          (h, l) )
-                      : State_hash.t * Length.t ) ) ) )
+                  let children_transitions =
+                    List.concat_map
+                      (Mina_stdlib.Rose_tree.children subtree)
+                      ~f:Mina_stdlib.Rose_tree.flatten
+                  in
+                  let children_state_hashes =
+                    List.map children_transitions ~f:(fun cached_transition ->
+                        Cached.peek cached_transition
+                        |> Envelope.Incoming.data
+                        |> Mina_block.Validation.block_with_hash
+                        |> State_hash.With_state_hashes.state_hash )
+                  in
+                  [%log error]
+                    ~metadata:
+                      [ ( "state_hashes_of_children"
+                        , `List
+                            (List.map children_state_hashes
+                               ~f:State_hash.to_yojson ) )
+                      ; ( "state_hash"
+                        , State_hash.to_yojson
+                            ( Mina_block.Validation.block_with_hash transition
+                            |> State_hash.With_state_hashes.state_hash ) )
+                      ; ( "reason"
+                        , `String
+                            "no common ancestor with our transition frontier" )
+                      ; ( "protocol_state"
+                        , Mina_block.Validation.block transition
+                          |> Mina_block.header
+                          |> Mina_block.Header.protocol_state
+                          |> Mina_state.Protocol_state.value_to_yojson )
+                      ]
+                    "Validation error: external transition with state hash \
+                     $state_hash and its children were rejected for reason \
+                     $reason" ;
+                  Mina_metrics.(
+                    Counter.inc Rejected_blocks.no_common_ancestor
+                      (Float.of_int @@ (1 + List.length children_transitions))) ) ;
+            release_forest ()
+        | Ok (root, _) when not (attached root) ->
+            [%log debug]
+              ~metadata:
+                [ ("state_hash", State_hash.to_yojson (attach_hash root)) ]
+              "Catchup job's attach block $state_hash left the frontier before \
+               its nodes were created" ;
+            release_forest ()
+        | Ok (root, state_hashes) ->
+            [%log' debug t.logger]
+              ~metadata:
+                [ ("downloader", Downloader.to_yojson downloader)
+                ; ( "node_states"
+                  , let s = Node.State.Enum.Table.create () in
+                    Hashtbl.iter t.nodes ~f:(fun node ->
+                        Hashtbl.incr s (Node.State.enum node.state) ) ;
+                    `List
+                      (List.map (Hashtbl.to_alist s) ~f:(fun (k, v) ->
+                           `List [ Node.State.Enum.to_yojson k; `Int v ] ) ) )
+                ]
+              "before entering state machine.  node_states: $node_states" ;
+            let anchor =
+              match root with
+              | `Breadcrumb root ->
+                  ( Breadcrumb.state_hash root
+                  , Breadcrumb.consensus_state root
+                    |> Consensus.Data.Consensus_state.blockchain_length )
+              | `Node (node : Node.t) ->
+                  (* TODO: Log what is going on with transition frontier. *)
+                  (node.state_hash, node.blockchain_length)
+            in
+            [%log debug]
+              ~metadata:[ ("n", `Int (List.length state_hashes)) ]
+              "Adding $n nodes" ;
+            (* if state_hashes is Ok, then we iterate through the forest and fold over state_hashes and call run_state_machine on each node.  order doesn't really matter because nodes called "out of order" will enter the `Wait_for_parent` state and begin running again when ready *)
+            List.iter forest
+              ~f:
+                (Mina_stdlib.Rose_tree.iter ~f:(fun b ->
+                     let node =
+                       create_node ~logger ~downloader t (`Initial_validated b)
+                     in
+                     run_state_machine node ) ) ;
+            ignore
+              ( List.fold state_hashes ~init:anchor ~f:(fun (parent, l) h ->
+                    let l = Length.succ l in
+                    ( if not (Hashtbl.mem t.nodes h) then
+                      let node =
+                        create_node ~logger t ~downloader (`Hash (h, l, parent))
+                      in
+                      run_state_machine node ) ;
+                    (h, l) )
+                : State_hash.t * Length.t ) )
+  in
+  return process_catchup_job
 
-let run ~context:(module Context : CONTEXT) ~trust_system ~verifier ~network
-    ~frontier ~catchup_job_reader ~catchup_breadcrumbs_writer
-    ~unprocessed_transition_cache : unit =
-  O1trace.background_thread "perform_super_catchup" (fun () ->
-      run_catchup
-        ~context:(module Context)
-        ~trust_system ~verifier ~network ~frontier ~catchup_job_reader
-        ~unprocessed_transition_cache ~catchup_breadcrumbs_writer
-        ~build_func:
-          (Transition_frontier.Breadcrumb.build
-             ~get_completed_work:(Fn.const None) ) )
+let%test_module "Resuming catchup nodes" =
+  ( module struct
+    let resumed_by_queue f =
+      Async.Thread_safe.block_on_async_exn (fun () ->
+          let resumed = ref [] in
+          let loop = Otp_lib.Event_loop.create () ~handle:(fun run -> run ()) in
+          f
+            (create_resumption_queue ~schedule:(Otp_lib.Event_loop.submit loop))
+            (fun i () -> resumed := i :: !resumed) ;
+          let%map () = Scheduler.yield_until_no_jobs_remain () in
+          List.rev !resumed )
+
+    let%test_unit "Resumptions run in the order they are queued" =
+      [%test_eq: int list]
+        (resumed_by_queue (fun resume resumption ->
+             let finished = Ivar.create () in
+             resume ~finished (resumption 1) ;
+             resume ~finished (resumption 2) ;
+             resume ~finished (resumption 3) ) )
+        [ 1; 2; 3 ]
+
+    let%test_unit "Resumptions for a node finished while they wait are dropped"
+        =
+      [%test_eq: int list]
+        (resumed_by_queue (fun resume resumption ->
+             let finished = Ivar.create () in
+             let other = Ivar.create () in
+             resume ~finished (resumption 1) ;
+             resume ~finished:other (resumption 2) ;
+             Ivar.fill finished () ) )
+        [ 2 ]
+  end )
 
 (* Unit tests *)
 
@@ -1539,21 +1628,19 @@ let%test_module "Ledger_catchup tests" =
         |> Mina_block.Validated.remember )
 
     type catchup_test =
-      { cache : Transition_handler.Unprocessed_transition_cache.t
+      { block_registry : Transition_handler.Block_registry.t
       ; job_writer :
           ( State_hash.t
-            * ( ( Mina_block.initial_valid_block Envelope.Incoming.t
-                , State_hash.t )
-                Cached.t
-              * Mina_net2.Validation_callback.t option )
+            * ( Mina_block.initial_valid_block Envelope.Incoming.t
+              , State_hash.t )
+              Cached.t
               Mina_stdlib.Rose_tree.t
               list
           , Strict_pipe.crash Strict_pipe.buffered
           , unit )
           Strict_pipe.Writer.t
       ; breadcrumbs_reader :
-          ( ( (Transition_frontier.Breadcrumb.t, State_hash.t) Cached.t
-            * Mina_net2.Validation_callback.t option )
+          ( (Transition_frontier.Breadcrumb.t, State_hash.t) Cached.t
             Mina_stdlib.Rose_tree.t
             list
           * [ `Catchup_scheduler | `Ledger_catchup of unit Ivar.t ] )
@@ -1569,15 +1656,26 @@ let%test_module "Ledger_catchup tests" =
         Strict_pipe.create ~name:(__MODULE__ ^ __LOC__)
           (Buffered (`Capacity 10, `Overflow Crash))
       in
-      let unprocessed_transition_cache =
-        Transition_handler.Unprocessed_transition_cache.create ~logger
-          ~cache_exceptions:true
+      let block_registry =
+        Transition_handler.Block_registry.create ~logger ~cache_exceptions:true
       in
-      run
-        ~context:(module Context)
-        ~verifier ~trust_system ~network ~frontier ~catchup_breadcrumbs_writer
-        ~catchup_job_reader ~unprocessed_transition_cache ;
-      { cache = unprocessed_transition_cache
+      don't_wait_for
+        (let%bind process_catchup_job =
+           create_job_handler
+             ~context:(module Context)
+             ~verifier ~trust_system ~network ~frontier
+             ~catchup_breadcrumbs_writer ~block_registry
+             ~in_flight:(Otp_lib.In_flight.create ())
+             ~build_func:
+               (Transition_frontier.Breadcrumb.build
+                  ~get_completed_work:(Fn.const None) )
+             ~schedule:
+               (Otp_lib.Event_loop.submit
+                  (Otp_lib.Event_loop.create () ~handle:(fun run -> run ())) )
+         in
+         Strict_pipe.Reader.iter_without_pushback catchup_job_reader
+           ~f:process_catchup_job ) ;
+      { block_registry
       ; job_writer = catchup_job_writer
       ; breadcrumbs_reader = catchup_breadcrumbs_reader
       }
@@ -1608,12 +1706,12 @@ let%test_module "Ledger_catchup tests" =
         Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
       in
       let target_transition =
-        Transition_handler.Unprocessed_transition_cache.register_exn test.cache
+        Transition_handler.Block_registry.register_exn test.block_registry
           (downcast_breadcrumb target_breadcrumb)
+          ~valid_cb:None
       in
       Strict_pipe.Writer.write test.job_writer
-        ( parent_hash
-        , [ Mina_stdlib.Rose_tree.T ((target_transition, None), []) ] ) ;
+        (parent_hash, [ Mina_stdlib.Rose_tree.T (target_transition, []) ]) ;
       (`Test test, `Cached_transition target_transition)
 
     let rec call_read ~target_best_tip_path ~breadcrumbs_reader
@@ -1640,7 +1738,7 @@ let%test_module "Ledger_catchup tests" =
               | `Ok (breadcrumbs, `Ledger_catchup ivar) ->
                   let breadcrumb : Breadcrumb.t =
                     Mina_stdlib.Rose_tree.root (List.hd_exn breadcrumbs)
-                    |> Tuple2.get1 |> Cache_lib.Cached.invalidate_with_success
+                    |> Cache_lib.Cached.invalidate_with_success
                   in
                   Ivar.fill ivar () ; breadcrumb )
         in
@@ -1735,22 +1833,6 @@ let%test_module "Ledger_catchup tests" =
           Thread_safe.block_on_async_exn (fun () ->
               test_successful_catchup ~my_net ~target_best_tip_path ) )
 
-    let%test_unit "catchup succeeds even if the parent transition is already \
-                   in the frontier" =
-      Quickcheck.test ~trials:1
-        Fake_network.Generator.(
-          gen ~precomputed_values ~verifier ~max_frontier_length
-            ~ledger_sync_config
-            [ fresh_peer; peer_with_branch ~frontier_branch_size:1 ])
-        ~f:(fun network ->
-          let open Fake_network in
-          let [ my_net; peer_net ] = network.peer_networks in
-          let target_best_tip_path =
-            [ Transition_frontier.best_tip peer_net.state.frontier ]
-          in
-          Thread_safe.block_on_async_exn (fun () ->
-              test_successful_catchup ~my_net ~target_best_tip_path ) )
-
     let%test_unit "when catchup fails to download state hashes, catchup will \
                    properly clear the unprocessed_transition_cache of the \
                    blocks that triggered catchup" =
@@ -1778,14 +1860,13 @@ let%test_module "Ledger_catchup tests" =
             Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
           in
           let target_transition =
-            Transition_handler.Unprocessed_transition_cache.register_exn
-              test.cache
+            Transition_handler.Block_registry.register_exn test.block_registry
               (downcast_breadcrumb target_breadcrumb)
+              ~valid_cb:None
           in
           [%log info] "download state hashes fails unit test" ;
           Strict_pipe.Writer.write test.job_writer
-            ( parent_hash
-            , [ Mina_stdlib.Rose_tree.T ((target_transition, None), []) ] ) ;
+            (parent_hash, [ Mina_stdlib.Rose_tree.T (target_transition, []) ]) ;
           Thread_safe.block_on_async_exn (fun () ->
               let final = Cache_lib.Cached.final_state target_transition in
               match%map
@@ -1877,13 +1958,12 @@ let%test_module "Ledger_catchup tests" =
             Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
           in
           let target_transition =
-            Transition_handler.Unprocessed_transition_cache.register_exn
-              test.cache
+            Transition_handler.Block_registry.register_exn test.block_registry
               (downcast_breadcrumb target_breadcrumb)
+              ~valid_cb:None
           in
           Strict_pipe.Writer.write test.job_writer
-            ( parent_hash
-            , [ Mina_stdlib.Rose_tree.T ((target_transition, None), []) ] ) ;
+            (parent_hash, [ Mina_stdlib.Rose_tree.T (target_transition, []) ]) ;
           Thread_safe.block_on_async_exn (fun () ->
               let final = Cache_lib.Cached.final_state target_transition in
               match%map
@@ -1906,12 +1986,9 @@ let%test_module "Ledger_catchup tests" =
                       failwith "final state should be at `Failed"
                   | `Failed ->
                       let catchup_state =
-                        match
-                          Transition_frontier.catchup_state
-                            my_net.state.frontier
-                        with
-                        | Full tr ->
-                            tr
+                        Option.value_exn
+                          (Transition_frontier.catchup_tree
+                             my_net.state.frontier )
                       in
                       let catchup_state_node_list =
                         State_hash.Table.data catchup_state.nodes
@@ -1934,4 +2011,54 @@ let%test_module "Ledger_catchup tests" =
                         in
                         failwith failstring
                       else () ) ) )
+
+    let%test_unit "A catchup job that downloads when the controller drains \
+                   does not raise" =
+      Quickcheck.test ~trials:1
+        Fake_network.Generator.(
+          gen ~precomputed_values ~verifier ~max_frontier_length
+            ~ledger_sync_config
+            [ fresh_peer
+            ; peer_with_branch ~frontier_branch_size:(max_frontier_length / 2)
+            ])
+        ~f:(fun network ->
+          let open Fake_network in
+          let [ my_net; peer_net ] = network.peer_networks in
+          let target = Transition_frontier.best_tip peer_net.state.frontier in
+          let block_registry =
+            Transition_handler.Block_registry.create ~logger
+              ~cache_exceptions:false
+          in
+          Thread_safe.block_on_async_exn (fun () ->
+              let%bind process_catchup_job =
+                create_job_handler
+                  ~context:(module Context)
+                  ~verifier ~trust_system ~network:my_net.network
+                  ~frontier:my_net.state.frontier
+                  ~catchup_breadcrumbs_writer:
+                    (snd
+                       (Strict_pipe.create ~name:__LOC__
+                          (Buffered (`Capacity 10, `Overflow Crash)) ) )
+                  ~block_registry
+                  ~in_flight:(Otp_lib.In_flight.create ())
+                  ~build_func:
+                    (Transition_frontier.Breadcrumb.build
+                       ~get_completed_work:(Fn.const None) )
+                  ~schedule:
+                    (Otp_lib.Event_loop.submit
+                       (Otp_lib.Event_loop.create () ~handle:(fun run -> run ())) )
+              in
+              process_catchup_job
+                ( Transition_frontier.Breadcrumb.parent_hash target
+                , [ Mina_stdlib.Rose_tree.T
+                      ( Transition_handler.Block_registry.register_exn
+                          block_registry
+                          (downcast_breadcrumb target)
+                          ~valid_cb:None
+                      , [] )
+                  ] ) ;
+              (* The last step of the drain of the controller. *)
+              Transition_handler.Block_registry.finish_outstanding
+                block_registry ;
+              Scheduler.yield_until_no_jobs_remain () ) )
   end )

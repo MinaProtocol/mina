@@ -2,12 +2,11 @@
 -- NOTE: minaToolchain is the default image for various jobs, set to minaToolchainBookworm
 -- NOTE: minaToolchainBullseye is also used for building Ubuntu Focal packages in CI
 -- NOTE: minaToolchainBookworm is also used for building Ubuntu Jammy packages in CI
--- NOTE: minaReleaseToolkit bundles the deb-toolkit binary and is published by
+-- NOTE: minaReleaseToolkit bundles the mina-release-toolkit CLIs and is published by
 --       MinaProtocol/mina-release-toolkit. Pinned to a released version tag
---       (not a moving tag like :latest) for reproducible CI; bump it
---       deliberately when a newer toolkit is wanted. minaReleaseToolkitVersion
---       must match it: the same version's release .deb provides release-manager
---       on the agent host (buildkite/scripts/release/release-manager.sh).
+--       (not a moving tag like :latest) for reproducible CI. The toolchain image
+--       installs the CLIs from the same version (dockerfiles/toolchain/3-toolchain),
+--       so bump both together.
 -- NOTE: minaToolchain* pin the v0.16 opam stack, so they must stay on a sha
 --       built from THIS branch: develop's pins carry v0.14 and will not build
 --       here. Rebuild with !ci-toolchain-me, then bump the sha below to the one
@@ -37,31 +36,30 @@
 --       mirror one and repoint the constant if Docker Hub pull limits start to bite
 { toolchainBase = "docker.io/minaprotocol/ci-toolchain-base:v4"
 , minaToolchainBookworm =
-    { amd64 = "docker.io/minaprotocol/mina-toolchain:88f1b89-bookworm-devnet"
+    { amd64 = "docker.io/minaprotocol/mina-toolchain:dd78a94-bookworm-devnet"
     , arm64 =
-        "docker.io/minaprotocol/mina-toolchain:88f1b89-bookworm-devnet-arm64"
+        "docker.io/minaprotocol/mina-toolchain:dd78a94-bookworm-devnet-arm64"
     }
 , minaToolchainBullseye.amd64 =
-    "docker.io/minaprotocol/mina-toolchain:88f1b89-bullseye-devnet"
+    "docker.io/minaprotocol/mina-toolchain:dd78a94-bullseye-devnet"
 , minaToolchainNoble.amd64 =
-    "docker.io/minaprotocol/mina-toolchain:88f1b89-noble-devnet"
+    "docker.io/minaprotocol/mina-toolchain:dd78a94-noble-devnet"
 , minaToolchainJammy.amd64 =
-    "docker.io/minaprotocol/mina-toolchain:88f1b89-jammy-devnet"
+    "docker.io/minaprotocol/mina-toolchain:dd78a94-jammy-devnet"
 , minaToolchain =
-    "docker.io/minaprotocol/mina-toolchain:88f1b89-bookworm-devnet"
+    "docker.io/minaprotocol/mina-toolchain:dd78a94-bookworm-devnet"
 , minaBaseBookworm =
-    { amd64 = "docker.io/minaprotocol/mina-base:86b89d0-bookworm-devnet"
-    , arm64 = "docker.io/minaprotocol/mina-base:86b89d0-bookworm-devnet-arm64"
+    { amd64 = "docker.io/minaprotocol/mina-base:c4b61c7-bookworm-devnet"
+    , arm64 = "docker.io/minaprotocol/mina-base:c4b61c7-bookworm-devnet-arm64"
     }
 , minaBaseBullseye.amd64 =
-    "docker.io/minaprotocol/mina-base:86b89d0-bullseye-devnet"
-, minaBaseFocal.amd64 = "docker.io/minaprotocol/mina-base:86b89d0-focal-devnet"
-, minaBaseJammy.amd64 = "docker.io/minaprotocol/mina-base:86b89d0-jammy-devnet"
-, minaBaseNoble.amd64 = "docker.io/minaprotocol/mina-base:86b89d0-noble-devnet"
-, minaBase = "docker.io/minaprotocol/mina-base:86b89d0-bookworm-devnet"
+    "docker.io/minaprotocol/mina-base:c4b61c7-bullseye-devnet"
+, minaBaseFocal.amd64 = "docker.io/minaprotocol/mina-base:c4b61c7-focal-devnet"
+, minaBaseJammy.amd64 = "docker.io/minaprotocol/mina-base:c4b61c7-jammy-devnet"
+, minaBaseNoble.amd64 = "docker.io/minaprotocol/mina-base:c4b61c7-noble-devnet"
+, minaBase = "docker.io/minaprotocol/mina-base:c4b61c7-bookworm-devnet"
 , postgres = "docker.io/library/postgres:17-alpine"
 , xrefcheck = "docker.io/dkhamsing/awesome_bot:latest"
 , nixos = "docker.io/minaprotocol/nixos:1.0.0"
-, minaReleaseToolkit = "ghcr.io/minaprotocol/mina-release-toolkit:0.0.6"
-, minaReleaseToolkitVersion = "0.0.6"
+, minaReleaseToolkit = "ghcr.io/minaprotocol/mina-release-toolkit:0.0.12"
 }

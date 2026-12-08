@@ -64,7 +64,13 @@ echo "Database setup complete, accessible via $MINA_TEST_POSTGRES . Running arch
 dune runtest src/app/archive
 
 # Synthetic_archive: the shared test archive builder, against the same DB server
-dune runtest src/test/mina_automation/test/synthetic_archive
+dune runtest src/test/mina_automation/synthetic_archive
+
+# A running Rosetta asked for a balance after a hard fork
+dune runtest src/test/rosetta_fork_balance
+
+# Rosetta account balances read from the archive: blocks and genesis ledgers
+dune runtest src/test/rosetta_genesis_balances
 
 # Rosetta's liquid and total balance of a vesting account, read from the archive
 dune runtest src/test/rosetta_vesting_balance
