@@ -118,3 +118,11 @@ func TestAcceptedPrivateConnectionGating(t *testing.T) {
 	require.True(t, allowed)
 }
 */
+
+// newTestMultiaddr parses s and fails the test when s is not a multiaddr.
+func newTestMultiaddr(t *testing.T, s string) ma.Multiaddr {
+	t.Helper()
+	addr, err := ma.NewMultiaddr(s)
+	require.NoError(t, err)
+	return addr
+}

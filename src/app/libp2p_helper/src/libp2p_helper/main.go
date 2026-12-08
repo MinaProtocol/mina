@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/pprof"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"sync"
@@ -72,6 +73,9 @@ func (ms *codaMetricsServer) Shutdown() {
 
 const (
 	latencyMeasurementTime = time.Second * 5
+	// The runtime records on average 1 of mutexProfileFraction lock contention
+	// events in the mutex profile.
+	mutexProfileFraction = 100
 )
 
 var connectionCountMetric = prometheus.NewGauge(prometheus.GaugeOpts{
@@ -172,6 +176,9 @@ func main() {
 	app.EnablePprof = os.Getenv("LIBP2P_ENABLE_PPROF") == "true"
 	if app.EnablePprof {
 		helperLog.Info("pprof enabled on the metrics port via LIBP2P_ENABLE_PPROF")
+		// The mutex profile (/debug/pprof/mutex) shows the contended locks:
+		// the total wait time, at the stack that released each lock.
+		runtime.SetMutexProfileFraction(mutexProfileFraction)
 	}
 
 	go func() {

@@ -746,7 +746,7 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 		return nil, err
 	}
 
-	ps, err := pstoreds.NewPeerstore(ctx, ds, pstoreds.DefaultOpts())
+	ps, err := pstoreds.NewPeerstore(ctx, timedDatastore{ds}, pstoreds.DefaultOpts())
 	if err != nil {
 		return nil, err
 	}

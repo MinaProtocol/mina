@@ -525,6 +525,7 @@ func (msg ConfigureReq) handle(app *app, seqno uint64) (*capnp.Message, func()) 
 			go app.checkPeerCount()
 			go app.checkMessageStats()
 			go app.checkLatency()
+			go app.collectIdentifyMetrics()
 			app.metricsCollectionStarted = true
 		}
 	}
