@@ -48,15 +48,6 @@ let toExtraLabelSegment =
           \(profile : Profile)
       ->  merge { Devnet = "", Mainnet = "", Lightnet = "-lightnet" } profile
 
-let profileName =
-          \(profile : Profile)
-      ->  merge
-            { Devnet = "mina-devnet-profile"
-            , Mainnet = "mina-mainnet-profile"
-            , Lightnet = "mina-lightnet"
-            }
-            profile
-
 in  { Type = Profile
     , capitalName = capitalName
     , lowerName = lowerName
@@ -66,5 +57,4 @@ in  { Type = Profile
     , toSuffixLowercase = toSuffixLowercase
     , toLabelSegment = toLabelSegment
     , toExtraLabelSegment = toExtraLabelSegment
-    , profileName = profileName
     }

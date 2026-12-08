@@ -12,7 +12,7 @@ references:
 
 Read this file when you want to: copy an existing job to make a new one,
 understand `JobSpec` and `dirtyWhen`, understand the
-`Constants/{Artifacts,DebianPackage,Profiles,Network,DockerVersions}.dhall`
+`Constants/{Artifacts,Debian/Package,Profiles,Network,DockerVersions}.dhall`
 relationship, or sanity-check that your new job will actually be selected
 by the triage script.
 
@@ -160,7 +160,7 @@ hand-rolling strings.
 | Module | What it enumerates | Where to import from |
 |---|---|---|
 | `Constants/Artifacts.dhall` | Build targets (Daemon, Archive, Rosetta, …) and their Docker/Debian naming | [`buildkite/src/Constants/Artifacts.dhall`](./src/Constants/Artifacts.dhall) |
-| `Constants/DebianPackage.dhall` | Subset of artifacts that ship as `.deb` packages | [`buildkite/src/Constants/DebianPackage.dhall`](./src/Constants/DebianPackage.dhall) |
+| `Constants/Debian/Package.dhall` | The `.deb` packages that artifacts map to, and the build token of each | [`buildkite/src/Constants/Debian/Package.dhall`](./src/Constants/Debian/Package.dhall) |
 | `Constants/Profiles.dhall` | Build profiles: `Devnet`, `Mainnet`, `Lightnet` | [`buildkite/src/Constants/Profiles.dhall`](./src/Constants/Profiles.dhall) |
 | `Constants/Network.dhall` | Networks: `Devnet`, `Mainnet`, … | [`buildkite/src/Constants/Network.dhall`](./src/Constants/Network.dhall) |
 | `Constants/DockerVersions.dhall` | Debian codenames the daemon image is built for: `Bullseye`, `Bookworm`, `Jammy`, `Focal`, `Noble`. Also the `dependsOn` helper. | [`buildkite/src/Constants/DockerVersions.dhall`](./src/Constants/DockerVersions.dhall) |
@@ -169,9 +169,9 @@ hand-rolling strings.
 Relationships at a glance:
 
 - An **Artifact** is the build target (e.g. `Daemon`, `Archive`).
-- Artifacts that produce a `.deb` are also a **DebianPackage**. (Things
-  like `Toolchain` and `DaemonPrefork` are Artifacts but **not**
-  DebianPackages.)
+- An Artifact that produces a `.deb` maps to a **Debian package**
+  (`Artifacts.toDebianToken` gives the token that `scripts/debian/build.sh`
+  takes).
 - A **Profile** parameterizes how the Artifact is built (mainnet vs
   devnet vs lightnet).
 - A **Network** is the runtime network the binary connects to.
