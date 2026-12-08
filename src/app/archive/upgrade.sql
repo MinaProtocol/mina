@@ -4,6 +4,8 @@
 -- + index user_commands.{fee_payer_id,source_id,receiver_id} for account lookups
 -- + genesis_accounts: the accounts of each era's genesis ledger
 -- + token_symbols.value, zkapp_uris.value: text -> bytea
+-- + timing_info, zkapp_states, zkapp_action_states, zkapp_accounts: merge
+--   duplicate rows, then make their content unique
 -- + record status in migration_history
 --
 -- Add further 5.0.0 schema changes here as they land, and bump
@@ -26,7 +28,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '5.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.3';
+SET archive.migration_version = '0.0.4';
 
 -- TODO: put below in a common script
 
@@ -101,7 +103,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea.',
+            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea; merge duplicate timing_info and zkapp_{states,action_states,accounts} rows and make their content unique.',
             'starting'::migration_status
         );
     ELSIF
@@ -118,7 +120,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea.',
+            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea; merge duplicate timing_info and zkapp_{states,action_states,accounts} rows and make their content unique.',
             'starting'::migration_status
         );
     ELSIF
@@ -281,7 +283,152 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Update schema_history
+-- 5. timing_info, zkapp_states, zkapp_action_states, zkapp_accounts: unique
+-- content
+--
+-- Each of these tables keeps each distinct content in one row, and other
+-- tables refer to a content by the id of its row. This step merges the rows
+-- that have the same content, repoints the rows that refer to them, and adds
+-- the constraints that keep the content unique (see create_schema.sql).
+--
+-- The order is important. The tables refer to each other:
+--     timing_info         <- accounts_accessed.timing_id
+--     zkapp_states        <- zkapp_accounts.app_state_id
+--     zkapp_action_states <- zkapp_accounts.action_state_id
+--     zkapp_accounts      <- accounts_accessed.zkapp_id
+-- When zkapp_accounts rows are repointed to one zkapp_states row, rows that
+-- were different can become identical. Thus zkapp_accounts is merged after
+-- zkapp_states and zkapp_action_states.
+--
+-- The step is one transaction. The lock stops writers of the four tables
+-- until COMMIT, and reads continue, so no new duplicate can appear between
+-- the merge and the constraint. Without duplicates the cost is one scan of
+-- each table and one index build for each. With duplicates in timing_info or
+-- zkapp_accounts, the UPDATE of accounts_accessed is a sequential scan of that
+-- table, because timing_id and zkapp_id have no index.
+--
+-- The step is idempotent: without duplicates and with the constraints in
+-- place it changes nothing.
+
+BEGIN;
+
+LOCK TABLE timing_info, zkapp_states, zkapp_action_states, zkapp_accounts
+  IN SHARE ROW EXCLUSIVE MODE;
+
+-- 5a. timing_info: only accounts_accessed.timing_id refers to it.
+CREATE TEMP TABLE timing_info_dups ON COMMIT DROP AS
+SELECT (array_agg(id ORDER BY id))[1]          AS keep_id
+     , unnest((array_agg(id ORDER BY id))[2:]) AS dup_id
+FROM timing_info t
+GROUP BY to_jsonb(t) - 'id'
+HAVING count(*) > 1;
+
+-- Do not scan accounts_accessed when there is nothing to repoint.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM timing_info_dups) THEN
+        UPDATE accounts_accessed a
+        SET    timing_id = d.keep_id
+        FROM   timing_info_dups d
+        WHERE  a.timing_id = d.dup_id;
+
+        DELETE FROM timing_info
+        WHERE id IN (SELECT dup_id FROM timing_info_dups);
+    END IF;
+END $$;
+
+-- 5b. zkapp_states: only zkapp_accounts.app_state_id refers to it.
+CREATE TEMP TABLE zkapp_states_dups ON COMMIT DROP AS
+SELECT (array_agg(id ORDER BY id))[1]          AS keep_id
+     , unnest((array_agg(id ORDER BY id))[2:]) AS dup_id
+FROM zkapp_states t
+GROUP BY to_jsonb(t) - 'id'
+HAVING count(*) > 1;
+
+UPDATE zkapp_accounts a
+SET    app_state_id = d.keep_id
+FROM   zkapp_states_dups d
+WHERE  a.app_state_id = d.dup_id;
+
+DELETE FROM zkapp_states WHERE id IN (SELECT dup_id FROM zkapp_states_dups);
+
+-- 5c. zkapp_action_states: only zkapp_accounts.action_state_id refers to it.
+CREATE TEMP TABLE zkapp_action_states_dups ON COMMIT DROP AS
+SELECT (array_agg(id ORDER BY id))[1]          AS keep_id
+     , unnest((array_agg(id ORDER BY id))[2:]) AS dup_id
+FROM zkapp_action_states t
+GROUP BY to_jsonb(t) - 'id'
+HAVING count(*) > 1;
+
+UPDATE zkapp_accounts a
+SET    action_state_id = d.keep_id
+FROM   zkapp_action_states_dups d
+WHERE  a.action_state_id = d.dup_id;
+
+DELETE FROM zkapp_action_states
+WHERE id IN (SELECT dup_id FROM zkapp_action_states_dups);
+
+-- 5d. zkapp_accounts: only accounts_accessed.zkapp_id refers to it. This must
+-- run after 5b and 5c.
+CREATE TEMP TABLE zkapp_accounts_dups ON COMMIT DROP AS
+SELECT (array_agg(id ORDER BY id))[1]          AS keep_id
+     , unnest((array_agg(id ORDER BY id))[2:]) AS dup_id
+FROM zkapp_accounts t
+GROUP BY to_jsonb(t) - 'id'
+HAVING count(*) > 1;
+
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM zkapp_accounts_dups) THEN
+        UPDATE accounts_accessed a
+        SET    zkapp_id = d.keep_id
+        FROM   zkapp_accounts_dups d
+        WHERE  a.zkapp_id = d.dup_id;
+
+        DELETE FROM zkapp_accounts
+        WHERE id IN (SELECT dup_id FROM zkapp_accounts_dups);
+    END IF;
+END $$;
+
+-- 5e. Add the constraints. ADD CONSTRAINT has no IF NOT EXISTS, thus look in
+-- pg_constraint first. zkapp_accounts gets a unique index and not a UNIQUE
+-- constraint, because verification_key_id is nullable (see create_schema.sql).
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'timing_info_content_key'
+          AND conrelid = 'public.timing_info'::regclass
+    ) THEN
+        ALTER TABLE public.timing_info
+          ADD CONSTRAINT timing_info_content_key UNIQUE (account_identifier_id, initial_minimum_balance, cliff_time, cliff_amount, vesting_period, vesting_increment);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'zkapp_states_elements_key'
+          AND conrelid = 'public.zkapp_states'::regclass
+    ) THEN
+        ALTER TABLE public.zkapp_states
+          ADD CONSTRAINT zkapp_states_elements_key UNIQUE (element0, element1, element2, element3, element4, element5, element6, element7, element8, element9, element10, element11, element12, element13, element14, element15, element16, element17, element18, element19, element20, element21, element22, element23, element24, element25, element26, element27, element28, element29, element30, element31);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'zkapp_action_states_elements_key'
+          AND conrelid = 'public.zkapp_action_states'::regclass
+    ) THEN
+        ALTER TABLE public.zkapp_action_states
+          ADD CONSTRAINT zkapp_action_states_elements_key UNIQUE (element0, element1, element2, element3, element4);
+    END IF;
+END $$;
+
+CREATE UNIQUE INDEX IF NOT EXISTS zkapp_accounts_content_key
+  ON public.zkapp_accounts (app_state_id, COALESCE(verification_key_id, -1), zkapp_version, action_state_id, last_action_slot, proved_state, zkapp_uri_id);
+
+COMMIT;
+
+-- 6. Update schema_history
 
 DO $$
 BEGIN

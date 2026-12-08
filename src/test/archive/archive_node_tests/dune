@@ -15,12 +15,18 @@
    uri
    ;; mina libraries
    logger
+   currency
+   mina_base
    mina_caqti
+   mina_numbers
+   mina_runtime_config
    missing_blocks_auditor_lib
    missing_blocks_guardian_lib
    mina_automation
    mina_automation.fixture
-   mina_automation.runner)
+   mina_automation.runner
+   signature_lib
+   snark_params)
  ;; The tests shell out to mina-archive-healthcheck via
  ;; [Mina_automation.Archive_healthcheck], so make sure the binary is built
  ;; before the tests run.  At runtime the path is resolved via

@@ -63,6 +63,15 @@ let () =
                         .Make_FixtureWithoutBootstrap
                           (Missing_blocks_audit) ) )
         ] )
+    ; ( "concurrent_writers"
+      , [ test_case
+            "Two archive processes load one genesis ledger into one database"
+            `Quick
+            (Runner.run_blocking
+               ( module Mina_automation_fixture.Archive
+                        .Make_FixtureWithoutBootstrap
+                          (Concurrent_writers) ) )
+        ] )
     ; ( "upgrade_archive"
       , [ test_case
             "Recreate database from precomputed blocks after upgrade script is \
