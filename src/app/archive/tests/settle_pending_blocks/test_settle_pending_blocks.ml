@@ -446,9 +446,21 @@ let config_file ctx = function
                   , fork_height ) ) )
       , Some (fork_height + 1) )
 
-(* The archive's startup: [Ok (Error msg)] when it stopped with [msg]. *)
+(* The archive's startup: [Ok (Error msg)] when it stopped with [msg]. The
+   config's precomputed values are loaded once, as setup_server does. *)
 let run_startup ctx ~settle runtime_config_opt =
   let precomputed = Lazy.force Precomputed_values.for_unit_tests in
+  let%bind.Deferred config_file =
+    match runtime_config_opt with
+    | None ->
+        return None
+    | Some runtime_config ->
+        Archive_lib.Processor.precomputed_values_of_config
+          ~logger:(Logger.null ()) ~runtime_config
+          ~genesis_constants:precomputed.genesis_constants
+          ~constraint_constants:precomputed.constraint_constants
+        >>| fun values -> Some (runtime_config, values)
+  in
   match Mina_caqti.connect_pool ctx.db.uri with
   | Error e ->
       Deferred.Or_error.error_string (Caqti_error.show e)
@@ -461,7 +473,7 @@ let run_startup ctx ~settle runtime_config_opt =
               Archive_lib.Processor.startup_with_config ~logger:(Logger.null ())
                 ~genesis_constants:precomputed.genesis_constants
                 ~constraint_constants:precomputed.constraint_constants
-                ~chunks_length:2 ~runtime_config_opt
+                ~chunks_length:2 ~config_file ~legacy_genesis_accounts:false
                 ~settle_prefork_pending_blocks:settle pool )
           >>| Result.map_error ~f:Exn.to_string
           |> Deferred.ok )
@@ -580,15 +592,16 @@ let startup_cases =
     ; settle_prefork_pending_blocks = true
     ; outcome = Starts []
     }
-  ; (* The archive holds another config's genesis on the same fork block:
-       which boundary to settle is ambiguous. *)
+  ; (* The archive holds another config's genesis on the same fork block, at
+       the same height: the genesis check stops the archive before it
+       settles. *)
     { name = "two fork geneses on the fork block"
     ; blocks =
         fork_chain
         @ [ fork_genesis ~name:"other genesis" ~fork_block:"C" ~height:4 () ]
     ; config = Fork_at "C"
     ; settle_prefork_pending_blocks = true
-    ; outcome = Stops_mentioning "2 fork geneses"
+    ; outcome = Stops_mentioning "another genesis block at height 4"
     }
   ; (* --settle-prefork-pending-blocks without --config-file: the archive does
        not know the fork, warns, and starts. *)
