@@ -153,6 +153,45 @@ let which_blocks_are_visible () =
       expect_transaction "pay in B and B_orphan" [ "pay in B and B_orphan @ B" ] ;
       expect_transaction "zkapp in B_orphan" [] )
 
+(* A zkApp command with a fee payer and no account update is found like any
+   other: by its hash, by the fee payer as an address or an account
+   identifier, and by the type of its one operation, the fee payer's. *)
+let a_zkapp_command_with_no_account_update () =
+  let chain = Chain.create () in
+  let alice = Chain.account chain "alice" in
+  let bob = Chain.account chain "bob" in
+  let b1 = Chain.canonical chain ~height:1 "b1" in
+  Chain.zkapp chain "fee payer only" ~fee_payer:alice ~updating:[] ~in_:[ b1 ] ;
+  Chain.zkapp chain "updating bob" ~fee_payer:alice ~updating:[ bob ]
+    ~in_:[ b1 ] ;
+  with_search chain (fun s ->
+      let q = Search.query s and find = Search.rows s in
+      let both = [ "fee payer only @ b1"; "updating bob @ b1" ] in
+      expect "by transaction hash"
+        ~found:(find (q ~transaction:"fee payer only" ()))
+        [ "fee payer only @ b1" ] ;
+      expect "alice, by address" ~found:(find (q ~address:"alice" ())) both ;
+      expect "alice, by account identifier"
+        ~found:(find (q ~account:"alice" ()))
+        both ;
+      expect "bob, by address"
+        ~found:(find (q ~address:"bob" ()))
+        [ "updating bob @ b1" ] ;
+      let of_type op_type = find (q ~address:"alice" ~op_type ()) in
+      expect "with a fee payer operation"
+        ~found:(of_type "zkapp_fee_payer_dec")
+        both ;
+      expect "with a balance update"
+        ~found:(of_type "zkapp_balance_update")
+        [ "updating bob @ b1" ] ;
+      expect "with an account creation fee"
+        ~found:(of_type "account_creation_fee_via_zkapp")
+        [] ;
+      Alcotest.(check (list (pair string (list string))))
+        "its operations"
+        [ ("fee payer only @ b1", [ "zkapp_fee_payer_dec" ]) ]
+        (Search.operation_types s (q ~transaction:"fee payer only" ())) )
+
 (* Pages of any size, read by following next_offset, add up to the whole
    result in its order, and every page reports the size of the whole result
    as total_count. *)
@@ -172,7 +211,10 @@ let pages_add_up_to_the_whole ~with_coinbases_and_zkapps () =
         Chain.zkapp chain
           (sprintf "zkapp in h%d" (i + 1))
           ~fee_payer:alice ~updating:[ bob ] ~in_:[ block ] ) ;
-  let whole_size = 12 + if with_coinbases_and_zkapps then 4 + 2 else 0 in
+  if with_coinbases_and_zkapps then
+    Chain.zkapp chain "fee payer only in h3" ~fee_payer:alice ~updating:[]
+      ~in_:[ List.nth_exn blocks 2 ] ;
+  let whole_size = 12 + if with_coinbases_and_zkapps then 4 + 3 else 0 in
   with_search chain (fun s ->
       (* AND lets the account narrow the search; OR does not *)
       List.iter
@@ -294,6 +336,8 @@ let () =
             which_transactions_an_account_matches
         ; Alcotest.test_case "which blocks are visible" `Quick
             which_blocks_are_visible
+        ; Alcotest.test_case "a zkApp command with no account update" `Quick
+            a_zkapp_command_with_no_account_update
         ; Alcotest.test_case "pages of user commands add up to the whole" `Quick
             (pages_add_up_to_the_whole ~with_coinbases_and_zkapps:false)
         ; Alcotest.test_case

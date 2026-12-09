@@ -160,7 +160,7 @@ module Search = struct
         in
         sprintf "%s @ %s" (name hash) (name block_identifier.hash) )
 
-  let run t (request : Rosetta_models.Search_transactions_request.t) =
+  let respond t (request : Rosetta_models.Search_transactions_request.t) =
     let env =
       { Lib.Search.Specific.Env.Real.db_transactions =
           Lib.Search.Sql.run ~logger:(Logger.null ()) t.conn
@@ -176,14 +176,27 @@ module Search = struct
             ~minimum_user_command_fee:Currency.Fee.zero ~env request )
     with
     | Ok response ->
-        { rows = rows_of t response
-        ; total_count = Int64.to_int_exn response.total_count
-        ; next_offset = Option.map response.next_offset ~f:Int64.to_int_exn
-        }
+        response
     | Error e ->
         failwith (Rosetta_lib.Errors.show e)
 
+  let run t request =
+    let response = respond t request in
+    { rows = rows_of t response
+    ; total_count = Int64.to_int_exn response.total_count
+    ; next_offset = Option.map response.next_offset ~f:Int64.to_int_exn
+    }
+
   let rows t request = (run t request).rows
+
+  (** every transaction as its row and the types of its operations, in the
+      response's order *)
+  let operation_types t request =
+    let response = respond t request in
+    List.zip_exn (rows_of t response)
+      (List.map response.transactions ~f:(fun { transaction; _ } ->
+           List.map transaction.operations ~f:(fun operation ->
+               operation._type ) ) )
 
   (** [block t query] reads one block through the /block database query, on
       the same connection as the searches. *)
