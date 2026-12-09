@@ -19,6 +19,7 @@ while [[ "$#" -gt 0 ]]; do case $1 in
     MIN_NUM_UPDATES=2
   ;;
   zkapp) BENCHMARK="zkapp"; ;;
+  rosetta-load) BENCHMARK="rosetta-load"; ;;
   --yellow-threshold) YELLOW_THRESHOLD="$2"; shift;;
   --red-threshold) RED_THRESHOLD="$2"; shift;;
   *) echo "Unknown parameter passed: $1"; exit 1;;
@@ -36,14 +37,17 @@ declare -A BENCH_UPLOAD_FORMAT=(
   ["snark"]="snark"
   ["archive"]="archive"
   ["ledger-apply"]="ledger-apply"
+  ["rosetta-load"]="generic-json"
 )
 
 # Parse-only benches: the input file (produced by the job's preCommands -- the
-# cached archive.perf, or input.json from ledger_test_apply.sh) that
+# cached archive.perf or rosetta-memory.json, or input.json from
+# ledger_test_apply.sh) that
 # mina-bench-upload reads via --input, instead of a binary's stdout.
 declare -A BENCH_UPLOAD_INPUT=(
   ["archive"]="archive.perf"
   ["ledger-apply"]="input.json"
+  ["rosetta-load"]="rosetta-memory.json"
 )
 UPLOAD_FORMAT="${BENCH_UPLOAD_FORMAT[$BENCHMARK]:-}"
 UPLOAD_INPUT="${BENCH_UPLOAD_INPUT[$BENCHMARK]:-}"
@@ -83,8 +87,8 @@ run_ported_bench () {
 # restored from the apps cache of the build. Only the snark bench has a package
 # to fall back to: its binary is the daemon, which mina-generic also installs.
 # The other executables are in no package. The parse-only benches (archive,
-# ledger-apply) run no binary here -- their input file is produced by the job's
-# preCommands -- so they need neither.
+# ledger-apply, rosetta-load) run no binary here -- their input file is
+# produced by the job's preCommands -- so they need neither.
 BARE_NONE=false
 HAS_PACKAGE=false
 case "$BENCHMARK" in
@@ -93,7 +97,7 @@ case "$BENCHMARK" in
   zkapp)         BARE_EXE=zkapp_limits.exe;            BARE_AS=mina-zkapp-limits ;;
   ledger-export) BARE_EXE=ledger_export_benchmark.exe; BARE_AS=mina-ledger-export-benchmark ;;
   snark)         BARE_EXE=mina.exe;                    BARE_AS=mina; HAS_PACKAGE=true ;;
-  archive|ledger-apply) BARE_NONE=true ;;
+  archive|ledger-apply|rosetta-load) BARE_NONE=true ;;
   *)             BARE_EXE="" ;;
 esac
 

@@ -1,0 +1,18 @@
+(executable
+ (name rosetta_connectivity_test)
+ (modes native)
+ (libraries
+  ;; opam libraries
+  core
+  async
+  async_kernel
+  async_unix
+  async.async_command
+  uri
+  ;; local libraries
+  mina_automation
+  rosetta_load)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))
