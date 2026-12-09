@@ -1,0 +1,9 @@
+(test
+ (name test_bench_stats)
+ (libraries
+  ;; opam libraries
+  alcotest
+  ;; local libraries
+  bench_stats)
+ (preprocess
+  (pps mina_ppx)))
