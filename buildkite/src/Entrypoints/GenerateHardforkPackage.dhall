@@ -635,6 +635,14 @@ let referenceLedgersDeps =
               }
               spec.hardfork_config_url
 
+let ledgerMigrationArg =
+    -- The fork goes from the Mesa account format of the running network to
+    -- this branch's account format, which has no zkapp_version. The packaged
+    -- ledger hashes thus differ from those of the fork block by design, and the
+    -- block check must not compare them. The config check still compares the
+    -- reference (Mesa tool) hashes with the fork block.
+      "--ledger-migration"
+
 let verifyImageCommand =
     -- The full verification runs for the first codename. Every other codename
     -- has its own image, with its own binary and packages, so it gets the
@@ -672,7 +680,7 @@ let verifyImageCommand =
                             "curl -sL ${spec.config_json_gz_url} | gunzip > config.json && /workdir/scripts/hardfork/mina-verify-packaged-fork-config --network ${Network.lowerName
                                                                                                                                                                     spec.network} --fork-config config.json --working-dir /workdir/verification ${precomputedBlockArg
                                                                                                                                                                                                                                                     "--precomputed-block-prefix"
-                                                                                                                                                                                                                                                    spec} --reference-data-dir /var/storagebox/\\\${BUILDKITE_BUILD_ID}/hardfork/legacy --checks block,constants,artifacts --prefork-version ${spec.deb_legacy_version}"
+                                                                                                                                                                                                                                                    spec} --reference-data-dir /var/storagebox/\\\${BUILDKITE_BUILD_ID}/hardfork/legacy --checks block,constants,artifacts ${ledgerMigrationArg} --prefork-version ${spec.deb_legacy_version}"
                         ]
                       , label =
                           "Verify packaged artifacts: Image check for ${lowerNameCodename}"
@@ -861,7 +869,7 @@ let generateHfRelatedStepsForCodename =
                           Cmd.Docker::{ image = image }
                           "curl ${spec.config_json_gz_url} > config.json.gz && gunzip config.json.gz && FORKING_FROM_CONFIG_JSON=/var/lib/coda/${Network.lowerName
                                                                                                                                                    spec.network}.old.json /workdir/scripts/hardfork/mina-verify-packaged-fork-config --network ${Network.lowerName
-                                                                                                                                                                                                                                                   spec.network} --fork-config config.json  --cached-hardfork-data /workdir/hardfork --working-dir /workdir/verification ${precomputed_block_prefix_arg} ${cached_tarball_ledgers} ${cached_reference_ledgers} --checks config,block,constants,artifacts --prefork-version ${spec.deb_legacy_version}"
+                                                                                                                                                                                                                                                   spec.network} --fork-config config.json  --cached-hardfork-data /workdir/hardfork --working-dir /workdir/verification ${precomputed_block_prefix_arg} ${cached_tarball_ledgers} ${cached_reference_ledgers} --checks config,block,constants,artifacts ${ledgerMigrationArg} --prefork-version ${spec.deb_legacy_version}"
                       ]
                     , label = "Verify packaged artifacts: Config check"
                     , key =

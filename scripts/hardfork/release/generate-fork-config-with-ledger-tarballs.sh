@@ -101,16 +101,20 @@ curl -sL "$CONFIG_JSON_GZ_URL" | gunzip > "$TMP/config.json"
 echo "--- Generate hardfork ledger tarballs"
 mkdir "$OUTPUT_DIR"
 
-# The fork is Mesa -> Mesa: the slot duration does not change, so the accounts
-# are loaded verbatim (--identity-conversion), as the daemon's own hardfork
-# migration does. Without the flag the tool applies the Berkeley -> Mesa
-# slot_reduction_update, which doubles the vesting period of every account
-# still vesting at the fork slot and gives a genesis ledger root that differs
-# from the one automode nodes compute. --identity-conversion ignores
+# The fork is from Mesa to this branch's account format, which has no
+# zkapp_version (--from-mesa). The slot duration does not change, so the timing
+# of each account stays as it is. Without a source flag the tool applies the
+# Berkeley -> Mesa slot_reduction_update, which doubles the vesting period of
+# every account still vesting at the fork slot. --identity-conversion is wrong
+# too: it requires the accounts to hash to the config's ledger hashes, and this
+# binary hashes accounts in its own format, not in the Mesa format. Thus the
+# packaged ledger hashes are not those of the fork block. The Mesa tool checks
+# the source hashes: the reference tarballs step runs it on the same dump, and
+# the config check compares its hashes with the fork block. --from-mesa ignores
 # --prefork-genesis-config, so none is passed. The config is passed as
 # downloaded: token symbols and zkApp URIs are arbitrary bytes, so the file must
 # stay byte for byte.
-"$RUNTIME_GENESIS_LEDGER" --identity-conversion --pad-app-state --config-file "$TMP/config.json" --genesis-dir "$OUTPUT_DIR"/ --hash-output-file hashes.json | tee runtime_genesis_ledger.log | $LOGPROC
+"$RUNTIME_GENESIS_LEDGER" --from-mesa --pad-app-state --config-file "$TMP/config.json" --genesis-dir "$OUTPUT_DIR"/ --hash-output-file hashes.json | tee runtime_genesis_ledger.log | $LOGPROC
 
 # create_runtime_config.sh takes network_id and peer_list_url from it.
 export FORKING_FROM_CONFIG_JSON

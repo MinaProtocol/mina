@@ -29,8 +29,10 @@ Optional:
   --cached-hardfork-data      Path to cached hardfork data directory
   --expect-config-mismatch    Succeed only if the config check finds a hash mismatch: the fork
                               config is corrupted on purpose. Any other failure stays a failure.
-  --ledger-migration          The fork changes the account format, so ledger hashes and accounts
-                              differ from the fork block by design. Skips comparing them.
+  --ledger-migration          The fork changes the account format, so the packaged ledger hashes
+                              differ from those of the fork block by design. Skips comparing
+                              them. Balances and timing do not change, so the accounts check
+                              still runs.
   --changed-constants LIST    Comma-separated consensus constants this fork changes on purpose
   --prefork-version VERSION   The version the prefork genesis package must have
 
@@ -548,14 +550,11 @@ if checks_contains accounts; then
         echo "Error: the accounts check needs the ledgers check in the same run" >&2
         exit 1
     fi
-    if [ "$LEDGER_MIGRATION" -eq 1 ]; then
-        echo "Skipping accounts validation: the ledger migration changes them" >&2
-    else
-        echo "Validating accounts..." >&2
+    echo "Validating accounts..." >&2
 
-        # python3 and not jq: token symbols are arbitrary bytes, and a balance
-        # sum does not fit a double. The sum is the genesis total currency.
-        if ! python3 - "$FORK_CONFIG" "$WORKDIR" "$WORKDIR/genesis-block.json" <<'PYTHON'
+    # python3 and not jq: token symbols are arbitrary bytes, and a balance
+    # sum does not fit a double. The sum is the genesis total currency.
+    if ! python3 - "$FORK_CONFIG" "$WORKDIR" "$WORKDIR/genesis-block.json" <<'PYTHON'
 import json
 import sys
 
@@ -620,10 +619,9 @@ if total != int(state["totalCurrency"]):
 
 sys.exit(1 if failed else 0)
 PYTHON
-        then
-            echo "Error: accounts differ from $FORK_CONFIG" >&2
-            error=1
-        fi
+    then
+        echo "Error: accounts differ from $FORK_CONFIG" >&2
+        error=1
     fi
 else
     echo "Skipping accounts validation as per --checks option" >&2

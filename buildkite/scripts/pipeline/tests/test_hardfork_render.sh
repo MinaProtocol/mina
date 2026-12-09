@@ -165,7 +165,15 @@ expect "the corrupted config must fail on the hash mismatch, not on anything els
 expect_not "no step counts any failure as a pass" grep -q "&& ! (FORKING_FROM_CONFIG_JSON" <<< "$step_commands"
 prefork_version="$(dhall-to-yaml <<< '(./buildkite/src/Constants/Prefork.dhall).version')"
 expect "the config step compares the package with the fork block" \
-  grep -q -- "--checks config,block,constants,artifacts --prefork-version $prefork_version" <<< "$step_commands"
+  grep -q -- "--checks config,block,constants,artifacts --ledger-migration --prefork-version $prefork_version" <<< "$step_commands"
+# The fork changes the account format, so the packaged ledger hashes are not
+# those of the fork block: every step with the block check must skip them. Two
+# codenames, so that the image check of the second one is rendered too.
+block_commands="$(commands <<< "$(render CODENAMES_CONFIG=Noble_Amd64,Jammy_Amd64)" | grep -E -- "--checks [a-z,]*block")"
+expect "the config and image checks run the block check" \
+  test "$(grep -cE -- "--checks (config,)?block" <<< "$block_commands")" -ge 2
+expect_not "every block check skips the ledger hashes of the fork block" \
+  grep -v -- "--ledger-migration" <<< "$block_commands"
 expect "the ledgers step compares the accounts with the fork config" \
   grep -q -- "--checks ledgers,accounts" <<< "$step_commands"
 
