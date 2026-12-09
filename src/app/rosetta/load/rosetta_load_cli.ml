@@ -16,11 +16,19 @@ let () =
      and archive_uri =
        flag "--archive-uri" (required string)
          ~doc:"URI archive behind the Rosetta, for the request arguments"
+     and wait_for_sync = Sync.param
      and load = Load.param
      and perf_output = Load.Perf_output.param in
      fun () ->
        let open Deferred.Or_error.Let_syntax in
        let client = Endpoint.client ~rosetta:(Uri.of_string rosetta) network in
+       let%bind () =
+         match wait_for_sync with
+         | None ->
+             return ()
+         | Some timeout ->
+             Sync.wait client ~timeout
+       in
        let%bind db = Sql.connect (Uri.of_string archive_uri) in
        let%bind () = Sanity.run ~client ~db in
        match load with

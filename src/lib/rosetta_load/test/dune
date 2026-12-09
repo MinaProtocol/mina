@@ -1,0 +1,11 @@
+(test
+ (name test_rosetta_load)
+ (libraries
+  ;; opam libraries
+  alcotest
+  core
+  yojson
+  ;; local libraries
+  rosetta_load)
+ (preprocess
+  (pps mina_ppx)))
