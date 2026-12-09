@@ -139,21 +139,30 @@ let load_config_exn config_file =
 
 let main ~(constraint_constants : Genesis_constants.Constraint_constants.t)
     ~config_file ~genesis_dir ~hash_output_file ~ignore_missing_fields
-    ~pad_app_state ~identity_conversion ~prefork_genesis_config () =
-  let hardfork_slot =
+    ~pad_app_state ~identity_conversion ~from_mesa ~prefork_genesis_config () =
+  let source : Runtime_genesis_ledger_lib.Source.t =
     (* When the source accounts are already in the target form the vesting
        conversion must be the identity: load accounts verbatim and ignore
        --prefork-genesis-config entirely (no hardfork-slot derivation).
-       See https://github.com/MinaProtocol/mina/issues/18981. *)
-    match (identity_conversion, prefork_genesis_config) with
-    | true, _ ->
+       See https://github.com/MinaProtocol/mina/issues/18981. A Mesa source
+       has no vesting conversion either. *)
+    match (identity_conversion, from_mesa, prefork_genesis_config) with
+    | true, true, _ ->
+        failwith "--identity-conversion and --from-mesa exclude each other"
+    | true, false, _ ->
         [%log info]
           "--identity-conversion set: loading accounts verbatim and ignoring \
            --prefork-genesis-config" ;
-        None
-    | false, None ->
-        None
-    | false, Some prefork_genesis_config -> (
+        Current
+    | false, true, _ ->
+        [%log info]
+          "--from-mesa set: upgrading Mesa accounts to this binary's format, \
+           ignoring --prefork-genesis-config, and not checking the source \
+           ledger hashes" ;
+        Mesa
+    | false, false, None ->
+        Berkeley None
+    | false, false, Some prefork_genesis_config -> (
         let runtime_config =
           Yojson.Safe.from_file prefork_genesis_config
           |> Runtime_config.of_yojson |> Result.ok_or_failwith
@@ -172,7 +181,7 @@ let main ~(constraint_constants : Genesis_constants.Constraint_constants.t)
             [%log info]
               "prefork genesis config does not contain slot_chain_end and \
                hard_fork_genesis_slot_delta, skipping vesting parameter update" ;
-            None
+            Berkeley None
         | Some hardfork_slot_since_hf ->
             let slot =
               Mina_numbers.Global_slot_since_hard_fork
@@ -186,15 +195,15 @@ let main ~(constraint_constants : Genesis_constants.Constraint_constants.t)
                   , `String
                       (Mina_numbers.Global_slot_since_genesis.to_string slot) )
                 ] ;
-            Some slot )
+            Berkeley (Some slot) )
   in
   let%bind accounts, staking_accounts_opt, next_accounts_opt =
     load_config_exn config_file
   in
   let load_ledger ~name (accounts, expected_hash) =
     Runtime_genesis_ledger_lib.load_ledger ~ignore_missing_fields ~pad_app_state
-      ~identity_conversion ~hardfork_slot
-      ~depth:constraint_constants.ledger_depth ~name ?expected_hash accounts
+      ~source ~depth:constraint_constants.ledger_depth ~name ?expected_hash
+      accounts
     |> Or_error.ok_exn
   in
   let ledger = load_ledger ~name:"ledger" accounts in
@@ -269,7 +278,16 @@ let () =
                 slot_reduction_update re-base, and ignore \
                 --prefork-genesis-config. Default (flag absent): apply the \
                 Berkeley -> Mesa conversion."
+         and from_mesa =
+           flag "--from-mesa" no_arg
+             ~doc:
+               "BOOL the accounts are in the Mesa format, and this binary has \
+                a later one: upgrade each account as the config parser reads \
+                it, keep the timing, and ignore --prefork-genesis-config. The \
+                source ledger hashes are not checked, because this binary \
+                cannot hash Mesa accounts: check them with the Mesa tool. \
+                Excludes --identity-conversion."
          in
          main ~constraint_constants ~config_file ~genesis_dir ~hash_output_file
-           ~ignore_missing_fields ~pad_app_state ~identity_conversion
+           ~ignore_missing_fields ~pad_app_state ~identity_conversion ~from_mesa
            ~prefork_genesis_config) )

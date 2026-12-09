@@ -1,14 +1,28 @@
 open Mina_base
 
-let convert_account ~identity_conversion ~hardfork_slot (account : Account.t) :
-    Account.t =
-  if identity_conversion then account
-  else
-    match hardfork_slot with
-    | None ->
-        account
-    | Some hardfork_slot ->
-        Account.slot_reduction_update ~hardfork_slot account
+(* The account format of the ledger in the config, which sets the conversion to
+   this binary's format and whether the root can be checked. *)
+module Source = struct
+  type t =
+    | Berkeley of Mina_numbers.Global_slot_since_genesis.t option
+        (** Berkeley -> Mesa: [slot_reduction_update] at the hardfork slot, when
+            one is given; without one the accounts stay as they are. *)
+    | Current
+        (** The accounts are in this binary's format: they are loaded verbatim,
+            and their root must be the hash that the config gives. *)
+    | Mesa
+        (** Mesa -> a later account format: the config parser upgrades each
+            account (for example, it drops [zkapp_version]), and the timing does
+            not change. This binary does not hash Mesa accounts, so the root is
+            not checked here: the Mesa tool must check it. *)
+end
+
+let convert_account ~(source : Source.t) (account : Account.t) : Account.t =
+  match source with
+  | Current | Mesa | Berkeley None ->
+      account
+  | Berkeley (Some hardfork_slot) ->
+      Account.slot_reduction_update ~hardfork_slot account
 
 let logger = Logger.create ()
 
@@ -24,12 +38,11 @@ let ledger_of_accounts ~depth accounts =
    the accounts as listed, before padding. Token symbols and zkApp URIs are
    arbitrary bytes, so a tool that handled the config as text on the way can
    have changed an account; then the two roots disagree, and a mismatch is
-   fatal. Only an identity (Mesa -> Mesa) fork lists
-   accounts in this binary's account format; the root of a Berkeley ledger
-   cannot be recomputed here, so that case is not checked. *)
-let load_ledger ~ignore_missing_fields ~pad_app_state ~identity_conversion
-    ~hardfork_slot ~depth ~name ?expected_hash
-    (accounts : Runtime_config.Accounts.t) =
+   fatal. Only a [Current] source lists accounts in this binary's account
+   format; the root of a Berkeley or Mesa ledger cannot be recomputed here, so
+   those sources are not checked. *)
+let load_ledger ~ignore_missing_fields ~pad_app_state ~(source : Source.t)
+    ~depth ~name ?expected_hash (accounts : Runtime_config.Accounts.t) =
   let open Core_kernel in
   let to_account ~pad_app_state =
     Runtime_config.Accounts.Single.to_account ~ignore_missing_fields
@@ -37,12 +50,11 @@ let load_ledger ~ignore_missing_fields ~pad_app_state ~identity_conversion
   in
   let converted =
     List.map accounts ~f:(fun account ->
-        to_account ~pad_app_state account
-        |> convert_account ~identity_conversion ~hardfork_slot )
+        to_account ~pad_app_state account |> convert_account ~source )
   in
   let ledger = ledger_of_accounts ~depth converted in
-  match expected_hash with
-  | Some expected_hash when identity_conversion ->
+  match (source, expected_hash) with
+  | Current, Some expected_hash ->
       let open Or_error.Let_syntax in
       let%bind expected =
         Or_error.try_with (fun () ->
@@ -67,7 +79,7 @@ let load_ledger ~ignore_missing_fields ~pad_app_state ~identity_conversion
            account data is not the source ledger"
           name expected_hash
           (Ledger_hash.to_base58_check actual)
-  | Some _ | None ->
+  | (Current | Mesa | Berkeley _), _ ->
       Ok ledger
 
 let%test_module "vesting conversion" =
@@ -99,32 +111,24 @@ let%test_module "vesting conversion" =
     let%test "slot_reduction_update is non-trivial on a vesting account" =
       not (Account.equal timed_account berkeley)
 
-    (* Mesa -> Mesa: identity, even though a hardfork slot is supplied. *)
-    let%test "identity conversion leaves the account untouched" =
+    (* An account in this binary's format stays as it is. *)
+    let%test "current source leaves the account untouched" =
       Account.equal timed_account
-        (convert_account ~identity_conversion:true
-           ~hardfork_slot:(Some hardfork_slot) timed_account )
+        (convert_account ~source:Current timed_account)
+
+    (* Mesa -> later: the timing does not change. *)
+    let%test "Mesa source leaves the timing untouched" =
+      Account.equal timed_account (convert_account ~source:Mesa timed_account)
 
     (* Berkeley -> Mesa: applies the slot-reduction re-base. *)
     let%test "berkeley conversion re-bases the account" =
       Account.equal berkeley
-        (convert_account ~identity_conversion:false
-           ~hardfork_slot:(Some hardfork_slot) timed_account )
-
-    (* The flag actually matters for a vesting account. *)
-    let%test "identity and berkeley results differ" =
-      not
-        (Account.equal
-           (convert_account ~identity_conversion:true
-              ~hardfork_slot:(Some hardfork_slot) timed_account )
-           (convert_account ~identity_conversion:false
-              ~hardfork_slot:(Some hardfork_slot) timed_account ) )
+        (convert_account ~source:(Berkeley (Some hardfork_slot)) timed_account)
 
     (* Without a hardfork slot the (default) Berkeley path is already identity. *)
     let%test "no hardfork slot is identity" =
       Account.equal timed_account
-        (convert_account ~identity_conversion:false ~hardfork_slot:None
-           timed_account )
+        (convert_account ~source:(Berkeley None) timed_account)
   end )
 
 let%test_module "source ledger hash" =
@@ -155,11 +159,9 @@ let%test_module "source ledger hash" =
       List.map accounts ~f:(fun a ->
           Runtime_config.Accounts.Single.of_account a |> Or_error.ok_exn )
 
-    let load ?expected_hash ?(identity_conversion = true) ?hardfork_slot
-        accounts =
-      load_ledger ~ignore_missing_fields:false ~pad_app_state:false
-        ~identity_conversion ~hardfork_slot ~depth ~name:"ledger" ?expected_hash
-        accounts
+    let load ?expected_hash ?(source = Source.Current) accounts =
+      load_ledger ~ignore_missing_fields:false ~pad_app_state:false ~source
+        ~depth ~name:"ledger" ?expected_hash accounts
 
     let%test "correct ledger hash on a non-UTF-8 token symbol" =
       Or_error.is_ok (load ~expected_hash:(root accounts) (config accounts))
@@ -184,7 +186,21 @@ let%test_module "source ledger hash" =
       Or_error.is_ok
         (load
            ~expected_hash:(root [ account_with_symbol "" ])
-           ~identity_conversion:false
-           ~hardfork_slot:(Mina_numbers.Global_slot_since_genesis.of_int 10)
+           ~source:
+             (Berkeley (Some (Mina_numbers.Global_slot_since_genesis.of_int 10)))
+           (config accounts) )
+
+    (* A Mesa ledger's root cannot be recomputed by this binary either. *)
+    let%test "a Mesa source is not checked" =
+      Or_error.is_ok
+        (load
+           ~expected_hash:(root [ account_with_symbol "" ])
+           ~source:Mesa (config accounts) )
+
+    (* The same hash is rejected when the accounts must be in this format. *)
+    let%test "the same hash is rejected for a current source" =
+      Or_error.is_error
+        (load
+           ~expected_hash:(root [ account_with_symbol "" ])
            (config accounts) )
   end )
