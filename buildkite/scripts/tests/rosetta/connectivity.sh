@@ -44,6 +44,7 @@ COMPATIBILITY_BRANCH=""
 BRANCH=""
 COMMIT=""
 PERF_OUTPUT_FILE="rosetta.perf"
+MEMORY_OUTPUT_FILE=""
 
 while [[ "$#" -gt 0 ]]; do case $1 in
   -n|--network) NETWORK="$2"; shift;;
@@ -52,6 +53,7 @@ while [[ "$#" -gt 0 ]]; do case $1 in
   --run-load-test) RUN_LOAD_TEST=true ;;
   --load-test-duration) LOAD_TEST_DURATION="$2"; shift;;
   --perf-output-file) PERF_OUTPUT_FILE="$2"; shift;;
+  --memory-output-file) MEMORY_OUTPUT_FILE="$2"; shift;;
   --run-compatibility-test) COMPATIBILITY_BRANCH="$2"; shift;;
   --branch) BRANCH="$2"; shift;;
   --commit) COMMIT="$2"; shift;;
@@ -307,6 +309,7 @@ if [[ "$RUN_LOAD_TEST" == true ]]; then
 else
   rosetta_load_args+=(--load-duration 0)
 fi
+[[ -n "$MEMORY_OUTPUT_FILE" ]] && rosetta_load_args+=(--memory-output-file "$MEMORY_OUTPUT_FILE")
 [[ -n "$BRANCH" ]] && rosetta_load_args+=(--branch "$BRANCH")
 [[ -n "$COMMIT" ]] && rosetta_load_args+=(--commit "$COMMIT")
 

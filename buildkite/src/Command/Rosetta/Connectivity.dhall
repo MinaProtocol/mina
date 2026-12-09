@@ -30,6 +30,8 @@ let RunInToolchain = ../../Command/RunInToolchain.dhall
 
 let Benchmarks = ../../Constants/Benchmarks.dhall
 
+let Cmd = ../../Lib/Cmds.dhall
+
 let B/SoftFail = B.definitions/commandStep/properties/soft_fail/Type
 
 let B/If = B.definitions/commandStep/properties/if/Type
@@ -93,6 +95,7 @@ let connectivityScript =
           ++  " --branch \\\${BUILDKITE_BRANCH}"
           ++  " --commit \\\${BUILDKITE_COMMIT}"
           ++  " --perf-output-file /workdir/rosetta.perf"
+          ++  " --memory-output-file /workdir/rosetta-memory.json"
 
 let command
     : Spec.Type -> Command.Type
@@ -107,6 +110,13 @@ let command
                 # RunInToolchain.runInDefaultToolchain
                     (Benchmarks.toEnvList Benchmarks.Type::{=})
                     "./buildkite/scripts/bench/send.sh"
+                # [ Cmd.run
+                      (     "if [ -f rosetta-memory.json ]; then "
+                        ++  "buildkite-cache-manager write rosetta-memory.json "
+                        ++  "rosetta-${Network.lowerName
+                                         spec.network}-connectivity-test; fi"
+                      )
+                  ]
             , label =
                 "Rosetta ${Network.lowerName spec.network} connectivity test "
             , key =
