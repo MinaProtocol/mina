@@ -374,19 +374,29 @@ let param =
       }
 
 module Perf_output = struct
-  type t = { file : string; branch : string; commit : string }
+  type t =
+    { file : string
+    ; memory_file : string option
+    ; branch : string
+    ; commit : string
+    }
 
   let param =
     let%map_open.Command file =
       flag "--perf-output-file"
         (optional_with_default "rosetta.perf" string)
         ~doc:"FILE InfluxDB line for the bench database"
+    and memory_file =
+      flag "--memory-output-file" (optional string)
+        ~doc:
+          "FILE memory record in the generic-json format of mina-bench-upload, \
+           for the memory regression check"
     and branch =
       flag "--branch" (optional_with_default "unknown" string) ~doc:"NAME"
     and commit =
       flag "--commit" (optional_with_default "unknown" string) ~doc:"SHA"
     in
-    { file; branch; commit }
+    { file; memory_file; branch; commit }
 end
 
 (* A load run with its report and bench line; any failure fails it. *)
@@ -407,6 +417,28 @@ let run_and_report ~config ~client ~network ~db ~memory
       | None ->
           Progress.printf "load: nothing measured, no bench line" ;
           Deferred.unit )
+  in
+  let%bind () =
+    Deferred.ok
+      ( match perf_output.memory_file with
+      | None ->
+          Deferred.unit
+      | Some file -> (
+          (* The regression check of mina-bench-upload compares a field
+             with the same measurement and field of earlier runs, and does
+             not look at tags: the measurement names the network, so that
+             devnet and mainnet runs are not mixed. *)
+          match
+            Memory.record
+              ~measurement:("rosetta_load_memory_" ^ Network.to_string network)
+              ~tags:[ ("network", Network.to_string network) ]
+              result.memory
+          with
+          | Some record ->
+              Writer.save file ~contents:(Yojson.Safe.to_string record ^ "\n")
+          | None ->
+              Progress.printf "load: no memory sample, no memory record" ;
+              Deferred.unit ) )
   in
   match result.failures with
   | [] ->

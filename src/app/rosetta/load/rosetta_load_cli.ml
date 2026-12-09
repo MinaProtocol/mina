@@ -17,6 +17,7 @@ let () =
        flag "--archive-uri" (required string)
          ~doc:"URI archive behind the Rosetta, for the request arguments"
      and wait_for_sync = Sync.param
+     and memory = Memory.param
      and load = Load.param
      and perf_output = Load.Perf_output.param in
      fun () ->
@@ -35,6 +36,7 @@ let () =
        | None ->
            return ()
        | Some config ->
-           Load.run_and_report ~config ~client ~network ~db ~memory:Memory.none
+           Load.run_and_report ~config ~client ~network ~db
+             ~memory:(Memory.create (Memory.groups_of_names memory))
              ~perf_output )
   |> Command_unix.run
