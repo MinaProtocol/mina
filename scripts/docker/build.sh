@@ -386,6 +386,12 @@ case "${SERVICE}" in
         DOCKERFILE_PATH="$TEMP_DOCKERFILE"
         DOCKER_TARGET="${INPUT_DOCKER_TARGET:-mina-rosetta}"
         ;;
+    mina-rosetta-slim)
+        NEEDS_DEB_PROFILE=1
+        # Standalone image with only the Rosetta server and its tools; it does not
+        # use the rosetta-base or shared base-deps stages.
+        DOCKERFILE_PATH="dockerfiles/stages/rosetta/mina-rosetta-slim"
+        ;;
     mina-rosetta-configured)
         DOCKERFILE_PATH="dockerfiles/Dockerfile-install-config"
         SERVICE="mina-rosetta"
