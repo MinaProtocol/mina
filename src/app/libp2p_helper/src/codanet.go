@@ -60,6 +60,10 @@ var (
 	// option for testing to shrink the memtable that badger preallocates for
 	// each datastore; zero keeps go-ds-badger's default
 	BadgerMaxTableSize int64
+	// option for testing to add a delay to each write of the peerstore
+	// datastore, as a slow disk does; a helper keeps the value that the option
+	// has when the helper is made
+	PeerstoreWriteDelay time.Duration
 
 	privateCIDRs = []string{
 		"10.0.0.0/8",
@@ -765,7 +769,7 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 		return nil, err
 	}
 
-	ps, err := pstoreds.NewPeerstore(ctx, timedDatastore{ds}, pstoreds.DefaultOpts())
+	ps, err := pstoreds.NewPeerstore(ctx, timedDatastore{ds, PeerstoreWriteDelay}, pstoreds.DefaultOpts())
 	if err != nil {
 		return nil, err
 	}

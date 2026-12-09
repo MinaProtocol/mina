@@ -25,7 +25,7 @@ func peerstoreWriteCount(t *testing.T, op string) uint64 {
 func TestTimedDatastoreMeasuresWrites(t *testing.T) {
 	ctx := context.Background()
 	inner := ds.NewMapDatastore()
-	store := timedDatastore{inner}
+	store := timedDatastore{Batching: inner}
 	key := ds.NewKey("/a")
 	batchKey := ds.NewKey("/b")
 
@@ -69,4 +69,14 @@ func TestMakeHelperMeasuresPeerstoreWrites(t *testing.T) {
 	puts := peerstoreWriteCount(t, "put")
 	h.Host.Peerstore().AddAddr(newTestPeerID(t), addr, peerstore.ConnectedAddrTTL)
 	require.Greater(t, peerstoreWriteCount(t, "put"), puts)
+}
+
+func TestTimedDatastoreWriteDelay(t *testing.T) {
+	ctx := context.Background()
+	store := timedDatastore{Batching: ds.NewMapDatastore(), writeDelay: 50 * time.Millisecond}
+
+	start := time.Now()
+	require.NoError(t, store.Put(ctx, ds.NewKey("/a"), []byte("value")))
+	require.NoError(t, store.Delete(ctx, ds.NewKey("/a")))
+	require.GreaterOrEqual(t, time.Since(start), 100*time.Millisecond)
 }

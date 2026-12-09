@@ -1,16 +1,25 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"regexp"
+	"runtime/pprof"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"codanet"
 
 	"github.com/libp2p/go-libp2p/core/event"
 	"github.com/libp2p/go-libp2p/core/peer"
 	"github.com/libp2p/go-libp2p/core/peerstore"
 	ma "github.com/multiformats/go-multiaddr"
+	"github.com/prometheus/client_golang/prometheus"
+	dto "github.com/prometheus/client_model/go"
 	"github.com/stretchr/testify/require"
 )
 
@@ -93,4 +102,107 @@ func TestStableAddressesSendNoIdentifyPush(t *testing.T) {
 	require.Zero(t, countDuplicateAddrs(addrs), "the node advertises an address two times")
 	require.Zero(t, newUpdates, "the node reported a change of addresses that did not change")
 	require.Equal(t, seqBefore, seqAfter, "the peer got a new address record")
+}
+
+var goroutineCountRegexp = regexp.MustCompile(`^(\d+) @`)
+
+// goroutinesIn returns the number of goroutines whose stack contains all the
+// given function names.
+func goroutinesIn(t *testing.T, functions ...string) int {
+	var buf bytes.Buffer
+	require.NoError(t, pprof.Lookup("goroutine").WriteTo(&buf, 1))
+	total := 0
+	for _, block := range strings.Split(buf.String(), "\n\n") {
+		block = strings.TrimPrefix(block, "goroutine profile:")
+		if i := strings.Index(block, "\n"); strings.HasPrefix(block, " total") && i >= 0 {
+			block = block[i+1:]
+		}
+		m := goroutineCountRegexp.FindStringSubmatch(block)
+		if m == nil {
+			continue
+		}
+		all := true
+		for _, f := range functions {
+			all = all && strings.Contains(block, f)
+		}
+		if all {
+			n, err := strconv.Atoi(m[1])
+			require.NoError(t, err)
+			total += n
+		}
+	}
+	return total
+}
+
+func histogramOf(t *testing.T, o prometheus.Observer) *dto.Histogram {
+	var m dto.Metric
+	require.NoError(t, o.(prometheus.Histogram).Write(&m))
+	return m.GetHistogram()
+}
+
+// When connections close, the connection manager must learn it without a long
+// delay, also when the disk of the peerstore is slow. Before the connection
+// manager learns it, it counts the closed connections against its limit.
+func TestClosedConnectionsLeaveConnectionManager(t *testing.T) {
+	const numPeers = 12
+	const numClosed = 6
+
+	// Only the seed gets the slow peerstore.
+	codanet.PeerstoreWriteDelay = 200 * time.Millisecond
+	defer func() { codanet.PeerstoreWriteDelay = 0 }()
+	seed := newIdentifyTestApp(t, 200, true)
+	codanet.PeerstoreWriteDelay = 0
+	runIdentifyMetrics(t, seed.newIdentifyMetrics())
+	seedInfo := loopbackAddrInfo(t, seed)
+
+	peers := make([]*app, numPeers)
+	for i := range peers {
+		peers[i] = newIdentifyTestApp(t, 50, true)
+	}
+	completedBefore := histogramOf(t, identifyDurationMetric.WithLabelValues("completed"))
+	for _, p := range peers {
+		require.NoError(t, p.P2p.Host.Connect(context.Background(), seedInfo))
+	}
+
+	connCount := func() int { return seed.P2p.ConnectionManager.GetInfo().ConnCount }
+	openConns := func() int { return len(seed.P2p.Host.Network().Conns()) }
+	lockWaiters := func() int {
+		return goroutinesIn(t, "identify.(*idService).consumeMessage", "sync.(*Mutex).Lock") +
+			goroutinesIn(t, "identify.(*netNotifiee).Disconnected", "sync.(*Mutex).Lock")
+	}
+	report := func(label string) {
+		t.Logf("%-22s connection manager=%2d  open=%2d  goroutines that wait for the identify lock=%d",
+			label, connCount(), openConns(), lockWaiters())
+	}
+
+	for i := 0; i <= 15; i += 5 {
+		report(fmt.Sprintf("t=%2ds", i))
+		time.Sleep(5 * time.Second)
+	}
+
+	for _, p := range peers[:numClosed] {
+		require.NoError(t, p.P2p.Host.Close())
+	}
+	require.Eventually(t, func() bool { return openConns() == numPeers-numClosed }, 5*time.Second, 50*time.Millisecond)
+	closedAt := time.Now()
+	report("peers closed")
+
+	staleFor := time.Duration(0)
+	for time.Since(closedAt) < 60*time.Second {
+		if connCount() <= openConns() {
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+		staleFor = time.Since(closedAt)
+	}
+	report(fmt.Sprintf("after %.1fs", time.Since(closedAt).Seconds()))
+
+	completed := histogramOf(t, identifyDurationMetric.WithLabelValues("completed"))
+	n := completed.GetSampleCount() - completedBefore.GetSampleCount()
+	if n > 0 {
+		t.Logf("identify exchanges completed on the seed: %d, mean duration %.2fs", n,
+			(completed.GetSampleSum()-completedBefore.GetSampleSum())/float64(n))
+	}
+	require.Less(t, staleFor, 5*time.Second,
+		"the connection manager counted closed connections for %s", staleFor)
 }

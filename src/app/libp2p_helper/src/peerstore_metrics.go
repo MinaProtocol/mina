@@ -26,10 +26,13 @@ func init() {
 // timedDatastore measures the writes of the datastore that it wraps.
 type timedDatastore struct {
 	ds.Batching
+	// writeDelay is the test option PeerstoreWriteDelay
+	writeDelay time.Duration
 }
 
 func (d timedDatastore) Put(ctx context.Context, key ds.Key, value []byte) error {
 	start := time.Now()
+	time.Sleep(d.writeDelay)
 	err := d.Batching.Put(ctx, key, value)
 	peerstoreWriteDuration.WithLabelValues("put").Observe(time.Since(start).Seconds())
 	return err
@@ -37,6 +40,7 @@ func (d timedDatastore) Put(ctx context.Context, key ds.Key, value []byte) error
 
 func (d timedDatastore) Delete(ctx context.Context, key ds.Key) error {
 	start := time.Now()
+	time.Sleep(d.writeDelay)
 	err := d.Batching.Delete(ctx, key)
 	peerstoreWriteDuration.WithLabelValues("delete").Observe(time.Since(start).Seconds())
 	return err
