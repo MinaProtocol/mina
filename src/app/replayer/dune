@@ -1,5 +1,6 @@
 (executable
  (package replayer)
+ (modules replayer sql)
  (name replayer)
  (public_name replayer)
  (libraries
@@ -25,6 +26,7 @@
   integers
   async_unix
   ;; local libraries
+  replayer_lib
   mina_wire_types
   with_hash
   snark_params
