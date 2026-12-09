@@ -2,15 +2,15 @@
 
 # Rosetta devnet/mainnet connectivity test, run from bare binaries.
 #
-# This replaces running scripts/tests/rosetta-connectivity.sh against the
-# prebuilt mina-rosetta docker image. That image is a packaging artifact: to get
-# one, the test had to depend on the Debian build and the docker build, which is
-# the entire reason those run on ordinary PRs and in nightly.
+# The test does not use the prebuilt mina-rosetta docker image. That image is a
+# packaging artifact: to get one, the test would depend on the Debian build and
+# the docker build.
 #
 # Everything the image provided is reproduced here from the repository:
 #
 #   binaries      -> restored from the apps cache (mina / mina-archive /
-#                    mina-rosetta / libp2p_helper), see apps/restore_apps.sh
+#                    mina-rosetta / mina-rosetta-load / libp2p_helper), see
+#                    apps/restore_apps.sh
 #   network config-> genesis_ledgers/${MINA_NETWORK}.json, which is byte for byte
 #                    what the mina-${network}-config deb installs as
 #                    /var/lib/coda/${network}.json (scripts/debian/builder-helpers.sh,
@@ -23,8 +23,8 @@
 #
 # The process layout (rosetta online+offline, archive, daemon, all on localhost)
 # is the same one src/app/rosetta/scripts/docker-start.sh sets up inside the
-# image, so the sanity/load/compatibility assertions are unchanged -- they just
-# talk to processes on this host instead of through `docker exec`.
+# image. The sanity and load test (mina-rosetta-load) and the compatibility
+# test talk to processes on this host instead of through `docker exec`.
 #
 # Not reproduced: mina-missing-blocks-guardian. It backfills gaps from the
 # precomputed-block bucket, and nothing this test asserts depends on it: the
@@ -41,7 +41,6 @@ NEW_BLOCK_TIMEOUT=600
 LOAD_TEST_DURATION=600
 RUN_LOAD_TEST=false
 COMPATIBILITY_BRANCH=""
-METRICS_MODE=""
 BRANCH=""
 COMMIT=""
 PERF_OUTPUT_FILE="rosetta.perf"
@@ -54,7 +53,6 @@ while [[ "$#" -gt 0 ]]; do case $1 in
   --load-test-duration) LOAD_TEST_DURATION="$2"; shift;;
   --perf-output-file) PERF_OUTPUT_FILE="$2"; shift;;
   --run-compatibility-test) COMPATIBILITY_BRANCH="$2"; shift;;
-  --metrics-mode) METRICS_MODE="--metrics-mode" ;;
   --branch) BRANCH="$2"; shift;;
   --commit) COMMIT="$2"; shift;;
   *) echo "Unknown parameter passed: $1"; exit 1;;
@@ -162,7 +160,7 @@ sudo pg_createcluster --start -d "${POSTGRES_DATA_DIR}" \
 sudo -u postgres psql --command "CREATE USER ${POSTGRES_USERNAME} WITH SUPERUSER PASSWORD '${POSTGRES_USERNAME}';"
 sudo -u postgres createdb -O "${POSTGRES_USERNAME}" "${POSTGRES_DBNAME}"
 
-# rosetta-sanity.sh asserts fixed historical blocks and transactions, so the
+# mina-rosetta-load takes its request arguments from the archive, so the
 # archive must start from the network's dump, not an empty schema. Same lookup
 # as src/app/rosetta/scripts/init-db.sh: newest daily dump in the last 5 days.
 MINA_ARCHIVE_DUMP_URL=${MINA_ARCHIVE_DUMP_URL:=https://storage.googleapis.com/mina-archive-dumps}
@@ -291,37 +289,32 @@ execute_script() {
   exit 1
 }
 
-echo "========================= ROSETTA SANITY TEST ==========================="
-./scripts/tests/rosetta-sanity.sh \
-  --address "http://localhost:${MINA_ROSETTA_ONLINE_PORT}" \
-  --daemon-graphql-address "http://localhost:${MINA_GRAPHQL_PORT}/graphql" \
-  --network "$MINA_NETWORK" \
-  --wait-for-sync \
-  --timeout "$SYNC_TIMEOUT"
-
+echo "========================= ROSETTA SANITY AND LOAD TEST ==========================="
+# mina-rosetta-load waits until rosetta is synced and its archive is recent,
+# sends one sanity call per endpoint, then runs the load test. During the load
+# test it samples the memory of postgres, the archive and rosetta, which run
+# on this host.
+rosetta_load_args=(
+  --rosetta-uri "http://localhost:${MINA_ROSETTA_ONLINE_PORT}"
+  --network "$MINA_NETWORK"
+  --archive-uri "$PG_CONN"
+  --wait-for-sync "$SYNC_TIMEOUT"
+  --perf-output-file "$PERF_OUTPUT_FILE"
+  --memory "postgres=postgres,archive=mina-archive,rosetta=mina-rosetta"
+)
 if [[ "$RUN_LOAD_TEST" == true ]]; then
-  echo "========================= ROSETTA LOAD TEST ==========================="
-  # Runs in this shell rather than through `docker exec`; its pgrep/ps memory
-  # sampling now sees the archive and rosetta processes directly.
-  load_test_args=(
-    --address "http://localhost:${MINA_ROSETTA_ONLINE_PORT}"
-    --db-conn-str "$PG_CONN"
-    --duration "$LOAD_TEST_DURATION"
-    --network "$MINA_NETWORK"
-    --perf-output-file "$PERF_OUTPUT_FILE"
-  )
-  [[ -n "$METRICS_MODE" ]] && load_test_args+=("$METRICS_MODE")
-  [[ -n "$BRANCH" ]] && load_test_args+=(--branch "$BRANCH")
-  [[ -n "$COMMIT" ]] && load_test_args+=(--commit "$COMMIT")
-
-  if ./scripts/tests/rosetta-load.sh "${load_test_args[@]}"; then
-    echo -e "${GREEN}Load test completed successfully.${CLEAR}"
-  else
-    echo -e "${RED}Load test failed.${CLEAR}"
-    exit 1
-  fi
+  rosetta_load_args+=(--load-duration "$LOAD_TEST_DURATION")
 else
-  echo "Skipping load test."
+  rosetta_load_args+=(--load-duration 0)
+fi
+[[ -n "$BRANCH" ]] && rosetta_load_args+=(--branch "$BRANCH")
+[[ -n "$COMMIT" ]] && rosetta_load_args+=(--commit "$COMMIT")
+
+if mina-rosetta-load "${rosetta_load_args[@]}"; then
+  echo -e "${GREEN}Sanity and load test completed successfully.${CLEAR}"
+else
+  echo -e "${RED}Sanity or load test failed.${CLEAR}"
+  exit 1
 fi
 
 if [[ -n "$COMPATIBILITY_BRANCH" ]]; then
