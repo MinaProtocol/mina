@@ -1,5 +1,7 @@
 open Core_kernel
 
+exception Format_mismatch of { expected : string option; found : string option }
+
 module Sexp (Inputs : sig
   module Key : Intf.Key
 
@@ -10,6 +12,8 @@ module Sexp (Inputs : sig
 end) =
 struct
   open Inputs
+
+  let format = None
 
   let account_location account_id =
     Bigstring.of_string
@@ -44,6 +48,8 @@ struct
 
     let tokens = '\x03'
   end
+
+  let format = Some "binary"
 
   let tagged tag ~size ~write =
     let buf = Bigstring.create (1 + size) in

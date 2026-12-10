@@ -123,6 +123,10 @@ module type LOOKUP_KEYS = sig
 
   type account_id
 
+  (** The value a database stores to record that its lookup keys are these,
+      or [None] if a database records nothing. *)
+  val format : string option
+
   (** The key of the location of the account with this id. *)
   val account_location : account_id -> Bigstring.t
 

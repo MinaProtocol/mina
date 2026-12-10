@@ -1,3 +1,8 @@
+(** Raised when a database is opened with lookup keys in a different format
+    from those it holds. A [found] of [None] is a database holding {!Sexp}
+    keys, which records no format. *)
+exception Format_mismatch of { expected : string option; found : string option }
+
 (** Lookup keys that write each id as its sexp. *)
 module Sexp (Inputs : sig
   module Key : Intf.Key
