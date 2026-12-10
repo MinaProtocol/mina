@@ -41,9 +41,12 @@ assert_eq() {
     fi
 }
 
+# The checks give the text to grep as a here-string, not through a pipe from
+# echo. grep -q stops at the first match, and an echo that still writes then
+# gets SIGPIPE; with pipefail the pipeline fails although the text is there.
 assert_has() {
     local label="$1" haystack="$2" needle="$3"
-    if echo "$haystack" | grep -qFx -- "$needle"; then
+    if grep -qFx -- "$needle" <<< "$haystack"; then
         log_pass
     else
         log_fail "${label}: '${needle}' is not in the result"
@@ -52,7 +55,7 @@ assert_has() {
 
 assert_has_not() {
     local label="$1" haystack="$2" needle="$3"
-    if echo "$haystack" | grep -qFx -- "$needle"; then
+    if grep -qFx -- "$needle" <<< "$haystack"; then
         log_fail "${label}: '${needle}' must not be in the result"
     else
         log_pass
@@ -163,7 +166,7 @@ test_no_step_waits_for_a_step_outside_the_run_set() {
             "${JOBS_DIR}"/*.yml 2>/dev/null || true)"
         while IFS= read -r dep; do
             [[ -z "$dep" ]] && continue
-            if echo "$out" | grep -qFx -- "$dep"; then
+            if grep -qFx -- "$dep" <<< "$out"; then
                 log_pass
             else
                 log_fail "'${key}' waits for '${dep}', which is not in the run set"
@@ -212,7 +215,7 @@ test_a_pattern_that_matches_nothing_stops() {
     local out status=0
     out="$("$SELECT" --jobs "$JOBS_DIR" --format keys --select 'no-such-step' 2>&1)" || status=$?
     assert_eq "exit code" "1" "$status"
-    if echo "$out" | grep -q "archive-devnet-docker-image"; then
+    if grep -q "archive-devnet-docker-image" <<< "$out"; then
         log_pass
     else
         log_fail "the message must write the keys that do exist"
@@ -231,7 +234,7 @@ test_a_set_that_is_not_known_stops() {
     local out status=0
     out="$("$SELECT" --jobs "$JOBS_DIR" --format keys --set no-such-set 2>&1)" || status=$?
     assert_eq "exit code" "2" "$status"
-    if echo "$out" | grep -q "automode"; then
+    if grep -q "automode" <<< "$out"; then
         log_pass
     else
         log_fail "the message must write the sets that do exist"
@@ -241,8 +244,8 @@ test_a_set_that_is_not_known_stops() {
 test_the_sets_can_be_listed() {
     local out
     out="$("$SELECT" --list-sets)"
-    if echo "$out" | grep -q "automode"; then log_pass; else log_fail "automode is missing"; fi
-    if echo "$out" | grep -q "docker-image"; then log_pass; else log_fail "the patterns are missing"; fi
+    if grep -q "automode" <<< "$out"; then log_pass; else log_fail "automode is missing"; fi
+    if grep -q "docker-image" <<< "$out"; then log_pass; else log_fail "the patterns are missing"; fi
 }
 
 # The layer decides which side of a set is read. A set names an artifact, and an
@@ -266,7 +269,7 @@ test_the_layer_chooses_the_side_of_a_set() {
 test_the_debian_patterns_can_be_printed() {
     local out
     out="$("$SELECT" --print-debians --set prefork)"
-    if echo "$out" | grep -q "prefork_.*_genesis_ledger"; then
+    if grep -q "prefork_.*_genesis_ledger" <<< "$out"; then
         log_pass
     else
         log_fail "the genesis ledger package is missing from '${out}'"
