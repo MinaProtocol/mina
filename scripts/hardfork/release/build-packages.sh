@@ -43,12 +43,13 @@ build_packages() {
 
 PWD=$(pwd)
 
-if [ -z "${CONFIG_JSON_GZ_URL+x}" ] || [ -z "${NETWORK_NAME+x}" ] || [ -z "${MINA_DEB_CODENAME+x}" ] || [ -z "${DUNE_PROFILE+x}" ]; then
+if [ -z "${CONFIG_JSON_GZ_URL+x}" ] || [ -z "${NETWORK_NAME+x}" ] || [ -z "${MINA_DEB_CODENAME+x}" ] || [ -z "${DUNE_PROFILE+x}" ] || [ -z "${SOURCE_FORMAT+x}" ]; then
     echo "❌ Error: Required environment variables not provided:"
     [ -z "${CONFIG_JSON_GZ_URL+x}" ] && echo "  - CONFIG_JSON_GZ_URL: URL to download the network configuration JSON file 🌐"
     [ -z "${NETWORK_NAME+x}" ] && echo "  - NETWORK_NAME: Name of the network to create hardfork package for 🔗"
     [ -z "${MINA_DEB_CODENAME+x}" ] && echo "  - MINA_DEB_CODENAME: Debian codename for package building 📦"
     [ -z "${DUNE_PROFILE+x}" ] && echo "  - DUNE_PROFILE: Dune profile to use for building 🔧"
+    [ -z "${SOURCE_FORMAT+x}" ] && echo "  - SOURCE_FORMAT: Account format of the network configuration: mesa or current 🧾"
     exit 1
 fi
 
@@ -61,6 +62,7 @@ echo "--- Generating runtime config and ledger tarballs"
     --network "$NETWORK_NAME" \
     --config-url "$CONFIG_JSON_GZ_URL" \
     --runtime-ledger "$RUNTIME_GENESIS_LEDGER" \
+    --source-format "$SOURCE_FORMAT" \
     --logproc "$LOGPROC" \
     --output-dir "$DEFAULT_LEDGER_TARBALLS_DIR"
 

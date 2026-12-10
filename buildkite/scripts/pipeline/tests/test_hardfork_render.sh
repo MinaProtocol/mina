@@ -22,7 +22,7 @@
 #   - with a ready config (HARDFORK_CONFIG_URL) nothing rebuilds the ledgers, and
 #     the images still wait for the packages.
 #
-# Needs dhall-to-yaml, as the render does.
+# Needs dhall-to-yaml, as the render does, and dhall.
 
 set -euo pipefail
 
@@ -163,17 +163,38 @@ step_commands="$(commands <<< "$yaml")"
 expect "the corrupted config must fail on the hash mismatch, not on anything else" \
   grep -q -- "--checks config --expect-config-mismatch" <<< "$step_commands"
 expect_not "no step counts any failure as a pass" grep -q "&& ! (FORKING_FROM_CONFIG_JSON" <<< "$step_commands"
-prefork_version="$(dhall-to-yaml <<< '(./buildkite/src/Constants/Prefork.dhall).version')"
-expect "the config step compares the package with the fork block" \
-  grep -q -- "--checks config,block,constants,artifacts --ledger-migration --prefork-version $prefork_version" <<< "$step_commands"
-# The fork changes the account format, so the packaged ledger hashes are not
-# those of the fork block: every step with the block check must skip them. Two
-# codenames, so that the image check of the second one is rendered too.
+# dhall text, not dhall-to-yaml: dhall-to-yaml 1.7 prints the quotes of a string.
+prefork_version="$(dhall text <<< '(./buildkite/src/Constants/Prefork.dhall).version')"
+# Prefork.sourceFormat selects the source flag of the generation step and
+# --ledger-migration of the block checks. The two must agree: from the Mesa
+# format the packaged ledger hashes are not those of the fork block, and every
+# step with the block check must skip them; from this branch's own format no
+# step may skip them.
+source_format="$(dhall text <<< '(./buildkite/src/Constants/Prefork.dhall).sourceFormatName')"
+expect "the generation step gets the source format of the prefork release ($source_format)" \
+  grep -q -- "generate-fork-config-and-ledger-tarballs.sh .*--source-format $source_format " <<< "$step_commands"
+# Two codenames, so that the image check of the second one is rendered too.
 block_commands="$(commands <<< "$(render CODENAMES_CONFIG=Noble_Amd64,Jammy_Amd64)" | grep -E -- "--checks [a-z,]*block")"
 expect "the config and image checks run the block check" \
   test "$(grep -cE -- "--checks (config,)?block" <<< "$block_commands")" -ge 2
-expect_not "every block check skips the ledger hashes of the fork block" \
-  grep -v -- "--ledger-migration" <<< "$block_commands"
+case "$source_format" in
+  mesa)
+    migration_arg="--ledger-migration"
+    expect_not "every block check skips the ledger hashes of the fork block" \
+      grep -v -- "--ledger-migration" <<< "$block_commands"
+    ;;
+  current)
+    migration_arg=""
+    expect_not "no block check skips the ledger hashes of the fork block" \
+      grep -q -- "--ledger-migration" <<< "$block_commands"
+    ;;
+  *)
+    migration_arg=""
+    fail "the source format is mesa or current (got: $source_format)"
+    ;;
+esac
+expect "the config step compares the package with the fork block" \
+  grep -q -- "--checks config,block,constants,artifacts $migration_arg --prefork-version $prefork_version" <<< "$step_commands"
 expect "the ledgers step compares the accounts with the fork config" \
   grep -q -- "--checks ledgers,accounts" <<< "$step_commands"
 

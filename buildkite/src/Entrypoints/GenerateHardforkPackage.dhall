@@ -40,6 +40,8 @@ let Profiles = ../Constants/Profiles.dhall
 
 let Network = ../Constants/Network.dhall
 
+let Prefork = ../Constants/Prefork.dhall
+
 let Toolchain = ../Constants/Toolchain.dhall
 
 let Arch = ../Constants/Arch.dhall
@@ -204,6 +206,7 @@ let generateTarballsCommand =
                         ++  "--config-url ${spec.config_json_gz_url} "
                         ++  "--codename ${DebianVersions.lowerName
                                             codename.DebVersion} "
+                        ++  "--source-format ${Prefork.sourceFormatName} "
                         ++  "${cacheArg}"
                       )
                 , label =
@@ -636,12 +639,13 @@ let referenceLedgersDeps =
               spec.hardfork_config_url
 
 let ledgerMigrationArg =
-    -- The fork goes from the Mesa account format of the running network to
-    -- this branch's account format, which has no zkapp_version. The packaged
-    -- ledger hashes thus differ from those of the fork block by design, and the
-    -- block check must not compare them. The config check still compares the
-    -- reference (Mesa tool) hashes with the fork block.
-      "--ledger-migration"
+    -- Prefork.sourceFormat selects this argument and the --source-format of the
+    -- generation step together. From the Mesa account format the packaged
+    -- ledger hashes differ from those of the fork block by design, and the
+    -- block check must not compare them; the config check still compares the
+    -- reference (Mesa tool) hashes with the fork block. From this branch's own
+    -- format the hashes must be equal, and the block check compares them.
+      merge { Mesa = "--ledger-migration", Current = "" } Prefork.sourceFormat
 
 let verifyImageCommand =
     -- The full verification runs for the first codename. Every other codename

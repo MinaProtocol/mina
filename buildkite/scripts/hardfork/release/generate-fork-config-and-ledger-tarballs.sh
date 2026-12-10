@@ -3,13 +3,14 @@
 set -ex
 
 usage() {
-  echo "Usage: $0 --network NETWORK_NAME --config-url CONFIG_JSON_GZ_URL --codename CODENAME"
+  echo "Usage: $0 --network NETWORK_NAME --config-url CONFIG_JSON_GZ_URL --codename CODENAME --source-format mesa|current"
   exit 1
 }
 
 NETWORK_NAME=""
 CONFIG_JSON_GZ_URL=""
 CODENAME=""
+SOURCE_FORMAT=""
 CACHED_BUILDKITE_BUILD_ID=""
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -23,6 +24,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     --codename)
       CODENAME="$2"
+      shift 2
+      ;;
+    --source-format)
+      SOURCE_FORMAT="$2"
       shift 2
       ;;
     --cached-buildkite-build-id)
@@ -52,6 +57,10 @@ if [[ -z "$CODENAME" ]]; then
   echo "Error: --codename is required."
   usage
 fi
+if [[ -z "$SOURCE_FORMAT" ]]; then
+  echo "Error: --source-format is required."
+  usage
+fi
 
 
 echo "--- Restoring cached build artifacts for apps/${CODENAME}/"
@@ -65,7 +74,7 @@ fi
 
 echo "--- Generating ledger tarballs for hardfork network: $NETWORK_NAME"
 
-./scripts/hardfork/release/generate-fork-config-with-ledger-tarballs.sh --network "$NETWORK_NAME" --config-url "$CONFIG_JSON_GZ_URL" --runtime-ledger mina-create-genesis --logproc mina-logproc
+./scripts/hardfork/release/generate-fork-config-with-ledger-tarballs.sh --network "$NETWORK_NAME" --config-url "$CONFIG_JSON_GZ_URL" --runtime-ledger mina-create-genesis --logproc mina-logproc --source-format "$SOURCE_FORMAT"
 
 ./scripts/hardfork/release/upload-ledger-tarballs.sh hardfork_ledgers new_config.json
 
