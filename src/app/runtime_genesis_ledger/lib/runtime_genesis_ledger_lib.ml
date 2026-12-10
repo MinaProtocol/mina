@@ -300,10 +300,6 @@ let%test_module "Mesa source" =
   ( module struct
     open Core_kernel
 
-    (* A Mesa account has 8 app_state elements; [pad_app_state] fills the
-       others with zeros. *)
-    let mesa_app_state_size = 8
-
     let zkapp_version = Mina_numbers.Zkapp_version.of_int 2
 
     (* The account in this binary's format that the Mesa account below
@@ -334,9 +330,7 @@ let%test_module "Mesa source" =
             { Zkapp_account.default with
               app_state =
                 Zkapp_state.V.init ~f:(fun i ->
-                    if i < mesa_app_state_size then
-                      Snark_params.Tick.Field.of_int (i + 1)
-                    else Snark_params.Tick.Field.zero )
+                    Snark_params.Tick.Field.of_int (i + 1) )
             ; verification_key =
                 Some
                   (With_hash.of_data Side_loaded_verification_key.dummy
@@ -387,28 +381,25 @@ let%test_module "Mesa source" =
       | json ->
           json
 
-    (* The account as a Mesa daemon writes it to a config: 8 app_state
-       elements and a [zkapp_version]. *)
+    (* The account as a Mesa daemon writes it to a config: all 32 app_state
+       elements, each nonzero so that a lost element shows, and a
+       [zkapp_version]. *)
     let mesa_json : Yojson.Safe.t =
       Runtime_config.Accounts.Single.of_account account
       |> Or_error.ok_exn |> Runtime_config.Accounts.Single.to_yojson
-      |> map_field ~key:"zkapp" ~f:(fun zkapp ->
-             zkapp
-             |> map_field ~key:"app_state" ~f:(function
-                  | `List app_state ->
-                      `List (List.take app_state mesa_app_state_size)
-                  | json ->
-                      json )
-             |> add_field ~key:"zkapp_version"
-                  ~value:(Mina_numbers.Zkapp_version.to_yojson zkapp_version) )
+      |> map_field ~key:"zkapp"
+           ~f:
+             (add_field ~key:"zkapp_version"
+                ~value:(Mina_numbers.Zkapp_version.to_yojson zkapp_version) )
 
+    (* No padding: a Mesa account already has every app_state element. *)
     let parse json =
       Runtime_config.Accounts.Single.of_yojson json
       |> Result.ok_or_failwith
-      |> Runtime_config.Accounts.Single.to_account ~pad_app_state:true
+      |> Runtime_config.Accounts.Single.to_account ~pad_app_state:false
 
     (* Guards the next test: the input is in the Mesa format. *)
-    let%test "the Mesa account has a zkapp_version and 8 app_state elements" =
+    let%test "the Mesa account has a zkapp_version and 32 app_state elements" =
       match mesa_json with
       | `Assoc fields -> (
           match List.Assoc.find fields "zkapp" ~equal:String.equal with
@@ -417,7 +408,7 @@ let%test_module "Mesa source" =
               &&
               match List.Assoc.find zkapp "app_state" ~equal:String.equal with
               | Some (`List app_state) ->
-                  List.length app_state = mesa_app_state_size
+                  List.length app_state = 32
               | _ ->
                   false )
           | _ ->
