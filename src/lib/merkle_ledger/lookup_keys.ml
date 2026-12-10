@@ -25,3 +25,50 @@ struct
   let tokens pk =
     Bigstring.of_string (Format.sprintf !"$tids!%{sexp: Key.t}" pk)
 end
+
+module Binary (Inputs : sig
+  module Key : Intf.Key
+
+  module Token_id : Intf.Token_id
+
+  module Account_id :
+    Intf.Account_id with type key := Key.t and type token_id := Token_id.t
+end) =
+struct
+  open Inputs
+
+  module Tag = struct
+    let account_location = '\x01'
+
+    let token_owner = '\x02'
+
+    let tokens = '\x03'
+  end
+
+  let tagged tag ~size ~write =
+    let buf = Bigstring.create (1 + size) in
+    Bigstring.set buf 0 tag ;
+    let end_pos = write buf ~pos:1 in
+    assert (end_pos = Bigstring.length buf) ;
+    buf
+
+  let account_location account_id =
+    let pk = Account_id.public_key account_id in
+    let token_id = Account_id.token_id account_id in
+    tagged Tag.account_location
+      ~size:
+        ( Key.Stable.V1.bin_size_t pk
+        + Token_id.Stable.Latest.bin_size_t token_id )
+      ~write:(fun buf ~pos ->
+        let pos = Key.Stable.V1.bin_write_t buf ~pos pk in
+        Token_id.Stable.Latest.bin_write_t buf ~pos token_id )
+
+  let token_owner token_id =
+    tagged Tag.token_owner ~size:(Token_id.Stable.Latest.bin_size_t token_id)
+      ~write:(fun buf ~pos ->
+        Token_id.Stable.Latest.bin_write_t buf ~pos token_id )
+
+  let tokens pk =
+    tagged Tag.tokens ~size:(Key.Stable.V1.bin_size_t pk)
+      ~write:(fun buf ~pos -> Key.Stable.V1.bin_write_t buf ~pos pk)
+end
