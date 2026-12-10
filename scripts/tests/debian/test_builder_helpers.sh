@@ -180,6 +180,7 @@ assert_rosetta_binaries() {
     assert_file_captured "$captured_files" "usr/local/bin/mina-ocaml-signer"
     assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-indexer-test"
     assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-search-test"
+    assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-load"
 }
 
 assert_rosetta_configs() {

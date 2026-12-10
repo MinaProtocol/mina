@@ -153,6 +153,32 @@ let which_blocks_are_visible () =
       expect_transaction "pay in B and B_orphan" [ "pay in B and B_orphan @ B" ] ;
       expect_transaction "zkapp in B_orphan" [] )
 
+(* A zkApp command with a fee payer and no account update is found like any
+   other: by its hash and by the fee payer, both as an address and as an
+   account identifier. *)
+let a_zkapp_command_with_no_account_update () =
+  let chain = Chain.create () in
+  let alice = Chain.account chain "alice" in
+  let bob = Chain.account chain "bob" in
+  let b1 = Chain.canonical chain ~height:1 "b1" in
+  Chain.zkapp chain "fee payer only" ~fee_payer:alice ~updating:[] ~in_:[ b1 ] ;
+  Chain.zkapp chain "updating bob" ~fee_payer:alice ~updating:[ bob ]
+    ~in_:[ b1 ] ;
+  with_search chain (fun s ->
+      let q = Search.query s and find = Search.rows s in
+      expect "by transaction hash"
+        ~found:(find (q ~transaction:"fee payer only" ()))
+        [ "fee payer only @ b1" ] ;
+      expect "alice, by address"
+        ~found:(find (q ~address:"alice" ()))
+        [ "fee payer only @ b1"; "updating bob @ b1" ] ;
+      expect "alice, by account identifier"
+        ~found:(find (q ~account:"alice" ()))
+        [ "fee payer only @ b1"; "updating bob @ b1" ] ;
+      expect "bob, by address"
+        ~found:(find (q ~address:"bob" ()))
+        [ "updating bob @ b1" ] )
+
 (* Pages of any size, read by following next_offset, add up to the whole
    result in its order, and every page reports the size of the whole result
    as total_count. *)
@@ -294,6 +320,8 @@ let () =
             which_transactions_an_account_matches
         ; Alcotest.test_case "which blocks are visible" `Quick
             which_blocks_are_visible
+        ; Alcotest.test_case "a zkApp command with no account update" `Quick
+            a_zkapp_command_with_no_account_update
         ; Alcotest.test_case "pages of user commands add up to the whole" `Quick
             (pages_add_up_to_the_whole ~with_coinbases_and_zkapps:false)
         ; Alcotest.test_case
