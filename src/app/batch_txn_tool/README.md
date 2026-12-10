@@ -9,7 +9,7 @@ submitting multiple transactions in a controlled manner.
 Features
 --------
 
-The tool provides three main commands:
+The tool provides four main commands:
 
 1. **gen-keys**: Generate a specified number of public keys.
 2. **gen-txns**: Generate shell commands to send transactions from one account to
@@ -17,6 +17,8 @@ The tool provides three main commands:
 3. **gen-there-and-back-txns**: Generate and execute transactions from a main
    account to a secondary account and then back again, with configurable rate
    limiting.
+4. **sign-payments**: Sign payments offline and print the GraphQL requests that
+   send them.
 
 Prerequisites
 ------------
@@ -121,6 +123,29 @@ Optional Parameters:
 - `--graphql-target-node URL`: GraphQL node to send commands to
   (default: 127.0.0.1:3085)
 - `--fee FEE`: Transaction fee (default: network minimum)
+
+### Sign Payments Offline
+
+Sign payments with consecutive nonces without contacting a node, and print the
+GraphQL request that sends each one as a line of JSON, ready to be POSTed to a
+node's `/graphql` endpoint:
+
+```shell
+$ batch_txn_tool sign-payments --sender-sk-path PATH --receiver PUBLIC_KEY \
+    --first-nonce NONCE --count NUM --amount AMOUNT --fee FEE
+```
+
+Required Parameters:
+- `--sender-sk-path PATH`: Path to private key file of the sender
+- `--receiver PUBLIC_KEY`: Receiver of the payments
+- `--first-nonce NONCE`: Nonce of the first payment
+- `--count NUM`: Number of payments
+- `--amount AMOUNT`: Amount of each payment, in MINA
+- `--fee FEE`: Fee of each payment, in MINA
+
+Optional Parameters:
+- `--sender-sk-pw PASSWORD`: Password for the sender's private key (default:
+  the `MINA_PRIVKEY_PASS` environment variable)
 
 Examples
 --------
