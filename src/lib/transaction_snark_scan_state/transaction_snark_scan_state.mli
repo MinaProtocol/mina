@@ -200,6 +200,9 @@ val k_work_pairs_for_new_diff : t -> k:int -> Available_job.t One_or_two.t list
 val work_statements_for_new_diff :
   t -> Transaction_snark.Statement.t One_or_two.t list
 
+(** See [Parallel_scan.max_trees]. *)
+val max_trees : t -> int
+
 (** True if the latest tree is full and transactions would be added on to a new tree *)
 val next_on_new_tree : t -> bool
 

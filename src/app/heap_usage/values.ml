@@ -289,6 +289,7 @@ let protocol_state =
         },
         "pending_coinbase_hash": "2n1wauVtowJ7AK4VM77uePevFi9VawJjpdx8Ld8f9PNDwrMBFRCQ"
       },
+      "pending_coinbase_stack_index": "0",
       "genesis_ledger_hash": "jxx14ajKiweveJ7iAxtzTiLfAm3KXj5Y4MMvkbLc2qhi2LYnzLS",
       "ledger_proof_statement": {
         "source": {
@@ -453,7 +454,12 @@ let pending_coinbase
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
   (* size is fixed, given a particular depth *)
   let depth = constraint_constants.pending_coinbase_depth in
-  Mina_base.Pending_coinbase.create ~depth () |> Or_error.ok_exn
+  Mina_base.Pending_coinbase.create ~depth
+    ~ring_size:
+      (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+         constraint_constants )
+    ()
+  |> Or_error.ok_exn
 
 let staged_ledger_diff =
   (* size varies, depending on number and size of commands *)
