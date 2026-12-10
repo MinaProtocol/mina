@@ -14,6 +14,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
   module Addr = Location.Addr
   module Location = Location
   module Key = Key
+  module Lookup_keys = Lookup_keys.Sexp (Inputs)
 
   type location = Location.t [@@deriving sexp]
 
@@ -192,13 +193,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         we can find the account location associated with that key.
     *)
     let build_location account_id =
-      Location.build_generic
-        (Bigstring.of_string
-           ( "$"
-           ^ Format.sprintf
-               !"%{sexp: Key.t}!%{sexp: Token_id.t}"
-               (Account_id.public_key account_id)
-               (Account_id.token_id account_id) ) )
+      Location.build_generic (Lookup_keys.account_location account_id)
 
     let serialize_kv ~ledger_depth (aid, location) =
       ( Location.serialize ~ledger_depth @@ build_location aid
@@ -308,9 +303,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       (* Map token IDs to the owning account *)
 
       let build_location token_id =
-        Location.build_generic
-          (Bigstring.of_string
-             (Format.sprintf !"$tid!%{sexp: Token_id.t}" token_id) )
+        Location.build_generic (Lookup_keys.token_owner token_id)
 
       let serialize_kv ~ledger_depth ((tid : Token_id.t), (aid : Account_id.t))
           =
@@ -352,9 +345,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       let _iteri t ~f = foldi t ~init:() ~f:(fun ~key ~data () -> f ~key ~data)
     end
 
-    let build_location pk =
-      Location.build_generic
-        (Bigstring.of_string (Format.sprintf !"$tids!%{sexp: Key.t}" pk))
+    let build_location pk = Location.build_generic (Lookup_keys.tokens pk)
 
     let serialize_kv ~ledger_depth (pk, tids) =
       let tokens_buf =

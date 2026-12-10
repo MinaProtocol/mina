@@ -114,6 +114,25 @@ module type Account_id = sig
   include Comparable.S with type t := t
 end
 
+(** The keys under which a database stores its lookup indices, as the payloads
+    of generic locations. *)
+module type LOOKUP_KEYS = sig
+  type key
+
+  type token_id
+
+  type account_id
+
+  (** The key of the location of the account with this id. *)
+  val account_location : account_id -> Bigstring.t
+
+  (** The key of the owner of this token. *)
+  val token_owner : token_id -> Bigstring.t
+
+  (** The key of the set of tokens held by this public key. *)
+  val tokens : key -> Bigstring.t
+end
+
 module type Balance = sig
   type t [@@deriving equal]
 
