@@ -103,11 +103,11 @@
       "opam": 60
     },
     "exe:app/missing_blocks_auditor:missing_blocks_auditor": {
-      "libs": 106,
-      "opam": 36
+      "libs": 189,
+      "opam": 54
     },
     "exe:app/missing_blocks_guardian:missing_blocks_guardian": {
-      "libs": 190,
+      "libs": 189,
       "opam": 54
     },
     "exe:app/protocol_state_replay:protocol_state_replay": {

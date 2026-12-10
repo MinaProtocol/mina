@@ -1,26 +1,3 @@
-(library
- (name missing_blocks_auditor_lib)
- (modules audit sql)
- (libraries
-  ;; opam libraries
-  async
-  async_kernel
-  caqti
-  caqti-driver-postgresql
-  core_kernel
-  ;; local libraries
-  archive_health_queries
-  logger
-  mina_caqti)
- (instrumentation
-  (backend bisect_ppx))
- (preprocess
-  (pps
-   mina_ppx.no_pipebang
-   -allow-unannotated-ignores
-   -allow-toplevel-expression
-   -dont-check-underscored-literal)))
-
 (executable
  (package missing_blocks_auditor)
  (name missing_blocks_auditor)
@@ -43,7 +20,7 @@
   logger
   mina_stdlib
   mina_caqti
-  missing_blocks_auditor_lib)
+  missing_blocks_guardian_lib)
  (instrumentation
   (backend bisect_ppx))
  (preprocess

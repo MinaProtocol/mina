@@ -5,6 +5,7 @@
  (libraries
   ;; opam libraries
   async
+  async_kernel
   async_ssl
   caqti
   caqti-driver-postgresql
@@ -12,14 +13,15 @@
   cohttp-async
   conduit-async
   core
+  core_kernel
   uri
   ;; local libraries
   archive_blocks_lib
+  archive_health_queries
   cli_lib
   genesis_constants
   logger
   mina_caqti
-  missing_blocks_auditor_lib
   proof_cache_tag)
  (instrumentation
   (backend bisect_ppx))

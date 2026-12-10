@@ -2,7 +2,6 @@
 
 open Core
 open Async
-module Audit = Missing_blocks_auditor_lib.Audit
 
 type missing_parent = { hash : string; height : int } [@@deriving equal]
 
