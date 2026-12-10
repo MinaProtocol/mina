@@ -14,7 +14,6 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
   module Addr = Location.Addr
   module Location = Location
   module Key = Key
-  module Lookup_keys = Lookup_keys.Sexp (Inputs)
 
   type location = Location.t [@@deriving sexp]
 

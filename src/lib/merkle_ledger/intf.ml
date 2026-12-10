@@ -295,6 +295,12 @@ module Inputs = struct
     module Location_binable : Hashable.S_binable with type t := Location.t
 
     module Kvdb : Key_value_database with type config := string
+
+    module Lookup_keys :
+      LOOKUP_KEYS
+        with type key := Key.t
+         and type token_id := Token_id.t
+         and type account_id := Account_id.t
   end
 end
 
