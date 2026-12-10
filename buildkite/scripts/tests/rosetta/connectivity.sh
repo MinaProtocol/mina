@@ -10,7 +10,7 @@
 # Everything the image provided is reproduced here from the repository:
 #
 #   binaries      -> restored from the apps cache (mina / mina-archive /
-#                    mina-rosetta / libp2p_helper), see restore-or-install.sh
+#                    mina-rosetta / libp2p_helper), see apps/restore_apps.sh
 #   network config-> genesis_ledgers/${MINA_NETWORK}.json, which is byte for byte
 #                    what the mina-${network}-config deb installs as
 #                    /var/lib/coda/${network}.json (scripts/debian/builder-helpers.sh,
@@ -72,10 +72,10 @@ GREEN='\033[0;32m'
 export MINA_NETWORK="$NETWORK"
 export LOG_LEVEL="${LOG_LEVEL:=Info}"
 
-# Provision the binaries. Falls back to installing the debs when
-# APPS_BARE_BINARIES is not set, so this script also works in a deb-based
-# context (see restore-or-install.sh).
-./buildkite/scripts/tests/rosetta/install-debs.sh
+# Restore the binaries (APPS_BARE_BINARIES, set by Connectivity.dhall) from the
+# apps cache. There is no fallback to debian packages; outside Buildkite the
+# binaries must already be on PATH (see restore_apps.sh).
+./buildkite/scripts/apps/restore_apps.sh
 
 # `mina daemon` refuses to load the libp2p keypair when an ancestor directory is
 # group/world readable. The toolchain image's $HOME is 0755; the mina-rosetta
