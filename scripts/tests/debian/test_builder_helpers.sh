@@ -141,6 +141,17 @@ assert_captured_file_contains() {
     fi
 }
 
+# Passes if the jq filter gives true for the captured JSON file.
+assert_captured_json() {
+    local last_build_dir="$1" path="$2" filter="$3"
+    local file="${last_build_dir}/${path}"
+    if [[ -f "$file" ]] && jq -e "$filter" "$file" > /dev/null; then
+        log_pass
+    else
+        log_fail "File '${path}'(content: $(cat "${file}" 2>&1)) does not satisfy '${filter}'"
+    fi
+}
+
 # Shared assertions for common file sets
 
 assert_common_daemon_binaries() {
@@ -876,6 +887,66 @@ test_build_daemon_mainnet_postfork_deb() {
     unset PREFORK_LEGACY_VERSION
 }
 
+# Writes genesis_ledgers/devnet.json with the fork point under the key $1
+# ("genesis" or "proof"), as the shipped network configs carry it.
+write_devnet_config_with_fork_under() {
+    local section="$1"
+    jq -n --arg section "$section" '{
+        genesis: {genesis_state_timestamp: "2026-09-03T18:00:00Z"},
+        ledger: {hash: "jwLedgerHash", add_genesis_winner: false}
+      }
+      | .[$section].fork = {
+          state_hash: "3NKForkStateHash",
+          blockchain_length: 548146,
+          global_slot_since_genesis: 958440
+        }' > "${PROJECT_ROOT}/genesis_ledgers/devnet.json"
+}
+
+# The fork point and the other fields that the prefork daemon must find in its
+# config, for the configs of write_devnet_config_with_fork_under.
+PREFORK_CONFIG_IS_COMPLETE='
+    .proof.fork == {
+        state_hash: "3NKForkStateHash",
+        blockchain_length: 548146,
+        global_slot_since_genesis: 958440
+    }
+    and .genesis == {genesis_state_timestamp: "2026-09-03T18:00:00Z"}
+    and .ledger == {hash: "jwLedgerHash", add_genesis_winner: false}'
+
+test_prefork_config_moves_genesis_fork_to_proof_fork() {
+    # A prefork daemon that does not know genesis.fork drops it, so its config
+    # must carry the fork point under proof.fork.
+    export PREFORK_LEGACY_VERSION="3.3.0-compatible-ef01abc"
+    write_devnet_config_with_fork_under genesis
+
+    safe_build build_daemon_postfork_deb devnet
+    write_genesis_config devnet
+
+    build_succeeded || return
+
+    load_captured_state
+    assert_captured_json "$CAPTURED_LAST_BUILD_DIR" \
+        "var/lib/coda/config_ef01abcd.json" "$PREFORK_CONFIG_IS_COMPLETE"
+
+    unset PREFORK_LEGACY_VERSION
+}
+
+test_prefork_config_keeps_proof_fork() {
+    export PREFORK_LEGACY_VERSION="3.3.0-compatible-ef01abc"
+    write_devnet_config_with_fork_under proof
+
+    safe_build build_daemon_postfork_deb devnet
+    write_genesis_config devnet
+
+    build_succeeded || return
+
+    load_captured_state
+    assert_captured_json "$CAPTURED_LAST_BUILD_DIR" \
+        "var/lib/coda/config_ef01abcd.json" "$PREFORK_CONFIG_IS_COMPLETE"
+
+    unset PREFORK_LEGACY_VERSION
+}
+
 test_build_daemon_postfork_deb_without_prefork_version() {
     # When PREFORK_LEGACY_VERSION is not set, no config files should be shipped
     # (config comes from the mina-<network>-config package)
@@ -1489,6 +1560,8 @@ main() {
     # Postfork packages
     run_test test_build_daemon_devnet_postfork_deb
     run_test test_build_daemon_mainnet_postfork_deb
+    run_test test_prefork_config_moves_genesis_fork_to_proof_fork
+    run_test test_prefork_config_keeps_proof_fork
     run_test test_build_daemon_postfork_deb_without_prefork_version
     run_test test_build_daemon_postfork_deb_unresolvable_prefork_hash
     run_test test_build_daemon_postfork_deb_prefork_githash_override
