@@ -314,7 +314,7 @@ port).
 
 The Rosetta API has multiple test suites:
 
-1. **Indexer test** — Validates that the Rosetta indexer produces correct output. Requires a running PostgreSQL instance with archive data (`$PG_CONN`):
+1. **Indexer test** — Validates that the Rosetta indexer produces correct output. Requires a running PostgreSQL instance with archive data (`$PG_CONN`). The binary is not in any debian package; build it with `make build-test-utils` (`src/app/rosetta/indexer_test/indexer_test.exe`):
 
    ```bash
    mina-rosetta-indexer-test --archive_uri "$PG_CONN"

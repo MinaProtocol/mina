@@ -178,8 +178,6 @@ assert_rosetta_binaries() {
     assert_file_captured "$captured_files" "usr/local/bin/rosetta-healthcheck"
     assert_file_captured "$captured_files" "usr/local/bin/rosetta-client"
     assert_file_captured "$captured_files" "usr/local/bin/mina-ocaml-signer"
-    assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-indexer-test"
-    assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-search-test"
 }
 
 assert_rosetta_configs() {
@@ -411,8 +409,6 @@ MOCKEXE
     # build_rosetta_deb / build_rosetta_generic_deb functions.
     create_mock_exe "default/src/app/rosetta/rosetta.exe"
     create_mock_exe "default/src/app/rosetta/ocaml-signer/signer.exe"
-    create_mock_exe "default/src/app/rosetta/indexer_test/indexer_test.exe"
-    create_mock_exe "default/src/app/rosetta/search_test/rosetta_search_test.exe"
     create_mock_exe "default/src/app/rosetta/healthcheck/rosetta_healthcheck.exe"
     create_mock_exe "default/src/app/rosetta/client/rosetta_client_cli.exe"
     create_mock_exe "default/src/app/runtime_genesis_ledger/runtime_genesis_ledger.exe"
@@ -663,6 +659,22 @@ test_build_functional_test_suite_deb() {
 ################################################################################
 # Tests: Rosetta packages
 ################################################################################
+
+test_build_rosetta_generic_deb() {
+    safe_build build_rosetta_generic_deb
+    build_succeeded || return
+
+    load_captured_state
+    assert_eq "deb name" "mina-rosetta-generic" "$CAPTURED_DEB_NAME"
+    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-rosetta-generic"
+    assert_rosetta_binaries "$CAPTURED_FILES"
+    assert_rosetta_configs "$CAPTURED_FILES"
+
+    # Test executables are not packaged; the Rosetta tests restore them from
+    # the apps cache.
+    assert_file_not_captured "$CAPTURED_FILES" "usr/local/bin/mina-rosetta-indexer-test"
+    assert_file_not_captured "$CAPTURED_FILES" "usr/local/bin/mina-rosetta-search-test"
+}
 
 test_build_rosetta_mainnet_deb() {
     safe_build build_rosetta_deb mainnet
@@ -1473,6 +1485,7 @@ main() {
     run_test test_build_functional_test_suite_deb
 
     # Rosetta packages
+    run_test test_build_rosetta_generic_deb
     run_test test_build_rosetta_mainnet_deb
     run_test test_build_rosetta_devnet_deb
 
