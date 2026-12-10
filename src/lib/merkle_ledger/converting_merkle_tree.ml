@@ -301,7 +301,15 @@ struct
            ~f:Config.default_converting_directory_name
     in
     let db2 =
-      Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      try Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      with Lookup_keys.Format_mismatch _ ->
+        if assert_synced then
+          failwith "Converting DB has lookup keys in a different format!" ;
+        [%log warn]
+          "Migrating DB has lookup keys in a different format, cleaning up and \
+           remigrating..." ;
+        Converting_db.create ?directory_name:db2_directory_name ~fresh:true
+          ~depth ()
     in
     if Converting_db.num_accounts db2 = 0 then (
       if assert_synced then failwith "Converting DB is empty!" ;
