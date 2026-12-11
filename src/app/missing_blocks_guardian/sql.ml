@@ -17,7 +17,7 @@ module Top_blocks = struct
 end
 
 module Unparented_blocks_detail = struct
-  (* Returns full rows for blocks with no parent — used by the auditor
+  (* Returns full rows for blocks with no parent — used by the audit
      to report each orphan.  For a simple count, use
      {!Archive_health_queries.Unparented_blocks_count}. *)
 
@@ -57,7 +57,7 @@ module Missing_blocks_gap = struct
 end
 
 module Chain_status = struct
-  (* The auditor's chain-status gap check runs in two steps, each a thin
+  (* The audit's chain-status gap check runs in two steps, each a thin
      wrapper over a shared {!Archive_health_queries} query so the SQL is
      defined once and reused by the healthcheck CLI and metrics:
 
@@ -71,8 +71,8 @@ module Chain_status = struct
      In a healthy archive (2) is 0: everything at or below the canonical
      tip should itself be canonical.  A non-zero count means
      canonicalization stalled and the chain-status bookkeeping has a gap,
-     which the auditor reports.  See [missing_blocks_auditor.ml] for the
-     call site that threads (1) into (2). *)
+     which the audit reports.  See [Audit.run] for the call site that
+     threads (1) into (2). *)
   let run_highest_canonical db () =
     Archive_health_queries.Highest_canonical_height.run db ()
 

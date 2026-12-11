@@ -168,7 +168,6 @@ assert_archive_binaries() {
     assert_file_captured "$captured_files" "usr/local/bin/mina-extract-blocks"
     assert_file_captured "$captured_files" "usr/local/bin/mina-archive-hardfork-toolbox"
     assert_file_captured "$captured_files" "usr/local/bin/mina-missing-blocks-guardian"
-    assert_file_captured "$captured_files" "usr/local/bin/mina-missing-blocks-auditor"
     assert_file_captured "$captured_files" "usr/local/bin/mina-replayer"
 }
 
@@ -417,7 +416,6 @@ MOCKEXE
     create_mock_exe "default/src/app/archive_blocks/archive_blocks.exe"
     create_mock_exe "default/src/app/extract_blocks/extract_blocks.exe"
     create_mock_exe "default/src/app/archive_hardfork_toolbox/archive_hardfork_toolbox.exe"
-    create_mock_exe "default/src/app/missing_blocks_auditor/missing_blocks_auditor.exe"
     create_mock_exe "default/src/app/missing_blocks_guardian/missing_blocks_guardian.exe"
     create_mock_exe "default/src/app/replayer/replayer.exe"
     create_mock_exe "default/src/app/delegation_verify/delegation_verify.exe"

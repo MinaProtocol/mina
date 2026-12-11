@@ -171,14 +171,13 @@ O(1) Labs nightly backup into that new database. If this data is persisted
 across reboots/deployments then the `init-db.sh` script will short-circuit and
 refuse to restore from the database backup.
 
-#### download-missing-blocks.sh
+#### mina-missing-blocks-guardian
 
-In all cases, `download-missing-blocks.sh` will check the database every 5
-minutes for any gaps / missing blocks until the first missing block is
-encountered. Once this happens, `mina-missing-blocks-auditor` will return the
-state hash and block height for whichever blocks are missing, and the script
-will download them one at a time from O(1) Labs JSON block backups until the
-missing blocks auditor reaches the genesis block.
+`docker-start.sh` runs `mina-missing-blocks-guardian daemon`, which checks the
+database every hour for missing blocks. When a block has no parent in the
+database, the guardian downloads the parent from the O(1) Labs JSON block
+backups and writes it to the database, one block at a time, until no block
+lacks a parent back to the genesis block.
 
 If the data in PostgreSQL is really stale (>24 hours), it would likely be
 better/quicker to delete the `/data/` directory and force `init-db.sh` to
