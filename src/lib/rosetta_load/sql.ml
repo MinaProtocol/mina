@@ -37,14 +37,19 @@ end
    public key in the archive need not be a MINA account in the ledger. *)
 module Sample = struct
   (* [g * 0] ties the start id to its row of [generate_series], so [random ()]
-     runs once per probe. [LIMIT 1] over the two branches stops at the first
-     row found. *)
+     runs once per probe. The start id is cast to [bigint]: [floor] gives a
+     [double precision], and postgres cannot use the primary key index to
+     compare an integer id with one, so each probe would read the table from
+     its first row. [LIMIT 1] over the two branches stops at the first row
+     found. *)
   let probes ~table ~select ~from ~canonical =
     sprintf
       {sql| SELECT DISTINCT probe.value
             FROM generate_series(1, $1) g
             CROSS JOIN LATERAL
-              (SELECT g * 0 + floor(random() * (SELECT max(id) FROM %s)) AS id)
+              (SELECT (g * 0
+                       + floor(random() * (SELECT max(id) FROM %s)))::bigint
+                      AS id)
               start
             CROSS JOIN LATERAL
               ((SELECT %s AS value FROM %s
