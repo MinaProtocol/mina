@@ -50,6 +50,20 @@ let connect postgres_uri =
   | Ok pool ->
       pool
 
+(* Run [f] on one connection to [postgres_uri], closed before returning, so
+   that the caller can drop the database right after. *)
+let with_connection postgres_uri f =
+  let%bind (module Conn : Mina_caqti.CONNECTION) =
+    match%map Mina_caqti.connect postgres_uri with
+    | Ok conn ->
+        conn
+    | Error e ->
+        failwithf "❌ Connection failed to db, due to: %s" (Caqti_error.show e)
+          ()
+  in
+  Monitor.protect ~finally:Conn.disconnect
+  @@ fun () -> f (module Conn : Mina_caqti.CONNECTION)
+
 (* Write the genesis ledger of the runtime config to genesis_accounts, at the
    height of the config's genesis block (the fork genesis when the config has
    [proof.fork]). Balance queries read an account no block touched from there.
@@ -114,8 +128,9 @@ let populate_genesis_accounts ~postgres_uri ~runtime_config_file ~chunks_length
           :: metadata )
 
 let is_in_best_chain ~postgres_uri ~fork_state_hash ~fork_height ~fork_slot () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
 
   let%bind tip = query_db ~f:Sql.latest_state_hash in
   let%map (in_chain : bool) =
@@ -138,8 +153,9 @@ let is_in_best_chain ~postgres_uri ~fork_state_hash ~fork_height ~fork_slot () =
 
 let confirmations_check ~postgres_uri ~latest_state_hash ~fork_slot
     ~required_confirmations () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
   let%map confirmations =
     query_db ~f:(Sql.num_of_confirmations ~latest_state_hash ~fork_slot)
   in
@@ -158,8 +174,9 @@ let confirmations_check ~postgres_uri ~latest_state_hash ~fork_slot
   [ check_result ]
 
 let no_commands_after ~postgres_uri ~fork_state_hash ~fork_slot () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
   let%bind _, _, _, user_commands_count =
     query_db
       ~f:(Sql.number_of_user_commands_since_block ~fork_state_hash ~fork_slot)
@@ -197,8 +214,9 @@ let no_commands_after ~postgres_uri ~fork_state_hash ~fork_slot () =
 
 let verify_upgrade ~postgres_uri ~expected_protocol_version
     ~expected_migration_version () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
   let%map res = query_db ~f:Sql.fetch_latest_migration_history in
   match res with
   | Some (status, protocol_version, migration_version) -> (
@@ -242,8 +260,9 @@ let verify_upgrade ~postgres_uri ~expected_protocol_version
       ]
 
 let validate_fork ~postgres_uri ~fork_state_hash ~fork_slot () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
   let fork_slot = Int64.of_int fork_slot in
 
   let%map last_fork_block = query_db ~f:Sql.last_fork_block in
