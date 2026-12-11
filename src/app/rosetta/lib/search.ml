@@ -33,6 +33,16 @@ module Transaction_query = struct
     }
   [@@deriving to_yojson, make]
 
+  (* The number of transactions in one response: [default_page_size] for a
+     request with no limit, and at most [max_page_size]. A client reads the
+     rest of a result by following next_offset. *)
+  let default_page_size = 100L
+
+  let max_page_size = 1000L
+
+  let page_size limit =
+    Int64.min max_page_size (Option.value limit ~default:default_page_size)
+
   module T (M : Monad_fail.S) = struct
     module Token_id = Amount_of.Token_id.T (M)
 
@@ -74,7 +84,7 @@ module Transaction_query = struct
       in
       { max_block = req.max_block
       ; offset = req.offset
-      ; limit = req.limit
+      ; limit = Some (page_size req.limit)
       ; operator
       ; filter
       }

@@ -210,6 +210,56 @@ let pages_add_up_to_the_whole ~with_coinbases_and_zkapps () =
             (label ^ ": past the end, still the total_count")
             whole_size past_the_end.total_count ) )
 
+(* A request with no limit gets pages of the default size, and a limit above
+   the maximum gets pages of the maximum size. Both lead through the whole
+   result by next_offset. *)
+let page_size_has_a_default_and_a_maximum () =
+  let default_size =
+    Int64.to_int_exn Lib.Search.Transaction_query.default_page_size
+  in
+  let max_size = Int64.to_int_exn Lib.Search.Transaction_query.max_page_size in
+  let chain = Chain.create () in
+  let alice = Chain.account chain "alice" in
+  let bob = Chain.account chain "bob" in
+  let blocks = Chain.canonical_chain chain ~length:4 in
+  let whole_size = max_size + 5 in
+  List.iter (List.range 0 whole_size) ~f:(fun i ->
+      Chain.payment chain (sprintf "pay %d" i) ~from:alice ~to_:bob
+        ~in_:[ List.nth_exn blocks (i * List.length blocks / whole_size) ] ) ;
+  with_search chain (fun s ->
+      let no_limit = Search.query s ~address:"alice" () in
+      let over_the_maximum =
+        Search.query s ~address:"alice" ~limit:(max_size + 1) ()
+      in
+      let whole =
+        List.concat_map (Search.pages s ~size:250 no_limit) ~f:(fun page ->
+            page.rows )
+      in
+      Alcotest.(check int) "the whole result" whole_size (List.length whole) ;
+      List.iter
+        [ ("no limit", no_limit, default_size)
+        ; ("a limit over the maximum", over_the_maximum, max_size)
+        ]
+        ~f:(fun (what, request, size) ->
+          let pages = Search.pages s request in
+          let first = List.hd_exn pages in
+          Alcotest.(check int)
+            (what ^ ": size of the first page")
+            size (List.length first.rows) ;
+          Alcotest.(check (option int))
+            (what ^ ": next_offset of the first page")
+            (Some size) first.next_offset ;
+          List.iter pages ~f:(fun page ->
+              Alcotest.(check int)
+                (what ^ ": total_count") whole_size page.total_count ;
+              Alcotest.(check bool)
+                (what ^ ": not over-full") true
+                (List.length page.rows <= size) ) ;
+          Alcotest.(check (list string))
+            (what ^ ": pages add up to the whole")
+            whole
+            (List.concat_map pages ~f:(fun page -> page.rows)) ) )
+
 (* Rosetta builds every database request once, so the connection that serves
    it holds one prepared statement for each query shape, however many requests
    arrive and whatever values they carry. A request built per call, or a value
@@ -300,6 +350,8 @@ let () =
             "pages across user, internal and zkApp commands add up to the whole"
             `Quick
             (pages_add_up_to_the_whole ~with_coinbases_and_zkapps:true)
+        ; Alcotest.test_case "the page size has a default and a maximum" `Quick
+            page_size_has_a_default_and_a_maximum
         ] )
       (* the memory gate, kept apart from the other suites *)
     ; ( "memory"
