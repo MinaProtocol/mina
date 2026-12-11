@@ -220,6 +220,7 @@ build-mina: ocaml_checks reformat-diff libp2p_helper build ## Build mina apps
 		src/app/rosetta/ocaml-signer/signer.exe \
 		src/app/rosetta/healthcheck/rosetta_healthcheck.exe \
 		src/app/rosetta/client/rosetta_client_cli.exe \
+		src/app/rosetta/load/rosetta_load_cli.exe \
 		&& echo "✅ Build complete"
 
 .PHONY: build-archive
@@ -290,6 +291,7 @@ build-rosetta: ocaml_checks ## Build Rosetta API components
 		src/app/rosetta/ocaml-signer/signer.exe \
 		src/app/rosetta/healthcheck/rosetta_healthcheck.exe \
 		src/app/rosetta/client/rosetta_client_cli.exe \
+		src/app/rosetta/load/rosetta_load_cli.exe \
 		--profile=$(DUNE_PROFILE) \
 		&& echo "✅ Build complete"
 
