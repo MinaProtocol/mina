@@ -111,11 +111,18 @@ let sanitize_runtime_config (config : Runtime_config.t) : Runtime_config.t =
   ; proof = Option.map ~f:sanitize_proof config.proof
   }
 
-let load_config_exn config_file =
+let load_config_exn ~(source : Runtime_genesis_ledger_lib.Source.t) config_file
+    =
   let%map config_json =
     Deferred.Or_error.ok_exn
     @@ Genesis_ledger_helper.load_config_json config_file
   in
+  ( match source with
+  | Mesa ->
+      Runtime_genesis_ledger_lib.check_mesa_config config_json
+      |> Or_error.ok_exn
+  | Current | Berkeley _ ->
+      () ) ;
   let config =
     Runtime_config.of_yojson config_json
     |> Result.map_error ~f:(fun err ->
@@ -198,7 +205,7 @@ let main ~(constraint_constants : Genesis_constants.Constraint_constants.t)
             Berkeley (Some slot) )
   in
   let%bind accounts, staking_accounts_opt, next_accounts_opt =
-    load_config_exn config_file
+    load_config_exn ~source config_file
   in
   let load_ledger ~name (accounts, expected_hash) =
     Runtime_genesis_ledger_lib.load_ledger ~ignore_missing_fields ~pad_app_state
@@ -283,10 +290,11 @@ let () =
              ~doc:
                "BOOL the accounts are in the Mesa format, and this binary has \
                 a later one: upgrade each account as the config parser reads \
-                it, keep the timing, and ignore --prefork-genesis-config. The \
-                source ledger hashes are not checked, because this binary \
-                cannot hash Mesa accounts: check them with the Mesa tool. \
-                Excludes --identity-conversion."
+                it, keep the timing, and ignore --prefork-genesis-config. An \
+                account key that the parser would drop, other than \
+                zkapp.zkapp_version, is an error. The source ledger hashes are \
+                not checked, because this binary cannot hash Mesa accounts: \
+                check them with the Mesa tool. Excludes --identity-conversion."
          in
          main ~constraint_constants ~config_file ~genesis_dir ~hash_output_file
            ~ignore_missing_fields ~pad_app_state ~identity_conversion ~from_mesa
