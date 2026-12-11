@@ -936,11 +936,13 @@ module Sql = struct
             LEFT JOIN LATERAL
               unnest (zc.zkapp_account_updates_ids) WITH ORDINALITY
                 AS au_ref (au_id, au_ord) ON true
+            -- LEFT joins down to the token keep a command with no account
+            -- update (fee payer only), as in block.ml.
             LEFT JOIN zkapp_account_update zau
               ON zau.id = au_ref.au_id
-            INNER JOIN zkapp_account_update_body zaub
+            LEFT JOIN zkapp_account_update_body zaub
               ON zaub.id = zau.body_id
-            INNER JOIN account_identifiers ai_update_body
+            LEFT JOIN account_identifiers ai_update_body
               ON zaub.account_identifier_id = ai_update_body.id
             -- Bill one creation fee per created account, on the first eligible
             -- (command, array position) pair (see block.ml).
@@ -968,9 +970,9 @@ module Sql = struct
                     AND (bzc2.sequence_no, zc2.id, au_ref2.au_ord)
                         < (bzc.sequence_no, zc.id, au_ref.au_ord)
                 )
-            INNER JOIN public_keys pk_update_body
+            LEFT JOIN public_keys pk_update_body
               ON ai_update_body.public_key_id = pk_update_body.id
-            INNER JOIN tokens token_update_body
+            LEFT JOIN tokens token_update_body
               ON token_update_body.id = ai_update_body.token_id
             WHERE %{filters}
         |sql}]
