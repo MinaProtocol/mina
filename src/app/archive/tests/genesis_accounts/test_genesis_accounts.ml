@@ -281,21 +281,19 @@ let config_of ?fork accounts =
 
 let config ~tag ?fork s = config_of ?fork (ledger ~tag s)
 
-(* --config-file as the archive loads it: the runtime config and its
-   precomputed values, loaded once per config: the ledger cache they open can
-   be opened once per process. *)
+(* --config-file as the archive loads it: the precomputed values of the
+   runtime config, loaded once per config: the ledger cache they open can be
+   opened once per process. *)
 let load runtime_config =
   let precomputed = Lazy.force Precomputed_values.for_unit_tests in
   Archive_lib.Processor.precomputed_values_of_config ~logger:(Logger.null ())
     ~runtime_config ~genesis_constants:precomputed.genesis_constants
     ~constraint_constants:precomputed.constraint_constants
-  >>| (fun values -> (runtime_config, values))
   |> Deferred.ok
 
 (* The archive's startup on [db] with [config_file], [None] without
    --config-file (see [load]): [Error] carries the message it stopped with. *)
 let startup_with ?(legacy = false) (db : B.Db.t) config_file =
-  let precomputed = Lazy.force Precomputed_values.for_unit_tests in
   match Mina_caqti.connect_pool db.uri with
   | Error e ->
       Deferred.Or_error.error_string (Caqti_error.show e)
@@ -306,8 +304,6 @@ let startup_with ?(legacy = false) (db : B.Db.t) config_file =
         (fun () ->
           Monitor.try_with ~extract_exn:true (fun () ->
               Archive_lib.Processor.genesis_at_startup ~logger:(Logger.null ())
-                ~genesis_constants:precomputed.genesis_constants
-                ~constraint_constants:precomputed.constraint_constants
                 ~chunks_length:2 ~config_file ~legacy_genesis_accounts:legacy
                 pool )
           >>| Result.map_error ~f:Exn.to_string
@@ -490,46 +486,19 @@ let startup_resumes_partial_ledger server_uri () =
       Alcotest.(check int) "genesis_accounts rows" 3 rows ;
       check_chain db built blocks unsettled_fork_chain )
 
-(* A database that never ran upgrade.sql has no genesis_accounts table: the
-   archive stops and says so; with --legacy-genesis-accounts it writes the
-   ledger to accounts_accessed instead. *)
-let startup_without_table server_uri () =
-  let s = B.create () in
-  let tag = "startup_without_table" in
-  let fork_hash = real_state_hash "startup-no-table" in
-  let blocks = fork_chain ~fork_hash s in
-  let runtime_config = config ~tag ~fork:(fork_hash, 3) s in
-  B.Db.with_fresh ~server_uri ~name:"test_startup_no_table" (fun db ->
-      let open Deferred.Or_error.Let_syntax in
-      let%bind built = B.materialize s db in
-      let%bind config = load runtime_config in
-      (* an archive created before the table was added *)
-      let%bind () = exec db "DROP TABLE genesis_accounts" in
-      let%bind result = startup db config in
-      expect_failure "no table" ~mentioning:"no genesis_accounts table" result ;
-      let%bind () = check_chain db built blocks unsettled_fork_chain in
-      let%bind legacy = startup ~legacy:true db config in
-      expect_ok "legacy startup" legacy ;
-      let%bind on_genesis =
-        query_int db
-          "SELECT count(*)::int FROM accounts_accessed aa JOIN blocks b ON \
-           b.id = aa.block_id WHERE b.height = 4 AND \
-           b.global_slot_since_hard_fork = 0"
-      in
-      Alcotest.(check int) "accounts_accessed of the fork genesis" 3 on_genesis ;
-      check_chain db built blocks unsettled_fork_chain )
-
-(* The archived genesis block carries another ledger hash than the config's
-   genesis ledger (changed by hand): the archive stops. *)
+(* The fork genesis was stored, then its ledger hash changed (a hand edit, an
+   import): the archive stops, with or without --legacy-genesis-accounts,
+   and writes nothing more. *)
 let startup_refuses_another_ledger_hash server_uri () =
   let s = B.create () in
   let tag = "startup_refuses_another_ledger_hash" in
-  let fork_hash = real_state_hash tag in
+  let fork_hash = real_state_hash "startup-another-ledger-hash" in
   let blocks = fork_chain ~fork_hash s in
   let runtime_config = config ~tag ~fork:(fork_hash, 3) s in
   let other_ledger_hash =
     Mina_base.Ledger_hash.to_base58_check
-      (Quickcheck.random_value ~seed:(`Deterministic tag)
+      (Quickcheck.random_value
+         ~seed:(`Deterministic "startup-another-ledger-hash")
          Mina_base.Ledger_hash.gen )
   in
   B.Db.with_fresh ~server_uri ~name:"test_startup_another_ledger_hash"
@@ -546,8 +515,54 @@ let startup_refuses_another_ledger_hash server_uri () =
               global_slot_since_hard_fork = 0"
              other_ledger_hash )
       in
+      let%bind accessed_before = accounts_accessed db in
       let%bind second = startup db config in
       expect_failure "another ledger hash" ~mentioning:"ledger hash" second ;
+      let%bind legacy = startup ~legacy:true db config in
+      expect_failure "another ledger hash, legacy" ~mentioning:"ledger hash"
+        legacy ;
+      let%bind rows = genesis_rows db ~height:4 in
+      Alcotest.(check int) "genesis_accounts rows of the first startup" 3 rows ;
+      let%bind accessed_after = accounts_accessed db in
+      Alcotest.(check int)
+        "accounts_accessed unchanged" accessed_before accessed_after ;
+      check_chain db built blocks unsettled_fork_chain )
+
+(* A database that never ran upgrade.sql has no genesis_accounts table: the
+   archive stops and says so; with --legacy-genesis-accounts it writes the
+   ledger to accounts_accessed instead, and a restart writes nothing more. *)
+let startup_without_table server_uri () =
+  let s = B.create () in
+  let tag = "startup_without_table" in
+  let fork_hash = real_state_hash "startup-no-table" in
+  let blocks = fork_chain ~fork_hash s in
+  let runtime_config = config ~tag ~fork:(fork_hash, 3) s in
+  B.Db.with_fresh ~server_uri ~name:"test_startup_no_table" (fun db ->
+      let open Deferred.Or_error.Let_syntax in
+      let%bind built = B.materialize s db in
+      let%bind config = load runtime_config in
+      (* an archive created before the table was added *)
+      let%bind () = exec db "DROP TABLE genesis_accounts" in
+      let%bind result = startup db config in
+      expect_failure "no table" ~mentioning:"no genesis_accounts table" result ;
+      let%bind () = check_chain db built blocks unsettled_fork_chain in
+      let on_genesis () =
+        query_int db
+          "SELECT count(*)::int FROM accounts_accessed aa JOIN blocks b ON \
+           b.id = aa.block_id WHERE b.height = 4 AND \
+           b.global_slot_since_hard_fork = 0"
+      in
+      let%bind legacy = startup ~legacy:true db config in
+      expect_ok "legacy startup" legacy ;
+      let%bind rows = on_genesis () in
+      Alcotest.(check int) "accounts_accessed of the fork genesis" 3 rows ;
+      let%bind again = startup ~legacy:true db config in
+      expect_ok "second legacy startup" again ;
+      let%bind genesis = genesis_statuses db ~height:4 in
+      Alcotest.(check (list string)) "one fork genesis" [ "canonical" ] genesis ;
+      let%bind rows = on_genesis () in
+      Alcotest.(check int)
+        "accounts_accessed of the fork genesis after a restart" 3 rows ;
       check_chain db built blocks unsettled_fork_chain )
 
 (* Without --config-file nothing is stored at startup, with or without
@@ -627,7 +642,7 @@ let startup_two_forks server_uri () =
       let%bind pa = load config_a in
       let%bind pb = load config_b in
       let genesis_a_hash =
-        Archive_lib.Processor.genesis_block_of ~precomputed_values:(snd pa)
+        Archive_lib.Processor.genesis_block_of ~precomputed_values:pa
         |> Mina_base.State_hash.With_state_hashes.state_hash
         |> Mina_base.State_hash.to_base58_check
       in
@@ -745,12 +760,12 @@ let () =
             (run startup_refuses_another_genesis)
         ; Alcotest.test_case "refuses another genesis ledger" `Quick
             (run startup_refuses_another_ledger)
+        ; Alcotest.test_case "refuses another genesis ledger hash" `Quick
+            (run startup_refuses_another_ledger_hash)
         ; Alcotest.test_case "resumes a partial genesis ledger" `Quick
             (run startup_resumes_partial_ledger)
         ; Alcotest.test_case "without the genesis_accounts table" `Quick
             (run startup_without_table)
-        ; Alcotest.test_case "refuses another ledger hash" `Quick
-            (run startup_refuses_another_ledger_hash)
         ; Alcotest.test_case "without --config-file" `Quick
             (run startup_without_config)
         ; Alcotest.test_case "a new chain's config" `Quick
