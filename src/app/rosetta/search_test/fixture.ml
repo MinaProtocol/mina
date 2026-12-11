@@ -209,15 +209,16 @@ module Search = struct
     | Error e ->
         failwith (Caqti_error.show e)
 
-  (** The pages of [size] a client reads by following [next_offset] from the
-      first page until the response has none. *)
-  let pages t ~size request =
+  (** The pages a client reads by following [next_offset] from the first page
+      until the response has none. Each request asks for [size] transactions,
+      or keeps the limit of [request] when [size] is left out. *)
+  let pages t ?size (request : Rosetta_models.Search_transactions_request.t) =
+    let limit =
+      Option.value_map size ~default:request.limit ~f:(fun size ->
+          Some (Int64.of_int size) )
+    in
     let page offset =
-      run t
-        { request with
-          offset = Some (Int64.of_int offset)
-        ; limit = Some (Int64.of_int size)
-        }
+      run t { request with offset = Some (Int64.of_int offset); limit }
     in
     let rec from offset =
       let current = page offset in
