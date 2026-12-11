@@ -43,6 +43,8 @@ let Cmd = ../Lib/Cmds.dhall
 
 let Command = ../Command/Base.dhall
 
+let PinGitEnv = ../Command/PinGitEnv.dhall
+
 let Docker = ../Command/Docker/Type.dhall
 
 let JobSpec = ../Pipeline/JobSpec.dhall
@@ -71,8 +73,10 @@ let config
         , dirtyWhen = [ SelectFiles.everything ]
         }
       , steps =
-        [ Command.build
+        [ PinGitEnv.step ""
+        , Command.build
             Command.Config::{
+            , depends_on = PinGitEnv.dependsOn "run-selection" ""
             , commands = prefixCommands # [ commands ]
             , label = "Run selection"
             , key = "cmds"
