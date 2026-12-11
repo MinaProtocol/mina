@@ -3,10 +3,14 @@
 # Usage: generate-fork-config-with-ledger-tarballs-using-legacy-app.sh --exe <mina_legacy_genesis_exe> --config <fork_config> --workdir <workdir> [--ledger-name <ledger_name>] [--hash-name <hash_name>]
 #
 # The legacy executable is the previous release's runtime_genesis_ledger, a
-# Mesa-era tool (4.0.0 or later): the fork is Mesa -> Mesa and the accounts are
-# loaded verbatim with --identity-conversion, as the daemon's own hardfork
-# migration does. Without the flag the tool applies the Berkeley -> Mesa
-# slot_reduction_update to every account still vesting at the fork slot.
+# Mesa-era tool (4.0.0 or later). The dump is in the Mesa account format, which
+# is the format of this tool, so the accounts are loaded verbatim with
+# --identity-conversion, and the tool checks that they hash to the dump's ledger
+# hashes. These are the reference hashes that the verification compares with
+# the fork block. The tool of the new release cannot do this check when its
+# account format is not the Mesa one. Without the flag the tool applies the
+# Berkeley -> Mesa slot_reduction_update to every account still vesting at the
+# fork slot.
 
 set -e
 

@@ -29,8 +29,11 @@ Optional:
   --cached-hardfork-data      Path to cached hardfork data directory
   --expect-config-mismatch    Succeed only if the config check finds a hash mismatch: the fork
                               config is corrupted on purpose. Any other failure stays a failure.
-  --ledger-migration          The fork changes the account format, so ledger hashes and accounts
-                              differ from the fork block by design. Skips comparing them.
+  --ledger-migration          The fork changes the account format, so the packaged ledger hashes
+                              differ from those of the fork block by design. Skips comparing
+                              them. The accounts check still runs: it compares every field of
+                              every account with the fork config, except zkapp.zkapp_version,
+                              the one field that the migration removes.
   --changed-constants LIST    Comma-separated consensus constants this fork changes on purpose
   --prefork-version VERSION   The version the prefork genesis package must have
 
@@ -548,14 +551,11 @@ if checks_contains accounts; then
         echo "Error: the accounts check needs the ledgers check in the same run" >&2
         exit 1
     fi
-    if [ "$LEDGER_MIGRATION" -eq 1 ]; then
-        echo "Skipping accounts validation: the ledger migration changes them" >&2
-    else
-        echo "Validating accounts..." >&2
+    echo "Validating accounts..." >&2
 
-        # python3 and not jq: token symbols are arbitrary bytes, and a balance
-        # sum does not fit a double. The sum is the genesis total currency.
-        if ! python3 - "$FORK_CONFIG" "$WORKDIR" "$WORKDIR/genesis-block.json" <<'PYTHON'
+    # python3 and not jq: token symbols are arbitrary bytes, and a balance
+    # sum does not fit a double. The sum is the genesis total currency.
+    if ! python3 - "$FORK_CONFIG" "$WORKDIR" "$WORKDIR/genesis-block.json" <<'PYTHON'
 import json
 import sys
 
@@ -590,8 +590,47 @@ def key(account):
     return (account["pk"], account.get("token", DEFAULT_TOKEN))
 
 
+def rest(account):
+    # Every other field of the account, as it is written. pk and token are the
+    # key, and balance and timing are compared as numbers. zkapp_version is the
+    # one field that the Mesa format has and this one has not.
+    a = {k: v for k, v in account.items() if k not in ("pk", "token", "balance", "timing")}
+    if isinstance(a.get("zkapp"), dict):
+        a["zkapp"] = {k: v for k, v in a["zkapp"].items() if k != "zkapp_version"}
+    return json.dumps(a, sort_keys=True)
+
+
 def summary(accounts):
-    return {key(a): (nanomina(a.get("balance", 0)), timing(a)) for a in accounts}
+    return {key(a): (nanomina(a.get("balance", 0)), timing(a), rest(a)) for a in accounts}
+
+
+def short(value):
+    text = json.dumps(value)
+    return text if len(text) <= 80 else text[:77] + "..."
+
+
+def differences(expected, actual):
+    # The fields of one account that differ, and not the whole account: a
+    # verification key alone is several kilobytes.
+    if expected is None:
+        return ["not in the fork config"]
+    if actual is None:
+        return ["not in the exported ledger"]
+    found = []
+    for name, e, a in (("balance", expected[0], actual[0]), ("timing", expected[1], actual[1])):
+        if e != a:
+            found.append(f"{name}: fork config {e}, exported {a}")
+    e_rest, a_rest = json.loads(expected[2]), json.loads(actual[2])
+    for field in sorted(e_rest.keys() | a_rest.keys()):
+        e, a = e_rest.get(field), a_rest.get(field)
+        if isinstance(e, dict) and isinstance(a, dict):
+            fields = [(f"{field}.{k}", e.get(k), a.get(k)) for k in sorted(e.keys() | a.keys())]
+        else:
+            fields = [(field, e, a)]
+        for name, e, a in fields:
+            if e != a:
+                found.append(f"{name}: fork config {short(e)}, exported {short(a)}")
+    return found
 
 
 fork_config = load(fork_config_path)
@@ -609,10 +648,12 @@ for name, accounts in ledgers.items():
     different = [k for k in expected.keys() | actual.keys() if expected.get(k) != actual.get(k)]
     print(f"{name}: {len(actual)} accounts, {len(different)} different", file=sys.stderr)
     for k in sorted(different)[:5]:
-        print(f"  {k}: fork config {expected.get(k)}, exported {actual.get(k)}", file=sys.stderr)
+        print(f"  {k}:", file=sys.stderr)
+        for difference in differences(expected.get(k), actual.get(k)):
+            print(f"    {difference}", file=sys.stderr)
     failed = failed or bool(different)
 
-total = sum(balance for (_, token), (balance, _) in summary(load(f"{workdir}/packaged-staged.json")).items() if token == DEFAULT_TOKEN)
+total = sum(balance for (_, token), (balance, _, _) in summary(load(f"{workdir}/packaged-staged.json")).items() if token == DEFAULT_TOKEN)
 state = load(genesis_block_path)["data"]["genesisBlock"]["protocolState"]["consensusState"]
 if total != int(state["totalCurrency"]):
     print(f"balances sum to {total}, genesis total currency is {state['totalCurrency']}", file=sys.stderr)
@@ -620,10 +661,9 @@ if total != int(state["totalCurrency"]):
 
 sys.exit(1 if failed else 0)
 PYTHON
-        then
-            echo "Error: accounts differ from $FORK_CONFIG" >&2
-            error=1
-        fi
+    then
+        echo "Error: accounts differ from $FORK_CONFIG" >&2
+        error=1
     fi
 else
     echo "Skipping accounts validation as per --checks option" >&2
