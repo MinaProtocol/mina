@@ -50,21 +50,25 @@ case "${MINA_DEB_CODENAME}" in
     SHARED_DEPS="libssl3t64, libgmp10, libgomp1, tzdata, liblmdb0"
     DAEMON_DEPS=", libffi8, libjemalloc2, libpq-dev, libproc2-0, mina-logproc, curl"
     ARCHIVE_DEPS="libssl3t64, libgomp1, libpq-dev, libjemalloc2, curl"
+    ROSETTA_DEPS=", libffi8, libjemalloc2, libpq5"
     ;;
   jammy)
     SHARED_DEPS="libssl3, libgmp10, libgomp1, tzdata, liblmdb0"
     DAEMON_DEPS=", libffi8, libjemalloc2, libpq-dev, libprocps8, mina-logproc, curl"
     ARCHIVE_DEPS="libssl3, libgomp1, libpq-dev, libjemalloc2, curl"
+    ROSETTA_DEPS=", libffi8, libjemalloc2, libpq5"
   ;;
   bookworm)
     SHARED_DEPS="libssl3, libgmp10, libgomp1, tzdata, liblmdb0"
     DAEMON_DEPS=", libffi8, libjemalloc2, libpq-dev, libproc2-0, mina-logproc, curl"
     ARCHIVE_DEPS="libssl3, libgomp1, libpq-dev, libjemalloc2, curl"
+    ROSETTA_DEPS=", libffi8, libjemalloc2, libpq5"
     ;;
   bullseye|focal)
     SHARED_DEPS="libssl1.1, libgmp10, libgomp1, tzdata, liblmdb0"
     DAEMON_DEPS=", libffi7, libjemalloc2, libpq-dev, libprocps8, mina-logproc, curl"
     ARCHIVE_DEPS="libssl1.1, libgomp1, libpq-dev, libjemalloc2, curl"
+    ROSETTA_DEPS=", libffi7, libjemalloc2, libpq5"
     ;;
   *)
     echo "Unknown Debian codename provided: ${MINA_DEB_CODENAME}"; exit 1
@@ -392,7 +396,7 @@ build_logproc_deb() {
 # Builds mina-rosetta-generic package for Rosetta API without network awareness
 #
 # Output: mina-rosetta-generic_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}
+# Dependencies: ${SHARED_DEPS}${ROSETTA_DEPS} (libffi, libjemalloc, libpq)
 #
 # Rosetta API implementation
 #
@@ -402,7 +406,7 @@ build_rosetta_generic_deb() {
 
   local package_name="mina-rosetta-generic${DEB_SUFFIX}"
 
-  create_control_file "${package_name}" "${SHARED_DEPS}" \
+  create_control_file "${package_name}" "${SHARED_DEPS}${ROSETTA_DEPS}" \
     'Mina Protocol Rosetta Generic' "${SUGGESTED_DEPS}"
 
   mkdir -p "${BUILDDIR}/usr/local/bin"
