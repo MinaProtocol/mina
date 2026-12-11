@@ -43,13 +43,6 @@ let has_failures results =
   List.exists results ~f:(fun { result; _ } ->
       match result with Failure _ -> true | _ -> false )
 
-let connect postgres_uri =
-  match Mina_caqti.connect_pool postgres_uri with
-  | Error e ->
-      failwithf "❌ Connection failed to db, due to: %s" (Caqti_error.show e) ()
-  | Ok pool ->
-      pool
-
 (* Run [f] on one connection to [postgres_uri], closed before returning, so
    that the caller can drop the database right after. *)
 let with_connection postgres_uri f =
@@ -325,8 +318,9 @@ let fetch_last_filled_block ~postgres_uri ?latest_state_hash () =
 
 let convert_chain_to_canonical ~postgres_uri ?target_block_hash ?fork_height
     ?protocol_version_str ?(json = false) ~stop_at_slot ~dry_run () =
-  let pool = connect postgres_uri in
-  let query_db = Mina_caqti.query pool in
+  with_connection postgres_uri
+  @@ fun conn ->
+  let query_db ~f = f conn >>| fun res -> Mina_caqti.ok_exn res in
   (* Resolve the target block: an explicit state hash, an explicit height, or,
      when neither is given, auto-detect the parent of the latest hard-fork
      block (i.e. the last pre-fork block that should remain canonical). *)
