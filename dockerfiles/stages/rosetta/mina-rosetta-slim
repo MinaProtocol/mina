@@ -40,9 +40,6 @@ RUN apt-get update --quiet --yes \
     dumb-init \
   && rm -rf /var/lib/apt/lists/*
 
-# Installed from the .deb files that scripts/docker/build.sh stages under _debs, bind-mounted
-# at /opt/mina-local-debs for this step only. Their system library dependencies come from the
-# distribution's apt repositories.
 COPY scripts/install-mina-debs.sh /usr/local/bin/install-mina-debs.sh
 RUN --mount=type=bind,source=_debs,target=/opt/mina-local-debs \
   echo "Building image with version $deb_version for network $network" \
