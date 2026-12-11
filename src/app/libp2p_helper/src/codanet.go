@@ -718,6 +718,25 @@ func (h *Helper) TrimOpenConns(ctx context.Context) {
 	h.ConnectionManager.TrimOpenConns(ctx)
 }
 
+func containsAddr(addrs []ma.Multiaddr, addr ma.Multiaddr) bool {
+	for _, a := range addrs {
+		if a.Equal(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// appendExternalAddr adds externalAddr to addrs, unless addrs already contains
+// it. A duplicate address makes go-libp2p send a new address record to all
+// peers every 5 seconds.
+func appendExternalAddr(addrs []ma.Multiaddr, externalAddr ma.Multiaddr) []ma.Multiaddr {
+	if externalAddr == nil || containsAddr(addrs, externalAddr) {
+		return addrs
+	}
+	return append(addrs, externalAddr)
+}
+
 // MakeHelper does all the initialization to run one host
 func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Multiaddr, statedir string, pk crypto.PrivKey, networkID string, seeds []peer.AddrInfo, gatingConfig *CodaGatingConfig, minConnections, maxConnections int, peerProtectionRatio float32, grace time.Duration, knownPrivateIpNets []gonet.IPNet) (*Helper, error) {
 	me, err := peer.IDFromPrivateKey(pk)
@@ -791,11 +810,7 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 		p2p.ConnectionManager(connManager),
 		p2p.ListenAddrs(listenOn...),
 		p2p.AddrsFactory(func(as []ma.Multiaddr) []ma.Multiaddr {
-			if externalAddr != nil {
-				as = append(as, externalAddr)
-			}
-
-			return as
+			return appendExternalAddr(as, externalAddr)
 		}),
 		p2p.NATPortMap(),
 		p2p.Routing(
