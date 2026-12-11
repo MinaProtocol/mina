@@ -1,5 +1,7 @@
 open Core_kernel
 
+exception Lookup_keys_format_mismatch = Lookup_keys.Format_mismatch
+
 module Make (Inputs : Intf.Inputs.DATABASE) = struct
   (* The max depth of a merkle tree can never be greater than 253,
      due to the way we encode locations. *)
@@ -44,6 +46,36 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
 
   let depth t = t.depth
 
+  let lookup_keys_format_location =
+    Location.build_generic (Bigstring.of_string "lookup_keys_format")
+
+  let last_account_location_location =
+    Location.build_generic (Bigstring.of_string "last_account_location")
+
+  (** Check that the lookup keys in [kvdb] are in the format of
+      [Lookup_keys], recording that they are if [kvdb] holds none yet. *)
+  let check_lookup_keys_format ~depth kvdb =
+    let key location = Location.serialize ~ledger_depth:depth location in
+    let found =
+      Kvdb.get kvdb ~key:(key lookup_keys_format_location)
+      |> Option.map ~f:Bigstring.to_string
+    in
+    let is_empty () =
+      Option.is_none (Kvdb.get kvdb ~key:(key last_account_location_location))
+    in
+    match (found, Lookup_keys.format) with
+    | None, None ->
+        ()
+    | Some found, Some expected when String.equal found expected ->
+        ()
+    | None, Some expected when is_empty () ->
+        Kvdb.set kvdb
+          ~key:(key lookup_keys_format_location)
+          ~data:(Bigstring.of_string expected)
+    | found, expected ->
+        Kvdb.close kvdb ;
+        raise (Lookup_keys_format_mismatch { expected; found })
+
   let create ?directory_name ?(fresh = false) ~depth () =
     let open Core in
     (* for ^/ and Unix below *)
@@ -62,6 +94,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
     if fresh then Mina_stdlib_unix.File_system.rmrf directory ;
     Unix.mkdir_p directory ;
     let kvdb = Kvdb.create directory in
+    check_lookup_keys_format ~depth kvdb ;
     { uuid
     ; kvdb
     ; depth
@@ -192,13 +225,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         we can find the account location associated with that key.
     *)
     let build_location account_id =
-      Location.build_generic
-        (Bigstring.of_string
-           ( "$"
-           ^ Format.sprintf
-               !"%{sexp: Key.t}!%{sexp: Token_id.t}"
-               (Account_id.public_key account_id)
-               (Account_id.token_id account_id) ) )
+      Location.build_generic (Lookup_keys.account_location account_id)
 
     let serialize_kv ~ledger_depth (aid, location) =
       ( Location.serialize ~ledger_depth @@ build_location aid
@@ -236,8 +263,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         ~key_data_pairs:
           (set_batch_create ~ledger_depth:mdb.depth keys_to_locations)
 
-    let last_location_key () =
-      Location.build_generic (Bigstring.of_string "last_account_location")
+    let last_location_key () = last_account_location_location
 
     let serialize_last_account_kv ~ledger_depth (location, last_account_location)
         =
@@ -308,9 +334,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       (* Map token IDs to the owning account *)
 
       let build_location token_id =
-        Location.build_generic
-          (Bigstring.of_string
-             (Format.sprintf !"$tid!%{sexp: Token_id.t}" token_id) )
+        Location.build_generic (Lookup_keys.token_owner token_id)
 
       let serialize_kv ~ledger_depth ((tid : Token_id.t), (aid : Account_id.t))
           =
@@ -352,9 +376,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       let _iteri t ~f = foldi t ~init:() ~f:(fun ~key ~data () -> f ~key ~data)
     end
 
-    let build_location pk =
-      Location.build_generic
-        (Bigstring.of_string (Format.sprintf !"$tids!%{sexp: Key.t}" pk))
+    let build_location pk = Location.build_generic (Lookup_keys.tokens pk)
 
     let serialize_kv ~ledger_depth (pk, tids) =
       let tokens_buf =
