@@ -26,4 +26,5 @@ func TestMetricsMuxServesPprofWhenEnabled(t *testing.T) {
 	require.Equal(t, http.StatusOK, metricsMuxStatus(t, true, "/debug/pprof/"))
 	require.Equal(t, http.StatusOK, metricsMuxStatus(t, true, "/debug/pprof/heap"))
 	require.Equal(t, http.StatusOK, metricsMuxStatus(t, true, "/debug/pprof/goroutine?debug=1"))
+	require.Equal(t, http.StatusOK, metricsMuxStatus(t, true, "/debug/pprof/mutex?debug=1"))
 }

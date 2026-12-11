@@ -270,3 +270,11 @@ func handleErrChan(t *testing.T, errChan chan error, ctxCancel context.CancelFun
 		}
 	})
 }
+
+// newTestMultiaddr parses s and fails the test when s is not a multiaddr.
+func newTestMultiaddr(t *testing.T, s string) ma.Multiaddr {
+	t.Helper()
+	addr, err := ma.NewMultiaddr(s)
+	require.NoError(t, err)
+	return addr
+}
