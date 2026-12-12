@@ -65,14 +65,13 @@ let Spec =
       }
 
 let bareBinaries =
-    -- rosetta-client is required by scripts/tests/rosetta-helper.sh, which
-    -- both the sanity and the load test source.  restore_apps.sh installs
-    -- only these binaries and no debian package, so anything the tests call
-    -- must be listed.
+    -- restore_apps.sh installs only these binaries and no debian package, so
+    -- anything the test calls must be listed: mina-rosetta-load runs the
+    -- sanity and load test.
           "mina.exe:mina"
       ++  ",archive.exe:mina-archive"
       ++  ",rosetta.exe:mina-rosetta"
-      ++  ",rosetta_client_cli.exe:rosetta-client"
+      ++  ",rosetta_load_cli.exe:mina-rosetta-load"
       ++  ",libp2p_helper:libp2p_helper"
 
 let envExports =
@@ -93,7 +92,6 @@ let connectivityScript =
           ++  " --run-load-test"
           ++  " --branch \\\${BUILDKITE_BRANCH}"
           ++  " --commit \\\${BUILDKITE_COMMIT}"
-          ++  " --metrics-mode"
           ++  " --perf-output-file /workdir/rosetta.perf"
 
 let command
