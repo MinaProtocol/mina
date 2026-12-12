@@ -147,7 +147,7 @@
       "opam": 54
     },
     "exe:app/rosetta/search_bench:rosetta_search_bench": {
-      "libs": 206,
+      "libs": 207,
       "opam": 55
     },
     "exe:app/rosetta/search_test:rosetta_search_test": {
