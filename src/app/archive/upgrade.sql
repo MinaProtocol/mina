@@ -4,6 +4,7 @@
 -- + index user_commands.{fee_payer_id,source_id,receiver_id} for account lookups
 -- + genesis_accounts: the accounts of each era's genesis ledger
 -- + token_symbols.value, zkapp_uris.value: text -> bytea
+-- + public_keys -> public_identifiers, adding public_key_hash
 -- + record status in migration_history
 --
 -- Add further 5.0.0 schema changes here as they land, and bump
@@ -26,7 +27,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '5.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.3';
+SET archive.migration_version = '0.0.4';
 
 -- TODO: put below in a common script
 
@@ -101,7 +102,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea.',
+            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea; public_keys to public_identifiers.',
             'starting'::migration_status
         );
     ELSIF
@@ -118,7 +119,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea.',
+            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea; public_keys to public_identifiers.',
             'starting'::migration_status
         );
     ELSIF
@@ -281,7 +282,39 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Update schema_history
+-- 5. public_keys -> public_identifiers
+--
+-- Renames keep every id, so no foreign key or data changes. Constraints and
+-- the sequence take the names create_schema.sql gives them. Only the CHECK
+-- constraint reads the table, which has one row per address.
+DO $$
+BEGIN
+    IF to_regclass('public.public_keys') IS NOT NULL THEN
+        ALTER TABLE public_keys RENAME TO public_identifiers;
+        ALTER TABLE public_identifiers RENAME COLUMN value TO public_key;
+        ALTER TABLE public_identifiers ALTER COLUMN public_key DROP NOT NULL;
+        ALTER TABLE public_identifiers
+          RENAME CONSTRAINT public_keys_pkey TO public_identifiers_pkey;
+        ALTER TABLE public_identifiers
+          RENAME CONSTRAINT public_keys_value_key TO public_identifiers_public_key_key;
+        ALTER SEQUENCE public_keys_id_seq RENAME TO public_identifiers_id_seq;
+        ALTER TABLE public_identifiers ADD COLUMN public_key_hash text UNIQUE;
+        ALTER TABLE public_identifiers
+          ADD CONSTRAINT public_identifiers_public_key_or_hash
+          CHECK (public_key IS NOT NULL OR public_key_hash IS NOT NULL);
+
+        ALTER TABLE account_identifiers
+          RENAME COLUMN public_key_id TO public_identifier_id;
+        ALTER TABLE account_identifiers
+          RENAME CONSTRAINT account_identifiers_public_key_id_fkey
+          TO account_identifiers_public_identifier_id_fkey;
+        ALTER TABLE account_identifiers
+          RENAME CONSTRAINT account_identifiers_public_key_id_token_id_key
+          TO account_identifiers_public_identifier_id_token_id_key;
+    END IF;
+END $$;
+
+-- 6. Update schema_history
 
 DO $$
 BEGIN
