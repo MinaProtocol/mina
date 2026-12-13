@@ -18,7 +18,7 @@ let public_key_of_identifier conn id =
   let%bind identifier =
     ok ~ctx:"account identifier" (P.Account_identifiers.load conn id)
   in
-  public_key conn identifier.public_key_id
+  public_key conn identifier.public_identifier_id
 
 let user_command conn id =
   ok ~ctx:"user command" (P.User_command.Signed_command.load conn ~id)

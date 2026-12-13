@@ -343,7 +343,8 @@ module Token_symbols = struct
 end
 
 module Account_identifiers = struct
-  type t = { public_key_id : int; token_id : int } [@@deriving hlist, fields]
+  type t = { public_identifier_id : int; token_id : int }
+  [@@deriving hlist, fields]
 
   let typ =
     Mina_caqti.Type_spec.custom_type ~to_hlist ~of_hlist Caqti_type.[ int; int ]
@@ -360,12 +361,12 @@ module Account_identifiers = struct
       let pk = Account_id.public_key account_id in
       (* this token_id is Token_id.t *)
       let token_id = Account_id.token_id account_id in
-      let%bind public_key_id =
+      let%bind public_identifier_id =
         Public_key.add_if_doesn't_exist (module Conn) pk
       in
       (* this token_id is a Postgresql table id *)
       let%bind token_id = Token.add_if_doesn't_exist (module Conn) token_id in
-      let t = { public_key_id; token_id } in
+      let t = { public_identifier_id; token_id } in
       select_insert.run (module Conn) t
 
   let find_opt =
