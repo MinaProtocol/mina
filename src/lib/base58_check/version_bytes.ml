@@ -67,6 +67,8 @@ let token_id_key : t = '\x1C'
 
 let transaction_hash : t = '\x1D'
 
+let public_key_hash : t = '\x1E'
+
 (** used for testing only *)
 
 let ledger_test_hash : t = '\x30'
