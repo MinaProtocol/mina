@@ -16,9 +16,13 @@
    the comment "Blocks command convention" indicates the use of this convention
 */
 
-CREATE TABLE public_keys
-( id    serial PRIMARY KEY
-, value text   NOT NULL UNIQUE
+/* an address: its legacy public key, its public key hash, or both */
+CREATE TABLE public_identifiers
+( id               serial  PRIMARY KEY
+, public_key       text    UNIQUE
+, public_key_hash  text    UNIQUE
+, CONSTRAINT public_identifiers_public_key_or_hash
+    CHECK (public_key IS NOT NULL OR public_key_hash IS NOT NULL)
 );
 
 /* for the default token only, owner_public_key_id and owner_token_id are NULL
@@ -27,7 +31,7 @@ CREATE TABLE public_keys
 CREATE TABLE tokens
 ( id                   serial  PRIMARY KEY
 , value                text    NOT NULL  UNIQUE
-, owner_public_key_id  int               REFERENCES public_keys(id) ON DELETE CASCADE
+, owner_public_key_id  int               REFERENCES public_identifiers(id) ON DELETE CASCADE
 , owner_token_id       int               REFERENCES tokens(id)
 );
 
@@ -40,10 +44,10 @@ CREATE TABLE token_symbols
 CREATE INDEX idx_token_symbols_value ON token_symbols(value);
 
 CREATE TABLE account_identifiers
-( id                 serial  PRIMARY KEY
-, public_key_id      int     NOT NULL     REFERENCES public_keys(id) ON DELETE CASCADE
-, token_id           int     NOT NULL     REFERENCES tokens(id) ON DELETE CASCADE
-, UNIQUE (public_key_id,token_id)
+( id                    serial  PRIMARY KEY
+, public_identifier_id  int     NOT NULL     REFERENCES public_identifiers(id) ON DELETE CASCADE
+, token_id              int     NOT NULL     REFERENCES tokens(id) ON DELETE CASCADE
+, UNIQUE (public_identifier_id,token_id)
 );
 
 /* for untimed accounts, the fields other than id, account_identifier_id, and token are 0
@@ -70,9 +74,9 @@ CREATE TYPE transaction_status AS ENUM ('applied', 'failed');
 CREATE TABLE user_commands
 ( id             serial              PRIMARY KEY
 , command_type   user_command_type   NOT NULL
-, fee_payer_id   int                 NOT NULL REFERENCES public_keys(id)
-, source_id      int                 NOT NULL REFERENCES public_keys(id)
-, receiver_id    int                 NOT NULL REFERENCES public_keys(id)
+, fee_payer_id   int                 NOT NULL REFERENCES public_identifiers(id)
+, source_id      int                 NOT NULL REFERENCES public_identifiers(id)
+, receiver_id    int                 NOT NULL REFERENCES public_identifiers(id)
 , nonce          bigint              NOT NULL
 , amount         text
 , fee            text                NOT NULL
@@ -92,7 +96,7 @@ CREATE TYPE internal_command_type AS ENUM ('fee_transfer_via_coinbase', 'fee_tra
 CREATE TABLE internal_commands
 ( id            serial                PRIMARY KEY
 , command_type  internal_command_type NOT NULL
-, receiver_id   int                   NOT NULL REFERENCES public_keys(id)
+, receiver_id   int                   NOT NULL REFERENCES public_identifiers(id)
 , fee           text                  NOT NULL
 , hash          text                  NOT NULL
 , UNIQUE (hash,command_type)
@@ -291,7 +295,7 @@ CREATE TABLE zkapp_uris
 CREATE TABLE zkapp_updates
 ( id                       serial           PRIMARY KEY
 , app_state_id             int              NOT NULL REFERENCES zkapp_states_nullable(id)
-, delegate_id              int              REFERENCES public_keys(id)
+, delegate_id              int              REFERENCES public_identifiers(id)
 , verification_key_id      int              REFERENCES zkapp_verification_keys(id)
 , permissions_id           int              REFERENCES zkapp_permissions(id)
 , zkapp_uri_id             int              REFERENCES zkapp_uris(id)
@@ -318,7 +322,7 @@ CREATE TABLE zkapp_account_precondition
 , balance_id               int                     REFERENCES zkapp_balance_bounds(id)
 , nonce_id                 int                     REFERENCES zkapp_nonce_bounds(id)
 , receipt_chain_hash       text
-, delegate_id              int                     REFERENCES public_keys(id)
+, delegate_id              int                     REFERENCES public_identifiers(id)
 , state_id                 int        NOT NULL     REFERENCES zkapp_states_nullable(id)
 , action_state_id          int                     REFERENCES zkapp_field(id)
 , proved_state             boolean
@@ -393,7 +397,7 @@ CREATE TABLE zkapp_network_precondition
 
 CREATE TABLE zkapp_fee_payer_body
 ( id                                    serial    PRIMARY KEY
-, public_key_id                         int       NOT NULL REFERENCES public_keys(id)
+, public_key_id                         int       NOT NULL REFERENCES public_identifiers(id)
 , fee                                   text      NOT NULL
 , valid_until                           bigint
 , nonce                                 bigint    NOT NULL
@@ -487,8 +491,8 @@ CREATE TABLE blocks
 , state_hash                   text     NOT NULL UNIQUE
 , parent_id                    int                      REFERENCES blocks(id)
 , parent_hash                  text     NOT NULL
-, creator_id                   int      NOT NULL        REFERENCES public_keys(id)
-, block_winner_id              int      NOT NULL        REFERENCES public_keys(id)
+, creator_id                   int      NOT NULL        REFERENCES public_identifiers(id)
+, block_winner_id              int      NOT NULL        REFERENCES public_identifiers(id)
 , last_vrf_output              text     NOT NULL
 , snarked_ledger_hash_id       int      NOT NULL        REFERENCES snarked_ledger_hashes(id)
 , staking_epoch_data_id        int      NOT NULL        REFERENCES epoch_data(id)
@@ -522,7 +526,7 @@ CREATE TABLE accounts_accessed
 , balance                 text    NOT NULL
 , nonce                   bigint  NOT NULL
 , receipt_chain_hash      text    NOT NULL
-, delegate_id             int               REFERENCES public_keys(id)
+, delegate_id             int               REFERENCES public_identifiers(id)
 , voting_for_id           int     NOT NULL  REFERENCES voting_for(id)
 , timing_id               int               REFERENCES timing_info(id)
 , permissions_id          int     NOT NULL  REFERENCES zkapp_permissions(id)

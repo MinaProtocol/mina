@@ -100,7 +100,7 @@ DROP TABLE zkapp_uris;
 
 DROP TABLE tokens;
 
-DROP TABLE public_keys;
+DROP TABLE public_identifiers;
 
 DROP TABLE zkapp_events;
 
