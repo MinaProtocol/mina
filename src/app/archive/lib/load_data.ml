@@ -635,8 +635,8 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
         : Processor.Accounts_accessed.t ) =
     account
   in
-  let%bind ({ public_identifier_id; token_id }
-             : Processor.Account_identifiers.t ) =
+  let%bind ({ public_identifier_id; token_id } : Processor.Account_identifiers.t)
+      =
     query_db ~f:(fun db ->
         Processor.Account_identifiers.load db account_identifier_id )
   in

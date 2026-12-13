@@ -1036,7 +1036,8 @@ module Sql = struct
           ; ("pk_update_body.public_key", "token_update_body.value")
           ]
         ~op_status_field:"bzc.status"
-        ~address_fields:[ "pk_fee_payer.public_key"; "pk_update_body.public_key" ]
+        ~address_fields:
+          [ "pk_fee_payer.public_key"; "pk_update_body.public_key" ]
         ~op_type_filters operator
 
     let run =
