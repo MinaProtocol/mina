@@ -104,8 +104,8 @@ let write_default_token w =
 
 let write_account w ~token_id (a : account) =
   let%bind public_key_id =
-    insert w ~table_name:"public_keys"
-      ~cols:([ "value" ], Caqti_type.string)
+    insert w ~table_name:"public_identifiers"
+      ~cols:([ "public_key" ], Caqti_type.string)
       ~ctx:("public key of " ^ a.account_name)
       a.pk
   in
@@ -113,7 +113,7 @@ let write_account w ~token_id (a : account) =
     insert w ~table_name:P.Account_identifiers.table_name
       ~cols:(P.Account_identifiers.Fields.names, P.Account_identifiers.typ)
       ~ctx:("account identifier of " ^ a.account_name)
-      { public_key_id; token_id }
+      { public_identifier_id = public_key_id; token_id }
   in
   Hashtbl.set w.public_key_ids ~key:a.pk ~data:public_key_id ;
   Hashtbl.set w.account_identifier_ids ~key:a.pk ~data:account_identifier_id

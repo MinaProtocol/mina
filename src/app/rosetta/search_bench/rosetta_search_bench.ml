@@ -41,7 +41,7 @@ let lookup (module Conn : Mina_caqti.CONNECTION) sql id =
   >>| ok_exn ~ctx:sql
 
 let public_key conn id =
-  lookup conn "SELECT value FROM public_keys WHERE id = ?" id
+  lookup conn "SELECT public_key FROM public_identifiers WHERE id = ?" id
 
 let command_hash conn id =
   lookup conn "SELECT hash FROM user_commands WHERE id = ?" id
@@ -55,7 +55,7 @@ let shapes (module Conn : Mina_caqti.CONNECTION) =
   let%bind sparse =
     Conn.find
       (Mina_caqti.find_req Caqti_type.unit Caqti_type.string
-         "SELECT value FROM public_keys ORDER BY id DESC LIMIT 1" )
+         "SELECT public_key FROM public_identifiers ORDER BY id DESC LIMIT 1" )
       ()
     >>| ok_exn ~ctx:"sparse account"
   in

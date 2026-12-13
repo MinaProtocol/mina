@@ -22,11 +22,11 @@ let token_of_id pool token_id =
   Token_id.of_string value
 
 let account_identifier_of_id pool account_identifier_id =
-  let%bind { public_key_id; token_id } =
+  let%bind { public_identifier_id; token_id } =
     Mina_caqti.query pool ~f:(fun db ->
         Processor.Account_identifiers.load db account_identifier_id )
   in
-  let%bind pk = pk_of_id pool public_key_id in
+  let%bind pk = pk_of_id pool public_identifier_id in
   let%map token = token_of_id pool token_id in
   Account_id.create pk token
 
@@ -635,11 +635,12 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
         : Processor.Accounts_accessed.t ) =
     account
   in
-  let%bind ({ public_key_id; token_id } : Processor.Account_identifiers.t) =
+  let%bind ({ public_identifier_id; token_id } : Processor.Account_identifiers.t)
+      =
     query_db ~f:(fun db ->
         Processor.Account_identifiers.load db account_identifier_id )
   in
-  let%bind public_key = pk_of_id public_key_id in
+  let%bind public_key = pk_of_id public_identifier_id in
   let%bind token_id = token_of_id token_id in
   let%bind token_symbol =
     query_db ~f:(fun db -> Processor.Token_symbols.load db token_symbol_id)

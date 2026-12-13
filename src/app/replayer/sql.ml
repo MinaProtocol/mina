@@ -187,9 +187,9 @@ module Block = struct
                FROM blocks
                INNER JOIN snarked_ledger_hashes
                ON snarked_ledger_hashes.id = blocks.snarked_ledger_hash_id
-               INNER JOIN public_keys
-               ON public_keys.id = blocks.block_winner_id
-               WHERE public_keys.value = '%s'
+               INNER JOIN public_identifiers
+               ON public_identifiers.id = blocks.block_winner_id
+               WHERE public_identifiers.public_key = '%s'
                AND blocks.global_slot_since_genesis <= $1
                ORDER BY blocks.height DESC
                LIMIT 1
@@ -388,7 +388,7 @@ end
 module Public_key = struct
   let query =
     Mina_caqti.find_opt_req Caqti_type.int Caqti_type.string
-      {sql| SELECT value FROM public_keys
+      {sql| SELECT public_key FROM public_identifiers
             WHERE id = ?
       |sql}
 

@@ -171,12 +171,12 @@ let fill_in_accounts_created pool block_state_hash =
             : Processor.Accounts_created.t ) =
         acct_created
       in
-      let%bind ({ public_key_id; token_id; _ } : Processor.Account_identifiers.t)
-          =
+      let%bind ({ public_identifier_id; token_id; _ }
+                 : Processor.Account_identifiers.t ) =
         query_db ~f:(fun db ->
             Processor.Account_identifiers.load db account_identifier_id )
       in
-      let%bind pk = pk_of_id public_key_id in
+      let%bind pk = pk_of_id public_identifier_id in
       let%bind token_id =
         let%map { value; _ } =
           query_db ~f:(fun db -> Processor.Token.find_by_id db token_id)

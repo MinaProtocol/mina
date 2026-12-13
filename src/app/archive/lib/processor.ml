@@ -41,7 +41,7 @@ module Public_key = struct
   let find =
     let query =
       Mina_caqti.find_req Caqti_type.string Caqti_type.int
-        "SELECT id FROM public_keys WHERE value = ?"
+        "SELECT id FROM public_identifiers WHERE public_key = ?"
     in
     fun (module Conn : CONNECTION) (t : Public_key.Compressed.t) ->
       let public_key = Public_key.Compressed.to_base58_check t in
@@ -50,7 +50,7 @@ module Public_key = struct
   let find_opt =
     let query =
       Mina_caqti.find_opt_req Caqti_type.string Caqti_type.int
-        "SELECT id FROM public_keys WHERE value = ?"
+        "SELECT id FROM public_identifiers WHERE public_key = ?"
     in
     fun (module Conn : CONNECTION) (t : Public_key.Compressed.t) ->
       let public_key = Public_key.Compressed.to_base58_check t in
@@ -59,15 +59,15 @@ module Public_key = struct
   let find_by_id =
     let query =
       Mina_caqti.find_req Caqti_type.int Caqti_type.string
-        "SELECT value FROM public_keys WHERE id = ?"
+        "SELECT public_key FROM public_identifiers WHERE id = ?"
     in
     fun (module Conn : CONNECTION) id -> Conn.find query id
 
   let add_if_doesn't_exist =
     let upsert =
-      Mina_caqti.upsert_into_cols_returning ~on_conflict:"value"
-        ~returning:("id", Caqti_type.int) ~table_name:"public_keys"
-        ~cols:([ "value" ], Caqti_type.string)
+      Mina_caqti.upsert_into_cols_returning ~on_conflict:"public_key"
+        ~returning:("id", Caqti_type.int) ~table_name:"public_identifiers"
+        ~cols:([ "public_key" ], Caqti_type.string)
         ()
     in
     fun (module Conn : CONNECTION) (t : Public_key.Compressed.t) ->
@@ -343,7 +343,8 @@ module Token_symbols = struct
 end
 
 module Account_identifiers = struct
-  type t = { public_key_id : int; token_id : int } [@@deriving hlist, fields]
+  type t = { public_identifier_id : int; token_id : int }
+  [@@deriving hlist, fields]
 
   let typ =
     Mina_caqti.Type_spec.custom_type ~to_hlist ~of_hlist Caqti_type.[ int; int ]
@@ -360,12 +361,12 @@ module Account_identifiers = struct
       let pk = Account_id.public_key account_id in
       (* this token_id is Token_id.t *)
       let token_id = Account_id.token_id account_id in
-      let%bind public_key_id =
+      let%bind public_identifier_id =
         Public_key.add_if_doesn't_exist (module Conn) pk
       in
       (* this token_id is a Postgresql table id *)
       let%bind token_id = Token.add_if_doesn't_exist (module Conn) token_id in
-      let t = { public_key_id; token_id } in
+      let t = { public_identifier_id; token_id } in
       select_insert.run (module Conn) t
 
   let find_opt =
@@ -3998,10 +3999,11 @@ module Block = struct
         ~load_index:
           (load_index
              (module Signature_lib.Public_key.Compressed)
-             public_key_typ ~table:"public_keys" ~fields:[ "value" (* TODO *) ] )
+             public_key_typ ~table:"public_identifiers"
+             ~fields:[ "public_key" (* TODO *) ] )
         ~insert_values:
-          (bulk_insert public_key_typ ~table:"public_keys"
-             ~fields:[ "value" (* TODO *) ] )
+          (bulk_insert public_key_typ ~table:"public_identifiers"
+             ~fields:[ "public_key" (* TODO *) ] )
     in
     let%bind ledger_hash_ids =
       differential_insert
@@ -4732,7 +4734,7 @@ module Block = struct
   let delete_if_older_than =
     let delete_orphaned_public_keys_query =
       Mina_caqti.exec_req Caqti_type.unit
-        "DELETE FROM public_keys\n\
+        "DELETE FROM public_identifiers\n\
          WHERE id NOT IN (SELECT fee_payer_id FROM user_commands)\n\
          AND id NOT IN (SELECT source_id FROM user_commands)\n\
          AND id NOT IN (SELECT receiver_id FROM user_commands)\n\

@@ -118,11 +118,11 @@ SET default_table_access_method = heap;
 
 CREATE TABLE public.account_identifiers (
     id integer NOT NULL,
-    public_key_id integer NOT NULL,
+    public_identifier_id integer NOT NULL,
     token_id integer NOT NULL
 );
 ALTER TABLE ONLY public.account_identifiers ALTER COLUMN id SET (pg_attver=125733848);
-ALTER TABLE ONLY public.account_identifiers ALTER COLUMN public_key_id SET (pg_attver=125733848);
+ALTER TABLE ONLY public.account_identifiers ALTER COLUMN public_identifier_id SET (pg_attver=125733848);
 ALTER TABLE ONLY public.account_identifiers ALTER COLUMN token_id SET (pg_attver=125733848);
 
 
@@ -495,24 +495,27 @@ ALTER SEQUENCE public.protocol_versions_id_seq OWNED BY public.protocol_versions
 
 
 --
--- Name: public_keys; Type: TABLE; Schema: public; Owner: postgres
+-- Name: public_identifiers; Type: TABLE; Schema: public; Owner: postgres
 --
 
-CREATE TABLE public.public_keys (
+CREATE TABLE public.public_identifiers (
     id integer NOT NULL,
-    value text NOT NULL
+    public_key text,
+    public_key_hash text,
+    CONSTRAINT public_identifiers_public_key_or_hash CHECK (((public_key IS NOT NULL) OR (public_key_hash IS NOT NULL)))
 );
-ALTER TABLE ONLY public.public_keys ALTER COLUMN id SET (pg_attver=125979536);
-ALTER TABLE ONLY public.public_keys ALTER COLUMN value SET (pg_attver=125979536);
+ALTER TABLE ONLY public.public_identifiers ALTER COLUMN id SET (pg_attver=125979536);
+ALTER TABLE ONLY public.public_identifiers ALTER COLUMN public_key SET (pg_attver=125979536);
+ALTER TABLE ONLY public.public_identifiers ALTER COLUMN public_key_hash SET (pg_attver=125979536);
 
 
-ALTER TABLE public.public_keys OWNER TO postgres;
+ALTER TABLE public.public_identifiers OWNER TO postgres;
 
 --
--- Name: public_keys_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
+-- Name: public_identifiers_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
 --
 
-CREATE SEQUENCE public.public_keys_id_seq
+CREATE SEQUENCE public.public_identifiers_id_seq
     AS integer
     START WITH 1
     INCREMENT BY 1
@@ -521,13 +524,13 @@ CREATE SEQUENCE public.public_keys_id_seq
     CACHE 1;
 
 
-ALTER TABLE public.public_keys_id_seq OWNER TO postgres;
+ALTER TABLE public.public_identifiers_id_seq OWNER TO postgres;
 
 --
--- Name: public_keys_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
+-- Name: public_identifiers_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: postgres
 --
 
-ALTER SEQUENCE public.public_keys_id_seq OWNED BY public.public_keys.id;
+ALTER SEQUENCE public.public_identifiers_id_seq OWNED BY public.public_identifiers.id;
 
 
 --
@@ -2108,10 +2111,10 @@ ALTER TABLE ONLY public.protocol_versions ALTER COLUMN id SET DEFAULT nextval('p
 
 
 --
--- Name: public_keys id; Type: DEFAULT; Schema: public; Owner: postgres
+-- Name: public_identifiers id; Type: DEFAULT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.public_keys ALTER COLUMN id SET DEFAULT nextval('public.public_keys_id_seq'::regclass);
+ALTER TABLE ONLY public.public_identifiers ALTER COLUMN id SET DEFAULT nextval('public.public_identifiers_id_seq'::regclass);
 
 
 --
@@ -2356,7 +2359,7 @@ ALTER TABLE ONLY public.zkapp_verification_keys ALTER COLUMN id SET DEFAULT next
 -- Data for Name: account_identifiers; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.account_identifiers (id, public_key_id, token_id) FROM stdin;
+COPY public.account_identifiers (id, public_identifier_id, token_id) FROM stdin;
 1	2	1
 2	3	1
 3	5	1
@@ -2655,19 +2658,19 @@ COPY public.protocol_versions (id, transaction, network, patch) FROM stdin;
 
 
 --
--- Data for Name: public_keys; Type: TABLE DATA; Schema: public; Owner: postgres
+-- Data for Name: public_identifiers; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.public_keys (id, value) FROM stdin;
-1	B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg
-2	B62qkwBowG9Mtvca6qxvniKk2BvZz1rYYt2nc7DEsBaze1hX4K6SRej
-3	B62qpYSnwhJ1KoxQtS7zuFQ7fcvSnSnAgY2UfuXFspVa4PGJhB8avzA
-4	B62qrbvDP6g9j8kihkFjfEJBKKiCDrCw8eUmPbm7z8VfxjxijT9nVae
-5	B62qpKBqhzT96ZPCtaR6R81VUZ7MTkRc1VHfZy5HL1ehBFuEZete2j9
-6	B62qrZqMVsim6x3ogxz2oxiUjGqmGNeRHRLnFjaKtvi4epXUmB9HH5i
-7	B62qksm7WzuzqJeMiSNyFMDfKxcNz6vJ8GEEh2Fv1RDS47M2tvNsynp
-8	B62qpAzbMQTGNtAwrUhwPt9iHzF6zc7pZPtU4vsPU3etjUrhaiMMswn
-9	B62qn84AykRuNiLTr6c7tVEzEeh3HBnB92VGZs72WyNP61qXw2AiciC
+COPY public.public_identifiers (id, public_key, public_key_hash) FROM stdin;
+1	B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg	\N
+2	B62qkwBowG9Mtvca6qxvniKk2BvZz1rYYt2nc7DEsBaze1hX4K6SRej	\N
+3	B62qpYSnwhJ1KoxQtS7zuFQ7fcvSnSnAgY2UfuXFspVa4PGJhB8avzA	\N
+4	B62qrbvDP6g9j8kihkFjfEJBKKiCDrCw8eUmPbm7z8VfxjxijT9nVae	\N
+5	B62qpKBqhzT96ZPCtaR6R81VUZ7MTkRc1VHfZy5HL1ehBFuEZete2j9	\N
+6	B62qrZqMVsim6x3ogxz2oxiUjGqmGNeRHRLnFjaKtvi4epXUmB9HH5i	\N
+7	B62qksm7WzuzqJeMiSNyFMDfKxcNz6vJ8GEEh2Fv1RDS47M2tvNsynp	\N
+8	B62qpAzbMQTGNtAwrUhwPt9iHzF6zc7pZPtU4vsPU3etjUrhaiMMswn	\N
+9	B62qn84AykRuNiLTr6c7tVEzEeh3HBnB92VGZs72WyNP61qXw2AiciC	\N
 \.
 
 
@@ -3352,10 +3355,10 @@ SELECT pg_catalog.setval('public.protocol_versions_id_seq', 2, true);
 
 
 --
--- Name: public_keys_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
+-- Name: public_identifiers_id_seq; Type: SEQUENCE SET; Schema: public; Owner: postgres
 --
 
-SELECT pg_catalog.setval('public.public_keys_id_seq', 9, true);
+SELECT pg_catalog.setval('public.public_identifiers_id_seq', 9, true);
 
 
 --
@@ -3605,11 +3608,11 @@ ALTER TABLE ONLY public.account_identifiers
 
 
 --
--- Name: account_identifiers account_identifiers_public_key_id_token_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: account_identifiers account_identifiers_public_identifier_id_token_id_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.account_identifiers
-    ADD CONSTRAINT account_identifiers_public_key_id_token_id_key UNIQUE (public_key_id, token_id);
+    ADD CONSTRAINT account_identifiers_public_identifier_id_token_id_key UNIQUE (public_identifier_id, token_id);
 
 
 --
@@ -3725,19 +3728,27 @@ ALTER TABLE ONLY public.protocol_versions
 
 
 --
--- Name: public_keys public_keys_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: public_identifiers public_identifiers_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.public_keys
-    ADD CONSTRAINT public_keys_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.public_identifiers
+    ADD CONSTRAINT public_identifiers_pkey PRIMARY KEY (id);
 
 
 --
--- Name: public_keys public_keys_value_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+-- Name: public_identifiers public_identifiers_public_key_hash_key; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
-ALTER TABLE ONLY public.public_keys
-    ADD CONSTRAINT public_keys_value_key UNIQUE (value);
+ALTER TABLE ONLY public.public_identifiers
+    ADD CONSTRAINT public_identifiers_public_key_hash_key UNIQUE (public_key_hash);
+
+
+--
+-- Name: public_identifiers public_identifiers_public_key_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.public_identifiers
+    ADD CONSTRAINT public_identifiers_public_key_key UNIQUE (public_key);
 
 
 --
@@ -4254,11 +4265,11 @@ CREATE INDEX idx_voting_for_value ON public.voting_for USING btree (value);
 
 
 --
--- Name: account_identifiers account_identifiers_public_key_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+-- Name: account_identifiers account_identifiers_public_identifier_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
 ALTER TABLE ONLY public.account_identifiers
-    ADD CONSTRAINT account_identifiers_public_key_id_fkey FOREIGN KEY (public_key_id) REFERENCES public.public_keys(id) ON DELETE CASCADE;
+    ADD CONSTRAINT account_identifiers_public_identifier_id_fkey FOREIGN KEY (public_identifier_id) REFERENCES public.public_identifiers(id) ON DELETE CASCADE;
 
 
 --
@@ -4290,7 +4301,7 @@ ALTER TABLE ONLY public.accounts_accessed
 --
 
 ALTER TABLE ONLY public.accounts_accessed
-    ADD CONSTRAINT accounts_accessed_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT accounts_accessed_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4354,7 +4365,7 @@ ALTER TABLE ONLY public.accounts_created
 --
 
 ALTER TABLE ONLY public.blocks
-    ADD CONSTRAINT blocks_block_winner_id_fkey FOREIGN KEY (block_winner_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT blocks_block_winner_id_fkey FOREIGN KEY (block_winner_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4362,7 +4373,7 @@ ALTER TABLE ONLY public.blocks
 --
 
 ALTER TABLE ONLY public.blocks
-    ADD CONSTRAINT blocks_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT blocks_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4474,7 +4485,7 @@ ALTER TABLE ONLY public.epoch_data
 --
 
 ALTER TABLE ONLY public.internal_commands
-    ADD CONSTRAINT internal_commands_receiver_id_fkey FOREIGN KEY (receiver_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT internal_commands_receiver_id_fkey FOREIGN KEY (receiver_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4490,7 +4501,7 @@ ALTER TABLE ONLY public.timing_info
 --
 
 ALTER TABLE ONLY public.tokens
-    ADD CONSTRAINT tokens_owner_public_key_id_fkey FOREIGN KEY (owner_public_key_id) REFERENCES public.public_keys(id) ON DELETE CASCADE;
+    ADD CONSTRAINT tokens_owner_public_key_id_fkey FOREIGN KEY (owner_public_key_id) REFERENCES public.public_identifiers(id) ON DELETE CASCADE;
 
 
 --
@@ -4506,7 +4517,7 @@ ALTER TABLE ONLY public.tokens
 --
 
 ALTER TABLE ONLY public.user_commands
-    ADD CONSTRAINT user_commands_fee_payer_id_fkey FOREIGN KEY (fee_payer_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT user_commands_fee_payer_id_fkey FOREIGN KEY (fee_payer_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4514,7 +4525,7 @@ ALTER TABLE ONLY public.user_commands
 --
 
 ALTER TABLE ONLY public.user_commands
-    ADD CONSTRAINT user_commands_receiver_id_fkey FOREIGN KEY (receiver_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT user_commands_receiver_id_fkey FOREIGN KEY (receiver_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4522,7 +4533,7 @@ ALTER TABLE ONLY public.user_commands
 --
 
 ALTER TABLE ONLY public.user_commands
-    ADD CONSTRAINT user_commands_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT user_commands_source_id_fkey FOREIGN KEY (source_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4546,7 +4557,7 @@ ALTER TABLE ONLY public.zkapp_account_precondition
 --
 
 ALTER TABLE ONLY public.zkapp_account_precondition
-    ADD CONSTRAINT zkapp_account_precondition_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT zkapp_account_precondition_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -4762,7 +4773,7 @@ ALTER TABLE ONLY public.zkapp_epoch_ledger
 --
 
 ALTER TABLE ONLY public.zkapp_fee_payer_body
-    ADD CONSTRAINT zkapp_fee_payer_body_public_key_id_fkey FOREIGN KEY (public_key_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT zkapp_fee_payer_body_public_key_id_fkey FOREIGN KEY (public_key_id) REFERENCES public.public_identifiers(id);
 
 
 --
@@ -5346,7 +5357,7 @@ ALTER TABLE ONLY public.zkapp_updates
 --
 
 ALTER TABLE ONLY public.zkapp_updates
-    ADD CONSTRAINT zkapp_updates_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_keys(id);
+    ADD CONSTRAINT zkapp_updates_delegate_id_fkey FOREIGN KEY (delegate_id) REFERENCES public.public_identifiers(id);
 
 
 --

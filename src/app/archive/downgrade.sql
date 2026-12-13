@@ -4,6 +4,7 @@
 -- + drop the user_commands.{fee_payer_id,source_id,receiver_id} indexes
 -- + token_symbols.value, zkapp_uris.value: bytea -> text
 -- + drop genesis_accounts (4.0.2 does not have it)
+-- + public_identifiers -> public_keys, dropping public_key_hash
 -- + record status in migration_history
 --
 -- Reverse further steps of upgrade.sql here as they are added, and bump
@@ -26,7 +27,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '4.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.3';
+SET archive.migration_version = '0.0.4';
 
 -- TODO: put below in a common script
 
@@ -101,7 +102,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; public_identifiers to public_keys.',
             'starting'::migration_status
         );
     ELSIF
@@ -118,7 +119,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text.',
+            'Rollback from protocol version 5.0.0 to 4.0.0. Drop genesis_accounts and the user_commands account indexes; token_symbols/zkapp_uris value to text; public_identifiers to public_keys.',
             'starting'::migration_status
         );
     ELSIF
@@ -172,7 +173,42 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Update schema_history
+-- 5. public_identifiers -> public_keys
+--
+-- 4.0.2 has no public key hashes, so they are dropped. An address known only
+-- by its hash cannot be represented, and the script stops if there is one.
+DO $$
+BEGIN
+    IF to_regclass('public.public_identifiers') IS NOT NULL THEN
+        IF EXISTS (SELECT 1 FROM public_identifiers WHERE public_key IS NULL) THEN
+            RAISE EXCEPTION
+              'public_identifiers has addresses with no public key, which 4.0.2 cannot store';
+        END IF;
+
+        ALTER TABLE account_identifiers
+          RENAME CONSTRAINT account_identifiers_public_identifier_id_token_id_key
+          TO account_identifiers_public_key_id_token_id_key;
+        ALTER TABLE account_identifiers
+          RENAME CONSTRAINT account_identifiers_public_identifier_id_fkey
+          TO account_identifiers_public_key_id_fkey;
+        ALTER TABLE account_identifiers
+          RENAME COLUMN public_identifier_id TO public_key_id;
+
+        ALTER TABLE public_identifiers
+          DROP CONSTRAINT public_identifiers_public_key_or_hash;
+        ALTER TABLE public_identifiers DROP COLUMN public_key_hash;
+        ALTER SEQUENCE public_identifiers_id_seq RENAME TO public_keys_id_seq;
+        ALTER TABLE public_identifiers
+          RENAME CONSTRAINT public_identifiers_public_key_key TO public_keys_value_key;
+        ALTER TABLE public_identifiers
+          RENAME CONSTRAINT public_identifiers_pkey TO public_keys_pkey;
+        ALTER TABLE public_identifiers ALTER COLUMN public_key SET NOT NULL;
+        ALTER TABLE public_identifiers RENAME COLUMN public_key TO value;
+        ALTER TABLE public_identifiers RENAME TO public_keys;
+    END IF;
+END $$;
+
+-- 6. Update schema_history
 
 DO $$
 BEGIN

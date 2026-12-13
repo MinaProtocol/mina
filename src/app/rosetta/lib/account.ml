@@ -70,10 +70,10 @@ module Sql = struct
 
               INNER JOIN accounts_accessed aa ON full_chain.id = aa.block_id
               INNER JOIN account_identifiers ai on ai.id = aa.account_identifier_id
-              INNER JOIN public_keys pks ON ai.public_key_id = pks.id
+              INNER JOIN public_identifiers pks ON ai.public_identifier_id = pks.id
               INNER JOIN tokens t ON ai.token_id = t.id
 
-              WHERE pks.value = $1
+              WHERE pks.public_key = $1
               AND full_chain.height <= $2
               AND t.value = $3
 
@@ -91,10 +91,10 @@ module Sql = struct
                 FROM blocks b
                 INNER JOIN accounts_accessed ac ON ac.block_id = b.id
                 INNER JOIN account_identifiers ai on ai.id = ac.account_identifier_id
-                INNER JOIN public_keys pks ON ai.public_key_id = pks.id
+                INNER JOIN public_identifiers pks ON ai.public_identifier_id = pks.id
                 INNER JOIN tokens t ON ai.token_id = t.id
 
-                WHERE pks.value = $1
+                WHERE pks.public_key = $1
                 AND b.height <= $2
                 AND b.chain_status = 'canonical'
                 AND t.value = $3
