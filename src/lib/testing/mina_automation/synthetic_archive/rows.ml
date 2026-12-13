@@ -104,8 +104,8 @@ let write_default_token w =
 
 let write_account w ~token_id (a : account) =
   let%bind public_key_id =
-    insert w ~table_name:"public_keys"
-      ~cols:([ "value" ], Caqti_type.string)
+    insert w ~table_name:"public_identifiers"
+      ~cols:([ "public_key" ], Caqti_type.string)
       ~ctx:("public key of " ^ a.account_name)
       a.pk
   in

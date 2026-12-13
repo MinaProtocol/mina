@@ -54,9 +54,9 @@ let test_case (test_data : t) =
              {sql| SELECT count(*)
                    FROM accounts_accessed aa
                    JOIN account_identifiers ai ON ai.id = aa.account_identifier_id
-                   JOIN public_keys pk ON pk.id = ai.public_key_id
+                   JOIN public_identifiers pk ON pk.id = ai.public_identifier_id
                    JOIN token_symbols ts ON ts.id = aa.token_symbol_id
-                   WHERE pk.value = '%s' AND ts.value = '\xff'::bytea |sql}
+                   WHERE pk.public_key = '%s' AND ts.value = '\xff'::bytea |sql}
              account )
       in
       if String.equal "2" (String.strip (Or_error.ok_exn stored)) then
