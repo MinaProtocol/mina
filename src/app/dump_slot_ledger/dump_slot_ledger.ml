@@ -102,7 +102,7 @@ let dump_slot slot postgres =
       )
 
       SELECT
-        pks.value AS delegate_key,
+        pks.public_key AS delegate_key,
         accts.ledger_index,
         accts.balance,
         accts.nonce,
@@ -112,7 +112,7 @@ let dump_slot slot postgres =
         block.timestamp
       FROM accounts_accessed accts
       INNER JOIN token_symbols tickers on accts.token_symbol_id = tickers.id
-      LEFT JOIN public_keys pks on accts.delegate_id = pks.id
+      LEFT JOIN public_identifiers pks on accts.delegate_id = pks.id
       INNER JOIN (SELECT id, ledger_hash, timestamp from SlotBlock) block
       ON block.id = accts.block_id
     |sql}
