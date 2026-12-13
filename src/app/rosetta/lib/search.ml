@@ -436,14 +436,14 @@ module Sql = struct
         in
         let filters =
           sql_filters ~block_height_field:"b.height" ~txn_hash_field:"u.hash"
-            ~account_identifier_fields:[ ("pk.value", default_token) ]
-            ~op_status_field:"buc.status" ~address_fields:[ "pk.value" ]
+            ~account_identifier_fields:[ ("pk.public_key", default_token) ]
+            ~op_status_field:"buc.status" ~address_fields:[ "pk.public_key" ]
             ~op_type_filters operator
         in
         let source, account_match =
           if by_account then
             ( {sql|
-            FROM public_keys pk
+            FROM public_identifiers pk
             /* Candidate commands for the account: one equality lookup per
                account column, each served by its user_commands index. With the
                single OR join condition instead, the planner can badly
@@ -471,7 +471,7 @@ module Sql = struct
             FROM user_commands u
             INNER JOIN blocks_user_commands buc
               ON buc.user_command_id = u.id
-            INNER JOIN public_keys pk
+            INNER JOIN public_identifiers pk
               ON pk.id = u.fee_payer_id
                 OR (buc.status = 'applied' AND (pk.id = u.source_id OR pk.id = u.receiver_id))
             INNER JOIN blocks b
@@ -506,9 +506,9 @@ module Sql = struct
         ; "u.state_hash"
         ; "u.chain_status"
         ; "u.height"
-        ; "pk_payer.value as fee_payer"
-        ; "pk_source.value as source"
-        ; "pk_receiver.value as receiver"
+        ; "pk_payer.public_key as fee_payer"
+        ; "pk_source.public_key as source"
+        ; "pk_receiver.public_key as receiver"
         ; "ac.creation_fee"
         ]
 
@@ -542,16 +542,16 @@ module Sql = struct
             SELECT %{fields}
             FROM id_count,
                 (SELECT * FROM user_command_info ORDER BY block_id, id, sequence_no LIMIT $8 OFFSET $9) AS u
-            INNER JOIN public_keys pk_payer
+            INNER JOIN public_identifiers pk_payer
               ON pk_payer.id = u.fee_payer_id
-            INNER JOIN public_keys pk_source
+            INNER JOIN public_identifiers pk_source
               ON pk_source.id = u.source_id
-            INNER JOIN public_keys pk_receiver
+            INNER JOIN public_identifiers pk_receiver
               ON pk_receiver.id = u.receiver_id
             /* Account creation fees are attributed to the first successful command in the
               block that mentions the account with the following LEFT JOINs */
             LEFT JOIN account_identifiers ai_receiver
-              ON ai_receiver.public_key_id = u.receiver_id
+              ON ai_receiver.public_identifier_id = u.receiver_id
             LEFT JOIN accounts_created ac
               ON u.block_id = ac.block_id
               AND ai_receiver.id = ac.account_identifier_id
@@ -691,7 +691,7 @@ module Sql = struct
         String.concat ~sep:","
           [ "i.id"
           ; fields'
-          ; "pk.value as receiver"
+          ; "pk.public_key as receiver"
           ; "cri.coinbase_receiver"
           ; "bic.sequence_no"
           ; "bic.secondary_sequence_no"
@@ -726,7 +726,7 @@ module Sql = struct
             FROM internal_commands i
             INNER JOIN blocks_internal_commands bic
               ON bic.internal_command_id = i.id
-            INNER JOIN public_keys pk
+            INNER JOIN public_identifiers pk
               ON pk.id = i.receiver_id
             INNER JOIN blocks b
               ON bic.block_id = b.id
@@ -736,7 +736,7 @@ module Sql = struct
                 AND bic.sequence_no = cri.sequence_no
                 AND bic.secondary_sequence_no = cri.secondary_sequence_no
             INNER JOIN account_identifiers ai
-              ON ai.public_key_id = receiver_id
+              ON ai.public_identifier_id = receiver_id
             LEFT JOIN accounts_created ac
               ON ac.account_identifier_id = ai.id
               AND ac.block_id = bic.block_id
@@ -799,7 +799,7 @@ module Sql = struct
         [%string "'%{Mina_base.Token_id.(to_string default)}'"]
       in
       let filters =
-        let address_fields = [ "pk.value"; "cri.coinbase_receiver" ] in
+        let address_fields = [ "pk.public_key"; "cri.coinbase_receiver" ] in
         sql_filters ~block_height_field:"b.height" ~txn_hash_field:"i.hash"
           ~account_identifier_fields:
             (List.map ~f:(fun field -> (field, default_token)) address_fields)
@@ -813,7 +813,7 @@ module Sql = struct
             pending_blocks AS (SELECT b.* FROM blocks b, max_canonical_height WHERE height > max_height AND chain_status = 'pending'),
             blocks AS (SELECT * FROM canonical_blocks UNION ALL SELECT * FROM pending_blocks),
             coinbase_receiver_info AS (
-                SELECT bic.block_id, bic.internal_command_id, bic.sequence_no, bic.secondary_sequence_no, coinbase_receiver_pk.value as coinbase_receiver
+                SELECT bic.block_id, bic.internal_command_id, bic.sequence_no, bic.secondary_sequence_no, coinbase_receiver_pk.public_key as coinbase_receiver
                 FROM blocks_internal_commands bic
                 INNER JOIN internal_commands ic ON bic.internal_command_id = ic.id
                 INNER JOIN blocks_internal_commands bic_coinbase_receiver
@@ -825,7 +825,7 @@ module Sql = struct
                     ON ic.command_type = 'fee_transfer_via_coinbase'
                         AND ic_coinbase_receiver.command_type = 'coinbase'
                         AND ic_coinbase_receiver.id = bic_coinbase_receiver.internal_command_id
-                INNER JOIN public_keys coinbase_receiver_pk ON ic_coinbase_receiver.receiver_id = coinbase_receiver_pk.id
+                INNER JOIN public_identifiers coinbase_receiver_pk ON ic_coinbase_receiver.receiver_id = coinbase_receiver_pk.id
             ),
             internal_commands_info AS (%{Filtered_commands_cte.query_string filters}),
             id_count AS (
@@ -843,7 +843,7 @@ module Sql = struct
             SELECT %{fields}
             FROM id_count, (SELECT * FROM internal_commands_info ORDER BY block_id, id, sequence_no, secondary_sequence_no LIMIT $8 OFFSET $9) i
             LEFT JOIN account_identifiers ai
-              ON ai.public_key_id = receiver_id
+              ON ai.public_identifier_id = receiver_id
             LEFT JOIN accounts_created ac
               ON ac.account_identifier_id = ai.id
               AND ac.block_id = i.block_id
@@ -926,7 +926,7 @@ module Sql = struct
               ON zc.id = bzc.zkapp_command_id
             INNER JOIN zkapp_fee_payer_body zfpb
               ON zc.zkapp_fee_payer_body_id = zfpb.id
-            INNER JOIN public_keys pk_fee_payer
+            INNER JOIN public_identifiers pk_fee_payer
               ON zfpb.public_key_id = pk_fee_payer.id
             INNER JOIN blocks b
               ON bzc.block_id = b.id
@@ -968,8 +968,8 @@ module Sql = struct
                     AND (bzc2.sequence_no, zc2.id, au_ref2.au_ord)
                         < (bzc.sequence_no, zc.id, au_ref.au_ord)
                 )
-            INNER JOIN public_keys pk_update_body
-              ON ai_update_body.public_key_id = pk_update_body.id
+            INNER JOIN public_identifiers pk_update_body
+              ON ai_update_body.public_identifier_id = pk_update_body.id
             INNER JOIN tokens token_update_body
               ON token_update_body.id = ai_update_body.token_id
             WHERE %{filters}
@@ -1032,11 +1032,11 @@ module Sql = struct
       in
       sql_filters ~block_height_field:"b.height" ~txn_hash_field:"zc.hash"
         ~account_identifier_fields:
-          [ ("pk_fee_payer.value", default_token)
-          ; ("pk_update_body.value", "token_update_body.value")
+          [ ("pk_fee_payer.public_key", default_token)
+          ; ("pk_update_body.public_key", "token_update_body.value")
           ]
         ~op_status_field:"bzc.status"
-        ~address_fields:[ "pk_fee_payer.value"; "pk_update_body.value" ]
+        ~address_fields:[ "pk_fee_payer.public_key"; "pk_update_body.public_key" ]
         ~op_type_filters operator
 
     let run =

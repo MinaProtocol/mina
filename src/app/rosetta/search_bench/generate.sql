@@ -17,14 +17,14 @@
 
 BEGIN;
 
-INSERT INTO public_keys (id, value)
+INSERT INTO public_identifiers (id, public_key)
 SELECT i, 'B62q' || substr(md5('pk' || i) || md5('pk-' || i), 1, 51)
 FROM generate_series(1, :accounts) AS i;
 
 INSERT INTO tokens (id, value)
 VALUES (1, 'wSHV2S4qX9jFsLjQo8r1BsMLH2ZRKsZx6EJd1sbozGPieEC4Jf');
 
-INSERT INTO account_identifiers (id, public_key_id, token_id)
+INSERT INTO account_identifiers (id, public_identifier_id, token_id)
 SELECT i, i, 1 FROM generate_series(1, :accounts) AS i;
 
 INSERT INTO snarked_ledger_hashes (id, value) VALUES (1, 'jx-bench');

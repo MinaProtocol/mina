@@ -162,9 +162,9 @@ module Test_values = struct
       let query =
         [%string
           {sql|
-        SELECT pk.value, t.value
+        SELECT pk.public_key, t.value
         FROM account_identifiers ai
-        INNER JOIN public_keys pk ON ai.public_key_id = pk.id 
+        INNER JOIN public_identifiers pk ON ai.public_identifier_id = pk.id 
         INNER JOIN tokens t ON ai.token_id = t.id
         ORDER BY RANDOM () 
         LIMIT 1000
@@ -216,8 +216,8 @@ module Test_values = struct
       let query =
         [%string
           {sql|
-        SELECT pk.value
-        FROM public_keys pk
+        SELECT pk.public_key
+        FROM public_identifiers pk
         ORDER BY RANDOM ()
         LIMIT 1000
       |sql}]
@@ -497,10 +497,10 @@ module Account_identifier = struct
       let query =
         [%string
           {sql|
-            SELECT pk.value, t.value
-            FROM public_keys pk, tokens t
+            SELECT pk.public_key, t.value
+            FROM public_identifiers pk, tokens t
             WHERE (pk.id, t.id) NOT IN
-              (SELECT public_key_id, token_id FROM account_identifiers)
+              (SELECT public_identifier_id, token_id FROM account_identifiers)
             ORDER BY RANDOM ()
             LIMIT 1000
           |sql}]

@@ -121,12 +121,12 @@ module Sql = struct
           {|
          SELECT c.id,
                 %{c_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM blocks c
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = c.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
            ON bw.id = c.block_winner_id
          WHERE c.height = ?
            AND c.chain_status = 'canonical'
@@ -169,12 +169,12 @@ module Sql = struct
 
          SELECT c.id,
                 %{c_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM chain c
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = c.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
            ON bw.id = c.block_winner_id
          WHERE c.height = ?
        |}]
@@ -186,12 +186,12 @@ module Sql = struct
           {|
          SELECT b.id,
                 %{b_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM blocks b
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
          ON pk.id = b.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
          ON bw.id = b.block_winner_id
          WHERE b.state_hash = ?
         |}]
@@ -205,12 +205,12 @@ module Sql = struct
           {|
          SELECT b.id,
                 %{b_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM blocks b
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = b.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
            ON bw.id = b.block_winner_id
          WHERE b.state_hash = ?
            AND b.height = ?
@@ -223,12 +223,12 @@ module Sql = struct
           {|
          SELECT b.id,
                 %{b_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM blocks b
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = b.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
            ON bw.id = b.block_winner_id
          WHERE b.id = ?
         |}]
@@ -240,12 +240,12 @@ module Sql = struct
           {|
          SELECT b.id,
                 %{b_fields},
-                pk.value as creator,
-                bw.value as winner
+                pk.public_key as creator,
+                bw.public_key as winner
          FROM blocks b
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = b.creator_id
-         INNER JOIN public_keys bw
+         INNER JOIN public_identifiers bw
            ON bw.id = b.block_winner_id
          WHERE b.height = (select MAX(b.height) from blocks b)
          ORDER BY timestamp ASC, state_hash ASC
@@ -339,23 +339,23 @@ module Sql = struct
           {|
          SELECT u.id,
                 %{fields},
-                pk_payer.value as fee_payer,
-                pk_source.value as source,
-                pk_receiver.value as receiver,
+                pk_payer.public_key as fee_payer,
+                pk_source.public_key as source,
+                pk_receiver.public_key as receiver,
                 buc.status,
                 buc.failure_reason,
                 ac.creation_fee
          FROM user_commands u
          INNER JOIN blocks_user_commands buc
            ON buc.user_command_id = u.id
-         INNER JOIN public_keys pk_payer
+         INNER JOIN public_identifiers pk_payer
            ON pk_payer.id = u.fee_payer_id
-         INNER JOIN public_keys pk_source
+         INNER JOIN public_identifiers pk_source
            ON pk_source.id = u.source_id
-         INNER JOIN public_keys pk_receiver
+         INNER JOIN public_identifiers pk_receiver
            ON pk_receiver.id = u.receiver_id
          LEFT JOIN account_identifiers ai_receiver
-           ON ai_receiver.public_key_id = pk_receiver.id
+           ON ai_receiver.public_identifier_id = pk_receiver.id
         /* Account creation fees are attributed to the first successful command in the
            block that mentions the account with the following LEFT JOIN */
          LEFT JOIN accounts_created ac
@@ -411,7 +411,7 @@ module Sql = struct
           [ "i.id"
           ; fields'
           ; "ac.creation_fee"
-          ; "pk.value as receiver"
+          ; "pk.public_key as receiver"
           ; "bic.sequence_no"
           ; "bic.secondary_sequence_no"
           ]
@@ -437,10 +437,10 @@ module Sql = struct
          FROM internal_commands i
          INNER JOIN blocks_internal_commands bic
            ON bic.internal_command_id = i.id
-         INNER JOIN public_keys pk
+         INNER JOIN public_identifiers pk
            ON pk.id = i.receiver_id
          INNER JOIN account_identifiers ai
-           ON ai.public_key_id = receiver_id
+           ON ai.public_identifier_id = receiver_id
          LEFT JOIN accounts_created ac
            ON ac.account_identifier_id = ai.id
            AND ac.block_id = bic.block_id
@@ -509,7 +509,7 @@ module Sql = struct
 
     let fields =
       String.concat ~sep:","
-        [ "ic.*"; "coinbase_receiver_pk.value as coinbase_receiver" ]
+        [ "ic.*"; "coinbase_receiver_pk.public_key as coinbase_receiver" ]
 
     let coinbase_receiver t =
       Option.map t.coinbase_receiver ~f:(fun pk -> `Pk pk)
@@ -528,7 +528,7 @@ module Sql = struct
           FROM internal_commands_cte ic
           LEFT JOIN internal_commands_cte ic_coinbase_receiver
             ON ic.command_type = 'fee_transfer_via_coinbase' AND ic_coinbase_receiver.command_type = 'coinbase'
-          LEFT JOIN public_keys coinbase_receiver_pk
+          LEFT JOIN public_identifiers coinbase_receiver_pk
             ON ic_coinbase_receiver.receiver_id = coinbase_receiver_pk.id
     |sql}]
 
@@ -558,7 +558,7 @@ module Sql = struct
 
       let fields =
         String.concat ~sep:","
-          [ "pk_fee_payer.value as fee_payer"
+          [ "pk_fee_payer.public_key as fee_payer"
           ; "zfpb.fee"
           ; "zfpb.valid_until"
           ; "zfpb.nonce"
@@ -607,7 +607,7 @@ module Sql = struct
         String.concat ~sep:","
         @@ List.map Archive_lib.Processor.Zkapp_account_update_body.Fields.names
              ~f:(fun n -> "zaub." ^ n)
-        @ [ "pk_update_body.value as account"
+        @ [ "pk_update_body.public_key as account"
           ; "token_update_body.value as token"
           ; "ac.creation_fee"
           ]
@@ -660,7 +660,7 @@ module Sql = struct
            ON zc.id = bzc.zkapp_command_id
          INNER JOIN zkapp_fee_payer_body zfpb
            ON zc.zkapp_fee_payer_body_id = zfpb.id
-         INNER JOIN public_keys pk_fee_payer
+         INNER JOIN public_identifiers pk_fee_payer
            ON zfpb.public_key_id = pk_fee_payer.id
          INNER JOIN blocks b
            ON bzc.block_id = b.id
@@ -711,8 +711,8 @@ module Sql = struct
                AND (bzc2.sequence_no, zc2.id, au_ref2.au_ord)
                    < (bzc.sequence_no, zc.id, au_ref.au_ord)
            )
-         LEFT JOIN public_keys pk_update_body
-           ON ai_update_body.public_key_id = pk_update_body.id
+         LEFT JOIN public_identifiers pk_update_body
+           ON ai_update_body.public_identifier_id = pk_update_body.id
          LEFT JOIN tokens token_update_body
            ON token_update_body.id = ai_update_body.token_id
          WHERE bzc.block_id = ?
