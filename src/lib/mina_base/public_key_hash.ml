@@ -41,3 +41,7 @@ include Comparable.Make_binable (Stable.Latest)
 include Hashable.Make_binable (Stable.Latest)
 
 let gen : t Quickcheck.Generator.t = Snark_params.Tick.Field.gen
+
+let of_public_key (pk : Signature_lib.Public_key.Compressed.t) : t =
+  Random_oracle.hash ~init:Hash_prefix.public_key_hash
+    (Random_oracle.pack_input (Signature_lib.Public_key.Compressed.to_input pk))

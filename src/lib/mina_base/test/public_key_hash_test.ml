@@ -28,3 +28,12 @@ let public_key_is_rejected () =
       to_base58_check (Quickcheck.random_value gen))
   in
   [%test_pred: t Or_error.t] Result.is_error (of_base58_check public_key)
+
+let of_public_key_stable () =
+  let public_key =
+    Signature_lib.Public_key.Compressed.of_base58_check_exn
+      "B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg"
+  in
+  [%test_eq: string]
+    (to_base58_check (of_public_key public_key))
+    "21cqZHZYPdpE45SZ6aooJjbR2AzJCxJiPZbE9GZ65oJXdXdYC6F"

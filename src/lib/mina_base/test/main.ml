@@ -160,6 +160,8 @@ let () =
           ; test_case "Base58Check is stable" `Quick base58_check_stable
           ; test_case "A public key does not decode as a hash" `Quick
               public_key_is_rejected
+          ; test_case "Hash of a public key is stable" `Quick
+              of_public_key_stable
           ] )
     ; Signature_test.
         ( "signatures"
