@@ -153,6 +153,14 @@ let () =
               checked_unchecked_equivalence_zkapp_command
           ; test_case "JSON roundtrip" `Quick json_roundtrip
           ] )
+    ; Public_key_hash_test.
+        ( "public key hashes"
+        , [ test_case "Base58Check round trips" `Quick base58_check_round_trips
+          ; test_case "JSON round trips" `Quick json_round_trips
+          ; test_case "Base58Check is stable" `Quick base58_check_stable
+          ; test_case "A public key does not decode as a hash" `Quick
+              public_key_is_rejected
+          ] )
     ; Signature_test.
         ( "signatures"
         , [ test_case "Signature decode after encode is identity" `Quick
