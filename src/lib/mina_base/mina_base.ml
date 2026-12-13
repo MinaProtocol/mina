@@ -33,6 +33,7 @@ module Permissions = Permissions
 module Proof = Proof
 module Protocol_constants_checked = Protocol_constants_checked
 module Prover_value = Prover_value
+module Public_key_hash = Public_key_hash
 module Receipt = Receipt
 module Side_loaded_verification_key = Side_loaded_verification_key
 module Signature = Signature
