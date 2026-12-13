@@ -321,7 +321,7 @@ function load_blocks_from_db() {
 
 # Load account public keys from the database for testing
 #
-# Retrieves the first 100 public keys from the public_keys table
+# Retrieves the first 100 public keys from the public_identifiers table
 # to use in account balance API tests. These keys represent real
 # accounts that can be queried during load testing.
 #
@@ -335,7 +335,7 @@ function load_blocks_from_db() {
 #   None (modifies global load array with 'accounts' key)
 function load_accounts_from_db() {
     echo "Loading accounts from database..."
-    load_from_db "$1" "SELECT value FROM public_keys LIMIT $MAX_TEST_DATA_ITEMS;" "accounts"
+    load_from_db "$1" "SELECT public_key FROM public_identifiers LIMIT $MAX_TEST_DATA_ITEMS;" "accounts"
 }
 
 # Load hashes of commands included in at least one canonical block

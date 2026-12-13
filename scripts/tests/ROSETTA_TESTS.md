@@ -180,7 +180,7 @@ The script loads realistic test data from the archive database:
 - **Storage**: `load[blocks]` array
 
 #### `load_accounts_from_db(conn_str)`  
-- **Query**: `SELECT value FROM public_keys LIMIT 100`
+- **Query**: `SELECT public_key FROM public_identifiers LIMIT 100`
 - **Purpose**: Loads account public keys for balance testing
 - **Storage**: `load[accounts]` array
 
@@ -347,7 +347,7 @@ rosetta-connectivity.sh
 
 ### Database Schema Dependencies (Load Testing):
 - **blocks table**: `state_hash` column
-- **public_keys table**: `value` column  
+- **public_identifiers table**: `public_key` column  
 - **user_commands table**: `hash` column
 - **zkapp_commands table**: `hash` column
 
