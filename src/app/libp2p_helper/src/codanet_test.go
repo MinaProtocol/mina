@@ -50,6 +50,28 @@ func TestTrustedPrivateConnectionGating(t *testing.T) {
 	require.True(t, allowed)
 }
 
+func TestAppendExternalAddr(t *testing.T) {
+	local := newTestMultiaddr(t, "/ip4/10.0.0.1/tcp/8302")
+	external := newTestMultiaddr(t, "/ip4/1.2.3.4/tcp/8302")
+	otherPort := newTestMultiaddr(t, "/ip4/1.2.3.4/tcp/32006")
+
+	t.Run("no external address", func(t *testing.T) {
+		require.Equal(t, []ma.Multiaddr{local}, appendExternalAddr([]ma.Multiaddr{local}, nil))
+	})
+	t.Run("appends the external address", func(t *testing.T) {
+		require.Equal(t, []ma.Multiaddr{local, external}, appendExternalAddr([]ma.Multiaddr{local}, external))
+	})
+	t.Run("empty list", func(t *testing.T) {
+		require.Equal(t, []ma.Multiaddr{external}, appendExternalAddr(nil, external))
+	})
+	t.Run("does not add a duplicate", func(t *testing.T) {
+		// an equal address made separately: the comparison is by value
+		sameAsExternal := newTestMultiaddr(t, "/ip4/1.2.3.4/tcp/8302")
+		addrs := []ma.Multiaddr{local, external, otherPort}
+		require.Equal(t, addrs, appendExternalAddr(addrs, sameAsExternal))
+	})
+}
+
 func newTestPeerID(t *testing.T) peer.ID {
 	key, _, err := crypto.GenerateEd25519Key(crand.Reader)
 	require.NoError(t, err)
