@@ -68,6 +68,8 @@ var (
 		"100.64.0.0/10",
 		"198.18.0.0/15",
 		"169.254.0.0/16",
+		"127.0.0.0/8",
+		"::1/128",
 	}
 
 	NodeStatusProtocolID = protocol.ID("/mina/node-status")
