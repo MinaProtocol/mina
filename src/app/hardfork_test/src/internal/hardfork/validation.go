@@ -98,8 +98,16 @@ func (t *HardforkTest) ValidateNoNewBlocks(port int) error {
 		return fmt.Errorf("failed to get bestTip at port %d: %w", port, err)
 	}
 
+	// Blocks produced in the last slots before chain end can still reach this
+	// node during the wait, so a height increase alone is not an error. Only a
+	// best tip at or after slot chain end means a block was produced too late.
+	if bestTip2.Slot >= t.Config.SlotChainEnd {
+		return fmt.Errorf("block %s at slot %d (height %d) created at or after slot chain end %d",
+			bestTip2.StateHash, bestTip2.Slot, bestTip2.BlockHeight, t.Config.SlotChainEnd)
+	}
 	if bestTip2.BlockHeight > bestTip1.BlockHeight {
-		return fmt.Errorf("unexpected block height increase from %d to %d after chain end", bestTip1.BlockHeight, bestTip2.BlockHeight)
+		t.Logger.Info("Best tip height went from %d to %d during the wait; latest block is at slot %d, before slot chain end %d",
+			bestTip1.BlockHeight, bestTip2.BlockHeight, bestTip2.Slot, t.Config.SlotChainEnd)
 	}
 
 	return nil
