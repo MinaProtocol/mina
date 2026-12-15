@@ -499,20 +499,22 @@ let rec json_diff_paths ~path (expected : Yojson.Safe.t) (actual : Yojson.Safe.t
 *)
 let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
     ~parent_state_hash ~ledger_proof_statement ~staged_ledger_hash
-    ~body_reference protocol_state =
+    ~pending_coinbase_stack_index ~body_reference protocol_state =
   let parent_blockchain_state =
     Protocol_state.blockchain_state parent_protocol_state
   in
-  let ledger_proof_statement, supply_increase =
+  let ledger_proof_statement, total_currency =
     match ledger_proof_statement with
     | Some (statement : Snarked_ledger_state.t) ->
-        (statement, statement.supply_increase)
+        (statement, statement.target.total_currency)
     | None ->
         ( Blockchain_state.ledger_proof_statement parent_blockchain_state
-        , Currency.Amount.Signed.zero )
+        , Consensus_state.total_currency
+            (Protocol_state.consensus_state parent_protocol_state) )
   in
   let blockchain_state =
     Blockchain_state.create_value ~staged_ledger_hash
+      ~pending_coinbase_stack_index
       ~genesis_ledger_hash:
         (Blockchain_state.genesis_ledger_hash parent_blockchain_state)
       ~timestamp:
@@ -524,7 +526,7 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
     Consensus_state_hooks.expected_protocol_state ~constraint_constants
       ~previous_protocol_state:parent_protocol_state
       ~previous_protocol_state_hash:parent_state_hash ~blockchain_state
-      ~supply_increase ~candidate:protocol_state ~logger
+      ~total_currency ~candidate:protocol_state ~logger
   with
   | Error e ->
       Error (Error.tag e ~tag:"Could not compute the expected protocol state")
@@ -659,6 +661,9 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
         ~staged_ledger_hash:
           (Option.value staged_ledger_hash_opt
              ~default:(Blockchain_state.staged_ledger_hash blockchain_state) )
+        ~pending_coinbase_stack_index:
+          ( Staged_ledger.pending_coinbase_collection transitioned_staged_ledger
+          |> Pending_coinbase.current_index )
         ~body_reference protocol_state
     in
     [%log debug]

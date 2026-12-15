@@ -797,6 +797,15 @@ module Zkapp_permissions = struct
       in
       select_insert.run (module Conn) value
 
+  (** Accounts store no transaction version with [set_verification_key], so
+      their rows hold the fixed version of [Permissions.user_default]. *)
+  let add_account_if_doesn't_exist (module Conn : CONNECTION)
+      (perms : Permissions.Account.t) =
+    add_if_doesn't_exist
+      (module Conn)
+      (Permissions.Account.to_permissions perms
+         ~txn_version:(snd Permissions.user_default.set_verification_key) )
+
   let load =
     let query =
       find_req Caqti_type.int typ
@@ -939,7 +948,8 @@ module Zkapp_updates = struct
       let%bind permissions_id =
         Mina_caqti.add_if_zkapp_set
           (Zkapp_permissions.add_if_doesn't_exist (module Conn))
-          update.permissions
+          (Zkapp_basic.Set_or_keep.map update.permissions
+             ~f:Permissions.Update.to_account )
       in
       let%bind timing_id =
         Mina_caqti.add_if_zkapp_set
@@ -2839,7 +2849,6 @@ module Zkapp_account = struct
       let open Deferred.Result.Let_syntax in
       let ({ app_state
            ; verification_key
-           ; zkapp_version
            ; action_state
            ; last_action_slot
            ; proved_state
@@ -2858,7 +2867,6 @@ module Zkapp_account = struct
             in
             Some id )
       in
-      let zkapp_version = zkapp_version |> Unsigned.UInt32.to_int64 in
       let%bind action_state_id =
         Zkapp_action_states.add_if_doesn't_exist (module Conn) action_state
       in
@@ -2873,7 +2881,8 @@ module Zkapp_account = struct
         (module Conn)
         { app_state_id
         ; verification_key_id
-        ; zkapp_version
+        ; (* The field is gone from accounts, but the column stays. *)
+          zkapp_version = 0L
         ; action_state_id
         ; last_action_slot
         ; proved_state
@@ -2985,7 +2994,7 @@ module Accounts_accessed = struct
               account_identifier_id account.timing
           in
           let%bind permissions_id =
-            Zkapp_permissions.add_if_doesn't_exist
+            Zkapp_permissions.add_account_if_doesn't_exist
               (module Conn)
               account.permissions
           in
@@ -4908,13 +4917,20 @@ let add_block_aux_precomputed ~proof_cache_db ~constraint_constants ~logger
     ?retries ~pool ~delete_older_than (block : Precomputed.Versioned.t) =
   let accounts_accessed, accounts_created, tokens_used =
     match block with
-    | V3 { accounts_accessed; accounts_created; tokens_used; _ } ->
-        ( List.map accounts_accessed ~f:(fun (index, account) ->
-              (index, Berkeley_types.Account.to_mesa account) )
+    | V5 { accounts_accessed; accounts_created; tokens_used; _ } ->
+        (accounts_accessed, accounts_created, tokens_used)
+    | V4 { accounts_accessed; accounts_created; tokens_used; _ } ->
+        ( List.map accounts_accessed
+            ~f:(Tuple2.map_snd ~f:Account.Stable.V3.to_latest)
         , accounts_created
         , tokens_used )
-    | V4 { accounts_accessed; accounts_created; tokens_used; _ } ->
-        (accounts_accessed, accounts_created, tokens_used)
+    | V3 { accounts_accessed; accounts_created; tokens_used; _ } ->
+        ( List.map accounts_accessed ~f:(fun (index, account) ->
+              ( index
+              , Account.Stable.V3.to_latest
+                  (Berkeley_types.Account.to_mesa account) ) )
+        , accounts_created
+        , tokens_used )
   in
   (* Now the function signature of add_block_aux is weird here. We should
      consider further refactor to decouple the logic.*)
@@ -5293,8 +5309,8 @@ let setup_server ~proof_cache_db ~(genesis_constants : Genesis_constants.t)
       |> don't_wait_for ;
       (*Update archive metrics*)
       serve_metrics_server ~logger ~metric_server ~missing_blocks_width
-        ~block_window_duration_ms:constraint_constants.block_window_duration_ms
-        pool
+        ~block_window_duration_ms:
+          genesis_constants.protocol.block_window_duration_ms pool
       |> don't_wait_for ;
       (* NOTE: this is depended on by archive fixture, so whenever updating this message, consider updating the fixture as well *)
       [%log info] "Archive process ready. Clients can now connect" ;

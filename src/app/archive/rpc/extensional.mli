@@ -145,6 +145,46 @@ module Block : sig
 
     [@@@with_versioned_json]
 
+    module V4 : sig
+      type t =
+        { state_hash : State_hash.Stable.V1.t
+        ; parent_hash : State_hash.Stable.V1.t
+        ; creator : Public_key.Compressed.Stable.V1.t
+        ; block_winner : Public_key.Compressed.Stable.V1.t
+        ; last_vrf_output : Consensus_vrf.Output.Truncated.Stable.V1.t
+        ; snarked_ledger_hash : Frozen_ledger_hash.Stable.V1.t
+        ; staking_epoch_data : Mina_base.Epoch_data.Value.Stable.V1.t
+        ; next_epoch_data : Mina_base.Epoch_data.Value.Stable.V1.t
+        ; min_window_density : Mina_numbers.Length.Stable.V1.t
+        ; total_currency : Currency.Amount.Stable.V1.t
+        ; sub_window_densities : Mina_numbers.Length.Stable.V1.t list
+        ; ledger_hash : Ledger_hash.Stable.V1.t
+        ; height : Unsigned_extended.UInt32.Stable.V1.t
+        ; global_slot_since_hard_fork :
+            Mina_numbers.Global_slot_since_hard_fork.Stable.V1.t
+        ; global_slot_since_genesis :
+            Mina_numbers.Global_slot_since_genesis.Stable.V1.t
+        ; timestamp : Block_time.Stable.V1.t
+        ; user_cmds : User_command.Stable.V2.t list
+        ; internal_cmds : Internal_command.Stable.V2.t list
+        ; zkapp_cmds : Zkapp_command.Stable.V2.t list
+        ; protocol_version : Protocol_version.Stable.V2.t
+        ; proposed_protocol_version : Protocol_version.Stable.V2.t option
+        ; chain_status : Chain_status.Stable.V1.t
+        ; accounts_accessed : (int * Account.Stable.V4.t) list
+              (** Accounts the block read or wrote, with their ledger index,
+                  as they stand after the block. *)
+        ; accounts_created :
+            (Account_id.Stable.V2.t * Currency.Fee.Stable.V1.t) list
+              (** Accounts the block created, with the creation fee paid. *)
+        ; tokens_used :
+            (Token_id.Stable.V2.t * Account_id.Stable.V2.t option) list
+              (** Tokens the block touched, with their owner when they have
+                  one. *)
+        }
+      [@@deriving yojson, equal]
+    end
+
     module V3 : sig
       type t =
         { state_hash : State_hash.Stable.V1.t
@@ -183,6 +223,8 @@ module Block : sig
                   one. *)
         }
       [@@deriving yojson, equal]
+
+      val to_latest : t -> V4.t
     end
   end]
 

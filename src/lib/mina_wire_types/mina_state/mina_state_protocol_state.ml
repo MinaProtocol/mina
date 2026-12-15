@@ -10,12 +10,12 @@ module Types = struct
       end
 
       module Value : sig
-        module V3 : sig
+        module V4 : sig
           type t =
             ( Mina_base_state_hash.V1.t
-            , Mina_state_blockchain_state.Value.V2.t
+            , Mina_state_blockchain_state.Value.V3.t
             , Consensus.Data.Consensus_state.Value.V3.t
-            , Mina_base_protocol_constants_checked.Value.V1.t )
+            , Mina_base_protocol_constants_checked.Value.V2.t )
             Poly.V1.t
         end
       end
@@ -29,8 +29,8 @@ module Types = struct
     end
 
     module Value : sig
-      module V3 : sig
-        type t = (Mina_base.State_hash.V1.t, Body.Value.V3.t) Poly.V1.t
+      module V4 : sig
+        type t = (Mina_base.State_hash.V1.t, Body.Value.V4.t) Poly.V1.t
       end
     end
   end
@@ -50,12 +50,12 @@ module type Concrete = sig
     end
 
     module Value : sig
-      module V3 : sig
+      module V4 : sig
         type t =
           ( Mina_base_state_hash.V1.t
-          , Mina_state_blockchain_state.Value.V2.t
+          , Mina_state_blockchain_state.Value.V3.t
           , Consensus.Data.Consensus_state.Value.V3.t
-          , Mina_base_protocol_constants_checked.Value.V1.t )
+          , Mina_base_protocol_constants_checked.Value.V2.t )
           Poly.V1.t
       end
     end
@@ -69,8 +69,8 @@ module type Concrete = sig
   end
 
   module Value : sig
-    module V3 : sig
-      type t = (Mina_base.State_hash.V1.t, Body.Value.V3.t) Poly.V1.t
+    module V4 : sig
+      type t = (Mina_base.State_hash.V1.t, Body.Value.V4.t) Poly.V1.t
     end
   end
 end
@@ -89,12 +89,12 @@ module M = struct
     end
 
     module Value = struct
-      module V3 = struct
+      module V4 = struct
         type t =
           ( Mina_base_state_hash.V1.t
-          , Mina_state_blockchain_state.Value.V2.t
+          , Mina_state_blockchain_state.Value.V3.t
           , Consensus.Data.Consensus_state.Value.V3.t
-          , Mina_base_protocol_constants_checked.Value.V1.t )
+          , Mina_base_protocol_constants_checked.Value.V2.t )
           Poly.V1.t
       end
     end
@@ -108,11 +108,11 @@ module M = struct
   end
 
   module Value = struct
-    module V3 = struct
-      type t = (Mina_base.State_hash.V1.t, Body.Value.V3.t) Poly.V1.t
+    module V4 = struct
+      type t = (Mina_base.State_hash.V1.t, Body.Value.V4.t) Poly.V1.t
     end
 
-    module Latest = V3
+    module Latest = V4
   end
 end
 

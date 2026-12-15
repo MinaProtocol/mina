@@ -8,10 +8,16 @@ module Ledger = Mina_ledger.Ledger
 module Stable : sig
   [@@@no_toplevel_latest_type]
 
-  module V3 : sig
+  module V4 : sig
     type t
 
     val hash : t -> Staged_ledger_hash.Aux_hash.t
+  end
+
+  module V3 : sig
+    type t
+
+    val to_latest : t -> V4.t
   end
 end]
 
@@ -104,6 +110,11 @@ val fill_work_and_enqueue_transactions :
 
 val latest_ledger_proof : t -> Ledger_proof.Cached.t option
 
+(** The registers the scan state currently ends at; new base statements chain
+    from these. [None] when the scan state is empty and no proof has been
+    emitted. *)
+val latest_target_registers : t -> Mina_state.Registers.Value.t option
+
 val get_snarked_ledger_async :
      ?async_batch_size:int
   -> ledger:Ledger.t
@@ -188,6 +199,9 @@ val k_work_pairs_for_new_diff : t -> k:int -> Available_job.t One_or_two.t list
 (** All the proof bundles for 2**transaction_capacity_log2 slots that can be used up in one diff *)
 val work_statements_for_new_diff :
   t -> Transaction_snark.Statement.t One_or_two.t list
+
+(** See [Parallel_scan.max_trees]. *)
+val max_trees : t -> int
 
 (** True if the latest tree is full and transactions would be added on to a new tree *)
 val next_on_new_tree : t -> bool
