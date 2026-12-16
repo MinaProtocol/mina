@@ -29,24 +29,17 @@ let zkapp_digest zkapp =
     hash ~init:Hash_prefix_states.zkapp_account
       (pack_input (zkapp_to_input zkapp)))
 
-let default_zkapp : Zkapp_account.Stable.V3.t =
-  let { Zkapp_account.Poly.app_state
-      ; verification_key
-      ; action_state
-      ; last_action_slot
-      ; proved_state
-      ; zkapp_uri
-      } =
-    Zkapp_account.default
-  in
-  { app_state
-  ; verification_key
+let zkapp_of_untouched (zkapp : Zkapp_account.t) : Zkapp_account.Stable.V3.t =
+  { app_state = zkapp.app_state
+  ; verification_key = zkapp.verification_key
   ; zkapp_version = Mina_numbers.Zkapp_version.zero
-  ; action_state
-  ; last_action_slot
-  ; proved_state
-  ; zkapp_uri
+  ; action_state = zkapp.action_state
+  ; last_action_slot = zkapp.last_action_slot
+  ; proved_state = zkapp.proved_state
+  ; zkapp_uri = zkapp.zkapp_uri
   }
+
+let default_zkapp = zkapp_of_untouched Zkapp_account.default
 
 let default_zkapp_digest = lazy (zkapp_digest default_zkapp)
 
@@ -80,42 +73,20 @@ let digest account =
 
 (** Restores what the latest account no longer holds with the values every
     account without a history of its own has in the release. *)
-let of_untouched_account
-    ({ public_key
-     ; token_id
-     ; token_symbol
-     ; balance
-     ; nonce
-     ; receipt_chain_hash
-     ; delegate
-     ; voting_for
-     ; timing
-     ; permissions
-     ; zkapp
-     } :
-      Account.t ) : t =
-  { public_key
-  ; token_id
-  ; token_symbol
-  ; balance
-  ; nonce
-  ; receipt_chain_hash
-  ; delegate
-  ; voting_for
-  ; timing
+let of_untouched_account (account : Account.t) : t =
+  { public_key = account.public_key
+  ; token_id = account.token_id
+  ; token_symbol = account.token_symbol
+  ; balance = account.balance
+  ; nonce = account.nonce
+  ; receipt_chain_hash = account.receipt_chain_hash
+  ; delegate = account.delegate
+  ; voting_for = account.voting_for
+  ; timing = account.timing
   ; permissions =
       Permissions.Account.to_permissions
-        ~txn_version:Mina_numbers.Txn_version.mesa permissions
-  ; zkapp =
-      Option.map zkapp ~f:(fun zkapp ->
-          { default_zkapp with
-            app_state = zkapp.app_state
-          ; verification_key = zkapp.verification_key
-          ; action_state = zkapp.action_state
-          ; last_action_slot = zkapp.last_action_slot
-          ; proved_state = zkapp.proved_state
-          ; zkapp_uri = zkapp.zkapp_uri
-          } )
+        ~txn_version:Mina_numbers.Txn_version.mesa account.permissions
+  ; zkapp = Option.map account.zkapp ~f:zkapp_of_untouched
   }
 
 let empty = of_untouched_account Account.empty
