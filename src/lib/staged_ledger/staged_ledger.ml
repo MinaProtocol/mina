@@ -1580,23 +1580,6 @@ module T = struct
       ~zkapp_cmd_limit_hardcap ~signature_kind
 
   module Resources = struct
-    module Discarded = struct
-      type t =
-        { commands_rev_of_discard_order : User_command.Valid.t list
-              (* Discarded commands, most recently discarded first. *)
-        ; completed_work : Transaction_snark_work.Checked.t list
-              (* Discarded work bundles, most recently discarded first. *)
-        }
-
-      let add_user_command t uc =
-        { t with
-          commands_rev_of_discard_order = uc :: t.commands_rev_of_discard_order
-        }
-
-      let add_completed_work t cw =
-        { t with completed_work = cw :: t.completed_work }
-    end
-
     type t =
       { max_space : int (*max space available currently*)
       ; partitions : Scan_state.Space_partition.t
@@ -1618,7 +1601,6 @@ module T = struct
       ; supercharge_coinbase : bool
       ; receiver_pk : Public_key.Compressed.t
       ; budget : Fee.t Or_error.t
-      ; discarded : Discarded.t
       ; is_coinbase_receiver_new : bool
       ; logger : (Logger.t[@sexp.opaque])
       }
@@ -1769,9 +1751,6 @@ module T = struct
           ~f:(fun r c -> option "budget did not suffice" (Fee.sub r c))
         |> Or_error.join
       in
-      let discarded =
-        { Discarded.completed_work = []; commands_rev_of_discard_order = [] }
-      in
       { max_space = slots + Option.value_map partitions.second ~default:0 ~f:fst
       ; partitions
       ; commands_rev =
@@ -1790,7 +1769,6 @@ module T = struct
       ; receiver_pk
       ; coinbase
       ; budget
-      ; discarded
       ; is_coinbase_receiver_new
       ; logger
       }
@@ -1884,13 +1862,11 @@ module T = struct
           (t, None)
       | w :: rem_work ->
           let to_be_discarded = Transaction_snark_work.forget w in
-          let discarded = Discarded.add_completed_work t.discarded w in
           let new_t =
             reselect_coinbase_work ~constraint_constants
               { t with
                 completed_work_rev = rem_work
               ; completed_work_count = t.completed_work_count - 1
-              ; discarded
               }
           in
           let budget =
@@ -1931,7 +1907,6 @@ module T = struct
              coinbase as well *)
           (decr_coinbase t, None)
       | uc :: rem_commands ->
-          let discarded = Discarded.add_user_command t.discarded uc in
           let uc_fee = User_command.(fee (forget_check uc)) in
           let commands_fee_sum =
             (* [sum_fees] folds from zero, so when the sum over [commands_rev]
@@ -1953,7 +1928,6 @@ module T = struct
               commands_rev = rem_commands
             ; commands_count = t.commands_count - 1
             ; commands_fee_sum
-            ; discarded
             }
           in
           let budget =
