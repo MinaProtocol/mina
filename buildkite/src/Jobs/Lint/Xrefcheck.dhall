@@ -41,6 +41,7 @@ in  Pipeline.build
                     ++  "--allow-redirect "
                     ++  "--allow 403,401 "
                     ++  "--skip-save-results "
+                    ++  "--set-timeout 30 "
                     ++  "--files "
                     ++  "`find . -name \"*.md\" "
                     ++  "! -path \"./src/lib/crypto/kimchi_bindings/*\" "
