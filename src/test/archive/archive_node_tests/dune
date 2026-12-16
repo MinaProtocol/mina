@@ -11,10 +11,16 @@
    stdio
    alcotest
    cmdliner
+   caqti
+   uri
    ;; mina libraries
+   logger
+   mina_caqti
+   missing_blocks_guardian_lib
    mina_automation
    mina_automation.fixture
-   mina_automation.runner)
+   mina_automation.runner
+   released_fixture)
  ;; The tests shell out to mina-archive-healthcheck via
  ;; [Mina_automation.Archive_healthcheck], so make sure the binary is built
  ;; before the tests run.  At runtime the path is resolved via
