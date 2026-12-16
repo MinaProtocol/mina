@@ -289,6 +289,7 @@ let%snarkydef_ step ~(logger : Logger.t)
   let%bind new_state =
     let { Snark_transition.Blockchain_state_inputs.Poly
           .non_snark_staged_ledger_hash
+        ; staged_ledger_ledger_hash
         ; pending_coinbase_stack_index
         ; timestamp
         ; body_reference
@@ -300,7 +301,8 @@ let%snarkydef_ step ~(logger : Logger.t)
         ~blockchain_state:
           { staged_ledger_hash =
               Staged_ledger_hash.create_var
-                ~non_snark:non_snark_staged_ledger_hash ~pending_coinbase_hash
+                ~non_snark:non_snark_staged_ledger_hash
+                ~ledger_hash:staged_ledger_ledger_hash ~pending_coinbase_hash
           ; pending_coinbase_stack_index
           ; genesis_ledger_hash =
               Blockchain_state.genesis_ledger_hash

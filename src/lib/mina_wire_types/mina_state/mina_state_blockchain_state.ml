@@ -57,7 +57,7 @@ end
 module Value = struct
   module V3 = struct
     type t =
-      ( Mina_base.Staged_ledger_hash.V1.t
+      ( Mina_base.Staged_ledger_hash.V2.t
       , Mina_base.Frozen_ledger_hash.V1.t
       , Mina_state_local_state.V1.t
       , Block_time.V1.t

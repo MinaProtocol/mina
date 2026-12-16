@@ -9,7 +9,8 @@ module Make_sig (A : Wire_types.Types.S) = struct
     Staged_ledger_hash_intf.Full
       with type Aux_hash.t = A.Aux_hash.t
        and type Pending_coinbase_aux.t = A.Pending_coinbase_aux.V1.t
-       and type t = A.V1.t
+       and type t = A.V2.t
+       and type Stable.V2.t = A.V2.t
        and type Stable.V1.t = A.V1.t
 end
 
@@ -66,15 +67,43 @@ module Make_str (A : Wire_types.Concrete) = struct
   module Non_snark = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type t = A.Non_snark.V2.t =
+          { aux_hash : Aux_hash.Stable.V1.t
+          ; pending_coinbase_aux : Pending_coinbase_aux.Stable.V1.t
+          }
+        [@@deriving sexp, equal, compare, hash, yojson, fields]
+
+        let to_latest = Fn.id
+      end
+
       module V1 = struct
         type t = A.Non_snark.V1.t =
           { ledger_hash : Ledger_hash.Stable.V1.t
           ; aux_hash : Aux_hash.Stable.V1.t
           ; pending_coinbase_aux : Pending_coinbase_aux.Stable.V1.t
           }
-        [@@deriving sexp, equal, compare, hash, yojson, fields]
+        [@@deriving sexp, equal, compare, hash, yojson]
 
-        let to_latest = Fn.id
+        let to_latest ({ ledger_hash = _; aux_hash; pending_coinbase_aux } : t)
+            : V2.t =
+          { aux_hash; pending_coinbase_aux }
+
+        let digest ({ ledger_hash; aux_hash; pending_coinbase_aux } : t) =
+          let h = Digestif.SHA256.init () in
+          let h =
+            Digestif.SHA256.feed_string h (Ledger_hash.to_bytes ledger_hash)
+          in
+          let h = Digestif.SHA256.feed_string h aux_hash in
+          let h = Digestif.SHA256.feed_string h pending_coinbase_aux in
+          Digestif.SHA256.(get h |> to_raw_string)
+
+        let to_input t =
+          let open Random_oracle.Input.Chunked in
+          Array.reduce_exn ~f:append
+            (Array.of_list_map
+               (Fold.to_list (Fold.string_bits (digest t)))
+               ~f:(fun b -> packed (field_of_bool b, 1)) )
       end
     end]
 
@@ -82,14 +111,12 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let dummy : t Lazy.t =
       lazy
-        { ledger_hash = Ledger_hash.empty_hash
-        ; aux_hash = Aux_hash.dummy
+        { aux_hash = Aux_hash.dummy
         ; pending_coinbase_aux = Pending_coinbase_aux.dummy
         }
 
-    let genesis ~genesis_ledger_hash : t =
-      { ledger_hash = genesis_ledger_hash
-      ; aux_hash = Aux_hash.dummy
+    let genesis : t =
+      { aux_hash = Aux_hash.dummy
       ; pending_coinbase_aux = Pending_coinbase_aux.dummy
       }
 
@@ -97,11 +124,8 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let length_in_bits = 256
 
-    let digest ({ ledger_hash; aux_hash; pending_coinbase_aux } : t) =
+    let digest ({ aux_hash; pending_coinbase_aux } : t) =
       let h = Digestif.SHA256.init () in
-      let h =
-        Digestif.SHA256.feed_string h (Ledger_hash.to_bytes ledger_hash)
-      in
       let h = Digestif.SHA256.feed_string h aux_hash in
       let h = Digestif.SHA256.feed_string h pending_coinbase_aux in
       Digestif.SHA256.(get h |> to_raw_string)
@@ -115,13 +139,10 @@ module Make_str (A : Wire_types.Concrete) = struct
            (Fold.to_list (fold t))
            ~f:(fun b -> packed (field_of_bool b, 1)) )
 
-    let ledger_hash ({ ledger_hash; _ } : t) = ledger_hash
-
     let aux_hash ({ aux_hash; _ } : t) = aux_hash
 
-    let of_ledger_aux_coinbase_hash aux_hash ledger_hash pending_coinbase_aux :
-        t =
-      { aux_hash; ledger_hash; pending_coinbase_aux }
+    let of_aux_coinbase_hash aux_hash pending_coinbase_aux : t =
+      { aux_hash; pending_coinbase_aux }
 
     let var_to_input (t : var) =
       let open Random_oracle.Input.Chunked in
@@ -142,49 +163,83 @@ module Make_str (A : Wire_types.Concrete) = struct
   module Poly = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type ('non_snark, 'ledger_hash, 'pending_coinbase_hash) t =
+              ('non_snark, 'ledger_hash, 'pending_coinbase_hash) A.Poly.V2.t =
+          { non_snark : 'non_snark
+          ; ledger_hash : 'ledger_hash
+          ; pending_coinbase_hash : 'pending_coinbase_hash
+          }
+        [@@deriving sexp, equal, compare, hash, yojson, hlist]
+      end
+
       module V1 = struct
         type ('non_snark, 'pending_coinbase_hash) t =
               ('non_snark, 'pending_coinbase_hash) A.Poly.V1.t =
           { non_snark : 'non_snark
           ; pending_coinbase_hash : 'pending_coinbase_hash
           }
-        [@@deriving sexp, equal, compare, hash, yojson, hlist]
+        [@@deriving sexp, equal, compare, hash, yojson]
       end
     end]
   end
 
   [%%versioned
   module Stable = struct
-    module V1 = struct
-      (** Staged ledger hash has two parts
+    module V2 = struct
+      (** Staged ledger hash has three parts
       1) merkle root of the pending coinbases
-      2) ledger hash, aux hash, and the FIFO order of the coinbase stacks(Non
-         snark).
-         Only part 1 is required for blockchain snark computation and therefore
-         the remaining fields of the staged ledger are grouped together as
-         "Non_snark"
+      2) the staged ledger's merkle root
+      3) aux hash and the FIFO order of the coinbase stacks(Non snark).
+         Parts 1 and 2 are required for blockchain snark computation and are
+         therefore kept as fields the circuit can read; the remaining fields of
+         the staged ledger are grouped together as "Non_snark" and committed to
+         only through their SHA256 digest.
       *)
+      type t =
+        ( Non_snark.Stable.V2.t
+        , Ledger_hash.Stable.V1.t
+        , Pending_coinbase.Hash_versioned.Stable.V1.t )
+        Poly.Stable.V2.t
+      [@@deriving sexp, equal, compare, hash, yojson]
+
+      let to_latest = Fn.id
+    end
+
+    module V1 = struct
       type t =
         ( Non_snark.Stable.V1.t
         , Pending_coinbase.Hash_versioned.Stable.V1.t )
         Poly.Stable.V1.t
       [@@deriving sexp, equal, compare, hash, yojson]
 
-      let to_latest = Fn.id
+      let to_latest ({ non_snark; pending_coinbase_hash } : t) : V2.t =
+        { non_snark = Non_snark.Stable.V1.to_latest non_snark
+        ; ledger_hash = non_snark.ledger_hash
+        ; pending_coinbase_hash
+        }
+
+      let to_input ({ non_snark; pending_coinbase_hash } : t) =
+        Random_oracle.Input.Chunked.(
+          append
+            (Non_snark.Stable.V1.to_input non_snark)
+            (field (pending_coinbase_hash :> Field.t)))
     end
   end]
 
-  type ('a, 'b) t_ = ('a, 'b) Poly.t
+  type ('a, 'b, 'c) t_ = ('a, 'b, 'c) Poly.t
 
   type value = t [@@deriving sexp, equal, compare, hash]
 
-  type var = (Non_snark.var, Pending_coinbase.Hash.var) t_
+  type var = (Non_snark.var, Ledger_hash.var, Pending_coinbase.Hash.var) t_
 
   include Hashable.Make (Stable.Latest)
 
   let non_snark ({ non_snark; _ } : t) = non_snark
 
-  let ledger_hash ({ non_snark; _ } : t) = Non_snark.ledger_hash non_snark
+  let ledger_hash ({ ledger_hash; _ } : t) = ledger_hash
+
+  let ledger_hash_var ({ ledger_hash; _ } : var) = ledger_hash
 
   let aux_hash ({ non_snark; _ } : t) = Non_snark.aux_hash non_snark
 
@@ -197,14 +252,15 @@ module Make_str (A : Wire_types.Concrete) = struct
   let pending_coinbase_hash_var ({ pending_coinbase_hash; _ } : var) =
     pending_coinbase_hash
 
-  let create_var ~non_snark ~pending_coinbase_hash : var =
-    { non_snark; pending_coinbase_hash }
+  let create_var ~non_snark ~ledger_hash ~pending_coinbase_hash : var =
+    { non_snark; ledger_hash; pending_coinbase_hash }
 
   let of_aux_ledger_and_coinbase_hash aux_hash ledger_hash pending_coinbase : t
       =
     { non_snark =
-        Non_snark.of_ledger_aux_coinbase_hash aux_hash ledger_hash
+        Non_snark.of_aux_coinbase_hash aux_hash
           (Pending_coinbase.hash_extra pending_coinbase)
+    ; ledger_hash
     ; pending_coinbase_hash = Pending_coinbase.merkle_root pending_coinbase
     }
 
@@ -218,32 +274,39 @@ module Make_str (A : Wire_types.Concrete) = struct
         ()
       |> Or_error.ok_exn
     in
-    { non_snark = Non_snark.genesis ~genesis_ledger_hash
+    { non_snark = Non_snark.genesis
+    ; ledger_hash = genesis_ledger_hash
     ; pending_coinbase_hash = Pending_coinbase.merkle_root pending_coinbase
     }
 
-  let var_of_t ({ pending_coinbase_hash; non_snark } : t) : var =
+  let var_of_t ({ pending_coinbase_hash; ledger_hash; non_snark } : t) : var =
     let non_snark = Non_snark.var_of_t non_snark in
+    let ledger_hash = Ledger_hash.var_of_t ledger_hash in
     let pending_coinbase_hash =
       Pending_coinbase.Hash.var_of_t pending_coinbase_hash
     in
-    { non_snark; pending_coinbase_hash }
+    { non_snark; ledger_hash; pending_coinbase_hash }
 
-  let to_input ({ non_snark; pending_coinbase_hash } : t) =
+  let to_input ({ non_snark; ledger_hash; pending_coinbase_hash } : t) =
     Random_oracle.Input.Chunked.(
       append
         (Non_snark.to_input non_snark)
-        (field (pending_coinbase_hash :> Field.t)))
+        (append
+           (field (ledger_hash :> Field.t))
+           (field (pending_coinbase_hash :> Field.t)) ))
 
-  let var_to_input ({ non_snark; pending_coinbase_hash } : var) =
+  let var_to_input ({ non_snark; ledger_hash; pending_coinbase_hash } : var) =
     Random_oracle.Input.Chunked.(
       append
         (Non_snark.var_to_input non_snark)
-        (field (Pending_coinbase.Hash.var_to_hash_packed pending_coinbase_hash)))
+        (append
+           (field (Ledger_hash.var_to_hash_packed ledger_hash))
+           (field
+              (Pending_coinbase.Hash.var_to_hash_packed pending_coinbase_hash) ) ))
 
   let typ : (var, t) Typ.t =
     Typ.of_hlistable
-      [ Non_snark.typ; Pending_coinbase.Hash.typ ]
+      [ Non_snark.typ; Ledger_hash.typ; Pending_coinbase.Hash.typ ]
       ~var_to_hlist:Poly.to_hlist ~var_of_hlist:Poly.of_hlist
       ~value_to_hlist:Poly.to_hlist ~value_of_hlist:Poly.of_hlist
 end

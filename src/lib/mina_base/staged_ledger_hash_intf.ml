@@ -24,12 +24,20 @@ module type Full = sig
     -> t
 
   module Stable : sig
-    module V1 : sig
+    module V2 : sig
       type nonrec t = t
       [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
     end
 
-    module Latest : module type of V1
+    module V1 : sig
+      type t [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+
+      val to_latest : t -> V2.t
+
+      val to_input : t -> Field.t Random_oracle.Input.Chunked.t
+    end
+
+    module Latest : module type of V2
   end
 
   module Aux_hash : sig
@@ -86,12 +94,18 @@ module type Full = sig
     type t [@@deriving sexp, equal, compare, hash, yojson]
 
     module Stable : sig
-      module V1 : sig
+      module V2 : sig
         type nonrec t = t
         [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
       end
 
-      module Latest : module type of V1
+      module V1 : sig
+        type t [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+
+        val to_latest : t -> V2.t
+      end
+
+      module Latest : module type of V2
     end
 
     type var
@@ -103,6 +117,8 @@ module type Full = sig
 
   val ledger_hash : t -> Ledger_hash.t
 
+  val ledger_hash_var : var -> Ledger_hash.var
+
   val aux_hash : t -> Aux_hash.t
 
   val pending_coinbase_aux : t -> Pending_coinbase_aux.t
@@ -113,6 +129,7 @@ module type Full = sig
 
   val create_var :
        non_snark:Non_snark.var
+    -> ledger_hash:Ledger_hash.var
     -> pending_coinbase_hash:Pending_coinbase.Hash.var
     -> var
 

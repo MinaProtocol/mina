@@ -157,7 +157,9 @@ let of_protocol_state_v3 ~command_hash ~state_hash
     ~snarked_ledger_hash:
       ledger_proof_statement.Snarked_ledger_state.Poly.Stable.V2.target
         .first_pass_ledger
-    ~staged_ledger_hash ~timestamp
+    ~staged_ledger_hash:
+      (Staged_ledger_hash.Stable.V1.to_latest staged_ledger_hash)
+    ~timestamp
 
 let of_precomputed_v5 ~constraint_constants ~proof_cache_db
     (t : Mina_block.Precomputed.Stable.V5.t) =

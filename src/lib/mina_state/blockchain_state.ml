@@ -107,7 +107,7 @@ module Value = struct
   module Stable = struct
     module V3 = struct
       type t =
-        ( Staged_ledger_hash.Stable.V1.t
+        ( Staged_ledger_hash.Stable.V2.t
         , Frozen_ledger_hash.Stable.V1.t
         , Local_state.Stable.V1.t
         , Block_time.Stable.V1.t
@@ -145,7 +145,8 @@ module Value = struct
            ; body_reference
            } :
             t ) : Latest.t =
-        { staged_ledger_hash
+        { staged_ledger_hash =
+            Staged_ledger_hash.Stable.V1.to_latest staged_ledger_hash
         ; pending_coinbase_stack_index = Mina_numbers.Index.zero
         ; genesis_ledger_hash
         ; ledger_proof_statement =
@@ -164,7 +165,7 @@ module Value = struct
             t ) =
         let open Random_oracle.Input.Chunked in
         List.reduce_exn ~f:append
-          [ Staged_ledger_hash.to_input staged_ledger_hash
+          [ Staged_ledger_hash.Stable.V1.to_input staged_ledger_hash
           ; Frozen_ledger_hash.to_input genesis_ledger_hash
           ; Snarked_ledger_state.Stable.V2.to_input ledger_proof_statement
           ; Block_time.to_input timestamp
