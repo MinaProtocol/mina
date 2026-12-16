@@ -395,7 +395,7 @@ module For_tests = struct
              ; prover
              } )
       in
-      let current_state_view, state_and_body_hash =
+      let current_state_view, state_and_body_hash, snarked_up_to_height =
         let prev_state =
           parent_breadcrumb |> block |> Mina_block.header
           |> Mina_block.Header.protocol_state
@@ -406,7 +406,9 @@ module For_tests = struct
         in
         ( current_state_view
         , ( prev_state_hashes.state_hash
-          , Option.value_exn prev_state_hashes.state_body_hash ) )
+          , Option.value_exn prev_state_hashes.state_body_hash )
+        , Mina_state.Blockchain_state.blockchain_snarked_up_to_height
+            (Protocol_state.blockchain_state prev_state) )
       in
       let current_global_slot =
         Mina_numbers.Global_slot_since_genesis.add
@@ -439,7 +441,7 @@ module For_tests = struct
             ~current_state_view ~state_and_body_hash ~supercharge_coinbase
             ~zkapp_cmd_limit_hardcap:
               precomputed_values.genesis_constants.zkapp_cmd_limit_hardcap
-            ~signature_kind:Testnet
+            ~signature_kind:Testnet ~snarked_up_to_height
         with
         | Ok r ->
             return r

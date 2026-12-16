@@ -608,7 +608,11 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
       ~zkapp_cmd_limit_hardcap:
         precomputed_values.Precomputed_values.genesis_constants
           .zkapp_cmd_limit_hardcap
-      ~signature_kind:Mina_signature_kind.t_DEPRECATED ?transaction_pool_proxy
+      ~signature_kind:Mina_signature_kind.t_DEPRECATED
+      ~snarked_up_to_height:
+        (Mina_state.Blockchain_state.blockchain_snarked_up_to_height
+           (Mina_state.Protocol_state.blockchain_state parent_protocol_state) )
+      ?transaction_pool_proxy
     |> Deferred.Result.map_error ~f:(fun e ->
            `Staged_ledger_application_failed e )
   in

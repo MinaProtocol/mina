@@ -182,6 +182,13 @@ let blockchain_state_perturbations =
                      ~pending_coinbase_depth:
                        (constraint_constants.pending_coinbase_depth + 1)
                } )
+           ; ( "staged_ledger_hash with another ledger hash, without a coinbase"
+             , { bs with
+                 staged_ledger_hash =
+                   Mina_base.Staged_ledger_hash.with_ledger_hash
+                     bs.staged_ledger_hash
+                     (Mina_base.Frozen_ledger_hash.to_ledger_hash other_hash)
+               } )
            ]
          ~accept:
            [ ( "staged_ledger_hash with another aux hash"
@@ -193,9 +200,9 @@ let blockchain_state_perturbations =
                } )
            ] )
     ~staged_total_supply:
-      (with_ ~reject:[]
-         ~accept:
-           [ ( "staged_total_supply"
+      (with_
+         ~reject:
+           [ ( "staged_total_supply, without a coinbase"
              , { bs with
                  staged_total_supply =
                    Currency.Amount.(
