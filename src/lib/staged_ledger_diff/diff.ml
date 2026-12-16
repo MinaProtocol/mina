@@ -175,16 +175,6 @@ module Pre_diff_with_at_most_two_coinbase = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
-    module V4 = struct
-      type t =
-        ( Transaction_snark_work.Stable.V3.t
-        , User_command.Stable.V3.t With_status.Stable.V2.t )
-        Pre_diff_two.Stable.V2.t
-      [@@deriving equal, sexp, yojson]
-
-      let to_latest = Fn.id
-    end
-
     module V3 = struct
       type t =
         ( Transaction_snark_work.Stable.V2.t
@@ -192,17 +182,9 @@ module Pre_diff_with_at_most_two_coinbase = struct
         Pre_diff_two.Stable.V2.t
       [@@deriving equal, sexp, yojson]
 
-      let to_latest (t : t) : Latest.t =
-        { t with
-          completed_works =
-            List.map t.completed_works
-              ~f:Transaction_snark_work.Stable.V2.to_latest
-        }
+      let to_latest = Fn.id
     end
   end]
-
-  type t =
-    (Transaction_snark_work.t, User_command.t With_status.t) Pre_diff_two.t
 end
 
 module Pre_diff_with_at_most_one_coinbase = struct
@@ -210,16 +192,6 @@ module Pre_diff_with_at_most_one_coinbase = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
-    module V4 = struct
-      type t =
-        ( Transaction_snark_work.Stable.V3.t
-        , User_command.Stable.V3.t With_status.Stable.V2.t )
-        Pre_diff_one.Stable.V2.t
-      [@@deriving equal, sexp, yojson]
-
-      let to_latest = Fn.id
-    end
-
     module V3 = struct
       type t =
         ( Transaction_snark_work.Stable.V2.t
@@ -227,17 +199,9 @@ module Pre_diff_with_at_most_one_coinbase = struct
         Pre_diff_one.Stable.V2.t
       [@@deriving equal, sexp, yojson]
 
-      let to_latest (t : t) : Latest.t =
-        { t with
-          completed_works =
-            List.map t.completed_works
-              ~f:Transaction_snark_work.Stable.V2.to_latest
-        }
+      let to_latest = Fn.id
     end
   end]
-
-  type t =
-    (Transaction_snark_work.t, User_command.t With_status.t) Pre_diff_one.t
 end
 
 module Diff = struct
