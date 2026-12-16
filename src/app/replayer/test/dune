@@ -1,0 +1,13 @@
+(test
+ (name main)
+ (libraries
+  alcotest
+  core_kernel
+  mina_base
+  random_oracle
+  snark_params
+  replayer_lib)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx.no_pipebang ppx_jane)))
