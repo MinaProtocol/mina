@@ -210,9 +210,10 @@ let pages_add_up_to_the_whole ~with_coinbases_and_zkapps () =
             (label ^ ": past the end, still the total_count")
             whole_size past_the_end.total_count ) )
 
-(* A request with no limit gets pages of the default size, and a limit above
-   the maximum gets pages of the maximum size. Both lead through the whole
-   result by next_offset. *)
+(* A request with no limit gets pages of the default size, and a limit of the
+   maximum gets pages of the maximum size. Both lead through the whole result
+   by next_offset. A limit of 0 gets no transactions, and a limit over the
+   maximum is an error that names the maximum. *)
 let page_size_has_a_default_and_a_maximum () =
   let default_size =
     Int64.to_int_exn Lib.Search.Transaction_query.default_page_size
@@ -228,9 +229,7 @@ let page_size_has_a_default_and_a_maximum () =
         ~in_:[ List.nth_exn blocks (i * List.length blocks / whole_size) ] ) ;
   with_search chain (fun s ->
       let no_limit = Search.query s ~address:"alice" () in
-      let over_the_maximum =
-        Search.query s ~address:"alice" ~limit:(max_size + 1) ()
-      in
+      let at_the_maximum = Search.query s ~address:"alice" ~limit:max_size () in
       let whole =
         List.concat_map (Search.pages s ~size:250 no_limit) ~f:(fun page ->
             page.rows )
@@ -238,7 +237,7 @@ let page_size_has_a_default_and_a_maximum () =
       Alcotest.(check int) "the whole result" whole_size (List.length whole) ;
       List.iter
         [ ("no limit", no_limit, default_size)
-        ; ("a limit over the maximum", over_the_maximum, max_size)
+        ; ("a limit of the maximum", at_the_maximum, max_size)
         ]
         ~f:(fun (what, request, size) ->
           let pages = Search.pages s request in
@@ -258,7 +257,26 @@ let page_size_has_a_default_and_a_maximum () =
           Alcotest.(check (list string))
             (what ^ ": pages add up to the whole")
             whole
-            (List.concat_map pages ~f:(fun page -> page.rows)) ) )
+            (List.concat_map pages ~f:(fun page -> page.rows)) ) ;
+      let none = Search.run s (Search.query s ~address:"alice" ~limit:0 ()) in
+      Alcotest.(check (list string))
+        "a limit of 0: no transactions" [] none.rows ;
+      Alcotest.(check int)
+        "a limit of 0: the total_count" whole_size none.total_count ;
+      Alcotest.(check (option int))
+        "a limit of 0: next_offset is the same offset" (Some 0) none.next_offset ;
+      Alcotest.check_raises "a limit over the maximum is an error"
+        (Failure
+           (Rosetta_lib.Errors.show
+              (Rosetta_lib.Errors.create
+                 (`Exception
+                   (sprintf "limit %d is above the maximum of %d" (max_size + 1)
+                      max_size ) ) ) ) )
+        (fun () ->
+          ignore
+            ( Search.run s
+                (Search.query s ~address:"alice" ~limit:(max_size + 1) ())
+              : Search.result ) ) )
 
 (* Rosetta builds every database request once, so the connection that serves
    it holds one prepared statement for each query shape, however many requests
