@@ -60,6 +60,5 @@
 , minaBase = "docker.io/minaprotocol/mina-base:c4b61c7-bookworm-devnet"
 , postgres = "docker.io/library/postgres:17-alpine"
 , xrefcheck = "docker.io/dkhamsing/awesome_bot:latest"
-, nixos = "docker.io/minaprotocol/nixos:1.0.0"
 , minaReleaseToolkit = "ghcr.io/minaprotocol/mina-release-toolkit:0.0.12"
 }
