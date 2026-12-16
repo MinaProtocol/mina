@@ -471,8 +471,7 @@ let staged_ledger_diff =
     Yojson.Safe.from_string
       {json|
   {
-      "diff": [
-        {
+      "diff": {
           "completed_works": [],
           "commands": [
             {
@@ -672,18 +671,13 @@ let staged_ledger_diff =
               ]
             }
           ],
-          "coinbase": [
-            "One",
-            null
-          ],
+          "coinbase": null,
           "internal_command_statuses": [
             [
               "Applied"
             ]
           ]
-        },
-        null
-      ]
+        }
     }
       |json}
   in

@@ -224,12 +224,7 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
 
   (* Whatever the transaction fees do not spend on provers is paid to the
      coinbase receiver by the coinbase itself, rather than by a fee transfer of
-     its own.
-
-     It is a property of the whole diff rather than of either pre-diff. A block
-     whose transactions span two scan state trees has its commands on one side
-     and, since the coinbase is its last transaction, the coinbase on the
-     other: only the side carrying the coinbase can pay the remainder out. *)
+     its own. *)
   let total_fee_remainder (type update a b c) ~receiver
       ~(to_user_command : c -> (update, a, b) User_command.with_forest)
       ~coinbase_fts (commands : c list) (completed_works : T.t list) =
@@ -297,92 +292,65 @@ let get_individual_info (type c)
   ; coinbase = Option.map coinbase ~f:(fun Coinbase.{ amount; _ } -> amount)
   }
 
-let check_coinbase
-    (diff :
-      _ Staged_ledger_diff.Pre_diff_two.t
-      * _ Staged_ledger_diff.Pre_diff_one.t option ) =
-  match
-    ( (fst diff).coinbase
-    , Option.value_map ~default:Staged_ledger_diff.At_most_one.Zero (snd diff)
-        ~f:(fun d -> d.coinbase) )
-  with
-  | _ when Option.is_some (snd diff) ->
-      Error (Error.Coinbase_error "There is a second pre-diff")
-  | Zero, Zero ->
-      if List.is_empty (fst diff).commands then Ok `Zero
-      else Error (Error.Coinbase_error "A diff with commands has no coinbase")
-  | One x, Zero ->
-      Ok (`One x)
-  | x, y ->
-      Error
-        (Error.Coinbase_error
-           (sprintf
-              !"Invalid coinbase value in staged ledger prediffs \
-                %{sexp:Coinbase.Fee_transfer.t \
-                Staged_ledger_diff.At_most_two.t} and \
-                %{sexp:Coinbase.Fee_transfer.t \
-                Staged_ledger_diff.At_most_one.t}"
-              x y ) )
-
 let compute_statuses
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) ~diff
     ~coinbase_receiver ~coinbase_amount ~global_slot ~txn_state_view ~ledger :
     (Staged_ledger_diff.With_valid_signatures_and_proofs.diff, _) result =
   let open Result.Let_syntax in
-  let (p1
-        : ( Transaction_snark_work.Checked.t
-          , _ )
-          Staged_ledger_diff.Pre_diff_two.t ) =
-    fst diff
-  in
-  let%bind coinbase_parts = check_coinbase diff in
-  let coinbase_fts =
-    match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
-  in
-  let%bind fee_remainder =
-    Transaction_data_getter_checked.total_fee_remainder
-      ~receiver:coinbase_receiver ~to_user_command:User_command.forget_check
-      ~coinbase_fts p1.commands p1.completed_works
-  in
-  (* project transactions into a sequence of transactions *)
-  let%bind txns =
-    let%map { Transaction_data.commands; coinbase; fee_transfers } =
-      Transaction_data_getter_checked.get_transaction_data coinbase_parts
-        ~receiver:coinbase_receiver ~coinbase_amount ~fee_remainder p1.commands
-        p1.completed_works
-    in
-    List.map commands ~f:(fun t ->
-        Transaction.Command (User_command.forget_check t) )
-    @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
-    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
-  in
-  (* partition a sequence of transactions with statuses into user commands with statuses and internal command statuses *)
-  let split_transaction_statuses txns_with_statuses =
-    List.partition_map txns_with_statuses ~f:(fun txn_applied ->
-        let { With_status.data = txn; status } =
-          Mina_transaction_logic.Transaction_applied.transaction_with_status
-            txn_applied
+  match diff with
+  | None ->
+      Ok None
+  | Some
+      (contents :
+        (Transaction_snark_work.Checked.t, _) Staged_ledger_diff.Contents.t ) ->
+      let%bind fee_remainder =
+        Transaction_data_getter_checked.total_fee_remainder
+          ~receiver:coinbase_receiver ~to_user_command:User_command.forget_check
+          ~coinbase_fts:(Option.to_list contents.coinbase)
+          contents.commands contents.completed_works
+      in
+      (* project transactions into a sequence of transactions *)
+      let%bind txns =
+        let%map { Transaction_data.commands; coinbase; fee_transfers } =
+          Transaction_data_getter_checked.get_transaction_data
+            (`One contents.coinbase) ~receiver:coinbase_receiver
+            ~coinbase_amount ~fee_remainder contents.commands
+            contents.completed_works
         in
-        match txn with
-        | Transaction.Command cmd ->
-            (* this is safe because the commands we applied to the ledger were valid before *)
-            let (`If_this_is_used_it_should_have_a_comment_justifying_it cmd') =
-              User_command.to_valid_unsafe cmd
+        List.map commands ~f:(fun t ->
+            Transaction.Command (User_command.forget_check t) )
+        @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
+        @ List.map (Option.to_list coinbase) ~f:(fun t ->
+              Transaction.Coinbase t )
+      in
+      (* partition a sequence of transactions with statuses into user commands with statuses and internal command statuses *)
+      let split_transaction_statuses txns_with_statuses =
+        List.partition_map txns_with_statuses ~f:(fun txn_applied ->
+            let { With_status.data = txn; status } =
+              Mina_transaction_logic.Transaction_applied.transaction_with_status
+                txn_applied
             in
-            Either.First { With_status.data = cmd'; status }
-        | Transaction.Fee_transfer _ | Transaction.Coinbase _ ->
-            Either.Second status )
-  in
-  let%map txns_with_statuses =
-    Transaction_snark.Transaction_validator.apply_transactions
-      ~constraint_constants ~global_slot ~txn_state_view
-      ~signature_kind:Mina_signature_kind.t_DEPRECATED ledger txns
-    |> Result.map_error ~f:(fun err -> Error.Unexpected err)
-  in
-  let commands, internal_command_statuses =
-    split_transaction_statuses txns_with_statuses
-  in
-  ({ p1 with commands; internal_command_statuses }, None)
+            match txn with
+            | Transaction.Command cmd ->
+                (* this is safe because the commands we applied to the ledger were valid before *)
+                let (`If_this_is_used_it_should_have_a_comment_justifying_it
+                      cmd' ) =
+                  User_command.to_valid_unsafe cmd
+                in
+                Either.First { With_status.data = cmd'; status }
+            | Transaction.Fee_transfer _ | Transaction.Coinbase _ ->
+                Either.Second status )
+      in
+      let%map txns_with_statuses =
+        Transaction_snark.Transaction_validator.apply_transactions
+          ~constraint_constants ~global_slot ~txn_state_view
+          ~signature_kind:Mina_signature_kind.t_DEPRECATED ledger txns
+        |> Result.map_error ~f:(fun err -> Error.Unexpected err)
+      in
+      let commands, internal_command_statuses =
+        split_transaction_statuses txns_with_statuses
+      in
+      Some { contents with commands; internal_command_statuses }
 
 let get_impl (type c) ~get_transaction_data ~total_fee_remainder
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
@@ -402,27 +370,25 @@ let get_impl (type c) ~get_transaction_data ~total_fee_remainder
                  constraint_constants.coinbase_amount ) ) )
       ~f:(fun x -> Ok x)
   in
-  let%bind coinbase_parts = check_coinbase diff in
-  let { Staged_ledger_diff.Pre_diff_two.commands
+  match diff with
+  | None ->
+      Ok ([], [], 0, None)
+  | Some
+      { Staged_ledger_diff.Contents.commands
       ; completed_works
       ; internal_command_statuses
-      ; coinbase = _
-      } =
-    fst diff
-  in
-  let coinbase_fts =
-    match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
-  in
-  let%bind fee_remainder =
-    total_fee_remainder ~receiver:coinbase_receiver ~to_user_command
-      ~coinbase_fts commands completed_works
-  in
-  let%map { transactions; work; commands_count; coinbase } =
-    get_individual_info ~get_transaction_data coinbase_parts
-      ~receiver:coinbase_receiver commands completed_works ~coinbase_amount
-      ~fee_remainder ~internal_command_statuses
-  in
-  (transactions, work, commands_count, coinbase)
+      ; coinbase
+      } ->
+      let%bind fee_remainder =
+        total_fee_remainder ~receiver:coinbase_receiver ~to_user_command
+          ~coinbase_fts:(Option.to_list coinbase) commands completed_works
+      in
+      let%map { transactions; work; commands_count; coinbase } =
+        get_individual_info ~get_transaction_data (`One coinbase)
+          ~receiver:coinbase_receiver commands completed_works ~coinbase_amount
+          ~fee_remainder ~internal_command_statuses
+      in
+      (transactions, work, commands_count, coinbase)
 
 (* TODO: This is important *)
 let get ~check ~constraint_constants ~coinbase_receiver ~supercharge_coinbase t

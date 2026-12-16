@@ -145,14 +145,15 @@ end
 
 module Diff : sig
   type t =
-    Pre_diff_with_at_most_two_coinbase.t
-    * Pre_diff_with_at_most_one_coinbase.t option
+    (Transaction_snark_work.t, User_command.t With_status.t) Contents.t option
 
   module Stable : sig
     module V4 : sig
       type t =
-        Pre_diff_with_at_most_two_coinbase.Stable.V4.t
-        * Pre_diff_with_at_most_one_coinbase.Stable.V4.t option
+        ( Transaction_snark_work.Stable.V3.t
+        , User_command.Stable.V3.t With_status.Stable.V2.t )
+        Contents.Stable.V1.t
+        option
 
       val coinbase :
            constraint_constants:Genesis_constants.Constraint_constants.t
@@ -222,19 +223,11 @@ val write_all_proofs_to_disk :
 val read_all_proofs_from_disk : t -> Stable.Latest.t
 
 module With_valid_signatures_and_proofs : sig
-  type pre_diff_with_at_most_two_coinbase =
-    ( Transaction_snark_work.Checked.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_two.t
-
-  type pre_diff_with_at_most_one_coinbase =
-    ( Transaction_snark_work.Checked.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_one.t
-
   type diff =
-    pre_diff_with_at_most_two_coinbase
-    * pre_diff_with_at_most_one_coinbase option
+    ( Transaction_snark_work.Checked.t
+    , User_command.Valid.t With_status.t )
+    Contents.t
+    option
 
   type t = { diff : diff }
 
@@ -244,19 +237,9 @@ module With_valid_signatures_and_proofs : sig
 end
 
 module With_valid_signatures : sig
-  type pre_diff_with_at_most_two_coinbase =
-    ( Transaction_snark_work.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_two.t
-
-  type pre_diff_with_at_most_one_coinbase =
-    ( Transaction_snark_work.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_one.t
-
   type diff =
-    pre_diff_with_at_most_two_coinbase
-    * pre_diff_with_at_most_one_coinbase option
+    (Transaction_snark_work.t, User_command.Valid.t With_status.t) Contents.t
+    option
 
   type t = { diff : diff }
 
