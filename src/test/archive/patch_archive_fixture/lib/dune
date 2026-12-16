@@ -6,6 +6,7 @@
   core
   yojson
   ;; local libraries
+  archive_lib
   genesis_constants
   genesis_ledger_helper
   logger
@@ -14,8 +15,8 @@
   mina_block
   mina_ledger
   mina_runtime_config
-  mina_state
   mina_stdlib_unix
+  proof_cache_tag
   released_ledger)
  (instrumentation
   (backend bisect_ppx))
