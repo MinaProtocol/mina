@@ -56,7 +56,7 @@ COPY scripts/install-mina-debs.sh /usr/local/bin/install-mina-debs.sh
 RUN --mount=type=bind,source=_debs,target=/opt/mina-local-debs \
     echo "Building image with version $deb_version from repo $deb_release $deb_codename for network $network" \
     && chmod +x /usr/local/bin/install-mina-debs.sh \
-    && case "${deb_profile}" in lightnet|dev) PROFILE_DEB="mina-${deb_profile}" ;; *) PROFILE_DEB="mina-${deb_profile}-profile" ;; esac \
+    && case "${deb_profile}" in lightnet) PROFILE_DEB="mina-${deb_profile}" ;; *) PROFILE_DEB="mina-${deb_profile}-profile" ;; esac \
     && if echo "${SUFFIX}" | grep -q -- '-generic'; then \
          /usr/local/bin/install-mina-debs.sh \
            "mina${SUFFIX}=$deb_version" \

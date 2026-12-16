@@ -1,12 +1,12 @@
 #!/bin/bash
 set -eox pipefail
 
-# Install mina, mina-archive, mina-rosetta and mina-zkapp-test-transaction
-# debs onto the host (toolchain container), plus the rosetta-cli golang
-# binary. Replaces the previous setup of running this whole script inside
-# the prebuilt mina-rosetta docker image. Both helpers run as child
-# processes so their strict-mode flags don't leak into this shell.
-./buildkite/scripts/tests/rosetta/install-debs.sh
+# Restore the binaries under test (APPS_BARE_BINARIES, set by
+# RosettaIntegrationTests.dhall) from the apps cache, plus the rosetta-cli
+# golang binary. No debian package is installed: everything else the test
+# needs comes from the repository. Both helpers run as child processes so
+# their strict-mode flags don't leak into this shell.
+./buildkite/scripts/apps/restore_apps.sh
 ./buildkite/scripts/tests/rosetta/install-cli.sh
 
 # `mina daemon` refuses to load the libp2p keypair if any ancestor dir is
@@ -78,13 +78,7 @@ export PG_CONN=postgres://${POSTGRES_USERNAME}:${POSTGRES_USERNAME}@127.0.0.1:54
 
 # Mina Archive variables
 export MINA_ARCHIVE_PORT=${MINA_ARCHIVE_PORT:=3086}
-# Prefer the deb-installed schema; fall back to the in-repo copy when running
-# from bare binaries (no mina-archive deb present).
-DEB_ARCHIVE_SQL_SCHEMA_PATH=/etc/mina/archive/create_schema.sql
-if [ ! -f "$DEB_ARCHIVE_SQL_SCHEMA_PATH" ]; then
-  DEB_ARCHIVE_SQL_SCHEMA_PATH=./src/app/archive/create_schema.sql
-fi
-export MINA_ARCHIVE_SQL_SCHEMA_PATH=${MINA_ARCHIVE_SQL_SCHEMA_PATH:=$DEB_ARCHIVE_SQL_SCHEMA_PATH}
+export MINA_ARCHIVE_SQL_SCHEMA_PATH=${MINA_ARCHIVE_SQL_SCHEMA_PATH:=./src/app/archive/create_schema.sql}
 
 # Mina Rosetta variables
 export MINA_ROSETTA_ONLINE_PORT=${MINA_ROSETTA_ONLINE_PORT:=3087}
@@ -106,13 +100,7 @@ export MINA_GRAPHQL_PORT=${MINA_GRAPHQL_PORT:=3085}
 # Files from ROSETTA_CLI_CONFIG_FILES will be read from
 # ROSETTA_CONFIGURATION_INPUT_DIR and some placeholders will be
 # substituted.
-# Prefer the deb-installed rosetta-cli-config templates; fall back to the
-# in-repo copies when running from bare binaries (no mina-rosetta deb present).
-DEB_ROSETTA_CONFIGURATION_INPUT_DIR=/etc/mina/rosetta/rosetta-cli-config
-if [ ! -d "$DEB_ROSETTA_CONFIGURATION_INPUT_DIR" ]; then
-  DEB_ROSETTA_CONFIGURATION_INPUT_DIR=./src/app/rosetta/rosetta-cli-config
-fi
-ROSETTA_CONFIGURATION_INPUT_DIR=${ROSETTA_CONFIGURATION_INPUT_DIR:=$DEB_ROSETTA_CONFIGURATION_INPUT_DIR}
+ROSETTA_CONFIGURATION_INPUT_DIR=${ROSETTA_CONFIGURATION_INPUT_DIR:=./src/app/rosetta/rosetta-cli-config}
 ROSETTA_CLI_CONFIG_FILES=${ROSETTA_CLI_CONFIG_FILES:="config.json mina.ros"}
 ROSETTA_CLI_MAIN_CONFIG_FILE=${ROSETTA_CLI_MAIN_CONFIG_FILE:="config.json"}
 
@@ -180,11 +168,8 @@ cat <<EOF >"$ROSETTA_CLI_INTERESTING_ACCOUNTS_FILEPATH"
   { "account_identifier": { "address": "${TIME_VESTING_ACCOUNT_2_PUB_KEY}" }, "currency": { "symbol": "MINA", "decimals": 9 } }
 ]
 EOF
-# Stage all rosetta-cli config templates into a writable temp dir before
-# applying jq/sed substitutions. The deb-installed copies under
-# /etc/mina/rosetta/rosetta-cli-config are root-owned, and this script now
-# runs as opam in the toolchain container (the previous mina-rosetta image
-# ran as root, so in-place edits worked there).
+# Stage all rosetta-cli config templates into a temp dir before applying
+# jq/sed substitutions, so the in-repo templates are left untouched.
 cp "${ROSETTA_CONFIGURATION_INPUT_DIR}/"* "${ROSETTA_CONFIGURATION_OUTPUT_DIR}/"
 
 ROSETTA_CONFIGURATION_FILE="${ROSETTA_CONFIGURATION_OUTPUT_DIR}/${ROSETTA_CLI_MAIN_CONFIG_FILE}"
@@ -222,12 +207,7 @@ sudo pg_ctlcluster ${POSTGRES_VERSION} main start || true
 sudo pg_dropcluster --stop ${POSTGRES_VERSION} main || true
 sudo mkdir -p ${POSTGRES_DATA_DIR}
 sudo chown postgres:postgres ${POSTGRES_DATA_DIR}
-# Prefer the deb-installed postgres cluster config; fall back to the in-repo
-# copy when running from bare binaries (no mina-rosetta deb present).
-POSTGRES_CLUSTER_CONF=${POSTGRES_CLUSTER_CONF:=/etc/mina/rosetta/scripts/postgresql.conf}
-if [ ! -f "$POSTGRES_CLUSTER_CONF" ]; then
-  POSTGRES_CLUSTER_CONF=./src/app/rosetta/scripts/postgresql.conf
-fi
+POSTGRES_CLUSTER_CONF=${POSTGRES_CLUSTER_CONF:=./src/app/rosetta/scripts/postgresql.conf}
 sudo pg_createcluster --start -d ${POSTGRES_DATA_DIR} --createclusterconf "${POSTGRES_CLUSTER_CONF}" ${POSTGRES_VERSION} main
 sudo -u postgres psql --command "CREATE USER ${POSTGRES_USERNAME} WITH SUPERUSER PASSWORD '${POSTGRES_USERNAME}';"
 sudo -u postgres createdb -O ${POSTGRES_USERNAME} ${POSTGRES_DBNAME}
