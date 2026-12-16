@@ -92,6 +92,8 @@ module type Full = sig
 
   val pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var
 
+  val with_pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var -> var
+
   val of_aux_ledger_and_coinbase_hash :
     Aux_hash.t -> Ledger_hash.t -> Pending_coinbase.t -> t
 end
