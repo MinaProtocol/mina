@@ -294,7 +294,11 @@ let check_coinbase
         ~f:(fun d -> d.coinbase) )
   with
   | Zero, Zero ->
-      Ok (`Zero, `Zero)
+      if
+        List.is_empty (fst diff).commands
+        && Option.for_all (snd diff) ~f:(fun d -> List.is_empty d.commands)
+      then Ok (`Zero, `Zero)
+      else Error (Error.Coinbase_error "A diff with commands has no coinbase")
   | Zero, One x ->
       Ok (`Zero, `One x)
   | One x, Zero ->
