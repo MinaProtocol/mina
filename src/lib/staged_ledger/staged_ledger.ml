@@ -3432,15 +3432,22 @@ let%test_module "staged ledger tests" =
     (* Statuses can only be computed for a valid diff, so a diff that puts
        commands after the coinbase is made from one that has them all before
        it. *)
-    let move_last_command_to_second
-        ({ diff = first, second } : Staged_ledger_diff.t) : Staged_ledger_diff.t
-        =
+    let move_last_command_to_second ~first_work_count
+        ({ diff = first, _ } : Staged_ledger_diff.t) : Staged_ledger_diff.t =
       let commands, last =
         List.split_n first.commands (List.length first.commands - 1)
       in
+      let completed_works, second_works =
+        List.split_n first.completed_works first_work_count
+      in
       { diff =
-          ( { first with commands }
-          , Some { (Option.value_exn second) with commands = last } )
+          ( { first with commands; completed_works }
+          , Some
+              { completed_works = second_works
+              ; commands = last
+              ; coinbase = Zero
+              ; internal_command_statuses = []
+              } )
       }
 
     let%test_unit "A diff can leave fees for its coinbase in the next tree" =
@@ -3618,18 +3625,13 @@ let%test_module "staged ledger tests" =
                 compute_statuses ~ledger:(Sl.ledger !sl)
                   ~coinbase_amount:constraint_constants.coinbase_amount
                   ~global_slot
-                  ( { completed_works = List.take work_done job_count1
+                  ( { completed_works = work_done
                     ; commands = List.take cmds slots
                     ; coinbase = One None
                     ; internal_command_statuses = []
                     }
-                  , Some
-                      { completed_works = List.drop work_done job_count1
-                      ; commands = []
-                      ; coinbase = Zero
-                      ; internal_command_statuses = []
-                      } )
-                |> move_last_command_to_second
+                  , None )
+                |> move_last_command_to_second ~first_work_count:job_count1
               in
               match%map
                 Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
@@ -3641,8 +3643,8 @@ let%test_module "staged ledger tests" =
               | Error
                   (Sl.Staged_ledger_error.Pre_diff
                     (Coinbase_error
-                      "Coinbase in the first pre-diff, but the second has \
-                       commands" ) ) ->
+                      "Coinbase in the first pre-diff, but there is a second" )
+                    ) ->
                   ()
               | Error err ->
                   failwithf
@@ -3681,13 +3683,8 @@ let%test_module "staged ledger tests" =
                     ; coinbase = One None
                     ; internal_command_statuses = []
                     }
-                  , Some
-                      { completed_works = []
-                      ; commands = []
-                      ; coinbase = Zero
-                      ; internal_command_statuses = []
-                      } )
-                |> move_last_command_to_second
+                  , None )
+                |> move_last_command_to_second ~first_work_count:0
               in
               match%map
                 Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
@@ -3699,8 +3696,8 @@ let%test_module "staged ledger tests" =
               | Error
                   (Sl.Staged_ledger_error.Pre_diff
                     (Coinbase_error
-                      "Coinbase in the first pre-diff, but the second has \
-                       commands" ) ) ->
+                      "Coinbase in the first pre-diff, but there is a second" )
+                    ) ->
                   ()
               | Error err ->
                   failwithf
@@ -3711,6 +3708,84 @@ let%test_module "staged ledger tests" =
                   failwith
                     "A diff with a coinbase in the first pre-diff and commands \
                      in the second was accepted" ) )
+
+    let%test_unit "A coinbase in the first pre-diff with paid work in the \
+                   second is rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test (gen_at_capacity_fixed_blocks ~signature_kind 0) ~trials:1
+        ~f:(fun (ledger_init_state, cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, current_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let hashes = Mina_state.Protocol_state.hashes current_state in
+              let state_and_body_hash =
+                (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+              in
+              let rec fill cmds =
+                match
+                  Sl.Scan_state.work_statements_for_new_diff !sl.scan_state
+                with
+                | stmts :: _ ->
+                    return (stmts, cmds)
+                | [] ->
+                    let%bind _proof, diff =
+                      create_and_apply ~global_slot
+                        ~protocol_state_view:current_view ~state_and_body_hash
+                        ~signature_kind sl (Sequence.of_list cmds)
+                        stmt_to_work_one_prover
+                    in
+                    fill
+                      (List.drop cmds
+                         (List.length (Staged_ledger_diff.commands diff)) )
+              in
+              let%bind stmts, cmds = fill cmds in
+              let { Staged_ledger_diff.diff = first, _ } =
+                compute_statuses ~ledger:(Sl.ledger !sl)
+                  ~coinbase_amount:constraint_constants.coinbase_amount
+                  ~global_slot
+                  ( { completed_works =
+                        Option.to_list (stmt_to_work_one_prover stmts)
+                    ; commands = List.take cmds 1
+                    ; coinbase = One None
+                    ; internal_command_statuses = []
+                    }
+                  , None )
+              in
+              let diff =
+                { Staged_ledger_diff.diff =
+                    ( { first with
+                        completed_works = []
+                      ; internal_command_statuses = [ Applied ]
+                      }
+                    , Some
+                        { completed_works = first.completed_works
+                        ; commands = []
+                        ; coinbase = Zero
+                        ; internal_command_statuses = [ Applied ]
+                        } )
+                }
+              in
+              match%map
+                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
+                  ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view:current_view ~state_and_body_hash
+                  ~coinbase_receiver ~supercharge_coinbase:false
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+              with
+              | Error (Sl.Staged_ledger_error.Pre_diff (Coinbase_error _)) ->
+                  ()
+              | Error err ->
+                  failwithf
+                    !"Expected the coinbase in the first pre-diff to be \
+                      rejected, got %{sexp: Sl.Staged_ledger_error.t}"
+                    err ()
+              | Ok _ ->
+                  failwith
+                    "A diff with a coinbase in the first pre-diff and paid \
+                     work in the second was accepted" ) )
 
     let%test_unit "A diff that splits its coinbase is rejected" =
       let signature_kind = Mina_signature_kind.Testnet in
