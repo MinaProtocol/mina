@@ -138,6 +138,38 @@ module Pre_diff_one = struct
     }
 end
 
+module Contents = struct
+  [%%versioned
+  module Stable = struct
+    [@@@no_toplevel_latest_type]
+
+    module V1 = struct
+      type ('work, 'command) t =
+        { completed_works : 'work list
+        ; commands : 'command list
+        ; coinbase : Ft.Stable.V1.t option
+        ; internal_command_statuses : Transaction_status.Stable.V2.t list
+        }
+      [@@deriving equal, compare, sexp, yojson]
+    end
+  end]
+
+  type ('work, 'command) t = ('work, 'command) Stable.Latest.t =
+    { completed_works : 'work list
+    ; commands : 'command list
+    ; coinbase : Ft.t option
+    ; internal_command_statuses : Transaction_status.t list
+    }
+  [@@deriving equal, compare, sexp, yojson]
+
+  let map t ~f1 ~f2 =
+    { completed_works = List.map t.completed_works ~f:f1
+    ; commands = List.map t.commands ~f:f2
+    ; coinbase = t.coinbase
+    ; internal_command_statuses = t.internal_command_statuses
+    }
+end
+
 module Pre_diff_with_at_most_two_coinbase = struct
   [%%versioned
   module Stable = struct

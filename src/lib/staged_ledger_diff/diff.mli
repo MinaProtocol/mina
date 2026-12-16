@@ -65,6 +65,26 @@ module Pre_diff_one : sig
   val map : ('a, 'b) t -> f1:('a -> 'c) -> f2:('b -> 'd) -> ('c, 'd) t
 end
 
+(** A block's transactions are its [commands], then the fee transfers to the
+    provers of its [completed_works], then its coinbase. *)
+module Contents : sig
+  [%%versioned:
+  module Stable : sig
+    module V1 : sig
+      type ('work, 'command) t =
+        { completed_works : 'work list
+        ; commands : 'command list
+        ; coinbase : Coinbase.Fee_transfer.Stable.V1.t option
+              (** The work that the coinbase pays for, if any. *)
+        ; internal_command_statuses : Transaction_status.Stable.V2.t list
+        }
+      [@@deriving equal, compare, sexp, yojson]
+    end
+  end]
+
+  val map : ('a, 'b) t -> f1:('a -> 'c) -> f2:('b -> 'd) -> ('c, 'd) t
+end
+
 module Pre_diff_with_at_most_two_coinbase : sig
   type t =
     (Transaction_snark_work.t, User_command.t With_status.t) Pre_diff_two.t
