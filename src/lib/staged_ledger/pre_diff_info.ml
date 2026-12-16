@@ -306,20 +306,13 @@ let check_coinbase
     , Option.value_map ~default:Staged_ledger_diff.At_most_one.Zero (snd diff)
         ~f:(fun d -> d.coinbase) )
   with
+  | _ when Option.is_some (snd diff) ->
+      Error (Error.Coinbase_error "There is a second pre-diff")
   | Zero, Zero ->
-      if
-        List.is_empty (fst diff).commands
-        && Option.for_all (snd diff) ~f:(fun d -> List.is_empty d.commands)
-      then Ok (`Zero, `Zero)
+      if List.is_empty (fst diff).commands then Ok (`Zero, `Zero)
       else Error (Error.Coinbase_error "A diff with commands has no coinbase")
-  | Zero, One x ->
-      Ok (`Zero, `One x)
   | One x, Zero ->
-      if Option.is_none (snd diff) then Ok (`One x, `Zero)
-      else
-        Error
-          (Error.Coinbase_error
-             "Coinbase in the first pre-diff, but there is a second" )
+      Ok (`One x, `Zero)
   | x, y ->
       Error
         (Error.Coinbase_error
