@@ -308,7 +308,9 @@ let suite () =
                Ledger.set ledger loc
                  { a with
                    permissions =
-                     { Permissions.user_default with set_permissions = Proof }
+                     { Permissions.Account.user_default with
+                       set_permissions = Proof
+                     }
                  ; zkapp =
                      Some
                        { (Option.value ~default:Zkapp_account.default a.zkapp) with
@@ -317,7 +319,8 @@ let suite () =
                  } ) ;
               let update_default_permissions =
                 let permissions =
-                  Zkapp_basic.Set_or_keep.Set Permissions.user_default
+                  Zkapp_basic.Set_or_keep.Set
+                    (Permissions.Update.of_account Permissions.user_default)
                 in
                 { Account_update.Update.noop with permissions }
               in

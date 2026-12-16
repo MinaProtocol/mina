@@ -1,7 +1,8 @@
 ; Needs the PostgreSQL server MINA_TEST_POSTGRES names, so it is an
-; executable rather than a test (RosettaUnitTest has no server). Shipped as
-; mina-rosetta-search-test and run by RosettaIntegrationTests, as the indexer
-; test is (buildkite/scripts/tests/rosetta/integration-tests.sh).
+; executable rather than a test (RosettaUnitTest has no server). Restored from
+; the apps cache as mina-rosetta-search-test and run by RosettaIntegrationTests,
+; as the indexer test is (buildkite/scripts/tests/rosetta/integration-tests.sh).
+; It is not shipped in any debian package.
 (executable
  (name rosetta_search_test)
  (libraries

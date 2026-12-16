@@ -59,6 +59,10 @@ let main ~db_uri ~network_data_folder () =
     Psql.run_script ~connection ~db:source_db_name
       (network_data.folder ^ "/" ^ network_data.init_script)
   in
+  let%bind () =
+    Released_fixture.patch_db ~connection ~db:source_db_name
+      (Network_data.create network_data_folder)
+  in
   let%bind () = Psql.create_mina_db ~connection ~db:target_db_name in
 
   let source_db = db_uri ^ "/" ^ source_db_name in
@@ -114,14 +118,11 @@ let main ~db_uri ~network_data_folder () =
       ~archive_uri:target_db ~format:Extensional
   in
 
-  let%bind missing_blocks_auditor_path = Missing_blocks_auditor.path () in
-
   let config =
     { Missing_blocks_guardian.Config.archive_uri = Uri.of_string target_db
     ; precomputed_blocks = Uri.make ~scheme:"file" ~path:output_folder ()
     ; network = network_name
     ; run_mode = Run
-    ; missing_blocks_auditor = missing_blocks_auditor_path
     ; block_format = `Extensional
     }
   in
