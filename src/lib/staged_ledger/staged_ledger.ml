@@ -1852,7 +1852,6 @@ module T = struct
       | [] ->
           (t, None)
       | w :: rem_work ->
-          let to_be_discarded = Transaction_snark_work.forget w in
           let new_t =
             reselect_coinbase_work ~constraint_constants
               { t with
@@ -1860,14 +1859,7 @@ module T = struct
               ; completed_work_count = t.completed_work_count - 1
               }
           in
-          let budget =
-            match t.budget with
-            | Ok b ->
-                option "Currency overflow" (Fee.add b to_be_discarded.fee)
-            | _ ->
-                rebudget new_t
-          in
-          ({ new_t with budget }, Some w)
+          ({ new_t with budget = rebudget new_t }, Some w)
 
     let discard_user_command t =
       let decr_coinbase t =
@@ -4449,6 +4441,30 @@ let%test_module "staged ledger tests" =
               [%test_eq: Currency.Amount.t]
                 (total_balance ledger_after)
                 expected_total_balance ) )
+
+    let%test_unit "Discarding the coinbase receiver's own work doesn't free up \
+                   any budget" =
+      let fee = Fee.of_mina_int_exn 1 in
+      let provers = [ snark_worker_pk; coinbase_receiver; coinbase_receiver ] in
+      let stmts =
+        Quickcheck.random_value
+          (Quickcheck.Generator.list_with_length (List.length provers)
+             Transaction_snark_work.Statement.gen )
+      in
+      let work_by prover stmts =
+        Transaction_snark_work.Checked.create_unsafe
+          { fee; proofs = proofs ~fee ~prover stmts; prover }
+      in
+      (* There is only room for the work of the first partition, so some is
+         discarded. With no commands, only the coinbase can pay for work. *)
+      let resources, _log =
+        one_prediff ~constraint_constants
+          (Sequence.of_list (List.map2_exn provers stmts ~f:work_by))
+          Sequence.empty ~receiver:coinbase_receiver
+          { first = (1, 1); second = Some (7, 6) }
+          ~is_coinbase_receiver_new:false ~supercharge_coinbase:false
+      in
+      ignore (Or_error.ok_exn (Resources.rebudget resources) : Fee.t)
 
     let check_pending_coinbase ~supercharge_coinbase proof ~sl_before ~sl_after
         (_state_hash, state_body_hash) global_slot pc_update =
