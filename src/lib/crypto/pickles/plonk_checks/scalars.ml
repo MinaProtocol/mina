@@ -7,8 +7,6 @@
    the position being matched. *)
 [@@@warning "-4"]
 
-type curr_or_next = Curr | Next [@@deriving hash, eq, compare, sexp]
-
 module Gate_type = struct
   module T = struct
     type t = Kimchi_types.gate_type =
@@ -33,41 +31,6 @@ module Gate_type = struct
   include T
 end
 
-module Lookup_pattern = struct
-  module T = struct
-    type t = Kimchi_types.lookup_pattern =
-      | Xor
-      | Lookup
-      | RangeCheck
-      | ForeignFieldMul
-    [@@deriving hash, eq, compare, sexp]
-  end
-
-  include Core_kernel.Hashable.Make (T)
-  include T
-end
-
-module Column = struct
-  open Core_kernel
-
-  module T = struct
-    type t =
-      | Witness of int
-      | Index of Gate_type.t
-      | Coefficient of int
-      | LookupTable
-      | LookupSorted of int
-      | LookupAggreg
-      | LookupKindIndex of Lookup_pattern.t
-      | LookupRuntimeSelector
-      | LookupRuntimeTable
-    [@@deriving hash, eq, compare, sexp]
-  end
-
-  include Hashable.Make (T)
-  include T
-end
-
 module Env = struct
   type 'a t =
     { add : 'a -> 'a -> 'a
@@ -79,7 +42,7 @@ module Env = struct
     ; omega_to_minus_zk_rows : 'a
     ; zeta_to_n_minus_1 : 'a
     ; zeta_to_srs_length : 'a Lazy.t
-    ; var : Column.t * curr_or_next -> 'a
+    ; var : Kimchi_types.column * Kimchi_types.curr_or_next -> 'a
     ; field : string -> 'a
     ; cell : 'a -> 'a
     ; alpha_pow : int -> 'a
@@ -99,35 +62,6 @@ end
 module type S = sig
   val constant_term : 'a Env.t -> 'a
 end
-
-(* The [Z] and [Permutation] columns never appear in the constant term. *)
-let to_column (c : Kimchi_types.column) : Column.t =
-  match c with
-  | Witness i ->
-      Witness i
-  | Index g ->
-      Index g
-  | Coefficient i ->
-      Coefficient i
-  | LookupTable ->
-      LookupTable
-  | LookupSorted i ->
-      LookupSorted i
-  | LookupAggreg ->
-      LookupAggreg
-  | LookupKindIndex p ->
-      LookupKindIndex p
-  | LookupRuntimeSelector ->
-      LookupRuntimeSelector
-  | LookupRuntimeTable ->
-      LookupRuntimeTable
-  | Z ->
-      failwith "Scalars: unexpected Z column in the constant term"
-  | Permutation _ ->
-      failwith "Scalars: unexpected Permutation column in the constant term"
-
-let to_curr_or_next (r : Kimchi_types.curr_or_next) : curr_or_next =
-  match r with Curr -> Curr | Next -> Next
 
 let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array)
     : a =
@@ -209,7 +143,7 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
       | Challenge JointCombiner ->
           push joint_combiner
       | Cell (col, row) ->
-          push (cell (var (to_column col, to_curr_or_next row)))
+          push (cell (var (col, row)))
       | Dup -> (
           let x = pop () in
           match next_token () with
