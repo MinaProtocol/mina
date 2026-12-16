@@ -3669,8 +3669,9 @@ let%test_module "staged ledger tests" =
                 }
               in
               match%map
-                Sl.apply ~constraint_constants ~global_slot !sl diff ~logger
-                  ~verifier ~get_completed_work:(Fn.const None)
+                Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                  ~constraint_constants ~global_slot !sl diff ~logger ~verifier
+                  ~get_completed_work:(Fn.const None)
                   ~current_state_view:current_view ~state_and_body_hash
                   ~coinbase_receiver ~supercharge_coinbase:false
                   ~zkapp_cmd_limit_hardcap ~signature_kind
