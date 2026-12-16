@@ -46,10 +46,10 @@ module Make (Inputs : Inputs_intf.S) = struct
     With a number of mask around 290, this trick gives a sizeable performance improvement.
 
     Accumulator is inherited from parent mask if [set_parent ~accumulated] of a child
-    is called with [to_acumulated t] of the parent mask. *)
+    is called with [to_accumulated t] of the parent mask. *)
   type accumulated_t =
     { mutable current : maps_t
-          (** Currently used cache: contains a superset of contents of masks from base ledger to the current mask *)
+          (** Cache: contains a superset of contents of masks from base ledger to the current mask *)
     ; base : Base.t  (** Base ledger *)
     }
 
