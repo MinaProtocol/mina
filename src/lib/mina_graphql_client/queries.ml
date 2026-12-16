@@ -247,6 +247,9 @@ module GetFilteredLogEntries =
         logMessages,
         isCapturing,
     }
+    daemonStatus {
+      uptimeSecs
+    }
   }
 |}]
 
@@ -291,9 +294,7 @@ module Account =
                     setPermissions
                     setZkappUri
                     setTokenSymbol
-                    setVerificationKey { auth
-                                         txnVersion
-                                       }
+                    setVerificationKey
                     setVotingFor
                     setTiming
                   }

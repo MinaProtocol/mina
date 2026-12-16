@@ -99,8 +99,7 @@ let funded_accounts =
   |> List.filter_map ~f:(fun (sk, (a : Account.t)) ->
          Option.bind sk ~f:(fun sk ->
              Option.some_if
-               ( Currency.Balance.(
-                   a.balance >= of_nanomina_int_exn 1_000_000_000_000_000)
+               ( Currency.Balance.(a.balance >= of_mina_int_exn 1_000)
                && Account.Timing.equal a.timing Untimed )
                ( Signature_lib.Keypair.of_private_key_exn sk
                , Currency.Balance.to_amount a.balance
@@ -111,10 +110,10 @@ let funded_accounts =
    interleave with the payments'. *)
 let zkapp_sender, payment_senders =
   match funded_accounts with
-  | (keypair, _, _, _) :: rest ->
-      (keypair, rest)
-  | [] ->
-      failwith "no funded account to send zkApps from"
+  | payment_sender :: (zkapp_sender, _, _, _) :: _ ->
+      (zkapp_sender, [ payment_sender ])
+  | _ ->
+      failwith "no funded accounts to send payments and zkApps from"
 
 let commands ~length =
   let init_state : Ledger.init_state = Array.of_list payment_senders in
@@ -328,11 +327,12 @@ let test_chain () =
   let max_blocks = 60 in
   let cmds = commands ~length:(transaction_capacity * max_blocks) in
   Thread_safe.block_on_async_exn (fun () ->
-      let rec go ~blocks ~proofs ~zkapps_split ~slot ~prev_state ~staged_ledger
-          cmds =
+      let rec go ~blocks ~proofs ~zkapps_split ~payments_included ~slot
+          ~prev_state ~staged_ledger cmds =
         if proofs >= proofs_to_check then (
           if not zkapps_split then
             failwith "no block put zkApps on both sides of a tree boundary" ;
+          if not payments_included then failwith "no block included a payment" ;
           return () )
         else if blocks >= max_blocks then
           failwithf "only %d ledger proofs emitted in %d blocks" proofs blocks
@@ -447,12 +447,13 @@ let test_chain () =
           let next_state, _, _, _ = honest in
           go ~blocks:(blocks + 1)
             ~proofs:(proofs + Bool.to_int (Option.is_some proof))
-            ~zkapps_split ~slot ~prev_state:next_state
-            ~staged_ledger:next_staged_ledger
+            ~zkapps_split
+            ~payments_included:(payments_included || payments_used > 0)
+            ~slot ~prev_state:next_state ~staged_ledger:next_staged_ledger
             (List.drop cmds payments_used)
       in
-      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~slot:0
-        ~prev_state:genesis_state
+      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~payments_included:false
+        ~slot:0 ~prev_state:genesis_state
         ~staged_ledger:
           (Sl.create_exn ~constraint_constants
              ~ledger:(Ledger.copy genesis_ledger) )
