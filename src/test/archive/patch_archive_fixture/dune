@@ -1,0 +1,13 @@
+(executable
+ (name patch_archive_fixture)
+ (libraries
+  ;; opam libraries
+  async
+  async.async_command
+  ;; local libraries
+  mina_automation
+  released_fixture)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))

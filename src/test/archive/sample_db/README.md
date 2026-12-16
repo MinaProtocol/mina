@@ -8,6 +8,20 @@ mina-replayer --archive-uri {connection_string} --input-file input.json
 
 It expects success
 
+### Ledger hashes
+
+The data is written by the latest release, whose accounts can have another
+format than those of this code. `patch_archive_fixture` gives the blocks in the
+database the ledger hashes that the replayer computes now; run it after loading
+`archive_db.sql`:
+
+```
+patch_archive_fixture.exe --archive-uri {connection_string} --network-data-folder src/test/archive/sample_db
+```
+
+It only reads the release's precomputed block version, so regenerate the data
+with the release, not with this code.
+
 ### Genesis block
 
 `genesis_block.json` is the genesis block of `genesis.json` under the devnet
