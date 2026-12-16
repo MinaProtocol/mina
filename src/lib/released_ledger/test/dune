@@ -3,6 +3,7 @@
  (libraries
   ;; opam libraries
   alcotest
+  core
   ;; local libraries
   currency
   mina_base

@@ -5,9 +5,13 @@
   core
   ;; local libraries
   hash_prefix_states
+  merkle_ledger
   mina_base
+  mina_ledger
   mina_numbers
+  mina_stdlib
   random_oracle
+  rocksdb
   signature_lib
   snark_params)
  (instrumentation
