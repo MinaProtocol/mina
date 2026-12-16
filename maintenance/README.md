@@ -10,12 +10,12 @@ takes a few seconds. It is run by hand; CI does not run it.
 ```
 make check-deps      # fails when the graph regresses from the baseline
 make deps-advice     # human report: which dependencies look removable
-make deps-baseline   # re-pin the baseline after an intended change
+make deps-baseline   # pin the current graph as the baseline
 ```
 
-`make check-deps` runs four checks, all of them *ratchets* against
-`maintenance/deps/baseline.json`. They fail on change, not on absolute state,
-so the debt that already exists does not have to be paid off first.
+`make check-deps` compares the tree with `maintenance/deps/baseline.json`, which
+is not checked in. Run `make deps-baseline` on the commit to compare against,
+then `make check-deps` after making changes. It runs four checks:
 
 1. **Dependency budget.** Every executable's transitive internal library count
    and opam package count is pinned. Growth fails. Shrinkage also fails, so
@@ -31,8 +31,7 @@ so the debt that already exists does not have to be paid off first.
    at least five libraries from some shipped executable.
 
 When a failure is legitimate — the dependency really is needed, or the growth
-is intended — run `make deps-baseline` and commit the diff. The point is that
-the number moves in a reviewable commit instead of drifting.
+is intended — run `make deps-baseline` to re-pin it.
 
 ### Working on the checker itself
 
@@ -57,9 +56,8 @@ Configuration lives in `maintenance/deps/pyproject.toml` and is scoped to this
 directory; the rest of the repository's Python is not held to these rules yet.
 Neither tool is in the CI image, so run them locally.
 
-Behaviour is pinned by `baseline.json`: after any change here, regenerate it
-with `make deps-baseline` and confirm the diff is empty. That is the fastest
-way to prove a refactor changed nothing.
+To prove a refactor changed nothing, run `make deps-baseline` before and after
+it, and confirm that the two copies of `baseline.json` are identical.
 
 ### Adding a layering rule
 
