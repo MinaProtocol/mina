@@ -1863,7 +1863,6 @@ module T = struct
       | [] ->
           (t, None)
       | w :: rem_work ->
-          let to_be_discarded = Transaction_snark_work.forget w in
           let new_t =
             reselect_coinbase_work ~constraint_constants
               { t with
@@ -1871,14 +1870,7 @@ module T = struct
               ; completed_work_count = t.completed_work_count - 1
               }
           in
-          let budget =
-            match t.budget with
-            | Ok b ->
-                option "Currency overflow" (Fee.add b to_be_discarded.fee)
-            | _ ->
-                rebudget new_t
-          in
-          ({ new_t with budget }, Some w)
+          ({ new_t with budget = rebudget new_t }, Some w)
 
     let discard_user_command t =
       let decr_coinbase t =
@@ -4287,6 +4279,214 @@ let%test_module "staged ledger tests" =
                         ~work_fees:
                           ( equal_fees first_work work_fee
                           @ equal_fees second_work Fee.zero ) ) ) ) )
+
+    (* A block producer that also sells snark work can buy its own work in its
+       block. When that work is the cheapest, the coinbase pays for it, and
+       [Coinbase.create] drops a fee transfer to the coinbase's own receiver.
+       The fee remainder must still be what the commands paid less what the
+       other provers are paid, so that the block mints only the coinbase. *)
+    let%test_unit "The coinbase receiver's own work bought through the \
+                   coinbase alongside other provers' work" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test Ledger.gen_initial_ledger_state ~trials:1
+        ~f:(fun ledger_init_state ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, protocol_state_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let hashes = Mina_state.Protocol_state.hashes current_state in
+              let state_and_body_hash =
+                (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+              in
+              let sender, _, _, _ = ledger_init_state.(0) in
+              let sender_pk = Public_key.compress sender.public_key in
+              let get_account ledger pk =
+                Ledger.location_of_account ledger
+                  (Account_id.create pk Token_id.default)
+                |> Option.bind ~f:(Ledger.get ledger)
+              in
+              (* Payments from the sender to itself, so that only their fees
+                 move currency. *)
+              let payments ledger fees =
+                let { Account.nonce; _ } =
+                  Option.value_exn (get_account ledger sender_pk)
+                in
+                List.folding_map fees ~init:nonce ~f:(fun nonce fee ->
+                    let payload =
+                      Signed_command.Payload.create ~fee ~fee_payer_pk:sender_pk
+                        ~nonce ~valid_until:None ~memo:Signed_command_memo.dummy
+                        ~body:
+                          (Payment
+                             { receiver_pk = sender_pk
+                             ; amount = Currency.Amount.of_mina_int_exn 1
+                             } )
+                    in
+                    ( Mina_numbers.Account_nonce.succ nonce
+                    , User_command.Signed_command
+                        (Signed_command.sign ~signature_kind sender payload) ) )
+              in
+              let work_by ~prover ~fee stmts =
+                Some
+                  (Transaction_snark_work.Checked.create_unsafe
+                     { fee; proofs = proofs ~fee ~prover stmts; prover } )
+              in
+              let equal_fees count fee = List.init count ~f:(Fn.const fee) in
+              (* Blocks with free work, until a diff has work to buy. *)
+              let%bind () =
+                Deferred.List.iter
+                  (List.range 0 (max_blocks_for_coverage 0))
+                  ~f:(fun _ ->
+                    let%map _ =
+                      create_and_apply ~global_slot ~protocol_state_view
+                        ~state_and_body_hash ~signature_kind sl
+                        (Sequence.of_list
+                           (payments (Sl.ledger !sl)
+                              (equal_fees transaction_capacity
+                                 (Fee.of_mina_int_exn 1) ) ) )
+                        (stmt_to_work_zero_fee ~prover:snark_worker_pk)
+                    in
+                    () )
+              in
+              (* The coinbase receiver sells one piece of work for less than
+                 everyone else, so the coinbase pays for it. *)
+              let receiver_work =
+                List.hd_exn
+                  (Sl.Scan_state.work_statements_for_new_diff !sl.scan_state)
+              in
+              let stmt_to_work stmts =
+                if Transaction_snark_work.Statement.equal stmts receiver_work
+                then
+                  work_by ~prover:coinbase_receiver ~fee:(Fee.of_mina_int_exn 1)
+                    stmts
+                else
+                  work_by ~prover:snark_worker_pk ~fee:(Fee.of_mina_int_exn 2)
+                    stmts
+              in
+              let total_balance ledger =
+                List.fold (Ledger.to_list_sequential ledger)
+                  ~init:Currency.Amount.zero ~f:(fun total account ->
+                    Currency.Amount.(
+                      add total (Currency.Balance.to_amount account.balance))
+                    |> Option.value_exn )
+              in
+              let receiver_balance ledger =
+                (Option.value_exn (get_account ledger coinbase_receiver))
+                  .balance
+              in
+              let ledger_before = Sl.ledger !sl in
+              let total_before = total_balance ledger_before in
+              let receiver_before = receiver_balance ledger_before in
+              let accounts_before = Ledger.num_accounts ledger_before in
+              let%map _proof, diff, _advance, _pc_update, supercharge_coinbase =
+                create_and_apply_with_state_body_hash
+                  ~current_state_view:protocol_state_view ~global_slot
+                  ~state_and_body_hash ~signature_kind sl
+                  (Sequence.of_list
+                     (payments ledger_before
+                        (equal_fees transaction_capacity
+                           (Fee.of_mina_int_exn 10) ) ) )
+                  stmt_to_work
+              in
+              let sum_fees fees =
+                List.fold fees ~init:Fee.zero ~f:(fun total fee ->
+                    Option.value_exn (Fee.add total fee) )
+              in
+              (* The case under test: the coinbase pays the receiver for its
+                 own work, and another prover's work is in the block too. *)
+              assert (
+                List.exists
+                  (coinbase_first_prediff (fst diff.diff).coinbase |> snd)
+                  ~f:(fun ft ->
+                    Public_key.Compressed.equal ft.receiver_pk coinbase_receiver
+                    ) ) ;
+              let other_provers_fees =
+                Staged_ledger_diff.completed_works diff
+                |> List.filter_map ~f:(fun (work : Transaction_snark_work.t) ->
+                       Option.some_if
+                         (not
+                            (Public_key.Compressed.equal work.prover
+                               coinbase_receiver ) )
+                         work.fee )
+                |> sum_fees
+              in
+              assert (Fee.(other_provers_fees > zero)) ;
+              let command_fees =
+                Staged_ledger_diff.commands diff
+                |> List.map ~f:(fun cmd ->
+                       User_command.fee cmd.With_status.data )
+                |> sum_fees
+              in
+              let coinbase_amount =
+                if supercharge_coinbase then
+                  Option.value_exn
+                    (Currency.Amount.scale constraint_constants.coinbase_amount
+                       constraint_constants.supercharged_coinbase_factor )
+                else constraint_constants.coinbase_amount
+              in
+              let fee_remainder =
+                Option.value_exn (Fee.sub command_fees other_provers_fees)
+              in
+              let ledger_after = Sl.ledger !sl in
+              (* The receiver gets the coinbase and the fee remainder, which
+                 includes what it charged for its own work. *)
+              let expected_receiver_balance =
+                let open Currency.Balance in
+                let with_coinbase =
+                  Option.value_exn (receiver_before + coinbase_amount)
+                in
+                Option.value_exn
+                  (with_coinbase + Currency.Amount.of_fee fee_remainder)
+              in
+              [%test_eq: Currency.Balance.t]
+                (receiver_balance ledger_after)
+                expected_receiver_balance ;
+              (* Fees only move currency, so the block mints the coinbase, less
+                 the fees of the accounts it creates. *)
+              let accounts_created =
+                Ledger.num_accounts ledger_after - accounts_before
+              in
+              let expected_total_balance =
+                let open Currency.Amount in
+                let creation_fees =
+                  Option.value_exn
+                    (scale
+                       (of_fee constraint_constants.account_creation_fee)
+                       accounts_created )
+                in
+                let minted =
+                  Option.value_exn (coinbase_amount - creation_fees)
+                in
+                Option.value_exn (total_before + minted)
+              in
+              [%test_eq: Currency.Amount.t]
+                (total_balance ledger_after)
+                expected_total_balance ) )
+
+    let%test_unit "Discarding the coinbase receiver's own work doesn't free up \
+                   any budget" =
+      let fee = Fee.of_mina_int_exn 1 in
+      let provers = [ snark_worker_pk; coinbase_receiver; coinbase_receiver ] in
+      let stmts =
+        Quickcheck.random_value
+          (Quickcheck.Generator.list_with_length (List.length provers)
+             Transaction_snark_work.Statement.gen )
+      in
+      let work_by prover stmts =
+        Transaction_snark_work.Checked.create_unsafe
+          { fee; proofs = proofs ~fee ~prover stmts; prover }
+      in
+      (* There is only room for the work of the first partition, so some is
+         discarded. With no commands, only the coinbase can pay for work. *)
+      let resources, _log =
+        one_prediff ~constraint_constants
+          (Sequence.of_list (List.map2_exn provers stmts ~f:work_by))
+          Sequence.empty ~receiver:coinbase_receiver
+          { first = (1, 1); second = Some (7, 6) }
+          ~is_coinbase_receiver_new:false ~supercharge_coinbase:false
+      in
+      ignore (Or_error.ok_exn (Resources.rebudget resources) : Fee.t)
 
     let check_pending_coinbase ~supercharge_coinbase proof ~sl_before ~sl_after
         (_state_hash, state_body_hash) global_slot pc_update =
