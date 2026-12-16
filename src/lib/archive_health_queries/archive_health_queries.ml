@@ -80,8 +80,8 @@ module Highest_canonical_height = struct
   (* Highest height among canonical blocks, or [None] when the archive
      holds no canonical block yet.  We deliberately do NOT
      [COALESCE(MAX(height), 0)]: a height of 0 is indistinguishable from
-     a genuine genesis-only chain, and callers (e.g. the missing-blocks
-     auditor) need to tell "no canonical chain" apart from "canonical
+     a genuine genesis-only chain, and callers (e.g. the archive
+     audit) need to tell "no canonical chain" apart from "canonical
      chain tops out at height 0".  Selecting the top row with [LIMIT 1]
      rather than [MAX] makes the empty case return zero rows, which
      [find_opt] surfaces as [None] — mirroring [Latest_block_timestamp]. *)
@@ -102,8 +102,8 @@ module Pending_blocks_below_canonical = struct
      below the canonical tip should itself have been finalized as
      canonical, so this count is expected to be 0.  A non-zero result
      means canonicalization has lagged or stalled: blocks below the
-     canonical watermark are still pending, which the missing-blocks
-     auditor flags as a gap in the chain-status bookkeeping. *)
+     canonical watermark are still pending, which the archive
+     audit flags as a gap in the chain-status bookkeeping. *)
   let query =
     Mina_caqti.find_req Caqti_type.int64 Caqti_type.int64
       {sql| SELECT COUNT(*) FROM blocks

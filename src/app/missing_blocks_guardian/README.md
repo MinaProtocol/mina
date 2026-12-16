@@ -17,12 +17,20 @@ subcommand.
 Subcommands
 -----------
 
-- `audit`: run the missing-blocks check and report whether blocks are
-  missing. The guardian does not run the other checks of the audit (the
-  chain statuses and the length of the canonical chain). For them, run
-  `mina-missing-blocks-auditor`, which has a bit in its exit code for each
-  check.
-- `single-run`: audit, then restore the missing blocks once.
+- `audit`: run every check of the audit and log each result. The checks
+  are:
+  1. blocks whose parent the archive lacks (the missing-blocks check);
+  2. pending blocks below the highest canonical block;
+  3. a canonical chain whose length differs from the height of the highest
+     canonical block;
+  4. blocks on the canonical chain whose status is not canonical.
+
+  It changes nothing in the database. It replaces the program
+  `mina-missing-blocks-auditor`, which is removed: the checks and the exit
+  codes are the same.
+- `single-run`: run the missing-blocks check, then restore the missing
+  blocks once. The recovery repairs no other problem, so it does not run
+  the other checks.
 - `daemon`: `single-run` every `--interval` seconds; after a recovery, six
   times longer.
 
@@ -49,8 +57,12 @@ logged at start, with the database password hidden.
 Exit codes
 ----------
 
-- `audit`: 0 when the archive holds no block without a parent, 1 when it
-  does or when the audit cannot finish.
+- `audit`: 0 when the audit finds no problem. If not, the sum of one value
+  for each problem found: 1 for missing blocks, 2 for pending blocks below
+  the highest canonical block, 4 for the length of the canonical chain and
+  8 for the statuses on the canonical chain. An audit that cannot finish,
+  for example when the database does not answer or has no canonical block,
+  also exits with 1.
 - `single-run`: 0 when the archive holds no block without a parent after
   the run, 1 when a block could not be restored.
 - `daemon`: runs until a block cannot be restored, then exits with 1. A
@@ -121,10 +133,9 @@ Modules
 - `cli.ml`: the flags, the log setup, the check of the settings and the
   report of the settings in use.
 - `config.ml`: the settings, their sources and their validation.
-- `audit.ml`: the checks of an archive database.
-  `mina-missing-blocks-auditor` runs all of them.
-- `auditor.ml`: runs the missing-blocks check of the audit and takes the
-  first missing parent.
+- `audit.ml`: the checks of an archive database. The `audit` command runs
+  all of them. The recovery runs only the missing-blocks check, of which it
+  takes the first missing parent.
 - `archive_blocks.ml`: writes a block file to the database with the library
   `archive_blocks_lib`.
 - `bucket.ml`: the names and the URLs of the block files in a bucket.

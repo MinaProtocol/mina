@@ -57,7 +57,9 @@ let () =
         ] )
     ; ( "missing_blocks_audit"
       , [ test_case
-            "Audit of missing blocks on real databases, and its failures" `Quick
+            "Audit of an archive on real databases: each problem and each \
+             failure"
+            `Quick
             (Runner.run_blocking
                ( module Mina_automation_fixture.Archive
                         .Make_FixtureWithoutBootstrap

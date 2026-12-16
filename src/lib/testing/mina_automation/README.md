@@ -93,11 +93,6 @@ Example of usage:
 
 ```
   
-### missing block auditor
-
-Missing block auditor is an shell script which detect any gaps in database that can be fixed with missing block guardian. Currently it is used as a sub component for missing_blocks_guardian app so there is no features rather than path to app detection
-
-
 ### missing block guardian
 
 Missing block guardian fills gaps of archive database

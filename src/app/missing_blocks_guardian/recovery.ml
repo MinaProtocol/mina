@@ -8,8 +8,7 @@ open Async
 (* Downloads the file of [parent] from the bucket and returns its name. The
    bucket answered at start, so a failure here is about the file: the error
    shows how its URL was built. *)
-let download ~logger (blocks : Config.blocks) (parent : Auditor.missing_parent)
-    =
+let download ~logger (blocks : Config.blocks) (parent : Audit.missing_parent) =
   let file =
     Bucket.block_file ~network:blocks.network ~height:parent.height
       ~state_hash:parent.hash
@@ -58,14 +57,14 @@ let populate ~logger ~add_block file =
    parent that [check] reports, until it reports none. Stops when an import changes
    nothing, so that one bad block file cannot keep it busy forever. *)
 let rec restore ~logger ~add_block ~check (blocks : Config.blocks)
-    (parent : Auditor.missing_parent) =
+    (parent : Audit.missing_parent) =
   let open Deferred.Result.Let_syntax in
   let%bind file = download ~logger blocks parent in
   let%bind () = populate ~logger ~add_block file in
   match%bind check () with
   | None ->
       return ()
-  | Some next when Auditor.equal_missing_parent next parent ->
+  | Some next when Audit.equal_missing_parent next parent ->
       Deferred.return
         (Error
            (sprintf

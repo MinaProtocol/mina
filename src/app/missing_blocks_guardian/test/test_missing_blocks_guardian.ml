@@ -7,7 +7,6 @@ module Config = Missing_blocks_guardian_lib.Config
 module Download = Missing_blocks_guardian_lib.Download
 module Archive_blocks = Missing_blocks_guardian_lib.Archive_blocks
 module Audit = Missing_blocks_guardian_lib.Audit
-module Auditor = Missing_blocks_guardian_lib.Auditor
 module Bucket = Missing_blocks_guardian_lib.Bucket
 module Recovery = Missing_blocks_guardian_lib.Recovery
 module Cli = Missing_blocks_guardian_lib.Cli
@@ -351,7 +350,7 @@ let healthy : Audit.report =
 let missing ~parent_hash ~parent_height : Audit.missing_block =
   { parent_hash; parent_height }
 
-(* The auditor exits with a bit for each problem. Scripts read these codes. *)
+(* The audit exits with a bit for each problem. Scripts read these codes. *)
 let test_audit_exit_code () =
   let check name report expected =
     Alcotest.(check int) name expected (Audit.exit_code report)
@@ -379,9 +378,9 @@ let test_audit_exit_code () =
 let test_first_missing_parent () =
   Alcotest.(check bool)
     "no missing block" true
-    (Option.is_none (Auditor.first_missing_parent [])) ;
+    (Option.is_none (Audit.first_missing_parent [])) ;
   match
-    Auditor.first_missing_parent
+    Audit.first_missing_parent
       [ missing ~parent_hash:"3NKfour" ~parent_height:4
       ; missing ~parent_hash:"3NKnine" ~parent_height:9
       ]
@@ -399,7 +398,7 @@ let with_dir f =
 
 let block_name = "mainnet-5-3NKfive.json"
 
-let block_at_five : Auditor.missing_parent = { hash = "3NKfive"; height = 5 }
+let block_at_five : Audit.missing_parent = { hash = "3NKfive"; height = 5 }
 
 (* Runs [populate] on a block file with [contents] in the working directory.
    The file must be removed in every case. *)
@@ -492,7 +491,7 @@ let restore ~dir ~check ~add_block =
   Recovery.restore ~logger:(Logger.null ()) ~add_block ~check (blocks ~dir)
     block_at_five
 
-let lacking ~height ~hash : Auditor.missing_parent = { hash; height }
+let lacking ~height ~hash : Audit.missing_parent = { hash; height }
 
 let test_restore_follows_parents () =
   with_dir (fun ~dir ->
@@ -571,7 +570,7 @@ let () =
             test_download_missing_file_url
         ; Alcotest.test_case "probe of the bucket" `Quick test_probe
         ] )
-    ; ( "auditor"
+    ; ( "audit"
       , [ Alcotest.test_case "exit code of the audit" `Quick
             test_audit_exit_code
         ; Alcotest.test_case "first missing parent" `Quick

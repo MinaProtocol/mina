@@ -102,10 +102,6 @@
       "libs": 237,
       "opam": 60
     },
-    "exe:app/missing_blocks_auditor:missing_blocks_auditor": {
-      "libs": 189,
-      "opam": 54
-    },
     "exe:app/missing_blocks_guardian:missing_blocks_guardian": {
       "libs": 189,
       "opam": 54
