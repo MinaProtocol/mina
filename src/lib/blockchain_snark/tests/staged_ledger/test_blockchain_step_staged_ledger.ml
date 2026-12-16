@@ -99,8 +99,7 @@ let funded_accounts =
   |> List.filter_map ~f:(fun (sk, (a : Account.t)) ->
          Option.bind sk ~f:(fun sk ->
              Option.some_if
-               ( Currency.Balance.(
-                   a.balance >= of_nanomina_int_exn 1_000_000_000_000_000)
+               ( Currency.Balance.(a.balance >= of_mina_int_exn 1_000)
                && Account.Timing.equal a.timing Untimed )
                ( Signature_lib.Keypair.of_private_key_exn sk
                , Currency.Balance.to_amount a.balance
@@ -111,10 +110,10 @@ let funded_accounts =
    interleave with the payments'. *)
 let zkapp_sender, payment_senders =
   match funded_accounts with
-  | (keypair, _, _, _) :: rest ->
-      (keypair, rest)
-  | [] ->
-      failwith "no funded account to send zkApps from"
+  | payment_sender :: (zkapp_sender, _, _, _) :: _ ->
+      (zkapp_sender, [ payment_sender ])
+  | _ ->
+      failwith "no funded accounts to send payments and zkApps from"
 
 let commands ~length =
   let init_state : Ledger.init_state = Array.of_list payment_senders in
