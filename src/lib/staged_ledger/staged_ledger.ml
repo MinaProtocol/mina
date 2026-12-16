@@ -1604,8 +1604,9 @@ module T = struct
 
     type t =
       { max_space : int (*max space available currently*)
-      ; max_jobs : int
-            (*Required amount of work for max_space that can be purchased*)
+      ; partitions : Scan_state.Space_partition.t
+            (*The slots that make up max_space, with the amount of work that can
+              be purchased for each partition*)
       ; commands_rev : User_command.Valid.t list
       ; commands_count : int (*[List.length commands_rev]*)
       ; commands_fee_sum : Fee.t Or_error.t
@@ -1747,8 +1748,9 @@ module T = struct
 
     let init ~constraint_constants (uc_seq : User_command.Valid.t Sequence.t)
         (cw_seq : Transaction_snark_work.Checked.t Sequence.t)
-        (slots, job_count) ~receiver_pk ~add_coinbase ~supercharge_coinbase
-        logger ~is_coinbase_receiver_new =
+        (partitions : Scan_state.Space_partition.t) ~receiver_pk ~add_coinbase
+        ~supercharge_coinbase logger ~is_coinbase_receiver_new =
+      let slots, job_count = partitions.first in
       let uc_list = Sequence.to_list uc_seq in
       let cw_list = Sequence.to_list cw_seq in
       let coinbase, singles =
@@ -1775,8 +1777,8 @@ module T = struct
       let discarded =
         { Discarded.completed_work = []; commands_rev_of_discard_order = [] }
       in
-      { max_space = slots
-      ; max_jobs = job_count
+      { max_space = slots + Option.value_map partitions.second ~default:0 ~f:fst
+      ; partitions
       ; commands_rev =
           uc_list
           (* Completed work in reverse order for faster removal of proofs if
@@ -1848,26 +1850,42 @@ module T = struct
       let slots = slots_occupied res in
       res.max_space > slots
 
-    let work_done t =
-      let no_of_proof_bundles = t.completed_work_count in
-      let slots = slots_occupied t in
+    let work_done ~slots ~work (max_space, max_jobs) =
       (* If more jobs were added in the previous diff then (
-         t.max_space-t.max_jobs) slots can go for free in this diff *)
-      no_of_proof_bundles = t.max_jobs || slots <= t.max_space - t.max_jobs
+         max_space-max_jobs) slots can go for free in this diff *)
+      work >= max_jobs || slots <= max_space - max_jobs
 
     let space_constraint_satisfied t =
       let occupied = slots_occupied t in
       occupied <= t.max_space
 
     let work_constraint_satisfied (t : t) =
-      (* Are we doing all the work available? *)
-      let all_proofs = work_done t in
-      (* enough work *)
+      let satisfied ~slots ~work partition =
+        (* Are we doing all the work available? *)
+        let all_proofs = work_done ~slots ~work partition in
+        (* enough work *)
+        let enough_work = work >= slots in
+        (* if there are no transactions then don't need any proofs *)
+        all_proofs || slots = 0 || enough_work
+      in
       let slots = slots_occupied t in
-      let cw_count = t.completed_work_count in
-      let enough_work = cw_count >= slots in
-      (* if there are no transactions then don't need any proofs *)
-      all_proofs || slots = 0 || enough_work
+      let work = t.completed_work_count in
+      let ((first_slots, first_jobs) as first) = t.partitions.first in
+      match t.partitions.second with
+      | Some second when slots > first_slots ->
+          (* The next tree can only be started once all of the work for the
+             current one is done *)
+          work >= first_jobs
+          && satisfied ~slots:(slots - first_slots) ~work:(work - first_jobs)
+               second
+      | _ ->
+          satisfied ~slots ~work first
+
+    (* Work for the second partition can't be included unless there are
+       transactions in it *)
+    let has_work_for_unused_partition t =
+      let first_slots, first_jobs = t.partitions.first in
+      slots_occupied t <= first_slots && t.completed_work_count > first_jobs
 
     let available_space t = t.max_space - slots_occupied t
 
@@ -1992,7 +2010,10 @@ module T = struct
         | [] ->
             let%bind coinbase = incr t.coinbase in
             let res = { t with coinbase } in
-            if work_done res then Ok res
+            if
+              work_done ~slots:(slots_occupied res)
+                ~work:res.completed_work_count res.partitions.first
+            then Ok res
             else
               Or_error.error_string
                 "Could not increment coinbase transaction count because of \
@@ -2009,7 +2030,14 @@ module T = struct
 
   let rec check_constraints_and_update ~constraint_constants
       (resources : Resources.t) log =
-    if Resources.slots_occupied resources = 0 then (resources, log)
+    if Resources.has_work_for_unused_partition resources then
+      let resources', work_opt =
+        Resources.discard_last_work ~constraint_constants resources
+      in
+      check_constraints_and_update ~constraint_constants resources'
+        (Option.value_map work_opt ~default:log ~f:(fun work ->
+             Diff_creation_log.discard_completed_work `Extra_work work log ) )
+    else if Resources.slots_occupied resources = 0 then (resources, log)
     else if Resources.work_constraint_satisfied resources then
       if
         (* There's enough work. Check if they satisfy other constraints *)
@@ -2055,11 +2083,11 @@ module T = struct
                log ) )
 
   let one_prediff ~constraint_constants cw_seq ts_seq ~receiver ~add_coinbase
-      slot_job_count logger ~is_coinbase_receiver_new partition
-      ~supercharge_coinbase =
+      (partitions : Scan_state.Space_partition.t) logger
+      ~is_coinbase_receiver_new partition ~supercharge_coinbase =
     O1trace.sync_thread "create_staged_ledger_diff_one_prediff" (fun () ->
         let init_resources =
-          Resources.init ~constraint_constants ts_seq cw_seq slot_job_count
+          Resources.init ~constraint_constants ts_seq cw_seq partitions
             ~receiver_pk:receiver ~add_coinbase logger ~is_coinbase_receiver_new
             ~supercharge_coinbase
         in
@@ -2068,8 +2096,10 @@ module T = struct
             ~completed_work:(Sequence.of_list init_resources.completed_work_rev)
             ~commands:(Sequence.of_list init_resources.commands_rev)
             ~coinbase:init_resources.coinbase ~partition
-            ~available_slots:(fst slot_job_count)
-            ~required_work_count:(snd slot_job_count)
+            ~available_slots:init_resources.max_space
+            ~required_work_count:
+              ( snd partitions.first
+              + Option.value_map partitions.second ~default:0 ~f:snd )
         in
         check_constraints_and_update ~constraint_constants init_resources log )
 
@@ -2119,13 +2149,14 @@ module T = struct
       | None ->
           ((pre_diff_with_two (fst res1), None), [ end_log res1 ])
     in
+    let only first = { Scan_state.Space_partition.first; second = None } in
     let has_no_commands (res : Resources.t) = List.is_empty res.commands_rev in
     let second_pre_diff (res : Resources.t) partition ~add_coinbase work =
       one_prediff ~constraint_constants work
         (Sequence.of_list
            (Resources.Discarded.commands_in_discard_order res.discarded) )
-        ~receiver partition ~add_coinbase logger ~is_coinbase_receiver_new
-        ~supercharge_coinbase `Second
+        ~receiver (only partition) ~add_coinbase logger
+        ~is_coinbase_receiver_new ~supercharge_coinbase `Second
     in
     let isEmpty (res : Resources.t) =
       has_no_commands res && Resources.coinbase_added res = 0
@@ -2135,8 +2166,8 @@ module T = struct
     | None ->
         let res, log =
           one_prediff ~constraint_constants cw_seq ts_seq ~receiver
-            partitions.first ~add_coinbase:true logger ~is_coinbase_receiver_new
-            ~supercharge_coinbase `First
+            (only partitions.first) ~add_coinbase:true logger
+            ~is_coinbase_receiver_new ~supercharge_coinbase `First
         in
         make_diff (res, log) None
     | Some y ->
@@ -2145,7 +2176,7 @@ module T = struct
         let cw_seq_2 = Sequence.drop cw_seq (snd partitions.first) in
         let res, log1 =
           one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-            partitions.first ~add_coinbase:false logger
+            (only partitions.first) ~add_coinbase:false logger
             ~is_coinbase_receiver_new ~supercharge_coinbase `First
         in
         let incr_coinbase_and_compute res =
@@ -2155,7 +2186,7 @@ module T = struct
                constraints or not enough work done. Don't create the second
                prediff instead recompute first diff with just once coinbase *)
             ( one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-                partitions.first ~add_coinbase:true logger
+                (only partitions.first) ~add_coinbase:true logger
                 ~is_coinbase_receiver_new ~supercharge_coinbase `First
             , None )
           else
@@ -2166,15 +2197,15 @@ module T = struct
               (* Don't create the second prediff instead recompute first diff
                  with just once coinbase *)
               ( one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-                  partitions.first ~add_coinbase:true logger
+                  (only partitions.first) ~add_coinbase:true logger
                   ~is_coinbase_receiver_new ~supercharge_coinbase `First
               , None )
             else ((new_res, log1), Some (res2, log2))
         in
         let try_with_coinbase () =
           one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-            partitions.first ~add_coinbase:true logger ~is_coinbase_receiver_new
-            ~supercharge_coinbase `First
+            (only partitions.first) ~add_coinbase:true logger
+            ~is_coinbase_receiver_new ~supercharge_coinbase `First
         in
         let res1, res2 =
           if List.is_empty res.commands_rev then
