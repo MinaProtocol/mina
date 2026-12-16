@@ -98,29 +98,10 @@ type ('t, 'w) t =
     worst case number of provers: when each pair of proofs is from a different
     prover). One slot for the transaction and two slots for fee transfers.
 *)
-let create_coinbase coinbase_parts ~(receiver : Public_key.Compressed.t)
-    ~coinbase_amount ~fee_remainder =
-  let open Result.Let_syntax in
-  let coinbase_or_error = function
-    | Ok x ->
-        Ok x
-    | Error e ->
-        Error (Error.Coinbase_error (Core.Error.to_string_hum e))
-  in
-  match coinbase_parts with
-  | `Zero ->
-      if Currency.Fee.equal fee_remainder Currency.Fee.zero then return None
-      else
-        Error
-          (Error.Coinbase_error
-             "A block with no coinbase has no way to pay out its fee excess" )
-  | `One x ->
-      let%map cb =
-        Coinbase.create ~amount:coinbase_amount ~receiver ~fee_transfer:x
-          ~fee_remainder
-        |> coinbase_or_error
-      in
-      Some cb
+let create_coinbase ~fee_transfer ~receiver ~coinbase_amount ~fee_remainder =
+  Coinbase.create ~amount:coinbase_amount ~receiver ~fee_transfer ~fee_remainder
+  |> Result.map_error ~f:(fun e ->
+         Error.Coinbase_error (Core.Error.to_string_hum e) )
 
 let sum_fees xs ~f =
   with_return (fun { return } ->
@@ -138,7 +119,7 @@ let to_staged_ledger_or_error =
 module Transaction_data = struct
   type 'a t =
     { commands : 'a list
-    ; coinbase : Coinbase.t option
+    ; coinbase : Coinbase.t
     ; fee_transfers : Fee_transfer.t list
     }
 end
@@ -201,24 +182,22 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
       ~f:(fun x -> Ok x)
       (Currency.Fee.sub budget total_work_fee)
 
-  let get_transaction_data (type c) coinbase_parts ~receiver ~coinbase_amount
-      ~fee_remainder (commands : c list) (completed_works : T.t list) :
-      (c Transaction_data.t, Error.t) Result.t =
+  let get_transaction_data (type c) coinbase_fee_transfer ~receiver
+      ~coinbase_amount ~fee_remainder (commands : c list)
+      (completed_works : T.t list) : (c Transaction_data.t, Error.t) Result.t =
     let open Result.Let_syntax in
-    let coinbase_fts =
-      match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
-    in
     let txn_works_others =
       List.filter completed_works ~f:(fun w ->
           not (Public_key.Compressed.equal receiver (T.prover w)) )
     in
     let%bind coinbase =
       O1trace.sync_thread "create_coinbase" (fun () ->
-          create_coinbase coinbase_parts ~receiver ~coinbase_amount
-            ~fee_remainder )
+          create_coinbase ~fee_transfer:coinbase_fee_transfer ~receiver
+            ~coinbase_amount ~fee_remainder )
     in
     let%map fee_transfers =
-      create_fee_transfers txn_works_others coinbase_fts
+      create_fee_transfers txn_works_others
+        (Option.to_list coinbase_fee_transfer)
     in
     { Transaction_data.commands; coinbase; fee_transfers }
 
@@ -252,23 +231,24 @@ module Transaction_data_getter_stable =
 
 let get_individual_info (type c)
     ~(get_transaction_data :
-          [< `One of Coinbase_fee_transfer.t option | `Zero ]
+          Coinbase_fee_transfer.t option
        -> receiver:Public_key.Compressed.t
        -> coinbase_amount:Currency.Amount.t
        -> fee_remainder:Currency.Fee.t
        -> c With_status.t list
        -> 'work list
-       -> (c With_status.t Transaction_data.t, Error.t) result ) coinbase_parts
-    ~receiver ~coinbase_amount ~fee_remainder (commands : c With_status.t list)
-    completed_works ~internal_command_statuses =
+       -> (c With_status.t Transaction_data.t, Error.t) result )
+    coinbase_fee_transfer ~receiver ~coinbase_amount ~fee_remainder
+    (commands : c With_status.t list) completed_works ~internal_command_statuses
+    =
   let open Result.Let_syntax in
   let%bind { Transaction_data.commands; coinbase; fee_transfers } =
-    get_transaction_data coinbase_parts ~receiver ~coinbase_amount
+    get_transaction_data coinbase_fee_transfer ~receiver ~coinbase_amount
       ~fee_remainder commands completed_works
   in
   let internal_commands =
     List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
-    @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
+    @ [ Transaction.Coinbase coinbase ]
   in
   let%map internal_commands_with_statuses =
     Or_error.try_with (fun () ->
@@ -289,7 +269,7 @@ let get_individual_info (type c)
   { transactions
   ; work = completed_works
   ; commands_count = List.length commands
-  ; coinbase = Option.map coinbase ~f:(fun Coinbase.{ amount; _ } -> amount)
+  ; coinbase = Some (Coinbase.amount coinbase)
   }
 
 let compute_statuses
@@ -312,16 +292,14 @@ let compute_statuses
       (* project transactions into a sequence of transactions *)
       let%bind txns =
         let%map { Transaction_data.commands; coinbase; fee_transfers } =
-          Transaction_data_getter_checked.get_transaction_data
-            (`One contents.coinbase) ~receiver:coinbase_receiver
-            ~coinbase_amount ~fee_remainder contents.commands
-            contents.completed_works
+          Transaction_data_getter_checked.get_transaction_data contents.coinbase
+            ~receiver:coinbase_receiver ~coinbase_amount ~fee_remainder
+            contents.commands contents.completed_works
         in
         List.map commands ~f:(fun t ->
             Transaction.Command (User_command.forget_check t) )
         @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
-        @ List.map (Option.to_list coinbase) ~f:(fun t ->
-              Transaction.Coinbase t )
+        @ [ Transaction.Coinbase coinbase ]
       in
       (* partition a sequence of transactions with statuses into user commands with statuses and internal command statuses *)
       let split_transaction_statuses txns_with_statuses =
@@ -384,7 +362,7 @@ let get_impl (type c) ~get_transaction_data ~total_fee_remainder
           ~coinbase_fts:(Option.to_list coinbase) commands completed_works
       in
       let%map { transactions; work; commands_count; coinbase } =
-        get_individual_info ~get_transaction_data (`One coinbase)
+        get_individual_info ~get_transaction_data coinbase
           ~receiver:coinbase_receiver commands completed_works ~coinbase_amount
           ~fee_remainder ~internal_command_statuses
       in
