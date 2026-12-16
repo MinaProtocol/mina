@@ -234,7 +234,12 @@ module Transaction_data_getter (T : Transaction_snark_work.S) = struct
       ~(to_user_command : c -> (update, a, b) User_command.with_forest)
       ~coinbase_fts (commands : c list) (completed_works : T.t list) =
     let coinbase_work_fees =
-      sum_fees ~f:Coinbase.Fee_transfer.fee coinbase_fts |> Or_error.ok_exn
+      List.filter coinbase_fts ~f:(fun ft ->
+          not
+            (Public_key.Compressed.equal receiver
+               (Coinbase.Fee_transfer.receiver_pk ft) ) )
+      |> sum_fees ~f:Coinbase.Fee_transfer.fee
+      |> Or_error.ok_exn
     in
     let txn_works_others =
       List.filter completed_works ~f:(fun w ->
