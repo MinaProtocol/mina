@@ -38,7 +38,7 @@ let module =
           let chain
               : List Text -> Cmd
               =     \(chainOfCommands : List Text)
-                ->  run (Text/concatSep " && " chainOfCommands)
+                ->  run "( ${Text/concatSep " && " chainOfCommands} )"
 
           let quietly
               : Text -> Cmd
