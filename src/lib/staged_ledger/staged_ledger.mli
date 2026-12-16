@@ -178,6 +178,7 @@ val apply :
   -> supercharge_coinbase:bool
   -> zkapp_cmd_limit_hardcap:int
   -> signature_kind:Mina_signature_kind.t
+  -> snarked_up_to_height:Mina_numbers.Length.t
   -> ?transaction_pool_proxy:Check_commands.transaction_pool_proxy
   -> t
   -> Staged_ledger_diff.t
@@ -199,6 +200,7 @@ val apply_diff_unchecked :
   -> supercharge_coinbase:bool
   -> zkapp_cmd_limit_hardcap:int
   -> signature_kind:Mina_signature_kind.t
+  -> snarked_up_to_height:Mina_numbers.Length.t
   -> t
   -> Staged_ledger_diff.With_valid_signatures_and_proofs.t
   -> ( [ `Ledger_proof of Ledger_proof.Cached.t option ]

@@ -990,7 +990,6 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           Boolean.Assert.any [ Boolean.not two_stacks; advance ]
         in
-        let equal_to_zero x = Amount.(equal_var x (var_of_t zero)) in
         let%bind () = Update.Action.Checked.assert_valid action in
         let%bind no_update = Update.Action.Checked.no_update action in
         let update_state_stack (stack : Stack.var) =
@@ -1032,15 +1031,6 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           let%bind no_coinbase_in_this_stack =
             Update.Action.Checked.update_two_stacks_coinbase_in_second action
-          in
-          let%bind amount1_equal_to_zero = equal_to_zero amount in
-          (*if no update then coinbase amount has to be zero*)
-          let%bind () =
-            with_label __LOC__ (fun () ->
-                let%bind check =
-                  Boolean.equal no_update amount1_equal_to_zero
-                in
-                Boolean.Assert.is_true check )
           in
           let%bind no_coinbase =
             Boolean.(no_update ||| no_coinbase_in_this_stack)
@@ -1358,15 +1348,10 @@ module Make_str (A : Wire_types.Concrete) = struct
         Poly_versioned.Stable.V1.t
       [@@deriving sexp, to_yojson]
 
-      (* A V2 structure uses every leaf of the tree as a slot, and its newest
-         stack is the one before [new_pos]. *)
-      let to_latest ({ tree; pos_list = _; new_pos } : t) : V3.t =
-        let ring_size = Int.pow 2 tree.depth in
-        { tree
-        ; current =
-            Stack_id.of_int
-              ((Stack_id.to_int new_pos + ring_size - 1) mod ring_size)
-        }
+      let to_latest (_ : t) : V3.t =
+        failwith
+          "Pending_coinbase: a V2 structure has no ring size, so it cannot be \
+           read as a ring"
     end
   end]
 

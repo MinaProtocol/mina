@@ -307,6 +307,32 @@ let%snarkydef_ step ~(logger : Logger.t)
     if_ is_base_case ~typ:Pending_coinbase.Hash.typ
       ~then_:prev_pending_coinbase_root ~else_:new_pending_coinbase_hash
   in
+  let%bind () =
+    with_label __LOC__ (fun () ->
+        (*A block without a coinbase has no transactions, so it records no
+          claims to check later, and leaves its parent's ledger and supply.*)
+        let inputs = Snark_transition.blockchain_state transition in
+        let previous_blockchain_state =
+          Protocol_state.blockchain_state previous_state
+        in
+        let%bind same_ledger =
+          Ledger_hash.equal_var inputs.staged_ledger_ledger_hash
+            (Staged_ledger_hash.ledger_hash_var
+               previous_blockchain_state.staged_ledger_hash )
+        in
+        let%bind same_supply =
+          Currency.Amount.Checked.equal inputs.staged_total_supply
+            previous_blockchain_state.staged_total_supply
+        in
+        let%bind unchanged = Boolean.(same_ledger &&& same_supply) in
+        let%bind no_update =
+          let b0, b1 =
+            (Snark_transition.pending_coinbase_update transition).action
+          in
+          Boolean.((not b0) &&& not b1)
+        in
+        Boolean.Assert.any [ Boolean.not no_update; unchanged ] )
+  in
   let%bind new_state =
     let { Snark_transition.Blockchain_state_inputs.Poly
           .non_snark_staged_ledger_hash
