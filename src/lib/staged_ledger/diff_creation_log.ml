@@ -30,8 +30,7 @@ module Summary = struct
   [@@deriving sexp, to_yojson, lens]
 
   type t =
-    { partition : [ `First | `Second ]
-    ; start_resources : resources
+    { start_resources : resources
     ; available_slots : int
     ; required_work_count : int
     ; discarded_commands : command_constraints
@@ -73,7 +72,7 @@ module Summary = struct
   let init ~(completed_work : Transaction_snark_work.Checked.t Sequence.t)
       ~(commands : User_command.Valid.t Sequence.t)
       ~(coinbase : Coinbase.Fee_transfer.t Staged_ledger_diff.At_most_one.t)
-      ~partition ~available_slots ~required_work_count =
+      ~available_slots ~required_work_count =
     let start_resources = init_resources ~completed_work ~commands ~coinbase in
     let discarded_commands =
       { insufficient_work = 0; insufficient_space = 0 }
@@ -85,8 +84,7 @@ module Summary = struct
       ; coinbase_work_fees = Staged_ledger_diff.At_most_one.Zero
       }
     in
-    { partition
-    ; available_slots
+    { available_slots
     ; required_work_count
     ; start_resources
     ; discarded_completed_work
@@ -203,9 +201,9 @@ type detail_list = Detail.t list [@@deriving sexp, to_yojson]
 let init ~(completed_work : Transaction_snark_work.Checked.t Sequence.t)
     ~(commands : User_command.Valid.t Sequence.t)
     ~(coinbase : Coinbase.Fee_transfer.t Staged_ledger_diff.At_most_one.t)
-    ~partition ~available_slots ~required_work_count =
+    ~available_slots ~required_work_count =
   let summary =
-    Summary.init ~completed_work ~commands ~coinbase ~partition ~available_slots
+    Summary.init ~completed_work ~commands ~coinbase ~available_slots
       ~required_work_count
   in
   let detailed = Detail.init ~completed_work ~commands ~coinbase in
