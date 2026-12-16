@@ -326,11 +326,12 @@ let test_chain () =
   let max_blocks = 60 in
   let cmds = commands ~length:(transaction_capacity * max_blocks) in
   Thread_safe.block_on_async_exn (fun () ->
-      let rec go ~blocks ~proofs ~zkapps_split ~slot ~prev_state ~staged_ledger
-          cmds =
+      let rec go ~blocks ~proofs ~zkapps_split ~payments_included ~slot
+          ~prev_state ~staged_ledger cmds =
         if proofs >= proofs_to_check then (
           if not zkapps_split then
             failwith "no block put zkApps on both sides of a tree boundary" ;
+          if not payments_included then failwith "no block included a payment" ;
           return () )
         else if blocks >= max_blocks then
           failwithf "only %d ledger proofs emitted in %d blocks" proofs blocks
@@ -431,12 +432,13 @@ let test_chain () =
           let next_state, _, _, _ = honest in
           go ~blocks:(blocks + 1)
             ~proofs:(proofs + Bool.to_int (Option.is_some proof))
-            ~zkapps_split ~slot ~prev_state:next_state
-            ~staged_ledger:next_staged_ledger
+            ~zkapps_split
+            ~payments_included:(payments_included || payments_used > 0)
+            ~slot ~prev_state:next_state ~staged_ledger:next_staged_ledger
             (List.drop cmds payments_used)
       in
-      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~slot:0
-        ~prev_state:genesis_state
+      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~payments_included:false
+        ~slot:0 ~prev_state:genesis_state
         ~staged_ledger:
           (Sl.create_exn ~constraint_constants
              ~ledger:(Ledger.copy genesis_ledger) )
