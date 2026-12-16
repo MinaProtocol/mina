@@ -115,15 +115,10 @@ func blockWithIdListForeach(l ipc.BlockWithId_List, f func(ipc.BlockWithId) erro
 }
 
 func readGatingConfig(gc ipc.GatingConfig, addedPeers []peer.AddrInfo) (*codanet.CodaGatingConfig, error) {
-	_, totalIpNet, err := gonet.ParseCIDR("0.0.0.0/0")
-	if err != nil {
-		return nil, err
-	}
-
 	// TODO: perhaps the isolate option should just be passed down to the gating state instead
 	bannedAddrFilters := ma.NewFilters()
 	if gc.Isolate() {
-		bannedAddrFilters.AddFilter(*totalIpNet, ma.ActionDeny)
+		bannedAddrFilters = codanet.NewDenyAllFilters()
 	}
 
 	bannedIps, err := gc.BannedIps()
@@ -137,8 +132,7 @@ func readGatingConfig(gc ipc.GatingConfig, addedPeers []peer.AddrInfo) (*codanet
 		return nil, err
 	}
 
-	trustedAddrFilters := ma.NewFilters()
-	trustedAddrFilters.AddFilter(*totalIpNet, ma.ActionDeny)
+	trustedAddrFilters := codanet.NewDenyAllFilters()
 
 	trustedIps, err := gc.TrustedIps()
 	if err != nil {
