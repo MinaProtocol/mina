@@ -1583,12 +1583,9 @@ module T = struct
     module Discarded = struct
       type t =
         { commands_rev_of_discard_order : User_command.Valid.t list
-              (* Discarded commands, most recently discarded first.
-                 [commands_in_discard_order] restores the order in which they
-                 were discarded. *)
+              (* Discarded commands, most recently discarded first. *)
         ; completed_work : Transaction_snark_work.Checked.t list
-              (* Discarded work bundles, most recently discarded first. This is
-                 the order in which [incr_coinbase] takes them back. *)
+              (* Discarded work bundles, most recently discarded first. *)
         }
 
       let add_user_command t uc =
@@ -1598,8 +1595,6 @@ module T = struct
 
       let add_completed_work t cw =
         { t with completed_work = cw :: t.completed_work }
-
-      let commands_in_discard_order t = List.rev t.commands_rev_of_discard_order
     end
 
     type t =
@@ -1846,10 +1841,6 @@ module T = struct
       let total_fee_transfer_pks = t.other_prover_count in
       t.commands_count + ((total_fee_transfer_pks + 1) / 2) + coinbase_added t
 
-    let space_available res =
-      let slots = slots_occupied res in
-      res.max_space > slots
-
     let work_done ~slots ~work (max_space, max_jobs) =
       (* If more jobs were added in the previous diff then (
          max_space-max_jobs) slots can go for free in this diff *)
@@ -1886,8 +1877,6 @@ module T = struct
     let has_work_for_unused_partition t =
       let first_slots, first_jobs = t.partitions.first in
       slots_occupied t <= first_slots && t.completed_work_count > first_jobs
-
-    let available_space t = t.max_space - slots_occupied t
 
     let discard_last_work ~constraint_constants t =
       match t.completed_work_rev with
@@ -1983,49 +1972,6 @@ module T = struct
       let slots = slots_occupied t in
       let cw_count = t.completed_work_count in
       cw_count > 0 && cw_count >= slots
-
-    let incr_coinbase ~constraint_constants t =
-      let open Or_error.Let_syntax in
-      let incr = function
-        | Staged_ledger_diff.At_most_one.Zero ->
-            Ok (Staged_ledger_diff.At_most_one.One None)
-        | One _ ->
-            Or_error.error_string "Coinbase count cannot be more than one"
-      in
-      let res' =
-        match t.discarded.completed_work with
-        (* Add one from the discarded list to [completed_work_rev] and then
-           select a work from [completed_work_rev] except the one already used *)
-        | w :: rem_work ->
-            let%map coinbase = incr t.coinbase in
-            let res' =
-              { t with
-                completed_work_rev = w :: t.completed_work_rev
-              ; completed_work_count = t.completed_work_count + 1
-              ; discarded = { t.discarded with completed_work = rem_work }
-              ; coinbase
-              }
-            in
-            reselect_coinbase_work ~constraint_constants res'
-        | [] ->
-            let%bind coinbase = incr t.coinbase in
-            let res = { t with coinbase } in
-            if
-              work_done ~slots:(slots_occupied res)
-                ~work:res.completed_work_count res.partitions.first
-            then Ok res
-            else
-              Or_error.error_string
-                "Could not increment coinbase transaction count because of \
-                 insufficient work"
-      in
-      match res' with
-      | Ok res'' ->
-          res''
-      | Error e ->
-          [%log' error t.logger] "Error when increasing coinbase: $error"
-            ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
-          t
   end
 
   let rec check_constraints_and_update ~constraint_constants
@@ -2103,28 +2049,27 @@ module T = struct
         in
         check_constraints_and_update ~constraint_constants init_resources log )
 
+  (* A block's transactions are its commands, then its fee transfers, then its
+     coinbase. Which of them fall in the next scan state tree depends only on
+     how many there are, so the diff needs just one pre-diff even when it spans
+     two trees. *)
   let generate ~constraint_constants logger cw_seq ts_seq ~receiver
       ~is_coinbase_receiver_new ~supercharge_coinbase
       (partitions : Scan_state.Space_partition.t) =
-    let pre_diff_with_one (res : Resources.t) :
-        ( Transaction_snark_work.Checked.t
-        , User_command.Valid.t )
-        Staged_ledger_diff.Pre_diff_one.t =
-      O1trace.sync_thread "create_staged_ledger_pre_diff_with_one" (fun () ->
-          (* We have to reverse here because we only know they work in THIS order *)
-          { Staged_ledger_diff.Pre_diff_one.commands = List.rev res.commands_rev
-          ; completed_works = List.rev res.completed_work_rev
-          ; coinbase = res.coinbase
-          ; internal_command_statuses =
-              [] (*updated later based on application result*)
-          } )
+    let (res : Resources.t), log =
+      one_prediff ~constraint_constants cw_seq ts_seq ~receiver partitions
+        ~add_coinbase:true logger ~is_coinbase_receiver_new
+        ~supercharge_coinbase `First
     in
-    let pre_diff_with_two (res : Resources.t) :
-        ( Transaction_snark_work.Checked.t
-        , User_command.Valid.t )
-        Staged_ledger_diff.Pre_diff_two.t =
-      (* We have to reverse here because we only know they work in THIS order *)
-      { commands = List.rev res.commands_rev
+    let log =
+      Diff_creation_log.end_log log
+        ~completed_work:(Sequence.of_list res.completed_work_rev)
+        ~commands:(Sequence.of_list res.commands_rev)
+        ~coinbase:res.coinbase
+    in
+    (* We have to reverse here because we only know they work in THIS order *)
+    let pre_diff =
+      { Staged_ledger_diff.Pre_diff_two.commands = List.rev res.commands_rev
       ; completed_works = List.rev res.completed_work_rev
       ; coinbase =
           ( match res.coinbase with
@@ -2136,113 +2081,7 @@ module T = struct
           [] (*updated later based on application result*)
       }
     in
-    let end_log ((res : Resources.t), (log : Diff_creation_log.t)) =
-      Diff_creation_log.end_log log
-        ~completed_work:(Sequence.of_list res.completed_work_rev)
-        ~commands:(Sequence.of_list res.commands_rev)
-        ~coinbase:res.coinbase
-    in
-    let make_diff res1 = function
-      | Some res2 ->
-          ( (pre_diff_with_two (fst res1), Some (pre_diff_with_one (fst res2)))
-          , List.map ~f:end_log [ res1; res2 ] )
-      | None ->
-          ((pre_diff_with_two (fst res1), None), [ end_log res1 ])
-    in
-    let only first = { Scan_state.Space_partition.first; second = None } in
-    let has_no_commands (res : Resources.t) = List.is_empty res.commands_rev in
-    let second_pre_diff (res : Resources.t) partition ~add_coinbase work =
-      one_prediff ~constraint_constants work
-        (Sequence.of_list
-           (Resources.Discarded.commands_in_discard_order res.discarded) )
-        ~receiver (only partition) ~add_coinbase logger
-        ~is_coinbase_receiver_new ~supercharge_coinbase `Second
-    in
-    let isEmpty (res : Resources.t) =
-      has_no_commands res && Resources.coinbase_added res = 0
-    in
-    (* Partitioning explained in PR #687 *)
-    match partitions.second with
-    | None ->
-        let res, log =
-          one_prediff ~constraint_constants cw_seq ts_seq ~receiver
-            (only partitions.first) ~add_coinbase:true logger
-            ~is_coinbase_receiver_new ~supercharge_coinbase `First
-        in
-        make_diff (res, log) None
-    | Some y ->
-        assert (Sequence.length cw_seq <= snd partitions.first + snd y) ;
-        let cw_seq_1 = Sequence.take cw_seq (snd partitions.first) in
-        let cw_seq_2 = Sequence.drop cw_seq (snd partitions.first) in
-        let res, log1 =
-          one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-            (only partitions.first) ~add_coinbase:false logger
-            ~is_coinbase_receiver_new ~supercharge_coinbase `First
-        in
-        let incr_coinbase_and_compute res =
-          let new_res = Resources.incr_coinbase ~constraint_constants res in
-          if Resources.space_available new_res then
-            (* All slots could not be filled either because of budget
-               constraints or not enough work done. Don't create the second
-               prediff instead recompute first diff with just once coinbase *)
-            ( one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-                (only partitions.first) ~add_coinbase:true logger
-                ~is_coinbase_receiver_new ~supercharge_coinbase `First
-            , None )
-          else
-            let res2, log2 =
-              second_pre_diff new_res y ~add_coinbase:false cw_seq_2
-            in
-            if isEmpty res2 then
-              (* Don't create the second prediff instead recompute first diff
-                 with just once coinbase *)
-              ( one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-                  (only partitions.first) ~add_coinbase:true logger
-                  ~is_coinbase_receiver_new ~supercharge_coinbase `First
-              , None )
-            else ((new_res, log1), Some (res2, log2))
-        in
-        let try_with_coinbase () =
-          one_prediff ~constraint_constants cw_seq_1 ts_seq ~receiver
-            (only partitions.first) ~add_coinbase:true logger
-            ~is_coinbase_receiver_new ~supercharge_coinbase `First
-        in
-        let res1, res2 =
-          if List.is_empty res.commands_rev then
-            let res = try_with_coinbase () in
-            (res, None)
-          else
-            match Resources.available_space res with
-            | 0 ->
-                (* generate the next prediff with a coinbase at least *)
-                let res2 = second_pre_diff res y ~add_coinbase:true cw_seq_2 in
-                ((res, log1), Some res2)
-            | 1 ->
-                (* There's a slot available in the first partition, fill it with
-                   coinbase and create another pre_diff for the slots in the second
-                   partiton with the remaining user commands and work *)
-                incr_coinbase_and_compute res
-            | _ ->
-                (* Too many slots left in the first partition. Either there
-                   wasn't enough work to add transactions or there weren't enough
-                   transactions. Create a new pre_diff for just the first
-                   partition *)
-                let res = try_with_coinbase () in
-                (res, None)
-        in
-        let coinbase_added =
-          Resources.coinbase_added (fst res1)
-          + Option.value_map
-              ~f:(Fn.compose Resources.coinbase_added fst)
-              res2 ~default:0
-        in
-        if coinbase_added > 0 then make_diff res1 res2
-        else
-          (* Coinbase takes priority over user-commands. Create a diff in
-             partitions.first with coinbase first and user commands if
-             possible *)
-          let res = try_with_coinbase () in
-          make_diff res None
+    ((pre_diff, None), [ log ])
 
   let can_apply_supercharged_coinbase_exn ~winner ~epoch_ledger ~global_slot =
     Sparse_ledger.has_locked_tokens_exn ~global_slot
@@ -4368,6 +4207,100 @@ let%test_module "staged ledger tests" =
               test_random_proof_fee ~global_slot ~signature_kind
                 ledger_init_state cmds iters proofs_available sl test_mask
                 `Many_provers ) )
+
+    let%test_unit "Work fees near the transaction fees in a diff that spans \
+                   two trees" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      Quickcheck.test Ledger.gen_initial_ledger_state ~trials:1
+        ~f:(fun ledger_init_state ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let global_slot = Mina_numbers.Global_slot_since_genesis.zero in
+              let current_state, protocol_state_view =
+                dummy_state_and_view ~global_slot ()
+              in
+              let hashes = Mina_state.Protocol_state.hashes current_state in
+              let state_and_body_hash =
+                (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+              in
+              let sender, _, _, _ = ledger_init_state.(0) in
+              let sender_pk = Public_key.compress sender.public_key in
+              let payments ledger fees =
+                let { Account.nonce; _ } =
+                  Ledger.location_of_account ledger
+                    (Account_id.create sender_pk Token_id.default)
+                  |> Option.bind ~f:(Ledger.get ledger)
+                  |> Option.value_exn
+                in
+                List.folding_map fees ~init:nonce ~f:(fun nonce fee ->
+                    let payload =
+                      Signed_command.Payload.create ~fee ~fee_payer_pk:sender_pk
+                        ~nonce ~valid_until:None ~memo:Signed_command_memo.dummy
+                        ~body:
+                          (Payment
+                             { receiver_pk = sender_pk
+                             ; amount = Currency.Amount.of_mina_int_exn 1
+                             } )
+                    in
+                    ( Mina_numbers.Account_nonce.succ nonce
+                    , User_command.Signed_command
+                        (Signed_command.sign ~signature_kind sender payload) ) )
+              in
+              let apply_block sl ~fees ~work_fees =
+                let work, _ =
+                  List.zip_with_remainder
+                    (Sl.Scan_state.work_statements_for_new_diff !sl.scan_state)
+                    work_fees
+                in
+                let%map _proof, diff =
+                  create_and_apply ~global_slot ~protocol_state_view
+                    ~state_and_body_hash ~signature_kind sl
+                    (Sequence.of_list (payments (Sl.ledger !sl) fees))
+                    (stmt_to_work_random_fee work `One_prover)
+                in
+                assert (coinbase_count diff = 1)
+              in
+              let equal_fees count fee = List.init count ~f:(Fn.const fee) in
+              let%bind () =
+                Deferred.List.iter
+                  (List.range 0 (max_blocks_for_coverage 0))
+                  ~f:(fun _ ->
+                    apply_block sl
+                      ~fees:
+                        (equal_fees transaction_capacity (Fee.of_mina_int_exn 1))
+                      ~work_fees:(equal_fees transaction_capacity Fee.zero) )
+              in
+              let fees =
+                List.map ~f:Fee.of_mina_string_exn
+                  [ "9.75"; "9.62"; "8"; "7.69"; "6.68"; "6" ]
+              in
+              Deferred.List.iter
+                (List.range 0 (transaction_capacity - 1))
+                ~f:(fun command_count ->
+                  let sl = ref !sl in
+                  (* Only the work this block needs, so that the rest is left
+                     for the diffs below. *)
+                  let%bind () =
+                    apply_block sl
+                      ~fees:(equal_fees command_count (Fee.of_mina_int_exn 1))
+                      ~work_fees:(equal_fees (command_count + 1) Fee.zero)
+                  in
+                  let { Sl.Scan_state.Space_partition.first = _, first_work
+                      ; second
+                      } =
+                    Sl.Scan_state.partition_if_overflowing !sl.scan_state
+                  in
+                  let _, second_work = Option.value_exn second in
+                  Deferred.List.iter (List.range 60 90) ~f:(fun tenths ->
+                      let work_fee =
+                        Fee.of_nanomina_int_exn (tenths * 100_000_000)
+                      in
+                      (* Work for the second tree is free, so that only the
+                         first is short of fees. *)
+                      apply_block (ref !sl) ~fees
+                        ~work_fees:
+                          ( equal_fees first_work work_fee
+                          @ equal_fees second_work Fee.zero ) ) ) ) )
 
     let check_pending_coinbase ~supercharge_coinbase proof ~sl_before ~sl_after
         (_state_hash, state_body_hash) global_slot pc_update =
