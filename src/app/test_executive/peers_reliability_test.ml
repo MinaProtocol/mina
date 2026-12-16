@@ -109,7 +109,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
         let%map () =
           wait_for t
           @@ Wait_condition.zkapp_to_be_included_in_frontier ~has_failures:false
-               ~zkapp_command ~node_included_in:`Any_node
+               ~zkapp_command ~node_included_in:(`Node node_c)
         in
         [%log info] "ZkApp transaction included in transition frontier"
       in
@@ -161,12 +161,25 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
          let account_id =
            Mina_base.Account_id.create pk Mina_base.Token_id.default
          in
-         let%map _account_data =
-           Graphql_requests.must_get_account_data ~logger
-             (Network.Node.get_ingress_uri node_c)
-             ~account_id
+         (* node_c's GraphQL can serve the previous best tip for a moment
+            after its frontier logs the new block, so retry briefly. *)
+         let rec get_account attempts_left =
+           match%bind.Async.Deferred
+             Graphql_requests.get_account_data ~logger
+               (Network.Node.get_ingress_uri node_c)
+               ~account_id
+           with
+           | Ok _account_data ->
+               Malleable_error.return ()
+           | Error _ when attempts_left > 0 ->
+               let%bind () =
+                 Malleable_error.lift (Async.after (Time.Span.of_sec 10.0))
+               in
+               get_account (attempts_left - 1)
+           | Error err ->
+               Malleable_error.hard_error err
          in
-         () )
+         get_account 12 )
     in
     [%log info] "zkApp account was created on node about to be stopped" ;
     let%bind () =
@@ -194,7 +207,16 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
             so the event here must be the frontier loading on the node_c restart
          *)
          let%bind () =
-           wait_for t @@ Wait_condition.persisted_frontier_loaded node_c
+           wait_for t
+           @@ ( Wait_condition.persisted_frontier_loaded node_c
+              |> Wait_condition.with_timeouts
+                   ~soft_timeout:
+                     (Network_time_span.Literal
+                        (Time.Span.of_ms (Float.of_int max_restart_ms)) )
+                   ~hard_timeout:
+                     (Network_time_span.Literal
+                        (Time.Span.of_ms (Float.of_int (2 * max_restart_ms))) )
+              )
          in
          let%bind () = wait_for t @@ Wait_condition.node_to_initialize node_c in
          wait_for t

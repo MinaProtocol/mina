@@ -309,9 +309,6 @@ let expandDockerServices =
                     ->  [ mk Docker.Type.RosettaGeneric
                         , mk (Docker.Type.Rosetta { network = net })
                         ]
-                , TestExecutive = none
-                , TxTools = none
-                , FunctionalTestSuite = none
                 , DelegationVerifier = [ mk Docker.Type.DelegationVerifier ]
                 , Toolchain = none
                 }
@@ -776,20 +773,6 @@ let docker_step
                           , size = size
                           }
                         ]
-                , TxTools =
-                  [ DockerImage.ReleaseSpec::{
-                    , deps = deps
-                    , service = Docker.Type.TxTools
-                    , network = network
-                    , deb_codename = spec.debVersion
-                    , deb_profile = profile
-                    , build_flags = spec.buildFlags
-                    , deb_legacy_version = spec.deb_legacy_version
-                    , arch = spec.arch
-                    , if_ = spec.if_
-                    , size = size
-                    }
-                  ]
                 , DelegationVerifier =
                   [ DockerImage.ReleaseSpec::{
                     , deps = deps
