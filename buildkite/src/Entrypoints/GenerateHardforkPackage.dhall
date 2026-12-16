@@ -300,7 +300,7 @@ let generateDockerForCodename =
                                                                                                                         profile}-generic mina-${Network.lowerName
                                                                                                                                                   spec.network} mina-archive-${Network.lowerName
                                                                                                                                                                                  spec.network} mina-rosetta-${Network.lowerName
-                                                                                                                                                                                                                spec.network} mina-tx-tools mina-daemon-storage-toolbox"
+                                                                                                                                                                                                                spec.network} mina-daemon-storage-toolbox"
 
           let buildOrGetArtifacts =
                 merge
@@ -339,7 +339,6 @@ let generateDockerForCodename =
                           , Artifact.Type.DaemonProfiled { profile = profile }
                           , Artifact.Type.Archive { network = spec.network }
                           , Artifact.Type.Rosetta { network = spec.network }
-                          , Artifact.Type.TxTools
                           , Artifact.Type.DaemonStorageToolbox
                           ]
                         , debVersion = codename.DebVersion
