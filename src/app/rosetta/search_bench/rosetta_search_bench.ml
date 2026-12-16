@@ -117,11 +117,6 @@ let time f =
   let%map count = f () in
   (count, Time_ns.Span.to_ms (Time_ns.diff (Time_ns.now ()) started))
 
-let median xs =
-  let xs = List.sort xs ~compare:Float.compare |> Array.of_list in
-  let n = Array.length xs in
-  if n % 2 = 1 then xs.(n / 2) else (xs.((n / 2) - 1) +. xs.(n / 2)) /. 2.
-
 (* one warm-up, then [runs] timed calls; [f] returns the total count *)
 let measure ~runs ~shape ~scope f =
   let%bind _ = f () in
@@ -133,7 +128,7 @@ let measure ~runs ~shape ~scope f =
   { shape
   ; scope
   ; total_count
-  ; median_ms = median times
+  ; median_ms = Option.value_exn (Bench_stats.median (Bench_stats.sorted times))
   ; min_ms = List.reduce_exn times ~f:Float.min
   ; max_ms = List.reduce_exn times ~f:Float.max
   ; runs

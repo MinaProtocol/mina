@@ -15,6 +15,7 @@
   yojson
   ;; local libraries
   influxdb_line_protocol
+  bench_stats
   lib
   rosetta_lib
   logger
