@@ -449,6 +449,7 @@ func (t *HardforkTest) CleanUpNetworkForForkPhase() error {
 
 	t.Logger.Info("`daemon.json` successfully sanitized, now moving fork config & ledgers in place for fork network")
 
+	networkChainId := ""
 	for _, info := range t.Config.DaemonInfos {
 		nodeDir := info.NodeDirRel(t.Config.Root)
 		forkDataBase := filepath.Join(nodeDir, "fork_data")
@@ -467,6 +468,11 @@ func (t *HardforkTest) CleanUpNetworkForForkPhase() error {
 			return fmt.Errorf("post-fork binary cannot load fork config and genesis ledgers of node %s: %w", info.Name, err)
 		}
 		t.Logger.Info("Computed chain_id for fork config on node %s: %s", info.Name, chainId)
+		if networkChainId == "" {
+			networkChainId = chainId
+		} else if chainId != networkChainId {
+			return fmt.Errorf("%s fork on node %s gives chain id %s, but the nodes before it have %s", info.ForkMethod, info.Name, chainId, networkChainId)
+		}
 		chainStateDir := filepath.Join(nodeDir, chainId)
 		if err = os.Mkdir(chainStateDir, 0755); err != nil {
 			return err
