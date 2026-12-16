@@ -1995,7 +1995,7 @@ module T = struct
 
   let one_prediff ~constraint_constants cw_seq ts_seq ~receiver
       (partitions : Scan_state.Space_partition.t) ~is_coinbase_receiver_new
-      partition ~supercharge_coinbase =
+      ~supercharge_coinbase =
     O1trace.sync_thread "create_staged_ledger_diff_one_prediff" (fun () ->
         let init_resources =
           Resources.init ~constraint_constants ts_seq cw_seq partitions
@@ -2006,7 +2006,7 @@ module T = struct
           Diff_creation_log.init
             ~completed_work:(Sequence.of_list init_resources.completed_work_rev)
             ~commands:(Sequence.of_list init_resources.commands_rev)
-            ~coinbase:init_resources.coinbase ~partition
+            ~coinbase:init_resources.coinbase
             ~available_slots:init_resources.max_space
             ~required_work_count:
               ( snd partitions.first
@@ -2023,7 +2023,7 @@ module T = struct
       (partitions : Scan_state.Space_partition.t) =
     let (res : Resources.t), log =
       one_prediff ~constraint_constants cw_seq ts_seq ~receiver partitions
-        ~is_coinbase_receiver_new ~supercharge_coinbase `First
+        ~is_coinbase_receiver_new ~supercharge_coinbase
     in
     let log =
       Diff_creation_log.end_log log
