@@ -1,0 +1,20 @@
+(library
+ (name released_ledger)
+ (libraries
+  ;; opam libraries
+  core
+  ;; local libraries
+  hash_prefix_states
+  merkle_ledger
+  mina_base
+  mina_ledger
+  mina_numbers
+  mina_stdlib
+  random_oracle
+  rocksdb
+  signature_lib
+  snark_params)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))
