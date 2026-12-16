@@ -27,12 +27,77 @@ module Poly : sig
     ('blockchain_state, 'consensus_transition, 'pending_coinbase_update) t
 end
 
+module Blockchain_state_inputs : sig
+  module Poly : sig
+    type ( 'non_snark_staged_ledger_hash
+         , 'pending_coinbase_stack_index
+         , 'time
+         , 'body_reference )
+         t =
+      { non_snark_staged_ledger_hash : 'non_snark_staged_ledger_hash
+      ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
+      ; timestamp : 'time
+      ; body_reference : 'body_reference
+      }
+    [@@deriving sexp, to_yojson]
+
+    module Stable : sig
+      module V1 : sig
+        type ( 'non_snark_staged_ledger_hash
+             , 'pending_coinbase_stack_index
+             , 'time
+             , 'body_reference )
+             t
+        [@@deriving bin_io, sexp, to_yojson, version]
+      end
+
+      module Latest : module type of V1
+    end
+    with type ( 'non_snark_staged_ledger_hash
+              , 'pending_coinbase_stack_index
+              , 'time
+              , 'body_reference )
+              V1.t =
+      ( 'non_snark_staged_ledger_hash
+      , 'pending_coinbase_stack_index
+      , 'time
+      , 'body_reference )
+      t
+  end
+
+  module Value : sig
+    [%%versioned:
+    module Stable : sig
+      module V1 : sig
+        type t =
+          ( Staged_ledger_hash.Non_snark.Stable.V1.t
+          , Mina_numbers.Index.Stable.V1.t
+          , Block_time.Stable.V1.t
+          , Consensus.Body_reference.Stable.V1.t )
+          Poly.Stable.V1.t
+        [@@deriving sexp, to_yojson]
+      end
+    end]
+  end
+
+  type var =
+    ( Staged_ledger_hash.Non_snark.var
+    , Mina_numbers.Index.Checked.t
+    , Block_time.Checked.t
+    , Consensus.Body_reference.var )
+    Poly.t
+
+  val typ : (var, Value.t) Snark_params.Tick.Typ.t
+
+  val of_blockchain_state : Blockchain_state.Value.t -> Value.t
+end
+
 module Value : sig
   [%%versioned:
   module Stable : sig
     module V3 : sig
       type t =
-        ( Blockchain_state.Value.Stable.V3.t
+        ( Blockchain_state_inputs.Value.Stable.V1.t
         , Consensus.Data.Consensus_transition.Value.Stable.V1.t
         , Pending_coinbase.Update.Stable.V1.t )
         Poly.Stable.V1.t
@@ -54,8 +119,10 @@ end
 
 type value = Value.t
 
+type blockchain_state_var = Blockchain_state_inputs.var
+
 type var =
-  ( Blockchain_state.var
+  ( blockchain_state_var
   , Consensus.Data.Consensus_transition.var
   , Pending_coinbase.Update.var )
   Poly.t
