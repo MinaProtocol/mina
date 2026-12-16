@@ -218,6 +218,15 @@ func (c *Config) InitDaemonInfos() {
 		})
 	}
 
+	// Every allowed method forks at least one daemon, given enough daemons.
+	unassigned := rand.Perm(len(result))
+	for method := range c.ForkMethods {
+		if len(unassigned) > 0 {
+			result[unassigned[0]].ForkMethod = method
+			unassigned = unassigned[1:]
+		}
+	}
+
 	// NOTE: ensure there's at least one daemon not running in auto mode, o.w. we
 	// can't check on anything after slot-chain-end
 	allAuto := true
