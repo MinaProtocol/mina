@@ -38,9 +38,6 @@ resolve_deb_output() {
   case "$token" in
     # Simple single-name packages
     logproc)               echo "mina-logproc" ;;
-    tx_tools)              echo "mina-tx-tools" ;;
-    test_executive)        echo "mina-test-executive" ;;
-    functional_test_suite) echo "mina-test-suite" ;;
     delegation_verify)     echo "mina-delegation-verify" ;;
     daemon_storage_toolbox) echo "mina-daemon-storage-toolbox" ;;
 
@@ -84,7 +81,6 @@ resolve_deb_output() {
     profile_mainnet) echo "mina-mainnet-profile" ;;
     profile_devnet)  echo "mina-devnet-profile" ;;
     profile_lightnet) echo "mina-lightnet" ;;
-    profile_dev)      echo "mina-dev" ;;
 
     # Profile-generic tent metapackages
     profile_mainnet_generic) echo "mina-mainnet-generic" ;;
@@ -139,7 +135,7 @@ resolve_and_build_package() {
     return
   fi
 
-  if [[ "$package" =~ ^profile_(mainnet|devnet|lightnet|dev)$ ]]; then
+  if [[ "$package" =~ ^profile_(mainnet|devnet|lightnet)$ ]]; then
     "build_profile_deb" "${BASH_REMATCH[1]}"
     return
   fi
@@ -196,7 +192,6 @@ default_targets=(
   archive_generic
   archive_devnet
   archive_mainnet
-  tx_tools
   daemon_mainnet
   daemon_mainnet_config
   daemon_generic
@@ -205,8 +200,6 @@ default_targets=(
   rosetta_generic
   rosetta_mainnet
   rosetta_devnet
-  test_executive
-  functional_test_suite
   delegation_verify
 )
 

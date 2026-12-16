@@ -70,7 +70,7 @@ else
   # only when installing a bare mina-generic package without a concrete profile
   # package.
   # The per-profile leaf packages (mina-devnet-profile, mina-mainnet-profile,
-  # mina-lightnet, mina-dev) all ship /etc/coda/build_config/PROFILE and are
+  # mina-lightnet) all ship /etc/coda/build_config/PROFILE and are
   # therefore mutually exclusive (installing more than one collides in dpkg).
   # The convenience tent mina-${profile}-generic depends on this leaf package
   # plus mina-generic.
@@ -84,7 +84,7 @@ else
       mina-generic*)
         generic_profile_needed=1
       ;;
-      mina-devnet|mina-mainnet|mina-devnet-generic|mina-mainnet-generic|mina-devnet-profile|mina-mainnet-profile|mina-lightnet|mina-dev)
+      mina-devnet|mina-mainnet|mina-devnet-generic|mina-mainnet-generic|mina-devnet-profile|mina-mainnet-profile|mina-lightnet)
         concrete_profile_present=1
       ;;
     esac

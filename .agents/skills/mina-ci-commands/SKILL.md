@@ -1,6 +1,6 @@
 ---
 name: mina-ci-commands
-description: Use when the user asks to trigger Mina CI, Buildkite CI, PR CI, rerun a failed Mina build, run one Buildkite job, or rebuild the shared base/toolchain docker images — !ci-build-me, !ci-single-me, !ci-docker-me, !ci-docker-base-me, !ci-toolchain-me, !ci-debian-me, !ci-artifacts-me, !ci-nightly-me, !ci-nix-me, !approved-for-mainnet — and when a posted !ci-* comment produced no build, or a build looks failed but its artifact may be fine. Also covers casual phrasings: "kick off CI on that PR", "republish mina-base", "why did nothing start", "add the ci-build-me label". Use this skill to choose the right magic comment and post it with gh CLI on Mina PRs instead of guessing command syntax.
+description: Use when the user asks to trigger Mina CI, Buildkite CI, PR CI, rerun a failed Mina build, run one Buildkite job, or rebuild the shared base/toolchain docker images — !ci-build-me, !ci-single-me, !ci-docker-me, !ci-docker-base-me, !ci-toolchain-me, !ci-debian-me, !ci-artifacts-me, !ci-nightly-me, !ci-nix-me — and when a posted !ci-* comment produced no build, or a build looks failed but its artifact may be fine. Also covers casual phrasings: "kick off CI on that PR", "republish mina-base", "why did nothing start", "add the ci-build-me label". Use this skill to choose the right magic comment and post it with gh CLI on Mina PRs instead of guessing command syntax.
 ---
 
 # Mina CI Commands
@@ -47,7 +47,7 @@ For multiline comments, use `-F body=/path/to/body.txt`.
 
 Each handler in the ci-build-me `src/index.js` tests the **whole comment body**. Two shapes exist, and mixing them up is the quietest way to get no build at all:
 
-- **Exact (`==`)** — the comment must be *nothing but* the command: `!ci-build-me`, `!ci-nightly-me`, `!ci-nix-me`, `!ci-debian-me`, `!ci-toolchain-me`, `!ci-docker-base-me`, `!approved-for-mainnet`. A trailing "rebuilding the base images because X" makes the handler skip it silently.
+- **Exact (`==`)** — the comment must be *nothing but* the command: `!ci-build-me`, `!ci-nightly-me`, `!ci-nix-me`, `!ci-debian-me`, `!ci-toolchain-me`, `!ci-docker-base-me`. A trailing "rebuilding the base images because X" makes the handler skip it silently.
 - **Prefix (`startsWith`)** — arguments allowed: `!ci-single-me`, `!ci-docker-me`, `!ci-artifacts-me`.
 
 Check which shape a command has before adding any prose to the comment:
@@ -75,7 +75,6 @@ These commands are handled by the ci-build-me webhook (`o1-labs/ci-build-me`) on
 | `!ci-docker-base-me` | `mina-docker-base-build` | Rebuild the shared `mina-base` images (tag `Base`) for all codenames. Use after changing `dockerfiles/stages/1-base-deps`, or to publish/refresh the `minaBase*` pins. |
 | `!ci-single-me <JobName>` | `mina-single-job` | Run one generated job and its dependencies. Passed as `JOB_NAME`. |
 | `!ci-artifacts-me <layer> [k=v]` | `mina-artifacts` | Build a named artifact layer (`docker`/`debian`/`apps`) with no triage. `develop` only — its entrypoint exists on no other branch. |
-| `!approved-for-mainnet` | `mina-pr-gating` | Mainnet approval/gating command; restricted to specific approvers. |
 
 Examples:
 
