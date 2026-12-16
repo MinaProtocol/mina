@@ -14,11 +14,8 @@ in  Pipeline.build
             , Artifacts.Type.ArchiveGeneric
             , Artifacts.Type.RosettaGeneric
             , Artifacts.Type.LogProc
-            , Artifacts.Type.TestExecutive
-            , Artifacts.Type.TxTools
             , Artifacts.Type.DelegationVerifier
             , Artifacts.Type.DaemonStorageToolbox
-            , Artifacts.Type.FunctionalTestSuite
             ]
           , generic = True
           , tags =

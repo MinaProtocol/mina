@@ -442,11 +442,11 @@ let%test_module "Initial validation of block bodies" =
                  ~precomputed_values )
           in
           let passed_on = ref [] in
-          let on_valid (b_or_h, `Valid_cb _) =
+          let on_valid b_or_h =
             let state_hash =
               match b_or_h with
               | `Block cached ->
-                  Cache_lib.Cached.invalidate_with_failure cached
+                  Cache_lib.Cached.invalidate_with_success cached
                   |> Envelope.Incoming.data
                   |> Mina_block.Validation.block_with_hash
                   |> State_hash.With_state_hashes.state_hash
@@ -462,8 +462,8 @@ let%test_module "Initial validation of block bodies" =
               ~trust_system
               ~time_controller:(Block_time.Controller.basic ~logger)
               ~frontier ~on_valid
-              ~unprocessed_transition_cache:
-                (Transition_handler.Unprocessed_transition_cache.create ~logger
+              ~block_registry:
+                (Transition_handler.Block_registry.create ~logger
                    ~cache_exceptions:false )
           in
           let%map answers =
