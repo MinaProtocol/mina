@@ -90,6 +90,15 @@ if [ -n "${BUILDKITE:-}" ]; then
   export HARDFORK_TEST_PG_URI="postgres://postgres:postgres@127.0.0.1:5432/archive"
 fi
 
+# The toolchain image of the commit under test builds both daemons. Warn when
+# the prefork branch pins a different environment, so that a failure of the
+# prefork build explains itself.
+if ! git diff --quiet "$PREFORK" "$TEST_COMMIT" -- opam.export dockerfiles/toolchain; then
+  echo "WARNING: $PREFORK and $TEST_COMMIT differ in opam.export or dockerfiles/toolchain." >&2
+  echo "The toolchain of $TEST_COMMIT builds the prefork daemon, not the toolchain of $PREFORK." >&2
+  git --no-pager diff --stat "$PREFORK" "$TEST_COMMIT" -- opam.export dockerfiles/toolchain >&2
+fi
+
 # rosetta-cli, as the rosetta integration test installs it: from the CI cache,
 # or built from its sources. It is installed while the commit under test is
 # checked out, since the script comes from it.
