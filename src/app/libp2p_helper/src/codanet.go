@@ -88,7 +88,11 @@ var (
 		"198.18.0.0/15",
 		"169.254.0.0/16",
 		"127.0.0.0/8",
-		"::1/128",
+		"0.0.0.0/8", // "this host on this network" (RFC 1122), includes 0.0.0.0
+		"::1/128",   // IPv6 loopback
+		"::/128",    // IPv6 unspecified
+		"fc00::/7",  // IPv6 unique local (ULA), the IPv6 analogue of RFC 1918
+		"fe80::/10", // IPv6 link-local, the analogue of 169.254.0.0/16
 	}
 
 	NodeStatusProtocolID = protocol.ID("/mina/node-status")
