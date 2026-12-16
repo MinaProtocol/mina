@@ -309,10 +309,10 @@ let check_coinbase
   | _ when Option.is_some (snd diff) ->
       Error (Error.Coinbase_error "There is a second pre-diff")
   | Zero, Zero ->
-      if List.is_empty (fst diff).commands then Ok (`Zero, `Zero)
+      if List.is_empty (fst diff).commands then Ok `Zero
       else Error (Error.Coinbase_error "A diff with commands has no coinbase")
   | One x, Zero ->
-      Ok (`One x, `Zero)
+      Ok (`One x)
   | x, y ->
       Error
         (Error.Coinbase_error
@@ -329,65 +329,32 @@ let compute_statuses
     ~coinbase_receiver ~coinbase_amount ~global_slot ~txn_state_view ~ledger :
     (Staged_ledger_diff.With_valid_signatures_and_proofs.diff, _) result =
   let open Result.Let_syntax in
-  let ( (p1 :
-          ( Transaction_snark_work.Checked.t
+  let (p1
+        : ( Transaction_snark_work.Checked.t
           , _ )
-          Staged_ledger_diff.Pre_diff_two.t )
-      , (p2 :
-          ( Transaction_snark_work.Checked.t
-          , _ )
-          Staged_ledger_diff.Pre_diff_one.t
-          option ) ) =
-    diff
+          Staged_ledger_diff.Pre_diff_two.t ) =
+    fst diff
   in
-  let%bind coinbase_parts_1, coinbase_parts_2 = check_coinbase diff in
+  let%bind coinbase_parts = check_coinbase diff in
   let coinbase_fts =
-    let of_parts = function `Zero -> [] | `One x -> Option.to_list x in
-    of_parts coinbase_parts_1 @ of_parts coinbase_parts_2
+    match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
   in
-  let%bind total_fee_remainder =
+  let%bind fee_remainder =
     Transaction_data_getter_checked.total_fee_remainder
       ~receiver:coinbase_receiver ~to_user_command:User_command.forget_check
-      ~coinbase_fts
-      (p1.commands @ Option.value_map p2 ~default:[] ~f:(fun d -> d.commands))
-      ( p1.completed_works
-      @ Option.value_map p2 ~default:[] ~f:(fun d -> d.completed_works) )
-  in
-  (* Only the pre-diff carrying the coinbase can pay the remainder out. *)
-  let remainder_for = function
-    | `Zero ->
-        Currency.Fee.zero
-    | `One _ ->
-        total_fee_remainder
+      ~coinbase_fts p1.commands p1.completed_works
   in
   (* project transactions into a sequence of transactions *)
-  let project_transactions ~coinbase_parts ~commands ~completed_works
-      ~fee_remainder =
+  let%bind txns =
     let%map { Transaction_data.commands; coinbase; fee_transfers } =
       Transaction_data_getter_checked.get_transaction_data coinbase_parts
-        ~receiver:coinbase_receiver ~coinbase_amount ~fee_remainder commands
-        (completed_works : Transaction_snark_work.Checked.t list)
+        ~receiver:coinbase_receiver ~coinbase_amount ~fee_remainder p1.commands
+        p1.completed_works
     in
     List.map commands ~f:(fun t ->
         Transaction.Command (User_command.forget_check t) )
     @ List.map fee_transfers ~f:(fun t -> Transaction.Fee_transfer t)
     @ List.map (Option.to_list coinbase) ~f:(fun t -> Transaction.Coinbase t)
-  in
-  let project_transactions_pre_diff_two coinbase_parts
-      (p :
-        (Transaction_snark_work.Checked.t, _) Staged_ledger_diff.Pre_diff_two.t
-        ) =
-    project_transactions ~coinbase_parts ~commands:p.commands
-      ~completed_works:p.completed_works
-      ~fee_remainder:(remainder_for coinbase_parts)
-  in
-  let project_transactions_pre_diff_one coinbase_parts
-      (p :
-        (Transaction_snark_work.Checked.t, _) Staged_ledger_diff.Pre_diff_one.t
-        ) =
-    project_transactions ~coinbase_parts ~commands:p.commands
-      ~completed_works:p.completed_works
-      ~fee_remainder:(remainder_for coinbase_parts)
   in
   (* partition a sequence of transactions with statuses into user commands with statuses and internal command statuses *)
   let split_transaction_statuses txns_with_statuses =
@@ -406,38 +373,16 @@ let compute_statuses
         | Transaction.Fee_transfer _ | Transaction.Coinbase _ ->
             Either.Second status )
   in
-  let%bind num_p1_txns, txns =
-    let%map p1_txns = project_transactions_pre_diff_two coinbase_parts_1 p1
-    and p2_txns =
-      Option.value_map
-        ~f:(project_transactions_pre_diff_one coinbase_parts_2)
-        ~default:(Ok []) p2
-    in
-    (List.length p1_txns, p1_txns @ p2_txns)
-  in
   let%map txns_with_statuses =
     Transaction_snark.Transaction_validator.apply_transactions
       ~constraint_constants ~global_slot ~txn_state_view
       ~signature_kind:Mina_signature_kind.t_DEPRECATED ledger txns
     |> Result.map_error ~f:(fun err -> Error.Unexpected err)
   in
-  let p1_txns_with_statuses, p2_txns_with_statuses =
-    List.split_n txns_with_statuses num_p1_txns
+  let commands, internal_command_statuses =
+    split_transaction_statuses txns_with_statuses
   in
-  let p1' =
-    let commands, internal_command_statuses =
-      split_transaction_statuses p1_txns_with_statuses
-    in
-    { p1 with commands; internal_command_statuses }
-  in
-  let p2' =
-    Option.map p2 ~f:(fun p ->
-        let commands, internal_command_statuses =
-          split_transaction_statuses p2_txns_with_statuses
-        in
-        { p with commands; internal_command_statuses } )
-  in
-  (p1', p2')
+  ({ p1 with commands; internal_command_statuses }, None)
 
 let get_impl (type c) ~get_transaction_data ~total_fee_remainder
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
@@ -457,58 +402,27 @@ let get_impl (type c) ~get_transaction_data ~total_fee_remainder
                  constraint_constants.coinbase_amount ) ) )
       ~f:(fun x -> Ok x)
   in
-  let t1, t2 = diff in
-  let%bind coinbase_parts_1, coinbase_parts_2 = check_coinbase diff in
+  let%bind coinbase_parts = check_coinbase diff in
+  let { Staged_ledger_diff.Pre_diff_two.commands
+      ; completed_works
+      ; internal_command_statuses
+      ; coinbase = _
+      } =
+    fst diff
+  in
   let coinbase_fts =
-    let of_parts = function `Zero -> [] | `One x -> Option.to_list x in
-    of_parts coinbase_parts_1 @ of_parts coinbase_parts_2
+    match coinbase_parts with `Zero -> [] | `One x -> Option.to_list x
   in
-  let%bind total_fee_remainder =
+  let%bind fee_remainder =
     total_fee_remainder ~receiver:coinbase_receiver ~to_user_command
-      ~coinbase_fts
-      ( t1.Staged_ledger_diff.Pre_diff_two.commands
-      @ Option.value_map t2 ~default:[] ~f:(fun d ->
-            d.Staged_ledger_diff.Pre_diff_one.commands ) )
-      ( t1.completed_works
-      @ Option.value_map t2 ~default:[] ~f:(fun d -> d.completed_works) )
+      ~coinbase_fts commands completed_works
   in
-  (* Only the pre-diff carrying the coinbase can pay the remainder out. *)
-  let remainder_for = function
-    | `Zero ->
-        Currency.Fee.zero
-    | `One _ ->
-        total_fee_remainder
-  in
-  let apply_pre_diff_with_at_most_two coinbase_parts
-      (t1 : _ Staged_ledger_diff.Pre_diff_two.t) =
+  let%map { transactions; work; commands_count; coinbase } =
     get_individual_info ~get_transaction_data coinbase_parts
-      ~receiver:coinbase_receiver t1.commands t1.completed_works
-      ~coinbase_amount
-      ~fee_remainder:(remainder_for coinbase_parts)
-      ~internal_command_statuses:t1.internal_command_statuses
+      ~receiver:coinbase_receiver commands completed_works ~coinbase_amount
+      ~fee_remainder ~internal_command_statuses
   in
-  let apply_pre_diff_with_at_most_one coinbase_parts
-      (t2 : _ Staged_ledger_diff.Pre_diff_one.t) =
-    get_individual_info ~get_transaction_data coinbase_parts
-      ~receiver:coinbase_receiver t2.commands t2.completed_works
-      ~coinbase_amount
-      ~fee_remainder:(remainder_for coinbase_parts)
-      ~internal_command_statuses:t2.internal_command_statuses
-  in
-  let%bind p1 = apply_pre_diff_with_at_most_two coinbase_parts_1 (fst diff) in
-  let%map p2 =
-    Option.value_map
-      ~f:(fun d -> apply_pre_diff_with_at_most_one coinbase_parts_2 d)
-      (snd diff)
-      ~default:
-        (Ok
-           { transactions = []; work = []; commands_count = 0; coinbase = None }
-        )
-  in
-  ( p1.transactions @ p2.transactions
-  , p1.work @ p2.work
-  , p1.commands_count + p2.commands_count
-  , Option.first_some p1.coinbase p2.coinbase )
+  (transactions, work, commands_count, coinbase)
 
 (* TODO: This is important *)
 let get ~check ~constraint_constants ~coinbase_receiver ~supercharge_coinbase t
