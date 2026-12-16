@@ -14,16 +14,13 @@ If no CI jobs started, check that your membership to O(1) Labs/mina organisation
 is public. If your membership is private, the jobs will not start and
 `!ci-build-me` won't have an impact.
 
-Note also that the script is a Google Cloud Function deployed by hand, so a
-command that exists in `src/index.js` on your branch does nothing until someone
-redeploys it.
+Note also that the script is one Google Cloud Function for every branch, so a
+new command works only after the platform team deploys it.
 
-If CI jobs are still not running, you may be able to find and fix the error in
-the script. The script
-lives in `frontend/ci-build-me/src/index.js`, and instructions for deploying
-the new version are in the readme at `frontend/ci-build-me/README.md`. You
-should still follow normal procedure: submit a pull request and await approval
-for the changes before attempting to deploy the fixed script.
+The script was in `frontend/ci-build-me` of this repository. It is now in the
+o1Labs repository `o1-labs/ci-build-me`, which the platform team maintains. If
+CI jobs are still not running after you checked the points above, ask the
+platform team.
 
 ## Integration test failures
 
