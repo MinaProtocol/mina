@@ -66,9 +66,7 @@ let test_case (test_data : t) =
   in
 
   let%map () =
-    assert_replayer_run_against_last_block
-      ~replayer_input_file_path:
-        (Network_data.replayer_input_file_path test_data.network_data)
+    assert_replayer_run_against_last_block ~network_data:test_data.network_data
       archive_uri temp_dir
   in
 
