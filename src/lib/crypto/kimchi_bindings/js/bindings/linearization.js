@@ -171,18 +171,21 @@ var linearization_constant_term_of_json = function (json) {
   );
 };
 
-// Provides: linearization_polish_token_of_json
+// Provides: linearization_polish_token_for_ocaml_evaluation_order_of_json
 // Requires: linearization_variant_of_json, linearization_constant_of_json, linearization_constant_term_of_json, linearization_column_of_json, linearization_feature_flag_of_json
-var linearization_polish_token_of_json = function (json) {
+var linearization_polish_token_for_ocaml_evaluation_order_of_json = function (
+  json
+) {
   var non_constants = [
     'Constant',
     'Challenge',
+    'AlphaPow',
     'Cell',
-    'Pow',
     'UnnormalizedLagrangeBasis',
-    'Load',
-    'SkipIf',
-    'SkipIfNot',
+    'Pow',
+    'PushFromCache',
+    'IfFeature',
+    'Else',
   ];
   var args_of_json = {
     Constant: function (constant_term) {
@@ -196,36 +199,40 @@ var linearization_polish_token_of_json = function (json) {
         ),
       ];
     },
+    AlphaPow: function (n) {
+      return [n];
+    },
     Cell: function (column_row) {
       return [
         linearization_column_of_json(column_row[0]),
         linearization_constant_of_json(['Curr', 'Next'], column_row[1]),
       ];
     },
-    Pow: function (n) {
-      return [n];
-    },
     UnnormalizedLagrangeBasis: function (zk_rows_offset) {
       return [zk_rows_offset[0] ? 1 : 0, zk_rows_offset[1]];
     },
-    Load: function (i) {
+    Pow: function (n) {
+      return [n];
+    },
+    PushFromCache: function (i) {
       return [i];
     },
-    SkipIf: function (flag_count) {
+    IfFeature: function (flag_count) {
       return [linearization_feature_flag_of_json(flag_count[0]), flag_count[1]];
     },
-    SkipIfNot: function (flag_count) {
-      return [linearization_feature_flag_of_json(flag_count[0]), flag_count[1]];
+    Else: function (n) {
+      return [n];
     },
   };
   return linearization_variant_of_json(
     [
-      'Dup',
-      'Add',
-      'Mul',
-      'Sub',
       'VanishesOnZeroKnowledgeAndPreviousRows',
-      'Store',
+      'Double',
+      'Square',
+      'AddSecondAndFirst',
+      'SubFirstFromSecond',
+      'MulSecondByFirst',
+      'PopIntoCache',
     ],
     non_constants,
     args_of_json,
@@ -234,10 +241,12 @@ var linearization_polish_token_of_json = function (json) {
 };
 
 // Provides: linearization_tokens_of_json
-// Requires: linearization_polish_token_of_json, caml_string_of_jsstring
+// Requires: linearization_polish_token_for_ocaml_evaluation_order_of_json, caml_string_of_jsstring
 var linearization_tokens_of_json = function (json) {
   var tokens_of_json = function (tokens) {
-    return [0].concat(tokens.map(linearization_polish_token_of_json));
+    return [0].concat(
+      tokens.map(linearization_polish_token_for_ocaml_evaluation_order_of_json)
+    );
   };
   var constant_and_index_terms = JSON.parse(json);
   var index_terms = constant_and_index_terms[1].map(function (column_tokens) {

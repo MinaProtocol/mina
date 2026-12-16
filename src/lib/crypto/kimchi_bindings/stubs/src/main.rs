@@ -131,7 +131,7 @@ fn generate_types_bindings(mut w: impl std::io::Write, env: &mut Env) {
     decl_type!(w, env, Column => "column");
     decl_type!(w, env, BerkeleyChallengeTerm => "challenge_term");
     decl_type!(w, env, FfiConstantTerm => "constant_term");
-    decl_type!(w, env, FfiPolishToken => "polish_token");
+    decl_type!(w, env, FfiPolishToken => "polish_token_for_ocaml_evaluation_order");
 
     decl_type!(w, env, CamlOracles<T1> => "oracles");
     decl_module!(w, env, "VerifierIndex", {

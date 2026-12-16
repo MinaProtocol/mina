@@ -603,14 +603,14 @@ module Protocol = struct
   module Linearization = struct
     external fp_linearization_tokens :
          Kimchi_types.feature_flags option
-      -> Kimchi_types.polish_token array
-         * (string * Kimchi_types.polish_token array) array
-      = "fp_linearization_tokens"
+      -> Kimchi_types.polish_token_for_ocaml_evaluation_order array
+         * (string * Kimchi_types.polish_token_for_ocaml_evaluation_order array)
+           array = "fp_linearization_tokens"
 
     external fq_linearization_tokens :
          Kimchi_types.feature_flags option
-      -> Kimchi_types.polish_token array
-         * (string * Kimchi_types.polish_token array) array
-      = "fq_linearization_tokens"
+      -> Kimchi_types.polish_token_for_ocaml_evaluation_order array
+         * (string * Kimchi_types.polish_token_for_ocaml_evaluation_order array)
+           array = "fq_linearization_tokens"
   end
 end

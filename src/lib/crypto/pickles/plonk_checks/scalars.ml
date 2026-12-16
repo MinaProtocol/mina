@@ -63,8 +63,8 @@ module type S = sig
   val constant_term : 'a Env.t -> 'a
 end
 
-let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array)
-    : a =
+let interpret (type a) (env : a Env.t)
+    (tokens : Kimchi_types.polish_token_for_ocaml_evaluation_order array) : a =
   let { Env.add
       ; sub
       ; mul
@@ -87,19 +87,19 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
       } =
     env
   in
-  (* A [Store]'s cache slot is its position among all the [Store]s, so that it
-     does not depend on which [if_feature] branches are evaluated, or how
-     often. *)
-  let n_stores = ref 0 in
-  let store_slot =
+  (* A [PopIntoCache]'s cache slot is its position among all the
+     [PopIntoCache]s, so that it does not depend on which [if_feature] branches
+     are evaluated, or how often. *)
+  let n_slots = ref 0 in
+  let cache_slot =
     Array.map tokens ~f:(function
-      | Store ->
-          let slot = !n_stores in
-          incr n_stores ; slot
+      | PopIntoCache ->
+          let slot = !n_slots in
+          incr n_slots ; slot
       | _ ->
           -1 )
   in
-  let cache : a option array = Array.create ~len:!n_stores None in
+  let cache : a option array = Array.create ~len:!n_slots None in
   let rec eval ~start ~len : a =
     let stack = ref [] in
     let push x = stack := x :: !stack in
@@ -111,16 +111,12 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
       | [] ->
           failwith "Scalars: stack underflow"
     in
-    (* The left operand of a binary operator is on top of the stack. *)
     let binop op =
-      let left = pop () in
-      let right = pop () in
-      push (op left right)
+      let second = pop () in
+      let first = pop () in
+      push (op second first)
     in
     let i = ref start in
-    let next_token () =
-      if !i + 1 < start + len then Some tokens.(!i + 1) else None
-    in
     while !i < start + len do
       ( match tokens.(!i) with
       | Constant EndoCoefficient ->
@@ -129,13 +125,10 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
           push (mds (row, col))
       | Constant (Literal hex) ->
           push (field hex)
-      | Challenge Alpha -> (
-          match next_token () with
-          | Some (Pow n) ->
-              push (alpha_pow n) ;
-              incr i
-          | _ ->
-              failwith "Scalars: alpha is not followed by Pow" )
+      | Challenge Alpha ->
+          failwith "Scalars: alpha occurs only as AlphaPow"
+      | AlphaPow n ->
+          push (alpha_pow n)
       | Challenge Beta ->
           push beta
       | Challenge Gamma ->
@@ -144,43 +137,35 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
           push joint_combiner
       | Cell (col, row) ->
           push (cell (var (col, row)))
-      | Dup -> (
-          let x = pop () in
-          match next_token () with
-          | Some Add ->
-              push (double x) ;
-              incr i
-          | Some Mul ->
-              push (square x) ;
-              incr i
-          | _ ->
-              failwith "Scalars: Dup is not followed by Add or Mul" )
-      | Pow n ->
-          push (pow (pop (), n))
-      | Add ->
-          binop add
-      | Sub ->
-          binop sub
-      | Mul ->
-          binop mul
       | VanishesOnZeroKnowledgeAndPreviousRows ->
           push vanishes_on_zero_knowledge_and_previous_rows
       | UnnormalizedLagrangeBasis (zk_rows, offset) ->
           push (unnormalized_lagrange_basis (zk_rows, offset))
-      | Store ->
-          cache.(store_slot.(!i)) <- Some (pop ())
-      | Load slot ->
+      | Pow n ->
+          push (pow (pop (), n))
+      | Double ->
+          push (double (pop ()))
+      | Square ->
+          push (square (pop ()))
+      | AddSecondAndFirst ->
+          binop add
+      | SubFirstFromSecond ->
+          binop sub
+      | MulSecondByFirst ->
+          binop mul
+      | PopIntoCache ->
+          cache.(cache_slot.(!i)) <- Some (pop ())
+      | PushFromCache slot ->
           push (Option.value_exn cache.(slot))
-      | SkipIfNot (feature, n_true) ->
-          (* [SkipIfNot (f, n_true); <true>; SkipIf (f, n_false); <false>] *)
+      | IfFeature (feature, n_true) ->
           let true_start = !i + 1 in
           let after_true = true_start + n_true in
           let n_false =
             match tokens.(after_true) with
-            | SkipIf (_, n_false) ->
+            | Else n_false ->
                 n_false
             | _ ->
-                failwith "Scalars: SkipIfNot is not matched by a SkipIf"
+                failwith "Scalars: IfFeature is not matched by an Else"
           in
           let false_start = after_true + 1 in
           push
@@ -189,8 +174,8 @@ let interpret (type a) (env : a Env.t) (tokens : Kimchi_types.polish_token array
                , (fun () -> eval ~start:true_start ~len:n_true)
                , fun () -> eval ~start:false_start ~len:n_false ) ) ;
           i := false_start + n_false - 1
-      | SkipIf _ ->
-          failwith "Scalars: SkipIf is not preceded by a SkipIfNot" ) ;
+      | Else _ ->
+          failwith "Scalars: Else is not preceded by an IfFeature" ) ;
       incr i
     done ;
     let result = pop () in

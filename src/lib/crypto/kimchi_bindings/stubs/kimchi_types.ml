@@ -221,21 +221,23 @@ type nonrec constant_term =
   | Mds of int * int
   | Literal of string
 
-type nonrec polish_token =
+type nonrec polish_token_for_ocaml_evaluation_order =
   | Constant of constant_term
   | Challenge of challenge_term
+  | AlphaPow of int
   | Cell of column * curr_or_next
-  | Dup
-  | Pow of int
-  | Add
-  | Mul
-  | Sub
   | VanishesOnZeroKnowledgeAndPreviousRows
   | UnnormalizedLagrangeBasis of bool * int
-  | Store
-  | Load of int
-  | SkipIf of feature_flag * int
-  | SkipIfNot of feature_flag * int
+  | Pow of int
+  | Double
+  | Square
+  | AddSecondAndFirst
+  | SubFirstFromSecond
+  | MulSecondByFirst
+  | PopIntoCache
+  | PushFromCache of int
+  | IfFeature of feature_flag * int
+  | Else of int
 
 type nonrec 'f oracles =
   { o : 'f random_oracles
