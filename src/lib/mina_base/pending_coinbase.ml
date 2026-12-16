@@ -581,10 +581,6 @@ module Make_str (A : Wire_types.Concrete) = struct
     (* Total number of stacks *)
     let max_coinbase_stack_count ~depth = Int.pow 2 depth
 
-    let chain if_ b ~then_ ~else_ =
-      let%bind then_ = then_ and else_ = else_ in
-      if_ b ~then_ ~else_
-
     (*pair of coinbase and state stacks*)
     module Stack = struct
       module Poly = struct
@@ -947,14 +943,15 @@ module Make_str (A : Wire_types.Concrete) = struct
             Currency.Amount.Checked.if_ supercharge_coinbase
               ~then_:supercharged_coinbase ~else_:coinbase_amount
           in
-          let%bind rem_amount =
+          (*A block's coinbase may not exceed the protocol's amount for the
+            block*)
+          let%bind (_ : Currency.Amount.var) =
             Currency.Amount.Checked.sub total_coinbase_amount amount
           in
           let%bind no_coinbase_in_this_stack =
             Update.Action.Checked.update_two_stacks_coinbase_in_second action
           in
           let%bind amount1_equal_to_zero = equal_to_zero amount in
-          let%bind amount2_equal_to_zero = equal_to_zero rem_amount in
           (*if no update then coinbase amount has to be zero*)
           let%bind () =
             with_label __LOC__ (fun () ->
@@ -966,19 +963,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           let%bind no_coinbase =
             Boolean.(no_update ||| no_coinbase_in_this_stack)
           in
-          (* TODO: Optimize here since we are pushing twice to the same stack *)
-          let%bind stack_with_amount1 =
+          let%bind stack_with_coinbase =
             Stack.Checked.push_coinbase (coinbase_receiver, amount) stack
           in
-          let%bind stack_with_amount2 =
-            Stack.Checked.push_coinbase
-              (coinbase_receiver, rem_amount)
-              stack_with_amount1
-          in
-          chain Stack.if_ no_coinbase ~then_:(return stack)
-            ~else_:
-              (Stack.if_ amount2_equal_to_zero ~then_:stack_with_amount1
-                 ~else_:stack_with_amount2 )
+          Stack.if_ no_coinbase ~then_:stack ~else_:stack_with_coinbase
         in
         (*This is for the second stack for when transactions in a block occupy
           two trees of the scan state; the second tree's stack is freshly
@@ -1343,34 +1331,15 @@ module Make_str (A : Wire_types.Concrete) = struct
   end
 
   let add_coinbase_with_zero_checks (type t)
-      (module T : Pending_coinbase_intf with type t = t) (t : t)
-      ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-      ~coinbase ~supercharged_coinbase ~state_body_hash ~global_slot =
+      (module T : Pending_coinbase_intf with type t = t) (t : t) ~coinbase
+      ~state_body_hash ~global_slot =
     if Amount.equal coinbase.Coinbase.amount Amount.zero then t
     else
-      let max_coinbase_amount =
-        if supercharged_coinbase then
-          Option.value_exn
-            (Currency.Amount.scale constraint_constants.coinbase_amount
-               constraint_constants.supercharged_coinbase_factor )
-        else constraint_constants.coinbase_amount
-      in
-      let coinbase' =
-        Coinbase.create
-          ~amount:
-            (Option.value_exn (Amount.sub max_coinbase_amount coinbase.amount))
-          ~receiver:coinbase.receiver ~fee_transfer:None
-        |> Or_error.ok_exn
-      in
       let t_with_state =
         T.add_state t state_body_hash global_slot |> Or_error.ok_exn
       in
       (*add coinbase to the same stack*)
-      let interim_tree =
-        T.add_coinbase t_with_state ~coinbase |> Or_error.ok_exn
-      in
-      if Amount.equal coinbase'.amount Amount.zero then interim_tree
-      else T.add_coinbase interim_tree ~coinbase:coinbase' |> Or_error.ok_exn
+      T.add_coinbase t_with_state ~coinbase |> Or_error.ok_exn
 
   let%test_unit "Checked_stack = Unchecked_stack" =
     let open Quickcheck in
@@ -1422,10 +1391,9 @@ module Make_str (A : Wire_types.Concrete) = struct
             else Update_one)
         in
         let unchecked =
-          add_coinbase_with_zero_checks ~constraint_constants
+          add_coinbase_with_zero_checks
             (module T)
             pending_coinbases ~coinbase ~state_body_hash ~global_slot
-            ~supercharged_coinbase
         in
         (* inside the `open' below, Checked means something else, so define this function *)
         let f_add_coinbase = Checked.add_coinbase ~constraint_constants in
@@ -1501,10 +1469,9 @@ module Make_str (A : Wire_types.Concrete) = struct
             else Update_one)
         in
         let unchecked =
-          add_coinbase_with_zero_checks ~constraint_constants
+          add_coinbase_with_zero_checks
             (module T)
             pending_coinbases ~coinbase ~state_body_hash ~global_slot
-            ~supercharged_coinbase
         in
         (* inside the `open' below, Checked means something else, so define these functions *)
         let f_add_coinbase = Checked.add_coinbase ~constraint_constants in
@@ -1601,14 +1568,13 @@ module Make_str (A : Wire_types.Concrete) = struct
             List.fold coinbases ~init:t'
               ~f:(fun
                    pending_coinbases
-                   ( (coinbase, `Supercharged_coinbase supercharged_coinbase)
+                   ( (coinbase, `Supercharged_coinbase _supercharged_coinbase)
                    , state_body_hash
                    , global_slot )
                  ->
-                add_coinbase_with_zero_checks ~constraint_constants
+                add_coinbase_with_zero_checks
                   (module Pending_coinbase)
-                  pending_coinbases ~coinbase ~state_body_hash ~global_slot
-                  ~supercharged_coinbase )
+                  pending_coinbases ~coinbase ~state_body_hash ~global_slot )
           in
           let new_stack =
             Or_error.ok_exn @@ Pending_coinbase.current_stack updated
@@ -1735,9 +1701,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                 remove_coinbase_stack ~ring_size t |> Or_error.ok_exn |> snd
               else t
             in
-            add_coinbase_with_zero_checks ~constraint_constants
+            add_coinbase_with_zero_checks
               (module T)
-              t ~coinbase ~state_body_hash ~global_slot ~supercharged_coinbase
+              t ~coinbase ~state_body_hash ~global_slot
           in
           let checked =
             checked_root t ~current ~next ~proof_emitted
