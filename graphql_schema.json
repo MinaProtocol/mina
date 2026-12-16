@@ -8497,6 +8497,49 @@
           "possibleTypes": null
         },
         {
+          "kind": "OBJECT",
+          "name": "VerificationKeyPermission",
+          "description": null,
+          "fields": [
+            {
+              "name": "auth",
+              "description": null,
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "AuthRequired",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
+              "name": "txnVersion",
+              "description": null,
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "UInt32",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            }
+          ],
+          "inputFields": null,
+          "interfaces": [],
+          "enumValues": null,
+          "possibleTypes": null
+        },
+        {
           "kind": "SCALAR",
           "name": "AuthRequired",
           "description": "Kind of authorization required",
@@ -11941,6 +11984,23 @@
               "deprecationReason": null
             },
             {
+              "name": "pendingCoinbaseStackIndex",
+              "description":
+                "Ring slot of the pending coinbase stack for the newest scan state tree",
+              "args": [],
+              "type": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "SCALAR",
+                  "name": "UInt32",
+                  "ofType": null
+                }
+              },
+              "isDeprecated": false,
+              "deprecationReason": null
+            },
+            {
               "name": "stagedLedgerProofEmitted",
               "description":
                 "Block finished a staged ledger, and a proof was emitted from it and included into this block's proof. If there is no transition frontier available or no block found, this will return null.",
@@ -12585,50 +12645,6 @@
           "possibleTypes": null
         },
         {
-          "kind": "OBJECT",
-          "name": "VerificationKeyPermission",
-          "description": null,
-          "fields": [
-            {
-              "name": "auth",
-              "description":
-                "Authorization required to set the verification key of the zkApp associated with the account",
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "ENUM",
-                  "name": "AccountAuthRequired",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            },
-            {
-              "name": "txnVersion",
-              "description": null,
-              "args": [],
-              "type": {
-                "kind": "NON_NULL",
-                "name": null,
-                "ofType": {
-                  "kind": "SCALAR",
-                  "name": "String",
-                  "ofType": null
-                }
-              },
-              "isDeprecated": false,
-              "deprecationReason": null
-            }
-          ],
-          "inputFields": null,
-          "interfaces": [],
-          "enumValues": null,
-          "possibleTypes": null
-        },
-        {
           "kind": "ENUM",
           "name": "AccountAuthRequired",
           "description": "Kind of authorization required",
@@ -12779,8 +12795,8 @@
                 "kind": "NON_NULL",
                 "name": null,
                 "ofType": {
-                  "kind": "OBJECT",
-                  "name": "VerificationKeyPermission",
+                  "kind": "ENUM",
+                  "name": "AccountAuthRequired",
                   "ofType": null
                 }
               },

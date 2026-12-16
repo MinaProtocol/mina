@@ -38,6 +38,9 @@ in  { pipeline =
                   , S.exactly ("buildkite/src/Jobs/Test/" ++ name) "dhall"
                   , S.exactly "scripts/hardfork/build-and-test" "sh"
                   , S.strictlyStart (S.contains "scripts/mina-local-network")
+                  , S.strictlyStart (S.contains "src/app/archive")
+                  , S.strictlyStart (S.contains "src/app/rosetta")
+                  , S.exactly "buildkite/scripts/tests/rosetta/install-cli" "sh"
                   ]
                 , path = "Test"
                 , name = name

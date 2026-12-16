@@ -8,6 +8,9 @@ open Mina_transaction
 module Make (Inputs : Intf.Test.Inputs_intf) = struct
   open Inputs
 
+  (* Longest time for a stopped node to start again and load its frontier *)
+  let max_restart_ms = 240_000
+
   (* Call [f] [n] times in sequence *)
   let repeat_seq ~n ~f =
     let open Malleable_error.Let_syntax in
@@ -408,7 +411,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     in
     let permissions_compat =
       compatible_item requested_update.permissions ledger_update.permissions
-        ~equal:Mina_base.Permissions.equal
+        ~equal:Mina_base.Permissions.Update.equal
     in
     let zkapp_uris_compat =
       compatible_item requested_update.zkapp_uri ledger_update.zkapp_uri

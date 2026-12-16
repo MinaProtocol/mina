@@ -25,6 +25,7 @@ let sample_block_sexp =
             "\147\141\184\201\248,\140\181\141?>\244\253%\0006\164\141&\167\018u=/\222Z\189\003\168\\\171\244")))
          (pending_coinbase_hash
           5047055522714573962451932445720607459327212603444463294362216371066600674316)))
+       (pending_coinbase_stack_index 0)
        (genesis_ledger_hash
         4958998934359971061501155897206360741418847934692582646141869034661458403276)
        (ledger_proof_statement
@@ -293,7 +294,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -310,7 +311,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -327,7 +328,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -344,7 +345,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -361,7 +362,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -378,7 +379,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -395,7 +396,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -412,7 +413,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -429,7 +430,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -446,7 +447,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -463,7 +464,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -480,7 +481,7 @@ let sample_block_sexp =
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
        (set_delegate Signature) (set_permissions Signature)
-       (set_verification_key (Signature 2)) (set_zkapp_uri Signature)
+       (set_verification_key Signature) (set_zkapp_uri Signature)
        (edit_action_state Signature) (set_token_symbol Signature)
        (increment_nonce Signature) (set_voting_for Signature)
        (set_timing Signature)))
@@ -509,6 +510,7 @@ let sample_block_json =
             },
             "pending_coinbase_hash": "2mzcFr5TxgWNmHe2dBbvGZRqSGLjx8vRxAZJL3nDdM1gHEBD3YYo"
           },
+          "pending_coinbase_stack_index": "0",
           "genesis_ledger_hash": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
           "ledger_proof_statement": {
             "source": {
@@ -917,7 +919,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -975,7 +977,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1033,7 +1035,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "3"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1091,7 +1093,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1149,7 +1151,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1207,7 +1209,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1265,7 +1267,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1323,7 +1325,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1381,7 +1383,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1439,7 +1441,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1497,7 +1499,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
@@ -1555,7 +1557,7 @@ let sample_block_json =
               "Signature"
             ],
             "set_verification_key": [
-              ["Signature"], "2"
+              "Signature"
             ],
             "set_zkapp_uri": [
               "Signature"
