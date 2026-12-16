@@ -1596,13 +1596,11 @@ module T = struct
             (*number of [fee_transfers] keys other than [receiver_pk]*)
       ; other_prover_fees : Fee.t Or_error.t
             (*fees in [fee_transfers] owed to provers other than [receiver_pk]*)
-      ; add_coinbase : bool
       ; coinbase : Coinbase.Fee_transfer.t Staged_ledger_diff.At_most_one.t
       ; supercharge_coinbase : bool
       ; receiver_pk : Public_key.Compressed.t
       ; budget : Fee.t Or_error.t
       ; is_coinbase_receiver_new : bool
-      ; logger : (Logger.t[@sexp.opaque])
       }
 
     let coinbase_ft (cw : Transaction_snark_work.Checked.t) =
@@ -1674,26 +1672,22 @@ module T = struct
           if Fee.equal fee Fee.zero then None else Some (prover, fee) )
       |> List.rev
 
-    let init_coinbase_and_fee_transfers ~constraint_constants cw_list
-        ~add_coinbase ~job_count ~slots ~is_coinbase_receiver_new
-        ~supercharge_coinbase =
+    let init_coinbase_and_fee_transfers ~constraint_constants cw_list ~job_count
+        ~slots ~is_coinbase_receiver_new ~supercharge_coinbase =
       let coinbase, rem_cw =
         match
-          ( add_coinbase
-          , coinbase_work ~constraint_constants cw_list
-              ~is_coinbase_receiver_new ~supercharge_coinbase )
+          coinbase_work ~constraint_constants cw_list ~is_coinbase_receiver_new
+            ~supercharge_coinbase
         with
-        | true, Some (ft, rem_cw) ->
+        | Some (ft, rem_cw) ->
             (ft, rem_cw)
-        | true, None ->
+        | None ->
             (* Coinbase could not be added because work-fees > coinbase-amount *)
             if job_count = 0 || slots - job_count >= 1 then
               (* Either no jobs are required or there is a free slot that can be
                  filled without having to include any work *)
               (One None, cw_list)
             else (Zero, cw_list)
-        | _ ->
-            (Zero, cw_list)
       in
       (coinbase, singles_of_remaining_work rem_cw)
 
@@ -1725,15 +1719,14 @@ module T = struct
 
     let init ~constraint_constants (uc_seq : User_command.Valid.t Sequence.t)
         (cw_seq : Transaction_snark_work.Checked.t Sequence.t)
-        (partitions : Scan_state.Space_partition.t) ~receiver_pk ~add_coinbase
-        ~supercharge_coinbase logger ~is_coinbase_receiver_new =
+        (partitions : Scan_state.Space_partition.t) ~receiver_pk
+        ~supercharge_coinbase ~is_coinbase_receiver_new =
       let slots, job_count = partitions.first in
       let uc_list = Sequence.to_list uc_seq in
       let cw_list = Sequence.to_list cw_seq in
       let coinbase, singles =
-        init_coinbase_and_fee_transfers ~constraint_constants cw_list
-          ~add_coinbase ~job_count ~slots ~is_coinbase_receiver_new
-          ~supercharge_coinbase
+        init_coinbase_and_fee_transfers ~constraint_constants cw_list ~job_count
+          ~slots ~is_coinbase_receiver_new ~supercharge_coinbase
       in
       let fee_transfers =
         Public_key.Compressed.Map.of_alist_reduce singles ~f:(fun f1 f2 ->
@@ -1764,13 +1757,11 @@ module T = struct
       ; fee_transfers
       ; other_prover_count = count_other_provers ~receiver_pk fee_transfers
       ; other_prover_fees = sum_other_prover_fees ~receiver_pk fee_transfers
-      ; add_coinbase
       ; supercharge_coinbase
       ; receiver_pk
       ; coinbase
       ; budget
       ; is_coinbase_receiver_new
-      ; logger
       }
 
     let reselect_coinbase_work ~constraint_constants t =
@@ -2002,13 +1993,13 @@ module T = struct
                (User_command.forget_check uc)
                log ) )
 
-  let one_prediff ~constraint_constants cw_seq ts_seq ~receiver ~add_coinbase
-      (partitions : Scan_state.Space_partition.t) logger
-      ~is_coinbase_receiver_new partition ~supercharge_coinbase =
+  let one_prediff ~constraint_constants cw_seq ts_seq ~receiver
+      (partitions : Scan_state.Space_partition.t) ~is_coinbase_receiver_new
+      partition ~supercharge_coinbase =
     O1trace.sync_thread "create_staged_ledger_diff_one_prediff" (fun () ->
         let init_resources =
           Resources.init ~constraint_constants ts_seq cw_seq partitions
-            ~receiver_pk:receiver ~add_coinbase logger ~is_coinbase_receiver_new
+            ~receiver_pk:receiver ~is_coinbase_receiver_new
             ~supercharge_coinbase
         in
         let log =
@@ -2027,13 +2018,12 @@ module T = struct
      coinbase. Which of them fall in the next scan state tree depends only on
      how many there are, so the diff needs just one pre-diff even when it spans
      two trees. *)
-  let generate ~constraint_constants logger cw_seq ts_seq ~receiver
+  let generate ~constraint_constants cw_seq ts_seq ~receiver
       ~is_coinbase_receiver_new ~supercharge_coinbase
       (partitions : Scan_state.Space_partition.t) =
     let (res : Resources.t), log =
       one_prediff ~constraint_constants cw_seq ts_seq ~receiver partitions
-        ~add_coinbase:true logger ~is_coinbase_receiver_new
-        ~supercharge_coinbase `First
+        ~is_coinbase_receiver_new ~supercharge_coinbase `First
     in
     let log =
       Diff_creation_log.end_log log
@@ -2199,7 +2189,7 @@ module T = struct
             [%log internal] "Generate_staged_ledger_diff" ;
             let diff, log =
               O1trace.sync_thread "generate_staged_ledger_diff" (fun () ->
-                  generate ~constraint_constants logger completed_works_seq
+                  generate ~constraint_constants completed_works_seq
                     valid_on_this_ledger ~receiver:coinbase_receiver
                     ~is_coinbase_receiver_new ~supercharge_coinbase partitions )
             in
