@@ -164,12 +164,15 @@ cp src/app/archive/create_schema.sql "$ARCHIVE_SQL_DIR/prefork_create_schema.sql
 git checkout "$TEST_COMMIT"
 build_daemon postfork-devnet \
   src/app/archive_hardfork_toolbox/archive_hardfork_toolbox.exe \
+  src/app/patch_fork_ledgers/patch_fork_ledgers.exe \
   src/app/rosetta/rosetta.exe \
   src/app/rosetta/ocaml-signer/signer.exe \
   src/app/mina_graphql_client/mina_graphql_client_app.exe
 
 cp _build/default/src/app/archive_hardfork_toolbox/archive_hardfork_toolbox.exe \
   postfork-devnet-archive/bin/mina-archive-hardfork-toolbox
+cp _build/default/src/app/patch_fork_ledgers/patch_fork_ledgers.exe \
+  postfork-devnet/bin/patch_fork_ledgers
 cp _build/default/src/app/rosetta/rosetta.exe postfork-devnet/bin/rosetta
 cp _build/default/src/app/rosetta/ocaml-signer/signer.exe \
   postfork-devnet/bin/mina-ocaml-signer
@@ -209,6 +212,7 @@ hardfork_test/bin/hardfork_test \
   --main-runtime-genesis-ledger prefork-devnet/bin/runtime_genesis_ledger \
   --fork-mina-exe postfork-devnet/bin/mina \
   --fork-runtime-genesis-ledger postfork-devnet/bin/runtime_genesis_ledger \
+  --fork-ledger-patch-exe postfork-devnet/bin/patch_fork_ledgers \
   --mina-graphql-client-exe mina-graphql-client/bin/mina-graphql-client \
   --slot-tx-end "$SLOT_TX_END" \
   --slot-chain-end "$SLOT_CHAIN_END" \
