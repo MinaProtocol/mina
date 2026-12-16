@@ -12,6 +12,8 @@ module type Full = sig
         ; fee_transfer : Fee_transfer.Stable.V1.t option
         }
       [@@deriving sexp, bin_io, compare, equal, version, hash, yojson]
+
+      val to_latest : t -> t
     end
 
     module Latest = V1
@@ -49,6 +51,14 @@ module type Full = sig
     -> receiver:Public_key.Compressed.t
     -> fee_transfer:Fee_transfer.t option
     -> t Or_error.t
+
+  (** [create], for a coinbase of version 1, as the blocks of an earlier
+      version carry. *)
+  val create_v1 :
+       amount:Currency.Amount.t
+    -> receiver:Public_key.Compressed.t
+    -> fee_transfer:Fee_transfer.t option
+    -> Stable.V1.t Or_error.t
 
   val expected_supply_increase : t -> Currency.Amount.t Or_error.t
 
