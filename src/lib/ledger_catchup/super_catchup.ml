@@ -1243,10 +1243,19 @@ let create_job_handler ~context:(module Context : CONTEXT) ~trust_system
                   (Mina_block.Stable.Latest.body block)
               then return true
               else
+                let state_hash =
+                  ( Mina_block.Stable.Latest.header block
+                  |> Mina_block.Header.protocol_state
+                  |> Mina_state.Protocol_state.hashes )
+                    .state_hash
+                in
                 let%map () =
                   Trust_system.record trust_system logger peer
                     ( Trust_system.Actions.Gossiped_invalid_transition
-                    , Some ("invalid body reference", []) )
+                    , Some
+                        ( "invalid body reference"
+                        , [ ("state_hash", State_hash.to_yojson state_hash) ] )
+                    )
                 in
                 false )
         in
