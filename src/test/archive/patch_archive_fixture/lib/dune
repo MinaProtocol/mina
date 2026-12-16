@@ -1,0 +1,24 @@
+(library
+ (name released_fixture)
+ (libraries
+  ;; opam libraries
+  async
+  core
+  yojson
+  ;; local libraries
+  cache_dir
+  genesis_constants
+  genesis_ledger_helper
+  logger
+  mina_automation
+  mina_base
+  mina_block
+  mina_ledger
+  mina_runtime_config
+  mina_state
+  mina_stdlib_unix
+  released_ledger)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))
