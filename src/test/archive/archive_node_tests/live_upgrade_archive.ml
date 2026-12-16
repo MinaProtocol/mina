@@ -60,6 +60,11 @@ let test_case (test_data : t) =
 
   let%bind () = Ivar.read upgrade_script_finished in
 
+  let%bind () =
+    Archive_precomputed_blocks_test.assert_archived_blocks ~archive_uri
+      ~expected:(List.length precomputed_blocks)
+  in
+
   let%map () =
     assert_replayer_run_against_last_block
       ~replayer_input_file_path:
