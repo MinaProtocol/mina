@@ -55,8 +55,9 @@ func (t *HardforkTest) RunMainNetworkPhase(mainGenesisTs int64, beforeShutdown H
 	defer t.gracefulShutdown(mainNetCmd, "Main network")
 
 	// Non-seed nodes can spend their first minute after genesis waiting for peers,
-	// and have no best tip until then.
-	bestTipDeadline := time.Unix(mainGenesisTs, 0).Add(time.Duration(10*t.Config.MainSlot) * time.Second)
+	// and have no best tip until then. The slots on top leave time for a block.
+	bestTipDeadline := time.Unix(mainGenesisTs, 0).
+		Add(time.Minute + time.Duration(8*t.Config.MainSlot)*time.Second)
 	for _, info := range t.Config.DaemonInfos {
 		if err := t.WaitForBestTip(info.Port(config.PORT_REST), func(block client.BlockData) bool {
 			return block.Slot >= 1
