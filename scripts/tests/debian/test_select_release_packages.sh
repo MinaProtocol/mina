@@ -57,7 +57,7 @@ mainnet_folder() {
   # not release packages
   deb "$d" mina-mainnet-automode "$V" amd64 "mina-mainnet-prefork-mesa (=$LEGACY)"
   deb "$d" mina-mainnet-prefork-mesa "$LEGACY" amd64
-  deb "$d" mina-test-suite "$V" amd64
+  deb "$d" mina-delegation-verify "$V" amd64
   deb "$d" mina-daemon-recovery-storage-toolbox 3.3.0-x arm64
 }
 
@@ -87,7 +87,7 @@ test_default_roots_keep_the_dependency_closure() {
     "mina-generic_${V}_amd64.deb" "mina-logproc_${V}_amd64.deb" \
     "mina-archive-mainnet_${V}_amd64.deb" "mina-archive-generic_${V}_amd64.deb" \
     "mina-rosetta-mainnet_${V}_amd64.deb" "mina-rosetta-generic_${V}_amd64.deb"
-  [[ -f "$WORK/t1/bookworm.excluded/mina-test-suite_${V}_amd64.deb" ]] && pass \
+  [[ -f "$WORK/t1/bookworm.excluded/mina-delegation-verify_${V}_amd64.deb" ]] && pass \
     || fail "excluded file not moved to the excluded folder"
 }
 
