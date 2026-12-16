@@ -1654,7 +1654,8 @@ let%test_module "Ledger_catchup tests" =
           Strict_pipe.Reader.t
       }
 
-    let setup_catchup_pipes ~network ~frontier =
+    let setup_catchup_pipes ?(trust_system = trust_system) ~network ~frontier ()
+        =
       let catchup_job_reader, catchup_job_writer =
         Strict_pipe.create ~name:(__MODULE__ ^ __LOC__)
           (Buffered (`Capacity 10, `Overflow Crash))
@@ -1707,8 +1708,9 @@ let%test_module "Ledger_catchup tests" =
        ; breadcrumbs_reader = catchup_breadcrumbs_reader
        } *)
 
-    let setup_catchup_with_target ~network ~frontier ~target_breadcrumb =
-      let test = setup_catchup_pipes ~network ~frontier in
+    let setup_catchup_with_target ?trust_system ~network ~frontier
+        ~target_breadcrumb () =
+      let test = setup_catchup_pipes ?trust_system ~network ~frontier () in
       let parent_hash =
         Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
       in
@@ -1758,12 +1760,12 @@ let%test_module "Ledger_catchup tests" =
           (n + 1)
       else Deferred.return b_list
 
-    let test_successful_catchup ~my_net ~target_best_tip_path =
+    let test_successful_catchup ?trust_system ~my_net ~target_best_tip_path () =
       let open Fake_network in
       let target_breadcrumb = List.last_exn target_best_tip_path in
       let `Test { breadcrumbs_reader; _ }, _ =
-        setup_catchup_with_target ~network:my_net.network
-          ~frontier:my_net.state.frontier ~target_breadcrumb
+        setup_catchup_with_target ?trust_system ~network:my_net.network
+          ~frontier:my_net.state.frontier ~target_breadcrumb ()
       in
       let%map breadcrumb_list =
         call_read ~breadcrumbs_reader ~target_best_tip_path ~my_peer:my_net [] 0
@@ -1822,7 +1824,7 @@ let%test_module "Ledger_catchup tests" =
                 (best_tip peer_net.state.frontier))
           in
           Thread_safe.block_on_async_exn (fun () ->
-              test_successful_catchup ~my_net ~target_best_tip_path ) )
+              test_successful_catchup ~my_net ~target_best_tip_path () ) )
 
     let%test_unit "catchup succeeds even if the parent transition is already \
                    in the frontier" =
@@ -1838,7 +1840,7 @@ let%test_module "Ledger_catchup tests" =
             [ Transition_frontier.best_tip peer_net.state.frontier ]
           in
           Thread_safe.block_on_async_exn (fun () ->
-              test_successful_catchup ~my_net ~target_best_tip_path ) )
+              test_successful_catchup ~my_net ~target_best_tip_path () ) )
 
     let%test_unit "when catchup fails to download state hashes, catchup will \
                    properly clear the unprocessed_transition_cache of the \
@@ -1861,7 +1863,7 @@ let%test_module "Ledger_catchup tests" =
           let target_breadcrumb = List.last_exn target_best_tip_path in
           let test =
             setup_catchup_pipes ~network:my_net.network
-              ~frontier:my_net.state.frontier
+              ~frontier:my_net.state.frontier ()
           in
           let parent_hash =
             Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
@@ -1959,7 +1961,7 @@ let%test_module "Ledger_catchup tests" =
           let target_breadcrumb = List.last_exn target_best_tip_path in
           let test =
             setup_catchup_pipes ~network:my_net.network
-              ~frontier:my_net.state.frontier
+              ~frontier:my_net.state.frontier ()
           in
           let parent_hash =
             Transition_frontier.Breadcrumb.parent_hash target_breadcrumb
@@ -2068,4 +2070,127 @@ let%test_module "Ledger_catchup tests" =
               Transition_handler.Block_registry.finish_outstanding
                 block_registry ;
               Scheduler.yield_until_no_jobs_remain () ) )
+
+    let%test_unit "A downloaded block whose body does not match its header is \
+                   dropped, its sender penalised, and the block downloaded \
+                   from another peer" =
+      let honest_state : Fake_network.peer_state option ref = ref None in
+      (* How many times the lying peer was asked for each block. *)
+      let lies = State_hash.Table.create () in
+      (* Pairs [block]'s header with a body that does not match it: the empty
+         body, or another block's, as a block's own body may be empty. *)
+      let with_wrong_body ~frontier block =
+        let header = Mina_block.header block in
+        let matches body =
+          Mina_block.Validation.body_matches_reference ~header
+            (Staged_ledger_diff.Body.read_all_proofs_from_disk body)
+        in
+        let body =
+          Staged_ledger_diff.Body.create Staged_ledger_diff.empty_diff
+          :: List.map (Transition_frontier.all_breadcrumbs frontier)
+               ~f:(fun breadcrumb ->
+                 Mina_block.body
+                   (Transition_frontier.Breadcrumb.block breadcrumb) )
+          |> List.find_exn ~f:(Fn.non matches)
+        in
+        Mina_block.read_all_proofs_from_disk (Mina_block.create ~header ~body)
+      in
+      let lying_get_transition_chain
+          (query :
+            Mina_networking.Rpcs.Get_transition_chain.query Envelope.Incoming.t
+            ) : Mina_networking.Rpcs.Get_transition_chain.response Deferred.t =
+        let frontier = (Option.value_exn !honest_state).frontier in
+        Deferred.return
+          (Some
+             (List.filter_map (Envelope.Incoming.data query) ~f:(fun hash ->
+                  let%map.Option breadcrumb =
+                    Transition_frontier.find frontier hash
+                  in
+                  Hashtbl.incr lies hash ;
+                  with_wrong_body ~frontier
+                    (Transition_frontier.Breadcrumb.block breadcrumb) ) ) )
+      in
+      let honest_peer ~context ~verifier ~max_frontier_length =
+        let open Quickcheck.Generator.Let_syntax in
+        let%map state =
+          Fake_network.Generator.peer_with_branch
+            ~frontier_branch_size:(max_frontier_length - 1) ~context ~verifier
+            ~max_frontier_length
+        in
+        honest_state := Some state ;
+        state
+      in
+      (* Shares the honest peer's frontier, so it knows the same blocks and
+         proves the same chain, but serves every block with a different body. *)
+      let lying_peer ~context ~verifier ~max_frontier_length =
+        let open Quickcheck.Generator.Let_syntax in
+        let%map state =
+          Fake_network.Generator.fresh_peer_custom_rpc
+            ?get_staged_ledger_aux_and_pending_coinbases_at_hash:None
+            ?get_some_initial_peers:None ?answer_sync_ledger_query:None
+            ?get_ancestry:None ?get_best_tip:None ?get_completed_snarks:None
+            ?get_transition_knowledge:None ?get_transition_chain_proof:None
+            ?get_transition_chain:(Some lying_get_transition_chain) ~context
+            ~verifier ~max_frontier_length
+        in
+        let honest = Option.value_exn !honest_state in
+        { state with
+          Fake_network.frontier = honest.frontier
+        ; consensus_local_state = honest.consensus_local_state
+        }
+      in
+      Quickcheck.test ~trials:1
+        Fake_network.Generator.(
+          gen ~precomputed_values ~verifier ~max_frontier_length
+            ~ledger_sync_config
+            [ fresh_peer; honest_peer; lying_peer ])
+        ~f:(fun network ->
+          let open Fake_network in
+          let [ my_net; honest_net; lying_net ] = network.peer_networks in
+          let trust_system = Trust_system.null () in
+          let actions = Trust_system.For_tests.get_action_pipe trust_system in
+          let target_best_tip_path =
+            Transition_frontier.(
+              path_map ~f:Fn.id honest_net.state.frontier
+                (best_tip honest_net.state.frontier))
+          in
+          Thread_safe.block_on_async_exn (fun () ->
+              test_successful_catchup ~trust_system ~my_net
+                ~target_best_tip_path () ) ;
+          let lied = Hashtbl.data lies in
+          [%test_pred: int list]
+            ~message:"The lying peer was asked for at least one block"
+            (Fn.non List.is_empty) lied ;
+          [%test_pred: int list]
+            ~message:"The lying peer was asked for each block at most once"
+            (List.for_all ~f:(fun n -> n <= 1))
+            lied ;
+          let penalised =
+            match Pipe.read_now' actions with
+            | `Ok actions ->
+                Queue.to_list actions
+                |> List.filter_map ~f:(fun ((action, _), peer) ->
+                       match action with
+                       | Trust_system.Actions.Gossiped_invalid_transition ->
+                           Some peer
+                       | _ ->
+                           None )
+            | `Eof | `Nothing_available ->
+                []
+          in
+          Pipe.close_read actions ;
+          let was_penalised (peer : Network_peer.Peer.t) =
+            List.exists penalised ~f:(fun p ->
+                Network_peer.Peer.compare p peer = 0 )
+          in
+          [%test_result: bool] ~message:"The lying peer was penalised"
+            ~expect:true
+            (was_penalised lying_net.peer) ;
+          [%test_result: bool] ~message:"The honest peer was not penalised"
+            ~expect:false
+            (was_penalised honest_net.peer) ;
+          [%test_result: int]
+            ~message:"One penalty for each block the lying peer served"
+            ~expect:(List.sum (module Int) lied ~f:Fn.id)
+            (List.length penalised) )
   end )
