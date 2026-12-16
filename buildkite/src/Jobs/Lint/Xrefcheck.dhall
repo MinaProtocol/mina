@@ -53,6 +53,7 @@ in  Pipeline.build
             , label = "Verifies references in markdown"
             , key = "xrefcheck"
             , target = Size.Multi
+            , timeout_in_minutes = Some +15
             }
         ]
       }
