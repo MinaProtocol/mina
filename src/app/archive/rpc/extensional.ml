@@ -56,6 +56,25 @@ end
 module Internal_command = struct
   [%%versioned
   module Stable = struct
+    module V3 = struct
+      type t =
+        { sequence_no : int
+        ; secondary_sequence_no : int
+        ; command_type : Mina_stdlib.Bounded_types.String.Stable.V1.t
+        ; receiver : Public_key.Compressed.Stable.V1.t
+        ; fee : Currency.Fee.Stable.V1.t
+        ; hash : Transaction_hash.Stable.V1.t
+              [@to_yojson Transaction_hash.to_yojson]
+              [@of_yojson Transaction_hash.of_yojson]
+        ; status : Mina_stdlib.Bounded_types.String.Stable.V1.t
+        ; failure_reason : Transaction_status.Failure.Stable.V2.t option
+        ; fee_remainder : Currency.Fee.Stable.V1.t option
+        }
+      [@@deriving yojson, equal]
+
+      let to_latest = Fn.id
+    end
+
     module V2 = struct
       (* for `command_type`, a string is enough
          no existing string conversion for the original OCaml type
@@ -74,7 +93,27 @@ module Internal_command = struct
         }
       [@@deriving yojson, equal]
 
-      let to_latest = Fn.id
+      let to_latest
+          ({ sequence_no
+           ; secondary_sequence_no
+           ; command_type
+           ; receiver
+           ; fee
+           ; hash
+           ; status
+           ; failure_reason
+           } :
+            t ) : Latest.t =
+        { sequence_no
+        ; secondary_sequence_no
+        ; command_type
+        ; receiver
+        ; fee
+        ; hash
+        ; status
+        ; failure_reason
+        ; fee_remainder = None
+        }
     end
   end]
 
@@ -140,7 +179,7 @@ module Block = struct
             Mina_numbers.Global_slot_since_genesis.Stable.V1.t
         ; timestamp : Block_time.Stable.V1.t
         ; user_cmds : User_command.Stable.V2.t list
-        ; internal_cmds : Internal_command.Stable.V2.t list
+        ; internal_cmds : Internal_command.Stable.V3.t list
         ; zkapp_cmds : Zkapp_command.Stable.V2.t list
         ; protocol_version : Protocol_version.Stable.V2.t
         ; proposed_protocol_version : Protocol_version.Stable.V2.t option
@@ -238,7 +277,8 @@ module Block = struct
         ; global_slot_since_genesis
         ; timestamp
         ; user_cmds
-        ; internal_cmds
+        ; internal_cmds =
+            List.map internal_cmds ~f:Internal_command.Stable.V2.to_latest
         ; zkapp_cmds
         ; protocol_version
         ; proposed_protocol_version

@@ -66,6 +66,26 @@ module Internal_command : sig
   module Stable : sig
     [@@@no_toplevel_latest_type]
 
+    module V3 : sig
+      type t =
+        { sequence_no : int
+        ; secondary_sequence_no : int
+              (** Orders the parts of a command that has several. *)
+        ; command_type : Mina_stdlib.Bounded_types.String.Stable.V1.t
+              (** ["fee_transfer"], ["fee_transfer_via_coinbase"] or
+                  ["coinbase"]. *)
+        ; receiver : Public_key.Compressed.Stable.V1.t
+        ; fee : Currency.Fee.Stable.V1.t
+        ; hash : Transaction_hash.Stable.V1.t
+        ; status : Mina_stdlib.Bounded_types.String.Stable.V1.t
+        ; failure_reason : Transaction_status.Failure.Stable.V2.t option
+        ; fee_remainder : Currency.Fee.Stable.V1.t option
+              (** What a coinbase credits its receiver from the block's fees,
+                  on top of [fee]. *)
+        }
+      [@@deriving yojson, equal]
+    end
+
     module V2 : sig
       type t =
         { sequence_no : int
@@ -81,6 +101,8 @@ module Internal_command : sig
         ; failure_reason : Transaction_status.Failure.Stable.V2.t option
         }
       [@@deriving yojson, equal]
+
+      val to_latest : t -> V3.t
     end
   end]
 
@@ -93,6 +115,7 @@ module Internal_command : sig
     ; hash : Transaction_hash.t
     ; status : string
     ; failure_reason : Transaction_status.Failure.t option
+    ; fee_remainder : Currency.Fee.t option
     }
   [@@deriving yojson, equal]
 
@@ -166,7 +189,7 @@ module Block : sig
             Mina_numbers.Global_slot_since_genesis.Stable.V1.t
         ; timestamp : Block_time.Stable.V1.t
         ; user_cmds : User_command.Stable.V2.t list
-        ; internal_cmds : Internal_command.Stable.V2.t list
+        ; internal_cmds : Internal_command.Stable.V3.t list
         ; zkapp_cmds : Zkapp_command.Stable.V2.t list
         ; protocol_version : Protocol_version.Stable.V2.t
         ; proposed_protocol_version : Protocol_version.Stable.V2.t option
