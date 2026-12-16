@@ -374,11 +374,14 @@ let test_chain () =
           let zkapps_split =
             zkapps_split
             ||
-            match diff.diff with
-            | first, Some second ->
-                has_zkapp first.commands && has_zkapp second.commands
-            | _, None ->
-                false
+            let { Sl.Scan_state.Tree_metrics.available_space; _ } =
+              List.last_exn
+                (Sl.Scan_state.tree_metrics (Sl.scan_state staged_ledger))
+            in
+            let current_tree, next_tree =
+              List.split_n (Staged_ledger_diff.commands diff) available_space
+            in
+            has_zkapp current_tree && has_zkapp next_tree
           in
           let hashes = Protocol_state.hashes prev_state in
           let%bind ( proof

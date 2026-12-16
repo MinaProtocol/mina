@@ -97,14 +97,6 @@ type ('t, 'w) t =
     The minimum number of slots required to add a single transaction is three (at
     worst case number of provers: when each pair of proofs is from a different
     prover). One slot for the transaction and two slots for fee transfers.
-
-    When the diff is split into two prediffs (why? refer to #687) and if after
-    adding transactions, the first prediff has one slot remaining which cannot
-    accommodate transactions, then we simply add one coinbase. If more slots
-    remain, the diff stops at the first prediff. It is also possible that the
-    first prediff may have no slots left after adding transactions (for
-    example, when there are three slots and maximum number of provers), in which case,
-    we simply add one coinbase as part of the second prediff.
 *)
 let create_coinbase coinbase_parts ~(receiver : Public_key.Compressed.t)
     ~coinbase_amount ~fee_remainder =
@@ -318,12 +310,11 @@ let check_coinbase
   | Zero, One x ->
       Ok (`Zero, `One x)
   | One x, Zero ->
-      if Option.for_all (snd diff) ~f:(fun d -> List.is_empty d.commands) then
-        Ok (`One x, `Zero)
+      if Option.is_none (snd diff) then Ok (`One x, `Zero)
       else
         Error
           (Error.Coinbase_error
-             "Coinbase in the first pre-diff, but the second has commands" )
+             "Coinbase in the first pre-diff, but there is a second" )
   | x, y ->
       Error
         (Error.Coinbase_error
