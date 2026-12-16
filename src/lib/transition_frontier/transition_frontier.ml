@@ -38,11 +38,14 @@ let rejected_blocks = Queue.create ()
 
 let validated_blocks = Queue.create ()
 
+module Generation = Unique_id.Int ()
+
 type t =
   { logger : Logger.t
+  ; generation : Generation.t
   ; verifier : Verifier.t
   ; consensus_local_state : Consensus.Data.Local_state.t
-  ; catchup_tree : Full_catchup_tree.t
+  ; mutable catchup_tree : Full_catchup_tree.t option
   ; full_frontier : Full_frontier.t
   ; persistent_root : Persistent_root.t
   ; persistent_root_instance : Persistent_root.Instance.t
@@ -54,7 +57,11 @@ type t =
   ; closed : unit Ivar.t
   }
 
+let generation t = t.generation
+
 let catchup_tree t = t.catchup_tree
+
+let attach_catchup_tree t tree = t.catchup_tree <- Some tree
 
 type Structured_log_events.t += Added_breadcrumb_user_commands
   [@@deriving register_event]
@@ -170,8 +177,8 @@ let load_from_persistence_and_start ~context:(module Context : CONTEXT)
                  (Persistent_frontier.Database.Error.not_found_message err) ) )
   in
   { logger
-  ; catchup_tree =
-      Full_catchup_tree.create ~logger ~root:(Full_frontier.root full_frontier)
+  ; generation = Generation.create ()
+  ; catchup_tree = None
   ; verifier
   ; consensus_local_state
   ; full_frontier
@@ -397,6 +404,7 @@ let load ?(retry_with_fresh_db = true) ?max_frontier_depth ?set_best_tip
  * because their lifecycle is longer than the transition frontier's *)
 let close ~loc
     ( { logger
+      ; generation = _
       ; verifier = _
       ; consensus_local_state = _
       ; catchup_tree = _
@@ -435,16 +443,38 @@ let genesis_state_hash { genesis_state_hash; _ } = genesis_state_hash
 let root_snarked_ledger { persistent_root_instance; _ } =
   Persistent_root.Instance.snarked_ledger persistent_root_instance
 
-let add_breadcrumb_exn t breadcrumb =
+type root_transition =
+  { previous_root : State_hash.t
+  ; new_root : State_hash.t
+  ; garbage : State_hash.t list
+  }
+
+let add_breadcrumb_reporting_root_exn t breadcrumb =
   let open Deferred.Let_syntax in
   let state_hash = Breadcrumb.state_hash breadcrumb in
   Internal_tracing.with_state_hash state_hash
   @@ fun () ->
   let logger = t.logger in
+  if t.closing then
+    failwithf
+      !"Adding breadcrumb %{sexp: State_hash.t} to a frontier that is closing"
+      state_hash () ;
   [%log internal] "Add_breadcrumb_to_frontier" ;
   [%log internal] "Calculate_diffs" ;
   let diffs = Full_frontier.calculate_diffs t.full_frontier breadcrumb in
   [%log internal] "Calculate_diffs_done" ;
+  let previous_root = Full_frontier.root t.full_frontier in
+  let root_transition =
+    List.find_map diffs ~f:(function
+      | Diff.Full.E.E (Root_transitioned { new_root; garbage = Full hs; _ }) ->
+          Some
+            { previous_root = Breadcrumb.state_hash previous_root
+            ; new_root = (Root_data.Limited.hashes new_root).state_hash
+            ; garbage = Diff.Node_list.to_lite hs
+            }
+      | _ ->
+          None )
+  in
   [%log' trace t.logger]
     ~metadata:
       [ ( "state_hash"
@@ -456,7 +486,12 @@ let add_breadcrumb_exn t breadcrumb =
   [%str_log' trace t.logger]
     (Applying_diffs { diffs = List.map ~f:Diff.Full.E.to_yojson diffs }) ;
   [%log internal] "Apply_catchup_state_diffs" ;
-  Full_catchup_tree.apply_diffs t.catchup_tree diffs ;
+  Option.iter t.catchup_tree ~f:(fun tree ->
+      Full_catchup_tree.frontier_added tree breadcrumb
+        ~root_moved:
+          (Option.map root_transition
+             ~f:(fun { previous_root; new_root; garbage } ->
+               (new_root, previous_root :: garbage) ) ) ) ;
   [%log internal] "Apply_full_frontier_diffs"
     ~metadata:[ ("count", `Int (List.length diffs)) ] ;
   let (`New_root_and_diffs_with_mutants
@@ -464,7 +499,8 @@ let add_breadcrumb_exn t breadcrumb =
     (* Root DB moves here *)
     Full_frontier.apply_diffs t.full_frontier diffs
       ~has_long_catchup_job:
-        (Full_catchup_tree.max_catchup_chain_length t.catchup_tree > 5)
+        (Option.value_map t.catchup_tree ~default:false ~f:(fun tree ->
+             Full_catchup_tree.max_catchup_chain_length tree > 5 ) )
       ~enable_epoch_ledger_sync:(`Enabled (root_snarked_ledger t))
   in
   [%log internal] "Apply_full_frontier_diffs_done" ;
@@ -522,7 +558,11 @@ let add_breadcrumb_exn t breadcrumb =
       ~diffs_with_mutants
   in
   [%log internal] "Notify_frontier_extensions_done" ;
-  [%log internal] "Add_breadcrumb_to_frontier_done"
+  [%log internal] "Add_breadcrumb_to_frontier_done" ;
+  root_transition
+
+let add_breadcrumb_exn t breadcrumb =
+  Deferred.ignore_m (add_breadcrumb_reporting_root_exn t breadcrumb)
 
 (* proxy full frontier functions *)
 include struct
@@ -539,6 +579,8 @@ include struct
   let all_state_hashes = proxy1 all_state_hashes
 
   let visualize ~filename = proxy1 (visualize ~filename)
+
+  let visualize_masks ~filename = proxy1 (visualize_masks ~filename)
 
   let visualize_to_string = proxy1 visualize_to_string
 
@@ -565,6 +607,8 @@ include struct
   let best_tip_path_length_exn = proxy1 best_tip_path_length_exn
 
   let find_protocol_state = proxy1 find_protocol_state
+
+  let find_ledger_below_root = proxy1 find_ledger_below_root
 
   (* why can't this one be proxied? *)
   let path_map ?max_length { full_frontier; _ } breadcrumb ~f =
@@ -624,10 +668,12 @@ module For_tests = struct
           ~staged_ledger:genesis_staged_ledger ~just_emitted_a_proof:false
           ~transition_receipt_time ~accounts_created:[] )
 
+  let temp_root_dir = Full_frontier.For_tests.temp_root_dir
+
   let gen_persistence ?(logger = Logger.null ()) ~verifier
       ~(precomputed_values : Precomputed_values.t) () =
     let open Core in
-    let root_dir = "/tmp/coda_unit_test" in
+    let root_dir = Lazy.force temp_root_dir in
     Quickcheck.Generator.create (fun ~size:_ ~random:_ ->
         let uuid = Uuid_unix.create () in
         let temp_dir = root_dir ^/ Uuid.to_string uuid in
@@ -710,7 +756,7 @@ module For_tests = struct
       Option.value trust_system ~default:(Trust_system.null ())
     in
     let epoch_ledger_location =
-      Filename.temp_dir_name ^/ "epoch_ledger"
+      Lazy.force temp_root_dir ^/ "epoch_ledger"
       ^ (Uuid_unix.create () |> Uuid.to_string)
     in
     let consensus_local_state =

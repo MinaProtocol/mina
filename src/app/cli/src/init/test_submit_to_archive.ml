@@ -236,6 +236,7 @@ let find_winning_slots ~context:(module Context : Consensus.Intf.CONTEXT)
     match%map
       Consensus.Data.Vrf.check
         ~context:(module Context)
+        ~should_stop:(fun () -> false)
         ~global_slot ~seed:epoch_seed
         ~get_delegators:(Public_key.Compressed.Table.find delegatee_table)
         ~producer_private_key:keypair.private_key
@@ -399,6 +400,8 @@ let build_breadcrumb ~transactions ~context ~precomputed_values ~verifier
             | `Invalid_staged_ledger_diff err | `Invalid_staged_ledger_hash err
               ->
                 Error.to_string_hum err
+            | `Invalid_body_reference ->
+                "invalid body reference"
           in
           [%log error] "failed to build breadcrumb: $error"
             ~metadata:[ ("error", `String msg) ] ;

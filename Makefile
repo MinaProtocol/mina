@@ -693,10 +693,6 @@ debian-build-config-mainnet: ## Build the Debian config package for mainnet
 debian-build-logproc: ## Build the Debian logproc package
 	$(call build_debian_package,logproc)
 
-.PHONY: debian-build-functional-tests
-debian-build-functional-tests: ## Build the Debian Functional tests package
-	$(call build_debian_package,functional_test_suite)
-
 .PHONY: debian-build-prefork-genesis-ledger
 debian-build-prefork-genesis-ledger: ## Build the Debian Create Legacy Genesis package
 	$(call check_env_var,NETWORK_NAME)
@@ -705,10 +701,6 @@ debian-build-prefork-genesis-ledger: ## Build the Debian Create Legacy Genesis p
 .PHONY: debian-build-rosetta-generic
 debian-build-rosetta-generic: ## Build the Debian Rosetta generic package
 	$(call build_debian_package,rosetta_generic)
-
-.PHONY: debian-build-tx-tools
-debian-build-tx-tools: ## Build the Debian tx-tools package (batch_txn + zkapp_test_transaction)
-	$(call build_debian_package,tx_tools)
 
 .PHONY: debian-build-rosetta-devnet
 debian-build-rosetta-devnet: ## Build the Debian Rosetta package for devnet

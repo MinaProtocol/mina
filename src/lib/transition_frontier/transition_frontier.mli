@@ -55,7 +55,20 @@ type Structured_log_events.t += Persisted_frontier_dropped
 
 val max_catchup_chunk_length : int
 
-val catchup_tree : t -> Full_catchup_tree.t
+(** Identifies one frontier among those a daemon creates, for work that must
+    be applied only to the frontier it was done against. *)
+module Generation : Core_kernel.Unique_id.Id
+
+(** This frontier's generation, distinct from every other frontier's. *)
+val generation : t -> Generation.t
+
+(** The catchup tree attached to the frontier, if any. *)
+val catchup_tree : t -> Full_catchup_tree.t option
+
+(** Attach catchup's tree, replacing any attached before. Each breadcrumb the
+    frontier adds from then on, and the root transition it applies with the
+    add, update the tree in the same step. *)
+val attach_catchup_tree : t -> Full_catchup_tree.t -> unit
 
 (* This is the max length which is used when the transition frontier is initialized
  * via `load`. In other words, this will always be the max length of the transition
@@ -85,7 +98,25 @@ val close : loc:string -> t -> unit Deferred.t
 
 val closed : t -> unit Deferred.t
 
+(** Add a breadcrumb, and make any root transition that is then due. Raises
+    if the frontier has started closing, before changing anything: closing
+    detaches the breadcrumbs' masks, and a root transition on a closing
+    frontier could rotate the epoch ledgers that the next frontier uses. *)
 val add_breadcrumb_exn : t -> Breadcrumb.t -> unit Deferred.t
+
+(** A root transition applied while adding a breadcrumb. The previous root
+    leaves the frontier for its root history, and [garbage] holds the blocks on
+    the branches the move discarded. *)
+type root_transition =
+  { previous_root : State_hash.t
+  ; new_root : State_hash.t
+  ; garbage : State_hash.t list
+  }
+
+(** [add_breadcrumb_exn], also returning the root transition the add made due
+    and applied with it, if any. *)
+val add_breadcrumb_reporting_root_exn :
+  t -> Breadcrumb.t -> root_transition option Deferred.t
 
 val persistent_root : t -> Persistent_root.t
 
@@ -124,6 +155,8 @@ module For_tests : sig
     -> precomputed_values:Precomputed_values.t
     -> unit
     -> Breadcrumb.t Quickcheck.Generator.t
+
+  val temp_root_dir : string Lazy.t
 
   val gen_persistence :
        ?logger:Logger.t

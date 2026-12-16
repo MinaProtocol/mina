@@ -143,6 +143,124 @@ let%test_module "Full_frontier tests" =
                           : Mina_state.Protocol_state.value ) ) ) ;
               clean_up_persistent_root ~frontier ) )
 
+    let%test_unit "Each proof commits the masks below the root up to its \
+                   snarked ledger, keeping every ledger in the frontier" =
+      Quickcheck.test
+        (gen_breadcrumb_seq ~include_snark_work:true ~verifier (max_length * 8))
+        ~trials:2
+        ~f:(fun make_seq ->
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              let%bind frontier =
+                create_frontier ~epoch_ledger_backing_type:Stable_db ()
+              in
+              let root = Full_frontier.root frontier in
+              let%map seq = make_seq root in
+              let accounts breadcrumb =
+                Mina_ledger.Ledger.to_list_sequential
+                  (Breadcrumb.mask breadcrumb)
+              in
+              let accounts_when_built =
+                State_hash.Table.of_alist_exn
+                  (List.map seq ~f:(fun breadcrumb ->
+                       (Breadcrumb.state_hash breadcrumb, accounts breadcrumb) )
+                  )
+              in
+              let proofs =
+                List.count seq ~f:(fun breadcrumb ->
+                    let hashes_below_root = ledger_hashes_below_root frontier in
+                    List.iter hashes_below_root ~f:(fun hash ->
+                        assert (
+                          Option.exists
+                            (Full_frontier.find_ledger_below_root frontier hash)
+                            ~f:(fun ledger ->
+                              Ledger_hash.equal
+                                (Mina_ledger.Ledger.merkle_root ledger)
+                                hash ) ) ) ;
+                    let pre_root = Full_frontier.root frontier in
+                    add_breadcrumb frontier breadcrumb ;
+                    let post_root = Full_frontier.root frontier in
+                    List.iter (Full_frontier.all_breadcrumbs frontier)
+                      ~f:(fun breadcrumb ->
+                        Hashtbl.find accounts_when_built
+                          (Breadcrumb.state_hash breadcrumb)
+                        |> Option.iter ~f:(fun expected ->
+                               [%test_eq: Account.t list] expected
+                                 (accounts breadcrumb) ) ) ;
+                    (not (Breadcrumb.equal pre_root post_root))
+                    && Breadcrumb.just_emitted_a_proof post_root
+                    &&
+                    let snarked_ledger_hash =
+                      Breadcrumb.protocol_state post_root
+                      |> Mina_state.Protocol_state.blockchain_state
+                      |> Mina_state.Blockchain_state.snarked_ledger_hash
+                    in
+                    [%test_pred: Ledger_hash.t list]
+                      (fun hashes ->
+                        List.mem hashes snarked_ledger_hash
+                          ~equal:Ledger_hash.equal )
+                      hashes_below_root ;
+                    [%test_eq: Ledger_hash.t] snarked_ledger_hash
+                      (root_ledger_hash frontier) ;
+                    true )
+              in
+              [%test_pred: int] (( < ) 0) proofs ;
+              clean_up_persistent_root ~frontier ) )
+
+    let%test_unit "A reloaded frontier builds the masks below its root for the \
+                   trees completed before it" =
+      let gen =
+        let open Quickcheck.Generator.Let_syntax in
+        let%bind make_before =
+          gen_breadcrumb_seq ~include_snark_work:true ~verifier (max_length * 4)
+        in
+        let%map make_after =
+          gen_breadcrumb_seq ~include_snark_work:true ~verifier (max_length * 4)
+        in
+        (make_before, make_after)
+      in
+      Quickcheck.test gen ~trials:2 ~f:(fun (make_before, make_after) ->
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              let%bind frontier =
+                create_frontier ~epoch_ledger_backing_type:Stable_db ()
+              in
+              let%bind before = make_before (Full_frontier.root frontier) in
+              add_breadcrumbs frontier before ;
+              let%bind reloaded = reload_frontier frontier in
+              let hashes_at_reload = ledger_hashes_below_root reloaded in
+              [%test_pred: Ledger_hash.t list] (Fn.non List.is_empty)
+                hashes_at_reload ;
+              let%map after = make_after (Full_frontier.root reloaded) in
+              let proved =
+                List.filter_map after ~f:(fun breadcrumb ->
+                    let hashes_below_root = ledger_hashes_below_root reloaded in
+                    let pre_root = Full_frontier.root reloaded in
+                    add_breadcrumb reloaded breadcrumb ;
+                    let post_root = Full_frontier.root reloaded in
+                    Option.some_if
+                      ( (not (Breadcrumb.equal pre_root post_root))
+                      && Breadcrumb.just_emitted_a_proof post_root )
+                      (hashes_below_root, post_root) )
+              in
+              List.iter proved ~f:(fun (hashes_below_root, root) ->
+                  let snarked_ledger_hash =
+                    Breadcrumb.protocol_state root
+                    |> Mina_state.Protocol_state.blockchain_state
+                    |> Mina_state.Blockchain_state.snarked_ledger_hash
+                  in
+                  [%test_pred: Ledger_hash.t list]
+                    (fun hashes ->
+                      List.mem hashes snarked_ledger_hash
+                        ~equal:Ledger_hash.equal )
+                    hashes_below_root ) ;
+              [%test_pred: int] (( < ) 0)
+                (List.count proved ~f:(fun (_, root) ->
+                     List.mem hashes_at_reload
+                       ( Breadcrumb.protocol_state root
+                       |> Mina_state.Protocol_state.blockchain_state
+                       |> Mina_state.Blockchain_state.snarked_ledger_hash )
+                       ~equal:Ledger_hash.equal ) ) ;
+              clean_up_persistent_root ~frontier ) )
+
     let%test_unit "The length of the longest branch should never be greater \
                    than max_length" =
       let gen =
