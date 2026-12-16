@@ -480,12 +480,13 @@ module For_tests = struct
         Option.value_map ledger_proof_opt ~f:Ledger_proof.Cached.statement
           ~default:previous_ledger_proof_stmt
       in
-      let supply_increase =
+      let total_currency =
         match ledger_proof_opt with
         | Some proof ->
-            (Ledger_proof.Cached.statement proof).supply_increase
+            (Ledger_proof.Cached.statement proof).target.total_currency
         | None ->
-            Currency.Amount.Signed.zero
+            Consensus.Data.Consensus_state.total_currency
+              (Protocol_state.consensus_state previous_protocol_state)
       in
       let genesis_ledger_hash =
         previous_protocol_state |> Protocol_state.blockchain_state
@@ -495,7 +496,12 @@ module For_tests = struct
       let next_blockchain_state =
         Blockchain_state.create_value
           ~timestamp:(Block_time.now @@ Block_time.Controller.basic ~logger)
-          ~staged_ledger_hash ~genesis_ledger_hash
+          ~staged_ledger_hash
+          ~pending_coinbase_stack_index:
+            ( Staged_ledger.pending_coinbase_collection
+                transitioned_staged_ledger
+            |> Pending_coinbase.current_index )
+          ~genesis_ledger_hash
           ~body_reference:
             ( Body.compute_reference ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
             @@ Body.read_all_proofs_from_disk body )
@@ -511,7 +517,7 @@ module For_tests = struct
           ~previous_protocol_state:
             With_hash.
               { data = previous_protocol_state; hash = previous_state_hashes }
-          ~coinbase_receiver ~supercharge_coinbase ~supply_increase
+          ~coinbase_receiver ~supercharge_coinbase ~total_currency
       in
       let genesis_state_hash =
         Protocol_state.genesis_state_hash

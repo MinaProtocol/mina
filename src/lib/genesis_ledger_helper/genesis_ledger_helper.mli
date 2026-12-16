@@ -21,7 +21,8 @@ end
     overrides *)
 val make_constraint_constants :
      default:Genesis_constants.Constraint_constants.t
-  -> Runtime_config.Proof_keys.t
+  -> protocol_constants:Genesis_constants.Protocol.t
+  -> Runtime_config.t
   -> Genesis_constants.Constraint_constants.t
 
 (** Update the [default] genesis constants value with any runtime config
@@ -118,7 +119,6 @@ module Ledger : sig
     -> constraint_constants:Genesis_constants.Constraint_constants.t
     -> genesis_backing_type:Mina_ledger.Root.Config.backing_type
     -> ?ledger_name_prefix:string
-    -> ?overwrite_version:Mina_numbers.Txn_version.t
     -> Runtime_config.Ledger.t
     -> (Genesis_ledger.Packed.t * Runtime_config.Ledger.t * string) Or_error.t
        Deferred.t
@@ -153,7 +153,6 @@ val init_from_config_file :
   -> constraint_constants:Genesis_constants.Constraint_constants.t
   -> logger:Logger.t
   -> proof_level:Genesis_constants.Proof_level.t
-  -> ?overwrite_version:Mina_numbers.Txn_version.t
   -> ?genesis_dir:string
   -> Runtime_config.t
   -> Precomputed_values.t Or_error.t Deferred.t

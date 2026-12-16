@@ -375,8 +375,8 @@ let select_staged_ledger_diff ~commit_id ~logger ~constraint_constants
 
 type applied_staged_ledger_diff =
   { staged_ledger_hash : Staged_ledger_hash.t
+  ; pending_coinbase_stack_index : Mina_numbers.Index.t
   ; ledger_proof : Ledger_proof.Cached.t option
-  ; is_new_stack : bool
   ; pending_coinbase_update : Pending_coinbase.Update.t
   }
 
@@ -393,7 +393,7 @@ let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
       ( `Ledger_proof ledger_proof_opt
       , `Staged_ledger transitioned_staged_ledger
       , `Accounts_created _
-      , `Pending_coinbase_update (is_new_stack, pending_coinbase_update) ) ->
+      , `Pending_coinbase_update (_advance, pending_coinbase_update) ) ->
       [%log internal] "Hash_new_staged_ledger" ;
       let staged_ledger_hash = Staged_ledger.hash transitioned_staged_ledger in
       [%log internal] "Hash_new_staged_ledger_done" ;
@@ -401,10 +401,14 @@ let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
       ignore
       @@ Mina_ledger.Ledger.unregister_mask_exn ~loc:__LOC__
            (Staged_ledger.ledger transitioned_staged_ledger) ;
+      let pending_coinbase_stack_index =
+        Staged_ledger.pending_coinbase_collection transitioned_staged_ledger
+        |> Pending_coinbase.current_index
+      in
       Some
         { staged_ledger_hash
+        ; pending_coinbase_stack_index
         ; ledger_proof = ledger_proof_opt
-        ; is_new_stack
         ; pending_coinbase_update
         }
   | Error (Staged_ledger.Staged_ledger_error.Unexpected e) ->
@@ -431,10 +435,14 @@ let next_ledger_proof_statement ~previous_protocol_state ledger_proof_opt =
       let state = previous_protocol_state |> Protocol_state.blockchain_state in
       Blockchain_state.ledger_proof_statement state
 
-let supply_increase_of_ledger_proof ledger_proof_opt =
+(* The total currency only moves when a proof is emitted;
+   otherwise it stays where consensus already has it. *)
+let total_currency_of_ledger_proof ~previous_protocol_state ledger_proof_opt =
   Option.value_map ledger_proof_opt
-    ~f:(fun proof -> (Ledger_proof.Cached.statement proof).supply_increase)
-    ~default:Currency.Amount.Signed.zero
+    ~f:(fun proof -> (Ledger_proof.Cached.statement proof).target.total_currency)
+    ~default:
+      (Consensus.Data.Consensus_state.total_currency
+         (Protocol_state.consensus_state previous_protocol_state) )
 
 let create_internal_transition ~(block_data : Consensus.Data.Block_data.t)
     ~protocol_state ~consensus_transition_data ~pending_coinbase_update ~diff
@@ -536,8 +544,8 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
       | Some
           ( diff
           , { staged_ledger_hash = next_staged_ledger_hash
+            ; pending_coinbase_stack_index
             ; ledger_proof = ledger_proof_opt
-            ; is_new_stack
             ; pending_coinbase_update
             } ) ->
           let diff_unwrapped =
@@ -558,8 +566,9 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                   previous_protocol_state |> Protocol_state.blockchain_state
                   |> Blockchain_state.genesis_ledger_hash
                 in
-                let supply_increase =
-                  supply_increase_of_ledger_proof ledger_proof_opt
+                let total_currency =
+                  total_currency_of_ledger_proof ~previous_protocol_state
+                    ledger_proof_opt
                 in
                 let body_reference =
                   Staged_ledger_diff.Body.compute_reference
@@ -577,7 +586,8 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                   *)
                   Blockchain_state.create_value ~timestamp:scheduled_time
                     ~genesis_ledger_hash
-                    ~staged_ledger_hash:next_staged_ledger_hash ~body_reference
+                    ~staged_ledger_hash:next_staged_ledger_hash
+                    ~pending_coinbase_stack_index ~body_reference
                     ~ledger_proof_statement
                 in
                 let current_time =
@@ -589,7 +599,7 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                       ~previous_protocol_state ~blockchain_state ~current_time
                       ~block_data ~supercharge_coinbase
                       ~snarked_ledger_hash:previous_ledger_hash
-                      ~genesis_ledger_hash ~supply_increase ~logger
+                      ~genesis_ledger_hash ~total_currency ~logger
                       ~constraint_constants ) )
           in
           lift_sync (fun () ->
@@ -601,7 +611,6 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
               let witness =
                 { Pending_coinbase_witness.pending_coinbases =
                     Staged_ledger.pending_coinbase_collection staged_ledger
-                ; is_new_stack
                 }
               in
               Some (protocol_state, internal_transition, witness) ) )
@@ -1299,8 +1308,8 @@ let generate_genesis_proof_if_needed ~genesis_breadcrumb ~frontier_reader () =
       Deferred.return ()
 
 let pregenerate_genesis_proof_one_slot_before
-    ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-    ~time_controller ~genesis_breadcrumb ~frontier_reader slot_start_ms =
+    ~(protocol_constants : Genesis_constants.Protocol.t) ~time_controller
+    ~genesis_breadcrumb ~frontier_reader slot_start_ms =
   (* Attempt to generate a genesis proof in the slot
      immediately before we'll actually need it, so that
      it isn't limiting our block production time in the
@@ -1311,8 +1320,7 @@ let pregenerate_genesis_proof_one_slot_before
   *)
   let scheduled_genesis_time =
     time_of_ms
-      Int64.(
-        slot_start_ms - of_int constraint_constants.block_window_duration_ms)
+      Int64.(slot_start_ms - of_int protocol_constants.block_window_duration_ms)
   in
   let span_till_time =
     Block_time.diff scheduled_genesis_time (Block_time.now time_controller)
@@ -1700,8 +1708,10 @@ let run ~context:(module Context : CONTEXT) ~vrf_evaluator ~prover ~verifier
                   Mina_metrics.(Counter.inc_one Block_producer.slots_won) ;
                   don't_wait_for
                     (pregenerate_genesis_proof_one_slot_before
-                       ~constraint_constants ~time_controller
-                       ~genesis_breadcrumb ~frontier_reader (time_to_ms time) ) ;
+                       ~protocol_constants:
+                         precomputed_values.genesis_constants.protocol
+                       ~time_controller ~genesis_breadcrumb ~frontier_reader
+                       (time_to_ms time) ) ;
                   Singleton_scheduler.schedule scheduler time ~f:(fun () ->
                       produce_block_now production ) ;
                   Deferred.unit
