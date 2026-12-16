@@ -6,7 +6,6 @@
   core
   yojson
   ;; local libraries
-  cache_dir
   genesis_constants
   genesis_ledger_helper
   logger

@@ -6,7 +6,6 @@ open Core
 open Async
 open Mina_base
 open Mina_automation
-module Ledger = Mina_ledger.Ledger
 module Protocol_state = Mina_state.Protocol_state
 
 type block =
@@ -36,23 +35,18 @@ let read_block file =
   | Error e ->
       failwithf "%s: %s" file e ()
 
-let genesis_accounts ~constraint_constants network_data =
-  let config =
-    Network_data.replayer_input_file_path network_data
-    |> Yojson.Safe.from_file
-    |> Yojson.Safe.Util.member "genesis_ledger"
-    |> Runtime_config.Ledger.of_yojson |> Result.ok_or_failwith
-  in
-  let%map packed, _, _ =
-    Genesis_ledger_helper.Ledger.load ~proof_level:Full
-      ~genesis_dir:Cache_dir.autogen_path ~logger:(Logger.null ())
-      ~constraint_constants ~genesis_backing_type:Stable_db config
-    >>| Or_error.ok_exn
-  in
-  let ledger = Lazy.force (Genesis_ledger.Packed.t packed) in
-  Ledger.foldi ledger ~init:Int.Map.empty ~f:(fun addr accounts account ->
-      Map.set accounts ~key:(Ledger.Addr.to_int addr)
-        ~data:(Released_ledger.Account.of_untouched_account account) )
+let genesis_accounts network_data =
+  Network_data.replayer_input_file_path network_data
+  |> Yojson.Safe.from_file
+  |> Yojson.Safe.Util.member "genesis_ledger"
+  |> Runtime_config.Ledger.of_yojson |> Result.ok_or_failwith
+  |> Genesis_ledger_helper.Ledger.padded_accounts_from_runtime_config_opt
+       ~logger:(Logger.null ()) ~proof_level:Full
+       ~ledger_name_prefix:"genesis_ledger"
+  |> Option.value_exn |> Lazy.force
+  |> List.mapi ~f:(fun index (_, account) ->
+         (index, Released_ledger.Account.of_untouched_account account) )
+  |> Int.Map.of_alist_exn
 
 let current_ledger_hash ~depth { state_hash; ledger_hash; _ } accounts =
   let accounts =
@@ -61,9 +55,10 @@ let current_ledger_hash ~depth { state_hash; ledger_hash; _ } accounts =
     |> Or_error.tag ~tag:(State_hash.to_base58_check state_hash)
     |> Or_error.ok_exn
   in
-  Ledger.Db.with_ledger ~depth ~f:(fun db ->
+  let module Db = Mina_ledger.Ledger.Db in
+  Db.with_ledger ~depth ~f:(fun db ->
       Released_ledger.set_accounts db accounts ;
-      Ledger.Db.merkle_root db )
+      Db.merkle_root db )
 
 let read_blocks network_data =
   Mina_stdlib_unix.File_system.with_temp_dir
@@ -78,10 +73,8 @@ let patch_sql network_data =
   let genesis_block =
     read_block (Network_data.genesis_block_path network_data)
   in
-  let%bind blocks = read_blocks network_data in
-  let%map genesis_accounts =
-    genesis_accounts ~constraint_constants network_data
-  in
+  let genesis_accounts = genesis_accounts network_data in
+  let%map blocks = read_blocks network_data in
   let blocks = genesis_block :: blocks in
   let blocks_by_hash =
     List.map blocks ~f:(fun block -> (block.state_hash, block))
