@@ -112,6 +112,31 @@ let of_transaction : Signed_command.t Transaction.Poly.t -> t = function
       | `Two (t1, t2) ->
           two t1 t2 )
 
+(** The coinbase [of_transaction] encoded, for the cases where it is needed
+    back. The payload carries the total credited to the receiver, so the minted
+    amount is that less the fee remainder -- the same arithmetic the circuit
+    does, kept here so the two cannot drift apart. *)
+let to_coinbase_exn (t : t) : Coinbase.t =
+  match t.payload.body.tag with
+  | Tag.Coinbase ->
+      let fee_transfer =
+        if Fee.equal t.payload.common.fee Fee.zero then None
+        else
+          Some
+            (Coinbase.Fee_transfer.create
+               ~receiver_pk:t.payload.common.fee_payer_pk
+               ~fee:t.payload.common.fee )
+      in
+      let amount =
+        Option.value_exn
+          (Amount.sub t.payload.body.amount (Amount.of_fee t.fee_remainder))
+      in
+      Coinbase.create ~amount ~receiver:t.payload.body.receiver_pk ~fee_transfer
+        ~fee_remainder:t.fee_remainder
+      |> Or_error.ok_exn
+  | Payment | Stake_delegation | Fee_transfer ->
+      failwith "Transaction_union.to_coinbase_exn: not a coinbase"
+
 let fee_excess (t : t) =
   Transaction_union_payload.fee_excess ~fee_remainder:t.fee_remainder t.payload
 
