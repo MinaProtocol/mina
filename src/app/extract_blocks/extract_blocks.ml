@@ -380,6 +380,8 @@ let fill_in_internal_commands pool block_state_hash =
         ; hash
         ; status
         ; failure_reason
+        ; fee_remainder =
+            Option.map internal_cmd.fee_remainder ~f:Currency.Fee.of_string
         }
       in
       return cmd )

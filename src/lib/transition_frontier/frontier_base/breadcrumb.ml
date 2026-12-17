@@ -372,10 +372,10 @@ module For_tests = struct
         Signed_command.sign ~signature_kind:Testnet sender_keypair payload )
 
   let gen ?(logger = Logger.null ()) ?(send_to_random_pk = false)
-      ?(include_snark_work = false) ~(precomputed_values : Precomputed_values.t)
-      ~verifier ?(trust_system = Trust_system.null ())
-      ~accounts_with_secret_keys () : (t -> t Deferred.t) Quickcheck.Generator.t
-      =
+      ?(include_snark_work = false) ?(map_blockchain_state = Fn.id)
+      ~(precomputed_values : Precomputed_values.t) ~verifier
+      ?(trust_system = Trust_system.null ()) ~accounts_with_secret_keys () :
+      (t -> t Deferred.t) Quickcheck.Generator.t =
     let open Quickcheck.Let_syntax in
     let%bind slot_advancement = Int.gen_incl 1 10 in
     let%bind make_next_consensus_state =
@@ -418,7 +418,7 @@ module For_tests = struct
              ; prover
              } )
       in
-      let current_state_view, state_and_body_hash =
+      let current_state_view, state_and_body_hash, snarked_up_to_height =
         let prev_state =
           parent_breadcrumb |> block |> Mina_block.header
           |> Mina_block.Header.protocol_state
@@ -429,7 +429,9 @@ module For_tests = struct
         in
         ( current_state_view
         , ( prev_state_hashes.state_hash
-          , Option.value_exn prev_state_hashes.state_body_hash ) )
+          , Option.value_exn prev_state_hashes.state_body_hash )
+        , Mina_state.Blockchain_state.blockchain_snarked_up_to_height
+            (Protocol_state.blockchain_state prev_state) )
       in
       let current_global_slot =
         Mina_numbers.Global_slot_since_genesis.add
@@ -452,7 +454,8 @@ module For_tests = struct
       let%bind ( `Ledger_proof ledger_proof_opt
                , `Staged_ledger transitioned_staged_ledger
                , `Accounts_created _
-               , `Pending_coinbase_update _ ) =
+               , `Pending_coinbase_update _
+               , `Staged_total_supply staged_total_supply ) =
         match%bind
           Staged_ledger.apply_diff_unchecked parent_staged_ledger
             ~global_slot:current_global_slot ~coinbase_receiver ~logger
@@ -461,7 +464,7 @@ module For_tests = struct
             ~current_state_view ~state_and_body_hash ~supercharge_coinbase
             ~zkapp_cmd_limit_hardcap:
               precomputed_values.genesis_constants.zkapp_cmd_limit_hardcap
-            ~signature_kind:Testnet
+            ~signature_kind:Testnet ~snarked_up_to_height
         with
         | Ok r ->
             return r
@@ -496,11 +499,17 @@ module For_tests = struct
       let next_blockchain_state =
         Blockchain_state.create_value
           ~timestamp:(Block_time.now @@ Block_time.Controller.basic ~logger)
-          ~staged_ledger_hash ~genesis_ledger_hash
+          ~staged_ledger_hash ~staged_total_supply
+          ~pending_coinbase_stack_index:
+            ( Staged_ledger.pending_coinbase_collection
+                transitioned_staged_ledger
+            |> Pending_coinbase.current_index )
+          ~genesis_ledger_hash
           ~body_reference:
             ( Body.compute_reference ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
             @@ Body.read_all_proofs_from_disk body )
           ~ledger_proof_statement
+        |> map_blockchain_state
       in
       let previous_state_hashes =
         Protocol_state.hashes previous_protocol_state

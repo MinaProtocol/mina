@@ -499,7 +499,8 @@ let rec json_diff_paths ~path (expected : Yojson.Safe.t) (actual : Yojson.Safe.t
 *)
 let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
     ~parent_state_hash ~ledger_proof_statement ~staged_ledger_hash
-    ~body_reference protocol_state =
+    ~staged_total_supply ~pending_coinbase_stack_index ~body_reference
+    protocol_state =
   let parent_blockchain_state =
     Protocol_state.blockchain_state parent_protocol_state
   in
@@ -513,7 +514,8 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
             (Protocol_state.consensus_state parent_protocol_state) )
   in
   let blockchain_state =
-    Blockchain_state.create_value ~staged_ledger_hash
+    Blockchain_state.create_value ~staged_ledger_hash ~staged_total_supply
+      ~pending_coinbase_stack_index
       ~genesis_ledger_hash:
         (Blockchain_state.genesis_ledger_hash parent_blockchain_state)
       ~timestamp:
@@ -589,7 +591,8 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
   let%bind.Deferred.Result ( `Ledger_proof proof_opt
                            , `Staged_ledger transitioned_staged_ledger
                            , `Accounts_created accounts_created
-                           , `Pending_coinbase_update _ ) =
+                           , `Pending_coinbase_update _
+                           , `Staged_total_supply staged_total_supply ) =
     Staged_ledger.apply ?skip_verification:skip_staged_ledger_verification
       ~get_completed_work
       ~constraint_constants:
@@ -605,7 +608,11 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
       ~zkapp_cmd_limit_hardcap:
         precomputed_values.Precomputed_values.genesis_constants
           .zkapp_cmd_limit_hardcap
-      ~signature_kind:Mina_signature_kind.t_DEPRECATED ?transaction_pool_proxy
+      ~signature_kind:Mina_signature_kind.t_DEPRECATED
+      ~snarked_up_to_height:
+        (Mina_state.Blockchain_state.blockchain_snarked_up_to_height
+           (Mina_state.Protocol_state.blockchain_state parent_protocol_state) )
+      ?transaction_pool_proxy
     |> Deferred.Result.map_error ~f:(fun e ->
            `Staged_ledger_application_failed e )
   in
@@ -660,6 +667,10 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
         ~staged_ledger_hash:
           (Option.value staged_ledger_hash_opt
              ~default:(Blockchain_state.staged_ledger_hash blockchain_state) )
+        ~staged_total_supply
+        ~pending_coinbase_stack_index:
+          ( Staged_ledger.pending_coinbase_collection transitioned_staged_ledger
+          |> Pending_coinbase.current_index )
         ~body_reference protocol_state
     in
     [%log debug]

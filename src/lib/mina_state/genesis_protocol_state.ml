@@ -25,6 +25,7 @@ let t ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~fork
            ~f:(fun { state_hash; _ } -> state_hash) )
       ~blockchain_state:
         (Blockchain_state.genesis ~constraint_constants ~consensus_constants
+           ~fork
            ~genesis_ledger_hash:
              (Consensus.Genesis_data.Hashed.hash genesis_ledger)
            ~genesis_total_currency:genesis_ledger.total_currency

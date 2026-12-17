@@ -77,6 +77,15 @@ module type Full = sig
 
     val consensus_state : (_, _, 'a, _) Poly.t -> 'a
 
+    val blockchain_state : (_, 'a, _, _) Poly.t -> 'a
+
+    (** The height of the chain ending at this block. The transaction snark
+        records it at a coinbase, so that the snarked state says how far the
+        chain it covers reaches. *)
+    val blockchain_length : Value.t -> Mina_numbers.Length.t
+
+    val blockchain_length_var : var -> Mina_numbers.Length.Checked.t
+
     val view : Value.t -> Zkapp_precondition.Protocol_state.View.t
 
     val view_checked : var -> Zkapp_precondition.Protocol_state.View.Checked.t
@@ -84,6 +93,8 @@ module type Full = sig
     module For_tests : sig
       val with_consensus_state :
         Value.t -> Consensus.Data.Consensus_state.Value.t -> Value.t
+
+      val with_blockchain_state : Value.t -> Blockchain_state.Value.t -> Value.t
     end
   end
 
@@ -150,6 +161,8 @@ module type Full = sig
        , ( _
          , ( _
            , 'snarked_ledger_hash
+           , _
+           , _
            , _
            , _
            , _

@@ -67,6 +67,10 @@ assert_equals() {
   fi
 }
 
+# The assertions give the text to grep as a here-string, not through a pipe
+# from echo. grep -q stops at the first match, and an echo that still writes
+# then gets SIGPIPE; with pipefail the pipeline fails although the text is
+# there.
 assert_contains() {
   local haystack="$1"
   local needle="$2"
@@ -74,7 +78,7 @@ assert_contains() {
 
   TESTS_RUN=$((TESTS_RUN + 1))
 
-  if echo "$haystack" | grep -aqF "$needle"; then
+  if grep -aqF "$needle" <<< "$haystack"; then
     TESTS_PASSED=$((TESTS_PASSED + 1))
     echo -e "${GREEN}✓${NC} $message"
     return 0
@@ -94,7 +98,7 @@ assert_not_contains() {
 
   TESTS_RUN=$((TESTS_RUN + 1))
 
-  if ! echo "$haystack" | grep -qF "$needle"; then
+  if ! grep -qF "$needle" <<< "$haystack"; then
     TESTS_PASSED=$((TESTS_PASSED + 1))
     echo -e "${GREEN}✓${NC} $message"
     return 0

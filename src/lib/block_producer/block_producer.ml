@@ -375,25 +375,28 @@ let select_staged_ledger_diff ~commit_id ~logger ~constraint_constants
 
 type applied_staged_ledger_diff =
   { staged_ledger_hash : Staged_ledger_hash.t
+  ; staged_total_supply : Currency.Amount.t
+  ; pending_coinbase_stack_index : Mina_numbers.Index.t
   ; ledger_proof : Ledger_proof.Cached.t option
-  ; is_new_stack : bool
   ; pending_coinbase_update : Pending_coinbase.Update.t
   }
 
 let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
     ~global_slot ~previous_state_view ~state_and_body_hash ~coinbase_receiver
-    ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind diff =
+    ~supercharge_coinbase ~zkapp_cmd_limit_hardcap ~signature_kind
+    ~snarked_up_to_height diff =
   match%map
     Staged_ledger.apply_diff_unchecked staged_ledger ~constraint_constants
       ~global_slot diff ~logger ~current_state_view:previous_state_view
       ~state_and_body_hash ~coinbase_receiver ~supercharge_coinbase
-      ~zkapp_cmd_limit_hardcap ~signature_kind
+      ~zkapp_cmd_limit_hardcap ~signature_kind ~snarked_up_to_height
   with
   | Ok
       ( `Ledger_proof ledger_proof_opt
       , `Staged_ledger transitioned_staged_ledger
       , `Accounts_created _
-      , `Pending_coinbase_update (is_new_stack, pending_coinbase_update) ) ->
+      , `Pending_coinbase_update (_advance, pending_coinbase_update)
+      , `Staged_total_supply staged_total_supply ) ->
       [%log internal] "Hash_new_staged_ledger" ;
       let staged_ledger_hash = Staged_ledger.hash transitioned_staged_ledger in
       [%log internal] "Hash_new_staged_ledger_done" ;
@@ -401,10 +404,15 @@ let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
       ignore
       @@ Mina_ledger.Ledger.unregister_mask_exn ~loc:__LOC__
            (Staged_ledger.ledger transitioned_staged_ledger) ;
+      let pending_coinbase_stack_index =
+        Staged_ledger.pending_coinbase_collection transitioned_staged_ledger
+        |> Pending_coinbase.current_index
+      in
       Some
         { staged_ledger_hash
+        ; staged_total_supply
+        ; pending_coinbase_stack_index
         ; ledger_proof = ledger_proof_opt
-        ; is_new_stack
         ; pending_coinbase_update
         }
   | Error (Staged_ledger.Staged_ledger_error.Unexpected e) ->
@@ -529,7 +537,11 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                     ( previous_protocol_state_hash
                     , previous_protocol_state_body_hash )
                   ~coinbase_receiver ~supercharge_coinbase
-                  ~zkapp_cmd_limit_hardcap ~signature_kind diff
+                  ~zkapp_cmd_limit_hardcap ~signature_kind
+                  ~snarked_up_to_height:
+                    (Blockchain_state.blockchain_snarked_up_to_height
+                       (Protocol_state.blockchain_state previous_protocol_state) )
+                  diff
               in
               Option.map applied ~f:(fun applied -> (diff, applied)))
       in
@@ -540,8 +552,9 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
       | Some
           ( diff
           , { staged_ledger_hash = next_staged_ledger_hash
+            ; staged_total_supply
+            ; pending_coinbase_stack_index
             ; ledger_proof = ledger_proof_opt
-            ; is_new_stack
             ; pending_coinbase_update
             } ) ->
           let diff_unwrapped =
@@ -582,8 +595,9 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                   *)
                   Blockchain_state.create_value ~timestamp:scheduled_time
                     ~genesis_ledger_hash
-                    ~staged_ledger_hash:next_staged_ledger_hash ~body_reference
-                    ~ledger_proof_statement
+                    ~staged_ledger_hash:next_staged_ledger_hash
+                    ~staged_total_supply ~pending_coinbase_stack_index
+                    ~body_reference ~ledger_proof_statement
                 in
                 let current_time =
                   Block_time.now time_controller
@@ -606,7 +620,6 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
               let witness =
                 { Pending_coinbase_witness.pending_coinbases =
                     Staged_ledger.pending_coinbase_collection staged_ledger
-                ; is_new_stack
                 }
               in
               Some (protocol_state, internal_transition, witness) ) )
