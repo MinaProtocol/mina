@@ -59,6 +59,7 @@ let variant_ledger_proof_statement =
       { neg1_ledger_proof_statement.target with
         first_pass_ledger = other_ledger_hash
       ; second_pass_ledger = other_ledger_hash
+      ; ledger_after_coinbase = other_ledger_hash
       }
   }
 

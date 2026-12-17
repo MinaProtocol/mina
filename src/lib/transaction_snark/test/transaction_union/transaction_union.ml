@@ -69,9 +69,15 @@ let suite () =
       in
       let user_command_supply_increase = Currency.Amount.Signed.zero in
       (*These fixtures only build signed-command statements, never coinbases,
-        so the post-coinbase state passes straight through.*)
+        so the post-coinbase state passes straight through. Its default is the
+        ledger the protocol state body names, which is the one a block's
+        transactions run on.*)
       let source_ledger_after_coinbase =
-        Option.value source_ledger_after_coinbase ~default:source
+        Option.value source_ledger_after_coinbase
+          ~default:
+            (Frozen_ledger_hash.of_ledger_hash
+               (Mina_state.Blockchain_state.staged_ledger_ledger_hash
+                  (Mina_state.Protocol_state.Body.blockchain_state state_body) ) )
       in
       let target_total_currency =
         match

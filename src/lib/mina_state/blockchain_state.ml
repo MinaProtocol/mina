@@ -188,6 +188,9 @@ type var =
   , Mina_numbers.Index.Checked.t )
   Poly.t
 
+let staged_ledger_ledger_hash (t : Value.t) =
+  Staged_ledger_hash.ledger_hash t.staged_ledger_hash
+
 let create_value ~staged_ledger_hash ~pending_coinbase_stack_index
     ~genesis_ledger_hash ~timestamp ~body_reference ~ledger_proof_statement =
   { Poly.staged_ledger_hash

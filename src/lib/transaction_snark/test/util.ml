@@ -68,6 +68,21 @@ let genesis_state_body =
 
 let genesis_state_view = Mina_state.Protocol_state.Body.view genesis_state_body
 
+(*The transaction snark now checks a block's staged ledger hash against the
+  [ledger_after_coinbase] register, so a hand-built protocol state has to name
+  the ledger the transactions are proved over.*)
+let state_body_for_ledger state_body ledger_hash =
+  let blockchain_state =
+    Mina_state.Protocol_state.Body.blockchain_state state_body
+  in
+  let staged_ledger_hash =
+    Staged_ledger_hash.with_ledger_hash
+      (Mina_state.Blockchain_state.staged_ledger_hash blockchain_state)
+      ledger_hash
+  in
+  Mina_state.Protocol_state.Body.For_tests.with_blockchain_state state_body
+    { blockchain_state with staged_ledger_hash }
+
 let genesis_state_body_hash =
   Mina_state.Protocol_state.Body.hash genesis_state_body
 
@@ -92,6 +107,11 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
     ?(state_body = genesis_state_body) ledger zkapp_commands =
   let module T = (val Lazy.force snark_module) in
   let ignore_outside_snark = Option.value ~default:false ignore_outside_snark in
+  (*A block's coinbase is its last transaction, so the ledger as of the latest
+    coinbase is the one the block starts from, and it is the same for every
+    transaction in the block.*)
+  let ledger_after_coinbase = Ledger.merkle_root ledger in
+  let state_body = state_body_for_ledger state_body ledger_after_coinbase in
   let state_view = Mina_state.Protocol_state.Body.view state_body in
   let state_body_hash = Mina_state.Protocol_state.Body.hash state_body in
   (*The registers record the total currency the transaction starts from, and a
@@ -166,8 +186,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                 Transaction_snark.zkapp_command_witnesses_exn ~signature_kind
                   ~constraint_constants ~global_slot ~state_body
                   ~fee_excess:Amount.Signed.zero ~total_currency
-                  ~ledger_after_coinbase:
-                    (Sparse_ledger.merkle_root first_pass_ledger_witness)
+                  ~ledger_after_coinbase
                   ~total_supply_after_coinbase:Amount.zero
                   [ ( `Pending_coinbase_init_stack init_stack
                     , `Pending_coinbase_of_statement
@@ -226,8 +245,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                         ; local_state = Mina_state.Local_state.empty ()
                         ; fee_excess = Fee_excess.zero
                         ; total_currency
-                        ; ledger_after_coinbase =
-                            Sparse_ledger.merkle_root first_pass_ledger_witness
+                        ; ledger_after_coinbase
                         ; total_supply_after_coinbase = Currency.Amount.zero
                         }
                     ; target =
@@ -249,8 +267,7 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                                (Currency.Amount.add_signed_flagged
                                   total_currency supply_increase ) )
                             (*A zkApp command is never a coinbase.*)
-                        ; ledger_after_coinbase =
-                            Sparse_ledger.merkle_root first_pass_ledger_witness
+                        ; ledger_after_coinbase
                         ; total_supply_after_coinbase = Currency.Amount.zero
                         }
                     ; connecting_ledger_left = connecting_ledger

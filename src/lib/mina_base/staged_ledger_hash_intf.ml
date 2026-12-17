@@ -119,6 +119,9 @@ module type Full = sig
 
   val ledger_hash_var : var -> Ledger_hash.var
 
+  (** Replace the ledger hash, keeping the other components. *)
+  val with_ledger_hash : t -> Ledger_hash.t -> t
+
   val aux_hash : t -> Aux_hash.t
 
   val pending_coinbase_aux : t -> Pending_coinbase_aux.t

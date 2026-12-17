@@ -158,6 +158,9 @@ val snarked_ledger_hash :
 val snarked_local_state :
   (_, _, 'local_state, _, _, _, _, _, _, _) Poly.t -> 'local_state
 
+(** The staged ledger's merkle root. *)
+val staged_ledger_ledger_hash : Value.t -> Ledger_hash.t
+
 val genesis_ledger_hash :
      (_, 'snarked_ledger_hash, _, _, _, _, _, _, _, _) Poly.t
   -> 'snarked_ledger_hash

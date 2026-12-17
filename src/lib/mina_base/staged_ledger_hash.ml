@@ -241,6 +241,8 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   let ledger_hash_var ({ ledger_hash; _ } : var) = ledger_hash
 
+  let with_ledger_hash (t : t) ledger_hash : t = { t with ledger_hash }
+
   let aux_hash ({ non_snark; _ } : t) = Non_snark.aux_hash non_snark
 
   let pending_coinbase_aux ({ non_snark; _ } : t) =
