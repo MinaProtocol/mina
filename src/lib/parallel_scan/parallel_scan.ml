@@ -799,6 +799,22 @@ module Tree = struct
     List.rev_mapi lst ~f:(fun i value -> { Job_view.position = len - i; value })
 end
 
+(* Delete all the completed jobs because
+   1. They are completed
+   2. They are not required to create new jobs anymore
+   3. We are not exposing these jobs for any sort of computation as of now
+*)
+let leaner_trees trees =
+  Mina_stdlib.Nonempty_list.map trees ~f:(fun tree ->
+      Tree.map tree
+        ~f_merge:(fun merge_node ->
+          match snd merge_node with
+          | Merge.Job.Full { status = Job_status.Done; _ } ->
+              (fst merge_node, Merge.Job.Empty)
+          | _ ->
+              merge_node )
+        ~f_base:Fn.id )
+
 (*This structure works well because we always complete all the nodes on a specific level before proceeding to the next level*)
 module T = struct
   module Binable_arg = struct
@@ -839,39 +855,18 @@ module T = struct
         }
       [@@deriving sexp]
 
-      (* Delete all the completed jobs because
-         1. They are completed
-         2. They are not required to create new jobs anymore
-         3. We are not exposing these jobs for any sort of computation as of now
-      *)
-      let with_leaner_trees ({ trees; _ } as t) =
-        let trees =
-          Mina_stdlib.Nonempty_list.map trees ~f:(fun tree ->
-              Tree.map tree
-                ~f_merge:(fun merge_node ->
-                  match snd merge_node with
-                  | Merge.Job.Full { status = Job_status.Done; _ } ->
-                      (fst merge_node, Merge.Job.Empty)
-                  | _ ->
-                      merge_node )
-                ~f_base:Fn.id )
-        in
-        { t with trees }
-
       include
         Binable.Of_binable2_without_uuid
           (Binable_arg.Stable.V1)
           (struct
             type nonrec ('merge, 'base) t = ('merge, 'base) t
 
-            let to_binable = with_leaner_trees
+            let to_binable t = { t with trees = leaner_trees t.trees }
 
             let of_binable = Fn.id
           end)
     end
   end]
-
-  [%%define_locally Stable.Latest.(with_leaner_trees)]
 
   let to_stable = Fn.id
 
@@ -941,9 +936,8 @@ module State = struct
     }
 
   let hash t f_merge f_base =
-    let { trees; acc; max_base_jobs; curr_job_seq_no; delay; _ } =
-      with_leaner_trees t
-    in
+    let { trees; acc; max_base_jobs; curr_job_seq_no; delay; _ } = t in
+    let trees = leaner_trees trees in
     let h = ref (Digestif.SHA256.init ()) in
     let add_string s = h := Digestif.SHA256.feed_string !h s in
     let () =
