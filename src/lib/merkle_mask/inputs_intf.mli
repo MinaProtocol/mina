@@ -37,8 +37,8 @@ module type S = sig
     Mask_maps_intf.S
       with type account := Account.t
        and type account_id := Account_id.t
-       and type 'a account_id_map := 'a Account_id.Map.t
-       and type account_id_set := Account_id.Set.t
+       and type 'a hashed_account_id_map := 'a Hashed_account_id.Map.t
+       and type hashed_account_id_set := Hashed_account_id.Set.t
        and type 'a address_map := 'a Location.Addr.Map.t
        and type hash := Hash.t
        and type location := Location.t

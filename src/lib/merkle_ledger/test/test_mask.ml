@@ -21,8 +21,8 @@ module type Test_intf = sig
     Merkle_mask.Mask_maps_intf.S
       with type account := Account.t
        and type account_id := Account_id.t
-       and type 'a account_id_map := 'a Account_id.Map.t
-       and type account_id_set := Account_id.Set.t
+       and type 'a hashed_account_id_map := 'a Hashed_account_id.Map.t
+       and type hashed_account_id_set := Hashed_account_id.Set.t
        and type 'a address_map := 'a Location.Addr.Map.t
        and type hash := Hash.t
        and type location := Location.t
@@ -751,6 +751,7 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
     module Hash = Hash
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
   end)
 
   module Inputs = struct
