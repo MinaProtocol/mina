@@ -44,7 +44,8 @@ module Make (Inputs : Intf.Inputs_intf) = struct
        the job(s) to build a proving spec from if it is dispatched. *)
     type candidate = Job_key.t * SL.Available_job.t One_or_two.t
 
-    let no_frontier _ = Or_error.error_string "work_selector: no frontier yet"
+    let no_frontier _ =
+      Deferred.Or_error.error_string "work_selector: no frontier yet"
 
     (* Whether the frontier's best tip, as it is now, still has [job] pending. *)
     let is_pending frontier job =
@@ -71,7 +72,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
           -> ( Inputs.Transaction_witness.t
              , Inputs.Ledger_proof.Cached.t )
              Work_spec.t
-             Or_error.t
+             Deferred.Or_error.t
             (** Captured per best-tip, to build a job's proving spec when it is
                 dispatched. *)
       ; mutable is_pending : SL.Available_job.t -> bool
@@ -201,7 +202,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
       mark_scheduled ~logger t candidate ;
       let build_spec job =
         t.single_spec_of_job job
-        |> Result.map_error ~f:(fun e ->
+        |> Deferred.Result.map_error ~f:(fun e ->
                if t.is_pending job then (
                  [%log fatal]
                    "Could not build the proving spec for a scheduled job: \
@@ -220,7 +221,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
                    ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
                e )
       in
-      One_or_two.Or_error.map job ~f:build_spec |> Or_error.ok
+      One_or_two.Deferred_result.map job ~f:build_spec >>| Or_error.ok
   end
 
   let all_pending_work ~snark_pool statements =
@@ -231,9 +232,12 @@ module Make (Inputs : Intf.Inputs_intf) = struct
      — the GraphQL [pendingSnarkWork] query, used by external workers to fetch
      work — build them here, on request. *)
   let all_work ~snark_pool (state : State.t) =
-    O1trace.sync_thread "work_lib_all_unseen_works" (fun () ->
-        List.filter_map state.available_jobs ~f:(fun (key, job) ->
-            match One_or_two.Or_error.map job ~f:state.single_spec_of_job with
+    O1trace.thread "work_lib_all_unseen_works" (fun () ->
+        let single_spec_of_job = state.single_spec_of_job in
+        Deferred.List.filter_map state.available_jobs ~f:(fun (key, job) ->
+            match%map
+              One_or_two.Deferred_result.map job ~f:single_spec_of_job
+            with
             | Error _ ->
                 None
             | Ok spec ->

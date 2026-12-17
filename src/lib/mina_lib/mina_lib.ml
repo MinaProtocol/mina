@@ -880,9 +880,8 @@ let request_work t =
       [%log' debug t.config.logger] "Received work request"
         ~metadata:[ ("sok_message", Sok_message.to_yojson sok_message) ] ;
       let work_from_selector () =
-        return
-          (Work_selection_method.work ~snark_pool:(snark_pool t) ~fee
-             ~logger:t.config.logger t.work_selector )
+        Work_selection_method.work ~snark_pool:(snark_pool t) ~fee
+          ~logger:t.config.logger t.work_selector
       in
       Work_partitioner.request_partitioned_work ~work_from_selector ~sok_message
         ~partitioner:t.work_partitioner

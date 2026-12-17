@@ -38,7 +38,7 @@ struct
               [%test_result: Bool.t]
                 ~message:"Exceeded time expected to exhaust work" ~expect:true
                 (i <= p) ;
-              let stuff =
+              let%bind stuff =
                 Selection_method.work ~snark_pool ~fee ~logger work_state
               in
               match stuff with None -> return () | _ -> go (i + 1)
@@ -60,7 +60,7 @@ struct
         let best_tip_staged_ledger t = !t
 
         let single_spec_of_job _ _ =
-          Or_error.error_string "no spec for this job"
+          Deferred.Or_error.error_string "no spec for this job"
       end
     end in
     let module Lib = Work_lib.Make (T) in
@@ -83,9 +83,8 @@ struct
       if not best_tip_has_job then frontier := [] ;
       let%bind work =
         Monitor.try_with_or_error (fun () ->
-            return
-              (Selection_method.work ~snark_pool:(T.Snark_pool.create ())
-                 ~fee:Fee.zero ~logger work_state ) )
+            Selection_method.work ~snark_pool:(T.Snark_pool.create ())
+              ~fee:Fee.zero ~logger work_state )
       in
       assert (Option.is_none (Or_error.ok_exn work)) ;
       let%map () = Scheduler.yield_until_no_jobs_remain () in
@@ -143,7 +142,7 @@ struct
               [%test_result: Bool.t]
                 ~message:"Exceeded time expected to exhaust work" ~expect:true
                 (i <= p) ;
-              let work =
+              let%bind work =
                 Selection_method.work ~snark_pool ~fee:my_fee work_state ~logger
               in
               match work with

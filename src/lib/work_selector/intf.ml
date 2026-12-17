@@ -1,4 +1,3 @@
-open Core
 open Currency
 
 module type Transaction_snark_work_intf = sig
@@ -109,7 +108,7 @@ module type Inputs_intf = sig
       -> ( Transaction_witness.t
          , Ledger_proof.Cached.t )
          Snark_work_lib.Work.Single.Spec.t
-         Or_error.t
+         Async.Deferred.Or_error.t
   end
 end
 
@@ -159,6 +158,7 @@ module type Lib_intf = sig
          Snark_work_lib.Work.Single.Spec.t
          One_or_two.t
          option
+         Async.Deferred.t
   end
 
   (**jobs that are not in the snark pool yet*)
@@ -198,7 +198,7 @@ module type Selection_method_intf = sig
     -> fee:Currency.Fee.t
     -> logger:Logger.t
     -> State.t
-    -> work One_or_two.t option
+    -> work One_or_two.t option Async.Deferred.t
 end
 
 module type Make_selection_method_intf = functor (Lib : Lib_intf) ->

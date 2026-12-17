@@ -2765,7 +2765,7 @@ module Queries = struct
         |> result_of_or_error )
 
   let snark_work_range =
-    field "snarkWorkRange"
+    io_field "snarkWorkRange"
       ~doc:
         "Find any sequence of snark work between two indexes in all available \
          snark work. Returns both completed and uncompleted work."
@@ -2787,7 +2787,9 @@ module Queries = struct
       ~resolve:(fun { ctx = mina; _ } () start_idx end_idx ->
         let snark_job_state = Mina_lib.work_selector mina in
         let snark_pool = Mina_lib.snark_pool mina in
-        let all_work = Work_selector.all_work ~snark_pool snark_job_state in
+        let%map.Deferred all_work =
+          Work_selector.all_work ~snark_pool snark_job_state
+        in
         let work_size = all_work |> List.length |> Unsigned.UInt32.of_int in
         let less_than uint1 uint2 = Unsigned.UInt32.compare uint1 uint2 < 0 in
         let to_bundle_specs =
@@ -2801,21 +2803,23 @@ module Queries = struct
               in
               { Types.Snark_work_bundle.spec; fee_prover } )
         in
-        match end_idx with
-        | None when less_than start_idx work_size ->
-            (* drop handles case when start_idx is greater than pending work and is O(start_idx)*)
-            let start = Unsigned.UInt32.to_int start_idx in
-            List.drop all_work start |> to_bundle_specs
-        | Some end_idx
-          when less_than start_idx end_idx && less_than start_idx work_size ->
-            let pos = Unsigned.UInt32.to_int start_idx in
-            let len =
-              Unsigned.UInt32.(
-                min (sub end_idx start_idx) (sub work_size start_idx) |> to_int)
-            in
-            List.sub ~pos ~len all_work |> to_bundle_specs
-        | _ ->
-            [] )
+        Ok
+          ( match end_idx with
+          | None when less_than start_idx work_size ->
+              (* drop handles case when start_idx is greater than pending work and is O(start_idx)*)
+              let start = Unsigned.UInt32.to_int start_idx in
+              List.drop all_work start |> to_bundle_specs
+          | Some end_idx
+            when less_than start_idx end_idx && less_than start_idx work_size ->
+              let pos = Unsigned.UInt32.to_int start_idx in
+              let len =
+                Unsigned.UInt32.(
+                  min (sub end_idx start_idx) (sub work_size start_idx)
+                  |> to_int)
+              in
+              List.sub ~pos ~len all_work |> to_bundle_specs
+          | _ ->
+              [] ) )
 
   module SnarkedLedgerMembership = struct
     let resolve_membership :

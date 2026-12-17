@@ -270,7 +270,7 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
               |> Mina_state.Protocol_state.blockchain_state
               |> Mina_state.Blockchain_state.staged_ledger_hash
             in
-            match
+            let job =
               List.concat_map job_one_or_twos ~f:One_or_two.to_list
               |> List.find ~f:(fun job ->
                      let is_base_job =
@@ -281,7 +281,17 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
                           ~f:(fun { target; _ } ->
                             Pasta_bindings.Fp.equal target.second_pass_ledger
                               (Staged_ledger_hash.ledger_hash staged_ledger_hash) ) )
-              |> Option.map ~f:(Transition_frontier.single_spec_of_job tf)
+            in
+            match%bind
+              match job with
+              | None ->
+                  return None
+              | Some job ->
+                  let%map spec =
+                    make_interruptible
+                      (Transition_frontier.single_spec_of_job tf job)
+                  in
+                  Some spec
             with
             | None ->
                 [%log info]

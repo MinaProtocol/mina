@@ -45,7 +45,7 @@ module Make (Lib : Intf.Lib_intf) = struct
   let work ~snark_pool ~fee ~logger (state : Lib.State.t) =
     match Lib.State.all_unscheduled_expensive_works ~snark_pool ~fee state with
     | [] ->
-        None
+        Async.return None
     | expensive_work ->
         Offset.update ~new_length:(List.length expensive_work) ;
         let x = Offset.get_nth expensive_work in

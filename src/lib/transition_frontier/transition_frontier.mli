@@ -153,6 +153,7 @@ val single_spec_of_job :
      , Ledger_proof.Cached.t )
      Snark_work_lib.Work.Single.Spec.t
      Core_kernel.Or_error.t
+     Deferred.t
 
 module For_tests : sig
   open Core_kernel

@@ -130,7 +130,8 @@ module Test_inputs = struct
 
     let best_tip_staged_ledger = Fn.id
 
-    let single_spec_of_job _t (j : Staged_ledger.Available_job.t) = Ok j
+    let single_spec_of_job _t (j : Staged_ledger.Available_job.t) =
+      Async.Deferred.Or_error.return j
   end
 end
 
