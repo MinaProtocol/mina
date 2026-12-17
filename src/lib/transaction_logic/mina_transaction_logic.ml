@@ -927,7 +927,8 @@ module Make (L : Ledger_intf.S) :
 
       let check_account public_key token_id
           ((account, loc) : Account.t * inclusion_proof) =
-        assert (Public_key.Compressed.equal public_key account.public_key) ;
+        assert (
+          Public_key.Compressed.equal public_key (Account.public_key account) ) ;
         assert (Token_id.equal token_id account.token_id) ;
         match loc with `Existing _ -> `Is_new false | `New -> `Is_new true
     end
@@ -1227,7 +1228,7 @@ module Make (L : Ledger_intf.S) :
 
       let set_token_symbol token_symbol (a : t) = { a with token_symbol }
 
-      let public_key (a : t) = a.public_key
+      let public_key (a : t) = Account.public_key a
 
       let set_public_key public_key (a : t) = { a with public_key }
 

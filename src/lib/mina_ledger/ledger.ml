@@ -868,7 +868,11 @@ let%test_unit "tokens test" =
        allows use of Proof authorization in `create_token` zkApp, below
     *)
     iteri ledger ~f:(fun _n acct ->
-        if Public_key.Compressed.equal acct.public_key token_funder_pk then
+        if
+          Public_key.Compressed.equal
+            (Mina_base.Account.public_key acct)
+            token_funder_pk
+        then
           let acct_id = Account_id.create token_funder_pk Token_id.default in
           let loc = Option.value_exn @@ location_of_account ledger acct_id in
           let acct_with_zkapp =
@@ -1150,4 +1154,6 @@ let%test_unit "user_command application on converting ledger" =
               let account = L.get_at_index_exn l index in
               assert (
                 Mina_base.Account.Key.(
-                  equal account.public_key account_converted.public_key) ) ) ) )
+                  equal
+                    (Mina_base.Account.public_key account)
+                    account_converted.public_key) ) ) ) )

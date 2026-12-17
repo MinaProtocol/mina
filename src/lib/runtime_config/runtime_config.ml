@@ -617,10 +617,13 @@ module Accounts = struct
           Or_error.errorf
             "account %s is not staking, which the runtime config cannot \
              represent"
-            (Public_key.Compressed.to_base58_check a.public_key)
+            (Public_key.Compressed.to_base58_check
+               (Mina_base.Account.public_key a) )
       in
       return
-        { pk = Public_key.Compressed.to_base58_check a.public_key
+        { pk =
+            Public_key.Compressed.to_base58_check
+              (Mina_base.Account.public_key a)
         ; sk = None
         ; balance = a.balance
         ; delegate =
