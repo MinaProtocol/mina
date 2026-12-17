@@ -151,8 +151,9 @@ module type Lib_intf = sig
       snark_pool:Snark_pool.t -> fee:Fee.t -> t -> candidate list
 
     (** Mark the chosen [candidate] scheduled and build its proving spec — the
-        one point a job's witness is needed. [None] if the spec cannot be
-        built. *)
+        one point a job's witness is needed. If the spec cannot be built, this
+        is [None], and the error is sent to the monitor that [init] ran in,
+        which is fatal to the daemon. *)
     val schedule_and_build_spec :
          logger:Logger.t
       -> t

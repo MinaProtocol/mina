@@ -45,6 +45,54 @@ struct
             in
             go 0 ) )
 
+  let%test_unit "Failing to build a spec is an error in the monitor that the \
+                 state was created in" =
+    let module T = struct
+      include T
+
+      module Staged_ledger = struct
+        include T.Staged_ledger
+
+        let single_spec_of_job ~get_state:_ _ =
+          Or_error.error_string "no spec for this job"
+      end
+    end in
+    let module Lib = Work_lib.Make (T) in
+    let module Selection_method = Make_selection_method (Lib) in
+    let logger = Logger.null () in
+    let gen_spec =
+      Snark_work_lib.Work.Single.Spec.gen Int.quickcheck_generator Fee.gen
+    in
+    Quickcheck.test gen_spec ~trials:1 ~f:(fun spec ->
+        Async.Thread_safe.block_on_async_exn (fun () ->
+            let monitor = Monitor.create () in
+            let error = Monitor.detach_and_get_next_error monitor in
+            let%bind work_state =
+              Scheduler.within' ~monitor (fun () ->
+                  let frontier_broadcast_pipe, writer =
+                    Broadcast_pipe.create None
+                  in
+                  let work_state =
+                    Lib.State.init ~frontier_broadcast_pipe ~logger
+                  in
+                  let%map () =
+                    Broadcast_pipe.Writer.write writer (Some [ spec ])
+                  in
+                  work_state )
+            in
+            let%bind work =
+              Monitor.try_with_or_error (fun () ->
+                  return
+                    (Selection_method.work ~snark_pool:(T.Snark_pool.create ())
+                       ~fee:Fee.zero ~logger work_state ) )
+            in
+            assert (Option.is_none (Or_error.ok_exn work)) ;
+            match%map Clock.with_timeout (Time.Span.of_sec 10.) error with
+            | `Result _ ->
+                ()
+            | `Timeout ->
+                failwith "the error did not reach the monitor" ) )
+
   let gen_snark_pool (works : ('a, 'b) Lib.Work_spec.t One_or_two.t list) fee =
     let open Quickcheck.Generator.Let_syntax in
     let cheap_work_fee = Option.value_exn Fee.(sub fee one) in

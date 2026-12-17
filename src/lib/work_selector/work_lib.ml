@@ -60,6 +60,9 @@ module Make (Inputs : Intf.Inputs_intf) = struct
           Mina_base.State_hash.t -> Mina_state.Protocol_state.value Or_error.t
             (** Captured per best-tip, to build a job's proving spec when it is
                 dispatched. *)
+      ; monitor : Monitor.t
+            (** The daemon's monitor. Work is requested by RPC, which would catch
+                a fatal error raised there and leave the daemon running. *)
       }
 
     let init ~frontier_broadcast_pipe ~logger =
@@ -67,6 +70,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
         { available_jobs = []
         ; jobs_scheduled = Job_key.Set.empty
         ; get_state = no_get_state
+        ; monitor = Monitor.current ()
         }
       in
       Pipe_lib.Broadcast_pipe.Reader.iter frontier_broadcast_pipe
@@ -183,9 +187,13 @@ module Make (Inputs : Intf.Inputs_intf) = struct
       | Ok spec ->
           Some spec
       | Error e ->
-          [%log error]
+          [%log fatal]
             "Could not build the proving spec for a scheduled job: $error"
             ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+          Monitor.send_exn t.monitor
+            (Error.to_exn
+               (Error.tag e
+                  ~tag:"Could not build the proving spec for a scheduled job" ) ) ;
           None
   end
 
