@@ -1583,36 +1583,12 @@ let single_spec_of_job ~get_state :
       in
       Snark_work_lib.Work.Single.Spec.Merge (merged, p1, p2)
 
-let single_spec_one_or_twos_rev_of_job_list ~get_state jobs =
-  List.fold_result ~init:[] (One_or_two.group_list jobs) ~f:(fun acc' pair ->
-      let%map.Or_error spec =
-        One_or_two.Or_error.map ~f:(single_spec_of_job ~get_state) pair
-      in
-      spec :: acc' )
-
 (* The pending work as raw jobs, grouped into proof bundles. Work selection (and
    the snark pool) deal only in each job's statement (via [statement_of_job]);
    the proving spec — which carries the transaction witness — is a separate,
-   prove-time concern built per job with [single_spec_of_job]. Same
-   grouping/order as [all_work_pairs], so the two line up by statement. *)
+   prove-time concern built per job with [single_spec_of_job]. *)
 let all_work_jobs t : Available_job.t One_or_two.t list =
   List.concat_map (all_jobs t) ~f:One_or_two.group_list
-
-let all_work_pairs t
-    ~(get_state : State_hash.t -> Mina_state.Protocol_state.value Or_error.t) :
-    Snark_work_lib.Spec.Single.t One_or_two.t list Or_error.t =
-  let all_jobs = all_jobs t in
-  List.fold_until all_jobs ~init:[]
-    ~finish:(fun lst -> Ok lst)
-    ~f:(fun acc jobs ->
-      let specs_list =
-        single_spec_one_or_twos_rev_of_job_list ~get_state jobs
-      in
-      match specs_list with
-      | Ok list ->
-          Continue (acc @ List.rev list)
-      | Error e ->
-          Stop (Error e) )
 
 let tree_metrics t = Parallel_scan.metrics t.scan_state
 

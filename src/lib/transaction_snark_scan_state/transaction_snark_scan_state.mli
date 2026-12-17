@@ -237,20 +237,9 @@ val check_required_protocol_states :
   -> Mina_state.Protocol_state.value State_hash.With_state_hashes.t list
      Or_error.t
 
-(** All the proof bundles for snark workers*)
-val all_work_pairs :
-     t
-  -> get_state:(State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
-  -> ( Transaction_witness.t
-     , Ledger_proof.Cached.t )
-     Snark_work_lib.Work.Single.Spec.t
-     One_or_two.t
-     list
-     Or_error.t
-
 (** All the pending work as raw jobs. Work selection reads only their statements
     (via [statement_of_job]); [single_spec_of_job] builds a job's proving spec
-    separately. Same grouping/order as [all_work_pairs]. *)
+    separately. *)
 val all_work_jobs : t -> Available_job.t One_or_two.t list
 
 (** Build the full proving spec (statement and transaction witness) for one job.

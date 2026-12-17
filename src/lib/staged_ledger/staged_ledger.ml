@@ -252,11 +252,6 @@ module T = struct
 
   let snarked_ledgers_below { snarked_ledgers_below; _ } = snarked_ledgers_below
 
-  let all_work_pairs t
-      ~(get_state : State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
-      =
-    Scan_state.all_work_pairs t.scan_state ~get_state
-
   module Available_job = Scan_state.Available_job
 
   let all_work_jobs t = Scan_state.all_work_jobs t.scan_state

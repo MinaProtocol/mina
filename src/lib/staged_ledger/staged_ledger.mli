@@ -285,17 +285,6 @@ val of_stable :
   -> Scan_state.Stable.Latest.t
   -> t Or_error.t Deferred.t
 
-(** All the pending work in t and the data required to generate proofs. *)
-val all_work_pairs :
-     t
-  -> get_state:(State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
-  -> ( Transaction_witness.t
-     , Ledger_proof.Cached.t )
-     Snark_work_lib.Work.Single.Spec.t
-     One_or_two.t
-     list
-     Or_error.t
-
 (** A single unit of pending SNARK work. Work selection deals in these and their
     statements; a job's proving spec is built separately. Re-exported from the
     scan state. *)
@@ -303,8 +292,7 @@ module Available_job : sig
   type t
 end
 
-(** All the pending work as raw jobs; work selection reads only their statements.
-    Same grouping/order as [all_work_pairs]. *)
+(** All the pending work as raw jobs; work selection reads only their statements. *)
 val all_work_jobs : t -> Available_job.t One_or_two.t list
 
 (** Build the full proving spec (statement and transaction witness) for one job —
