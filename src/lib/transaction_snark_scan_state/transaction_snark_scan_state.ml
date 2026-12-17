@@ -382,7 +382,8 @@ module Stable = struct
           Ledger_proof_with_hash.hash x )
         ~tx_witness_hash:(fun (x : Transaction_with_witness.Stable.V4.t) ->
           Transaction_with_witness.hash x )
-        (t.scan_state, t.previous_incomplete_zkapp_updates)
+        ( Parallel_scan.State.of_stable t.scan_state
+        , t.previous_incomplete_zkapp_updates )
   end
 
   module V3 = struct
@@ -400,9 +401,10 @@ module Stable = struct
         ({ scan_state; previous_incomplete_zkapp_updates = updates, continued } :
           t ) : Latest.t =
       { scan_state =
-          Parallel_scan.State.map scan_state
-            ~f1:Ledger_proof.Stable.V2.to_latest
-            ~f2:Transaction_with_witness.Stable.V3.to_latest
+          Parallel_scan.State.of_stable scan_state
+          |> Parallel_scan.State.map ~f1:Ledger_proof.Stable.V2.to_latest
+               ~f2:Transaction_with_witness.Stable.V3.to_latest
+          |> Parallel_scan.State.to_stable
       ; previous_incomplete_zkapp_updates =
           ( List.map updates ~f:Transaction_with_witness.Stable.V3.to_latest
           , continued )
@@ -1754,7 +1756,9 @@ let write_all_proofs_to_disk ~signature_kind ~proof_cache_db
     }
   in
   { scan_state =
-      Parallel_scan.State.map uncached ~f1
+      Parallel_scan.State.map
+        (Parallel_scan.State.of_stable uncached)
+        ~f1
         ~f2:
           (Transaction_with_witness.write_all_proofs_to_disk ~signature_kind
              ~proof_cache_db )
@@ -1777,6 +1781,7 @@ let read_all_proofs_from_disk
   let scan_state =
     Parallel_scan.State.map ~f1
       ~f2:Transaction_with_witness.read_all_proofs_from_disk cached
+    |> Parallel_scan.State.to_stable
   in
   Stable.Latest.
     { scan_state
@@ -1816,11 +1821,12 @@ let bin_writer_stable : t Bin_prot.Type_class.writer =
   let border_status = Border_status.bin_writer_t in
   { size =
       (fun { scan_state = s; previous_incomplete_zkapp_updates = txs, border } ->
-        scan_state.size s + tx_list.size txs + border_status.size border )
+        scan_state.size (Parallel_scan.State.to_stable s)
+        + tx_list.size txs + border_status.size border )
   ; write =
       (fun buf ~pos
            { scan_state = s; previous_incomplete_zkapp_updates = txs, border } ->
-        let pos = scan_state.write buf ~pos s in
+        let pos = scan_state.write buf ~pos (Parallel_scan.State.to_stable s) in
         let pos = tx_list.write buf ~pos txs in
         border_status.write buf ~pos border )
   }
