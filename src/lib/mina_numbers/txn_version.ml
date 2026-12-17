@@ -14,11 +14,11 @@ end
 
 include Wire_types.Make (Make_sig) (Make_str)
 
+let current = of_int @@ Protocol_version.(transaction current)
+
 let mesa = of_int 4
 
 let starlight = of_int 5
-
-let current = starlight
 
 let equal_to_current t = t = current
 
