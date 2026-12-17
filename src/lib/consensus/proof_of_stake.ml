@@ -725,7 +725,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         let%bind () =
           [%with_label_ "Block stake winner matches account pk"] (fun () ->
               Public_key.Compressed.Checked.Assert.equal block_stake_winner
-                account.public_key )
+                account.public_key.curve_point )
         in
         let%bind () =
           [%with_label_ "Block creator matches delegate pk"] (fun () ->

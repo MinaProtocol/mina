@@ -1156,4 +1156,4 @@ let%test_unit "user_command application on converting ledger" =
                 Mina_base.Account.Key.(
                   equal
                     (Mina_base.Account.public_key account)
-                    account_converted.public_key) ) ) ) )
+                    account_converted.public_key.curve_point) ) ) ) )

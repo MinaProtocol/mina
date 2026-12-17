@@ -784,7 +784,9 @@ module Accounts = struct
         | true, _ ->
             Mina_base.State_hash.dummy
       in
-      { public_key = Public_key.Compressed.of_base58_check_exn a.pk
+      { public_key =
+          Mina_base.Hashed_public_key.of_public_key
+            (Public_key.Compressed.of_base58_check_exn a.pk)
       ; token_id =
           Mina_base.Token_id.(Option.value_map ~default ~f:of_string a.token)
       ; token_symbol = Option.value ~default:"" a.token_symbol

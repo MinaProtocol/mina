@@ -102,7 +102,7 @@ module L = struct
       let account' : Account.t =
         { account with
           delegate = Some public_key
-        ; public_key
+        ; public_key = Hashed_public_key.of_public_key public_key
         ; token_id = Account_id.token_id id
         }
       in
@@ -184,7 +184,7 @@ let get_or_initialize_exn account_id t idx =
     ( `Added
     , { account with
         delegate
-      ; public_key
+      ; public_key = Hashed_public_key.of_public_key public_key
       ; token_id = Account_id.token_id account_id
       } )
   else (`Existed, account)
