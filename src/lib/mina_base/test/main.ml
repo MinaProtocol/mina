@@ -31,6 +31,8 @@ let () =
               fine_tuning_of_the_account_generation
           ; test_case "Checked account hash agrees with unchecked." `Quick
               checked_hash_agrees_with_unchecked
+          ; test_case "Hashed identifier agrees with identifier." `Quick
+              hashed_identifier_agrees_with_identifier
           ; test_case "Cliff amount is immediately released at cliff time."
               `Quick cliff_amount_is_immediately_released_at_cliff_time
           ; test_case

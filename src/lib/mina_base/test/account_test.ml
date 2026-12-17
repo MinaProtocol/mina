@@ -305,3 +305,9 @@ let checked_hash_agrees_with_unchecked () =
   in
   check Account.empty ;
   Quickcheck.test ~trials:20 Account.gen ~f:check
+
+let hashed_identifier_agrees_with_identifier () =
+  Quickcheck.test ~trials:50 Account.gen ~f:(fun account ->
+      [%test_eq: Hashed_account_id.t]
+        (Account.hashed_identifier account)
+        (Hashed_account_id.of_account_id (Account.identifier account)) )
