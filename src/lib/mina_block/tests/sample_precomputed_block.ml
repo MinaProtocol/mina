@@ -293,6 +293,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       1756052024613657634730554264564165361515062420964192359191855470145283983189)
      (delegate (B62qpkCEM5N5ddVsYNbFtwWV4bsT9AwuUJXoehFhHUbYYvZ6j3fXt93))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -310,6 +311,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14724034866503804719874943167124323851595977937051716261242157735099618131240)
      (delegate (B62qrA2eWb592uRLtH5ohzQnx7WTLYp2jGirCw5M7Fb9gTf1RrvTPqX))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -327,6 +329,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14564582992068613478915821183083107733064540968050799295374021047658500056219)
      (delegate (B62qpaA93gHfmvNoH9DLGgxreGnijhh5aui4duxiV3foX4p5ay5RNis))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -344,6 +347,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       16097722112531256871937176655429045871577436884363597261289761147678877237138)
      (delegate (B62qp5sdhH48MurWgtHNkXUTphEmUfcKVmZFspYAqxcKZ7YxaPF1pyF))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -361,6 +365,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14564582992068613478915821183083107733064540968050799295374021047658500056219)
      (delegate (B62qqMGFkBEtgGs2Gi6AWd1Abn9yzXdj5HRMzm95uwbJ8Wa88C7urCD))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -378,6 +383,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       3789829474818306949906721224783620372752646928473927977428294954344374533872)
      (delegate (B62qpgjtMzVpodthL3kMfXAAzzv1kgGZRMEeLv592u4hSVQKCzTGLvA))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -395,6 +401,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14564582992068613478915821183083107733064540968050799295374021047658500056219)
      (delegate (B62qkYgXYkzT5fuPNhMEHk8ouiThjNNDSTMnpBAuaf6q7pNnCFkUqtz))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -412,6 +419,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       8533797999234991471367202436629983958250732378960523831599964589517571228325)
      (delegate (B62qr4GMdg4ZVk1Y6BXaDHxgFRtCsZm2sZiyn7PCmubTZnAi3iZDDxq))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -429,6 +437,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14564582992068613478915821183083107733064540968050799295374021047658500056219)
      (delegate (B62qji8zLZEuMUpZnRN3FHgsgnybYhhMFBBMcLAwGGLR3hTdfkhmM4X))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -446,6 +455,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       23293976437428080852645890265900229412344252883925841424431974907470362218153)
      (delegate (B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -463,6 +473,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       11341467036951506593129937196842083980413513803534502611689999876031423969561)
      (delegate (B62qqR5XfP9CoC5DALUJX2jBoY6aaoLrN46YpM2NQTSV14qgpoWibL7))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -480,6 +491,7 @@ let sample_block_sexp =
      (receipt_chain_hash
       14564582992068613478915821183083107733064540968050799295374021047658500056219)
      (delegate (B62qpPjYco6oESJyGjdFNjmBnwEyzsujJ785aMAzygzSF4X9g4g1uEo))
+     (is_staking true)
      (voting_for 0) (timing Untimed)
      (permissions
       ((edit_state Signature) (access None) (send Signature) (receive None)
@@ -901,6 +913,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2n1AGrTWkL9TfbJA11CvoGBBtqsJ9EyF4ZTqFYEEJPjHA6ycdnau",
           "delegate": "B62qpkCEM5N5ddVsYNbFtwWV4bsT9AwuUJXoehFhHUbYYvZ6j3fXt93",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -959,6 +972,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2mzpSLHbM5rsMb39yLCacPLB5xHQfHeFeBHkT3nT7FWvfxEGoXyy",
           "delegate": "B62qrA2eWb592uRLtH5ohzQnx7WTLYp2jGirCw5M7Fb9gTf1RrvTPqX",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1017,6 +1031,7 @@ let sample_block_json =
           "nonce": "0",
           "receipt_chain_hash": "2n1hGCgg3jCKQJzVBgfujGqyV6D9riKgq27zhXqYgTRVZM5kqfkm",
           "delegate": "B62qpaA93gHfmvNoH9DLGgxreGnijhh5aui4duxiV3foX4p5ay5RNis",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1075,6 +1090,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2n1d1nTxxRYqNw2na1ftzZZj4PMawTBrwjdfseFvs7dCpAYcCSRG",
           "delegate": "B62qp5sdhH48MurWgtHNkXUTphEmUfcKVmZFspYAqxcKZ7YxaPF1pyF",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1133,6 +1149,7 @@ let sample_block_json =
           "nonce": "0",
           "receipt_chain_hash": "2n1hGCgg3jCKQJzVBgfujGqyV6D9riKgq27zhXqYgTRVZM5kqfkm",
           "delegate": "B62qqMGFkBEtgGs2Gi6AWd1Abn9yzXdj5HRMzm95uwbJ8Wa88C7urCD",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1191,6 +1208,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2n2LjxUVcHwExytU4mmhfD9sWfwimxH6Y76hxx1mPEmqEGj256fT",
           "delegate": "B62qpgjtMzVpodthL3kMfXAAzzv1kgGZRMEeLv592u4hSVQKCzTGLvA",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1249,6 +1267,7 @@ let sample_block_json =
           "nonce": "0",
           "receipt_chain_hash": "2n1hGCgg3jCKQJzVBgfujGqyV6D9riKgq27zhXqYgTRVZM5kqfkm",
           "delegate": "B62qkYgXYkzT5fuPNhMEHk8ouiThjNNDSTMnpBAuaf6q7pNnCFkUqtz",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1307,6 +1326,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2n1mH3T8FkE39CjK8Nvu6arQHwPVtrZfN4YAenRP6PsPukSHKqYQ",
           "delegate": "B62qr4GMdg4ZVk1Y6BXaDHxgFRtCsZm2sZiyn7PCmubTZnAi3iZDDxq",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1365,6 +1385,7 @@ let sample_block_json =
           "nonce": "0",
           "receipt_chain_hash": "2n1hGCgg3jCKQJzVBgfujGqyV6D9riKgq27zhXqYgTRVZM5kqfkm",
           "delegate": "B62qji8zLZEuMUpZnRN3FHgsgnybYhhMFBBMcLAwGGLR3hTdfkhmM4X",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1423,6 +1444,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2n1oHBHCbsNxHGhzUgtRQ7EjaZtRUJJQaLY3iJKrFx1vHYCx285b",
           "delegate": "B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1481,6 +1503,7 @@ let sample_block_json =
           "nonce": "1",
           "receipt_chain_hash": "2mzi3baSqb9RvoXijUo4aF9uGPCFeKN1ovmASASJ4HhSWJFS3e35",
           "delegate": "B62qqR5XfP9CoC5DALUJX2jBoY6aaoLrN46YpM2NQTSV14qgpoWibL7",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"
@@ -1539,6 +1562,7 @@ let sample_block_json =
           "nonce": "0",
           "receipt_chain_hash": "2n1hGCgg3jCKQJzVBgfujGqyV6D9riKgq27zhXqYgTRVZM5kqfkm",
           "delegate": "B62qpPjYco6oESJyGjdFNjmBnwEyzsujJ785aMAzygzSF4X9g4g1uEo",
+          "is_staking": true,
           "voting_for": "3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing": [
             "Untimed"

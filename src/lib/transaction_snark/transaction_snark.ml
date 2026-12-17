@@ -2639,6 +2639,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = next_nonce
                 ; receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing
                 ; permissions = account.permissions
@@ -2854,6 +2855,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = account.nonce
                 ; receipt_chain_hash = account.receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing = account.timing
                 ; permissions = account.permissions
@@ -3020,6 +3022,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = account.nonce
                 ; receipt_chain_hash = account.receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing
                 ; permissions = account.permissions

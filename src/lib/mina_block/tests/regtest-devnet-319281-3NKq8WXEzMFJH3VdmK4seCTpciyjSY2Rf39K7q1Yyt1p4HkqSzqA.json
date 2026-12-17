@@ -12192,6 +12192,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qr2GHjDKnX3Qv5YonCQ4u7SfD8sKyEZVXPpzPzQm4cm9XtbckbcA",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12250,6 +12251,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qqpbub2D4DuzaFDUz1LAGm3rWHKsM36zKSG8dQaAbvYxrSdwaeMS",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12308,6 +12310,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qoy1wCYLMeUydbjcX24XZt9N2UeU8V48SDMpAnp6kjaofyY563P6",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12366,6 +12369,7 @@
           "nonce":"97",
           "receipt_chain_hash":"2n29UMZsyoPBT1uU2ApWrAc18esePNUSQhMHGvktrTxk6R9WpYvf",
           "delegate":"B62qituGxc1ZNbWfz4SnftNUaJ78YYYsmuuuJr1FFHjbRqLir7tvBew",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12424,6 +12428,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qmwgmbc1RCLk6G7g1NuvTWC85KJ3MP7mSywnxRB6pa4XGzd15U3B",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12482,6 +12487,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qpYCQrD9qxKcQF2Ja2bPTtfJ2Zj3SsVsgaivT515NknHsimg63CX",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12540,6 +12546,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qmGudrekyaWbKzw2b4LagLvhUjVup3vUxKf1Yj96ZiiUJKpPZHjG",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12598,6 +12605,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qn8WCvanEBBxXf5iMmi3rFLVxUPrXDXtHaPuZ2fD7KsX3KogzTXs",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12656,6 +12664,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qqJ3yvb6fHJQFzfd9r7hBkkX1hktbbwv9aapxuqUhXynxzDG9FqJ",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12714,6 +12723,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qnkcuZVFSHhYMsxKAkjcuTi3eeok5R9pFqDDuoANFmbrefGSE4eS",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12772,6 +12782,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qq7bgmzcBKYSpE9gKZHoy7S6oG7tqPSwvBP9NCeKE69kPUsr4hnq",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12830,6 +12841,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qqKzyX8veuXBQrkuJcpktvidAnMpQaghnxH3YHScQ9Mxnj1Mvtb9",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12888,6 +12900,7 @@
           "nonce":"0",
           "receipt_chain_hash":"2mzbV7WevxLuchs2dAMY4vQBS6XttnCUF8Hvks4XNBQ5qiSGGBQe",
           "delegate":"B62qkCHcbWjMDWTyVL21wWsRv7oV8XyfYwVKTNtCC7rM3qTit8jNavD",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
@@ -12946,6 +12959,7 @@
           "nonce":"105558",
           "receipt_chain_hash":"2mznEprBN5qDxVpBuT97jmFMs35LRWaiVoDLFso5xyMaPohfxgGe",
           "delegate":"B62qohbCC7T1vuZcoRifiu7t2T9nWeWKmmB84XpzEMN2LnhEMw6Pkd5",
+          "is_staking":true,
           "voting_for":"3NK2tkzqqK5spR2sZ7tujjqPksL45M3UUrcA4WhCkeiPtnugyE2x",
           "timing":[
             "Untimed"
