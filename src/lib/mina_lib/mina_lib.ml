@@ -871,20 +871,21 @@ let best_chain ?max_length t =
 
 let request_work t =
   let (module Work_selection_method) = t.config.work_selection_method in
-  let%bind.Option prover =
-    Option.first_some (snark_worker_key t) (snark_coordinator_key t)
-  in
-  let fee = snark_work_fee t in
-  let sok_message = Sok_message.create ~fee ~prover in
-  [%log' debug t.config.logger] "Received work request"
-    ~metadata:[ ("sok_message", Sok_message.to_yojson sok_message) ] ;
-  let work_from_selector =
-    lazy
-      (Work_selection_method.work ~snark_pool:(snark_pool t) ~fee
-         ~logger:t.config.logger t.work_selector )
-  in
-  Work_partitioner.request_partitioned_work ~work_from_selector ~sok_message
-    ~partitioner:t.work_partitioner
+  match Option.first_some (snark_worker_key t) (snark_coordinator_key t) with
+  | None ->
+      return None
+  | Some prover ->
+      let fee = snark_work_fee t in
+      let sok_message = Sok_message.create ~fee ~prover in
+      [%log' debug t.config.logger] "Received work request"
+        ~metadata:[ ("sok_message", Sok_message.to_yojson sok_message) ] ;
+      let work_from_selector () =
+        return
+          (Work_selection_method.work ~snark_pool:(snark_pool t) ~fee
+             ~logger:t.config.logger t.work_selector )
+      in
+      Work_partitioner.request_partitioned_work ~work_from_selector ~sok_message
+        ~partitioner:t.work_partitioner
 
 let work_selection_method t = t.config.work_selection_method
 

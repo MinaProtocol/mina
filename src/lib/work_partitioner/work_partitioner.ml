@@ -28,6 +28,9 @@ type t =
         (** When receving a `Two works from the underlying Work_selector, store
             one of them here, so we could schedule them to another worker. *)
   ; proof_cache_db : Proof_cache_tag.cache_db
+  ; requests : unit Async.Throttle.Sequencer.t
+        (** Work is requested one at a time, so that [tmp_slot] can't be filled
+            by another request while waiting for the Work_selector. *)
   }
 
 let create ~(reassignment_timeout : Time.Span.t) ~(logger : Logger.t)
@@ -51,6 +54,7 @@ let create ~(reassignment_timeout : Time.Span.t) ~(logger : Logger.t)
   ; single_jobs_sent_by_partitioner = Sent_single_job_pool.create ()
   ; tmp_slot = None
   ; proof_cache_db
+  ; requests = Async.Throttle.Sequencer.create ~continue_on_error:true ()
   }
 
 (* TODO: Consider remove all works no longer relevant for current frontier,
@@ -230,23 +234,27 @@ let consume_job_from_selector ~(partitioner : t)
       convert_single_work_from_selector ~partitioner ~single_spec:spec2
         ~sok_message ~pairing:pairing2
 
-type work_from_selector = Work.Spec.Single.t One_or_two.t option Lazy.t
+type work_from_selector =
+  unit -> Work.Spec.Single.t One_or_two.t option Async.Deferred.t
 
 let request_from_selector_and_consume_by_partitioner ~(partitioner : t)
     ~(work_from_selector : work_from_selector)
     ~(sok_message : Mina_base.Sok_message.t) =
-  let%map.Option instances = Lazy.force work_from_selector in
-  consume_job_from_selector ~partitioner ~instances ~sok_message
+  let%map.Async.Deferred instances = work_from_selector () in
+  Option.map instances ~f:(fun instances ->
+      consume_job_from_selector ~partitioner ~instances ~sok_message )
 
 let request_partitioned_work ~(sok_message : Mina_base.Sok_message.t)
     ~(work_from_selector : work_from_selector) ~(partitioner : t) :
-    (Work.Spec.Partitioned.Stable.Latest.t, _) Result.t option =
-  List.find_map ~f:Lazy.force
-    [ lazy (schedule_job_from_partitioner ~partitioner)
-    ; lazy
-        (request_from_selector_and_consume_by_partitioner ~partitioner
-           ~work_from_selector ~sok_message )
-    ]
+    (Work.Spec.Partitioned.Stable.Latest.t, _) Result.t option Async.Deferred.t
+    =
+  Async.Throttle.enqueue partitioner.requests (fun () ->
+      match schedule_job_from_partitioner ~partitioner with
+      | Some _ as job ->
+          Async.return job
+      | None ->
+          request_from_selector_and_consume_by_partitioner ~partitioner
+            ~work_from_selector ~sok_message )
 
 type submit_result =
   | SpecUnmatched

@@ -30,7 +30,7 @@ val create :
   -> t
 
 type work_from_selector =
-  Snark_work_lib.Spec.Single.t One_or_two.t option Lazy.t
+  unit -> Snark_work_lib.Spec.Single.t One_or_two.t option Async.Deferred.t
 
 (** [request_partitioned_work ~sok_message ~work_from_selector ~partitioner]
     returns a partitioned job from [partitioner], if there is one available.
@@ -39,13 +39,15 @@ type work_from_selector =
     SNARK worker to generate a proof. In additional, the fee would be used to
     filter out expensive works.
 
-    [work_from_selector] is a lazy that is only forced if the partitioner can't
+    [work_from_selector] is only called if the partitioner can't
     schedule a job from its internal state. More generally, work partitioner
     schedule jobs in the following priority order:
       - reschedule of old subzkapp-level jobs
       - reschedule of old single jobs
       - schedule subzkapp-level spec from a pending zkapp command
       - schedule from tmp slot
+
+    Requests are handled one at a time, in order.
 
     This function would throw an error, when trying to splitting a zkapp command
     with [Snark_worker_shared.extract_zkapp_segment_works]. That function throws
@@ -60,6 +62,7 @@ val request_partitioned_work :
      , Snark_worker_shared.Failed_to_generate_inputs.t )
      Result.t
      option
+     Async.Deferred.t
 
 type submit_result =
   | SpecUnmatched  (** Submitted work doesn't match the scheme in pool *)

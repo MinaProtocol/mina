@@ -126,6 +126,7 @@ val request_work :
      , Work_partitioner.Snark_worker_shared.Failed_to_generate_inputs.t )
      Result.t
      option
+     Deferred.t
 
 val work_selection_method : t -> (module Work_selector.Selection_method_intf)
 

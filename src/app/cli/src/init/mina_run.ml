@@ -460,9 +460,9 @@ let setup_local_server ?(client_trustlist = []) ~rest_server_port
   in
   let snark_worker_impls =
     [ implement Snark_worker.Rpcs.Get_work.Stable.Latest.rpc (fun () () ->
-          match Mina_lib.request_work mina with
+          match%map Mina_lib.request_work mina with
           | None ->
-              Deferred.return None
+              None
           | Some (Ok spec) ->
               [%log debug] "responding to a Get_work request with some new work"
                 ~metadata:
@@ -473,7 +473,7 @@ let setup_local_server ?(client_trustlist = []) ~rest_server_port
                   ] ;
 
               Mina_metrics.(Counter.inc_one Snark_work.snark_work_assigned_rpc) ;
-              Deferred.return (Some spec)
+              Some spec
           | Some (Error (`Failed_to_generate_inputs (zkapp_cmd, e))) ->
               let open Mina_base.Zkapp_command in
               [%log error]
@@ -485,7 +485,7 @@ let setup_local_server ?(client_trustlist = []) ~rest_server_port
                     , Stable.Latest.to_yojson
                       @@ read_all_proofs_from_disk zkapp_cmd )
                   ] ;
-              Deferred.return None )
+              None )
     ; implement Snark_worker.Rpcs.Submit_work.Stable.Latest.rpc
         (fun () (result : Snark_work_lib.Result.Partitioned.Stable.Latest.t) ->
           [%log debug] "received completed work from a snark worker"
