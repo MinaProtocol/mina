@@ -99,10 +99,46 @@ module Transaction_with_witness = struct
     ; hash : Aux_hash.t
     }
 
+  (** What a job's hash covers. Each block's staged ledger hash covers the
+      hashes of its scan state's jobs, so changing this type's serialization is
+      a hard fork. *)
+  module Hash_input = struct
+    type t =
+      { transaction_with_status :
+          Mina_transaction.Transaction.Stable.V4.t With_status.Stable.V2.t
+      ; state_hash : State_hash.Stable.V1.t * State_body_hash.Stable.V1.t
+      ; statement : Transaction_snark.Statement.Stable.V3.t
+      ; init_stack : Pending_coinbase.Stack_versioned.Stable.V1.t
+      ; first_pass_ledger_witness : Mina_ledger.Sparse_ledger.Stable.V4.t
+      ; second_pass_ledger_witness : Mina_ledger.Sparse_ledger.Stable.V4.t
+      ; block_global_slot : Mina_numbers.Global_slot_since_genesis.Stable.V1.t
+      }
+    [@@deriving bin_io_unversioned]
+
+    let of_stable
+        ({ transaction_with_status
+         ; state_hash
+         ; statement
+         ; init_stack
+         ; first_pass_ledger_witness
+         ; second_pass_ledger_witness
+         ; block_global_slot
+         } :
+          Stable.Latest.t ) : t =
+      { transaction_with_status
+      ; state_hash
+      ; statement
+      ; init_stack
+      ; first_pass_ledger_witness
+      ; second_pass_ledger_witness
+      ; block_global_slot
+      }
+  end
+
   let hash (v : Stable.Latest.t) : Aux_hash.t =
     let h = Digestif.SHA256.init () in
     let h =
-      Binable.to_string (module Stable.Latest) v
+      Bin_prot.Writer.to_string Hash_input.bin_writer_t (Hash_input.of_stable v)
       |> Digestif.SHA256.feed_string h
     in
     Digestif.SHA256.get h |> Aux_hash.of_sha256
