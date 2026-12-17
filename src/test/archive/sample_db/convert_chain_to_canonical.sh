@@ -20,12 +20,14 @@ HEIGHT=$(psql $CONN_STR -t -c  \
 
 while [ -n "$PARENT_HASH" ] && [ "$PARENT_HASH" != "$GENESIS_HASH" ]
 do
+    canon_chain[${#canon_chain[@]}]="$PARENT_HASH"
+
     PARENT_HASH=$(psql $CONN_STR -t -c  \
         "select parent_hash from blocks where state_hash = '$PARENT_HASH';" | xargs)
 
-    canon_chain[${#canon_chain[@]}]="$PARENT_HASH"
-
 done
+
+canon_chain[${#canon_chain[@]}]="$GENESIS_HASH"
 
 psql $CONN_STR -c "update blocks set chain_status = 'orphaned' where height <= $HEIGHT;"
 

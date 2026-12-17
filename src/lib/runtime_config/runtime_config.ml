@@ -611,6 +611,14 @@ module Accounts = struct
     let of_account (a : Mina_base.Account.t) : t Or_error.t =
       let open Result.Let_syntax in
       let open Signature_lib in
+      let%bind () =
+        if a.is_staking then Ok ()
+        else
+          Or_error.errorf
+            "account %s is not staking, which the runtime config cannot \
+             represent"
+            (Public_key.Compressed.to_base58_check a.public_key)
+      in
       return
         { pk = Public_key.Compressed.to_base58_check a.public_key
         ; sk = None
