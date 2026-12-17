@@ -460,8 +460,8 @@ module T = struct
       }
 
   let of_scan_state_pending_coinbases_and_snarked_ledger' ~constraint_constants
-      ~pending_coinbases ~scan_state ~snarked_ledger ~snarked_local_state:_
-      ~expected_merkle_root ~get_state ~signature_kind f =
+      ~pending_coinbases ~scan_state ~snarked_ledger ~expected_merkle_root
+      ~get_state ~signature_kind f =
     let open Deferred.Or_error.Let_syntax in
     let apply_first_pass =
       Ledger.apply_transaction_first_pass ~signature_kind ~constraint_constants
@@ -513,22 +513,80 @@ module T = struct
   *)
   let of_scan_state_pending_coinbases_and_snarked_ledger ~logger
       ~constraint_constants ~verifier ~scan_state ~snarked_ledger
-      ~snarked_local_state ~expected_merkle_root ~pending_coinbases ~get_state
+      ~snarked_local_state:_ ~expected_merkle_root ~pending_coinbases ~get_state
       ~signature_kind =
     of_scan_state_pending_coinbases_and_snarked_ledger' ~constraint_constants
-      ~pending_coinbases ~scan_state ~snarked_ledger ~snarked_local_state
-      ~expected_merkle_root ~get_state ~signature_kind
+      ~pending_coinbases ~scan_state ~snarked_ledger ~expected_merkle_root
+      ~get_state ~signature_kind
       (of_scan_state_and_ledger ~logger ~get_state ~verifier)
 
   (* Used in loading the root from disk *)
   let of_scan_state_pending_coinbases_and_snarked_ledger_unchecked
       ~constraint_constants ~logger ~scan_state ~snarked_ledger
-      ~snarked_local_state ~expected_merkle_root ~pending_coinbases ~get_state
+      ~snarked_local_state:_ ~expected_merkle_root ~pending_coinbases ~get_state
       ~signature_kind =
     of_scan_state_pending_coinbases_and_snarked_ledger' ~constraint_constants
-      ~pending_coinbases ~scan_state ~snarked_ledger ~snarked_local_state
-      ~expected_merkle_root ~get_state ~signature_kind
+      ~pending_coinbases ~scan_state ~snarked_ledger ~expected_merkle_root
+      ~get_state ~signature_kind
       (of_scan_state_and_ledger_unchecked ~logger)
+
+  let of_stable ~logger ~constraint_constants ~signature_kind ~proof_cache_db
+      ~check ~snarked_ledger ~expected_hash ~protocol_states ~pending_coinbases
+      stable_scan_state =
+    let open Deferred.Or_error.Let_syntax in
+    let expected_merkle_root = Staged_ledger_hash.ledger_hash expected_hash in
+    let%bind () =
+      match check with
+      | `Trusted ->
+          return ()
+      | `Untrusted _ ->
+          let hash =
+            Staged_ledger_hash.of_aux_ledger_and_coinbase_hash
+              (Scan_state.Stable.Latest.hash stable_scan_state)
+              expected_merkle_root pending_coinbases
+          in
+          if Staged_ledger_hash.equal hash expected_hash then return ()
+          else
+            Deferred.Or_error.error "Mismatching staged ledger hash"
+              (`Expected expected_hash, `Got hash)
+              [%sexp_of:
+                [ `Expected of Staged_ledger_hash.t ]
+                * [ `Got of Staged_ledger_hash.t ]]
+    in
+    let scan_state =
+      Scan_state.write_all_proofs_to_disk ~signature_kind ~proof_cache_db
+        stable_scan_state
+    in
+    let%bind () =
+      match check with
+      | `Trusted ->
+          return ()
+      | `Untrusted _ ->
+          Scan_state.check_required_protocol_states scan_state ~protocol_states
+          |> Or_error.ignore_m |> Deferred.return
+    in
+    let%bind protocol_states =
+      List.map protocol_states ~f:(fun state ->
+          (State_hash.With_state_hashes.state_hash state, With_hash.data state) )
+      |> State_hash.Map.of_alist_or_error |> Deferred.return
+    in
+    let get_state hash =
+      Map.find protocol_states hash
+      |> Result.of_option
+           ~error:
+             (Error.createf
+                !"Protocol state (for scan state transactions) for \
+                  %{sexp:State_hash.t} not found"
+                hash )
+    in
+    of_scan_state_pending_coinbases_and_snarked_ledger' ~constraint_constants
+      ~pending_coinbases ~scan_state ~snarked_ledger ~expected_merkle_root
+      ~get_state ~signature_kind
+      ( match check with
+      | `Trusted ->
+          of_scan_state_and_ledger_unchecked ~logger
+      | `Untrusted verifier ->
+          of_scan_state_and_ledger ~logger ~get_state ~verifier )
 
   let copy
       { scan_state
@@ -2857,25 +2915,46 @@ let%test_module "staged ledger tests" =
                 Ledger.Maskable.register_mask casted
                   (Ledger.Mask.create ~depth:(Ledger.depth snarked_ledger) ())
               in
-              let expected_staged_ledger_merkle_root =
-                Ledger.merkle_root !sl.ledger
+              let protocol_states =
+                Sl.Scan_state.required_state_hashes !sl.scan_state
+                |> Set.to_list
+                |> List.map ~f:(fun hash ->
+                       State_hash.Table.find_exn state_tbl hash
+                       |> With_hash.of_data
+                            ~hash_data:Mina_state.Protocol_state.hashes )
               in
-              let%map construction_result =
-                Sl.of_scan_state_pending_coinbases_and_snarked_ledger ~logger
-                  ~snarked_local_state:
-                    Mina_state.(
-                      Protocol_state.blockchain_state current_state
-                      |> Blockchain_state.snarked_local_state)
-                  ~verifier ~constraint_constants ~scan_state:!sl.scan_state
-                  ~snarked_ledger:sl_of_snarked_ledger
-                  ~expected_merkle_root:expected_staged_ledger_merkle_root
-                  ~pending_coinbases:!sl.pending_coinbase_collection ~get_state
-                  ~signature_kind
+              let of_stable ~check ~pending_coinbases =
+                Sl.of_stable ~logger ~constraint_constants ~signature_kind
+                  ~proof_cache_db:(Proof_cache_tag.For_tests.create_db ())
+                  ~check ~snarked_ledger:sl_of_snarked_ledger
+                  ~expected_hash:(Sl.hash !sl) ~protocol_states
+                  ~pending_coinbases
+                  (Sl.Scan_state.read_all_proofs_from_disk !sl.scan_state)
               in
-              let result = Or_error.ok_exn construction_result in
-              [%test_eq: Ledger_hash.t]
-                (Ledger.merkle_root (Sl.ledger result))
-                (Ledger.merkle_root !sl.ledger) ;
+              let%bind () =
+                Deferred.List.iter
+                  [ `Trusted; `Untrusted verifier ]
+                  ~f:(fun check ->
+                    let%map result =
+                      of_stable ~check
+                        ~pending_coinbases:!sl.pending_coinbase_collection
+                    in
+                    [%test_eq: Staged_ledger_hash.t]
+                      (Sl.hash (Or_error.ok_exn result))
+                      (Sl.hash !sl) )
+              in
+              let%map mismatching =
+                of_stable ~check:(`Untrusted verifier)
+                  ~pending_coinbases:
+                    ( Pending_coinbase.create
+                        ~depth:constraint_constants.pending_coinbase_depth
+                        ~ring_size:
+                          (Genesis_constants.Constraint_constants
+                           .pending_coinbase_ring_size constraint_constants )
+                        ()
+                    |> Or_error.ok_exn )
+              in
+              assert (Or_error.is_error mismatching) ;
               ignore
                 (Ledger.unregister_mask_exn sl_of_snarked_ledger ~loc:__LOC__)
             in
