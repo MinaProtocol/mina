@@ -656,6 +656,7 @@ module Make (Inputs : Inputs_intf.S) = struct
       module Key = Key
       module Token_id = Token_id
       module Account_id = Account_id
+      module Hashed_account_id = Hashed_account_id
       module Account = Account
       module Hash = Hash
       module Balance = Balance

@@ -175,6 +175,7 @@ module Account : sig
     Merkle_ledger.Intf.Account
       with type token_id := Token_id.t
        and type account_id := Account_id.t
+       and type hashed_account_id := Hashed_account_id.t
        and type balance := Balance.t
        and type t = Mina_base.Account.t
 
@@ -211,6 +212,8 @@ end = struct
 
   let identifier ({ public_key; token_id; _ } : t) =
     Account_id.create public_key.curve_point token_id
+
+  let hashed_identifier = Mina_base.Account.hashed_identifier
 end
 
 module Hash_arg = struct
@@ -255,12 +258,14 @@ end
 module Make_base_inputs
     (Account : Merkle_ledger.Intf.Account
                  with type account_id := Account_id.t
+                  and type hashed_account_id := Hashed_account_id.t
                   and type token_id := Token_id.t
                   and type balance := Balance.t)
     (Hash : Merkle_ledger.Intf.Hash with type account := Account.t) =
 struct
   module Key = Key
   module Account_id = Account_id
+  module Hashed_account_id = Hashed_account_id
   module Token_id = Token_id
 
   module Balance = struct

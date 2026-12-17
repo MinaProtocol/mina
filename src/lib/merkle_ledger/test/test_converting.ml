@@ -7,6 +7,7 @@ module Migrated = struct
     Merkle_ledger.Intf.Account
       with type token_id := Token_id.t
        and type account_id := Account_id.t
+       and type hashed_account_id := Hashed_account_id.t
        and type balance := Balance.t
        and type t = Mina_base.Account.Unstable.t = struct
     include Mina_base.Account.Unstable

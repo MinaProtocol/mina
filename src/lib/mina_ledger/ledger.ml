@@ -106,6 +106,8 @@ module Ledger_inner = struct
 
       val identifier : t -> Account_id.t
 
+      val hashed_identifier : t -> Hashed_account_id.t
+
       val token : t -> Token_id.t
     end
 
@@ -117,6 +119,8 @@ module Ledger_inner = struct
         let to_latest = Fn.id
 
         let identifier = Account.identifier
+
+        let hashed_identifier = Account.hashed_identifier
 
         let balance Account.{ balance; _ } = balance
 
@@ -144,6 +148,7 @@ module Ledger_inner = struct
     module Key = Public_key.Compressed
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
 
     module Balance = struct
       include Currency.Balance

@@ -470,6 +470,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
     module Key = Key
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
     module Balance = Balance
     module Location = Location
     module Location_binable = Location_binable

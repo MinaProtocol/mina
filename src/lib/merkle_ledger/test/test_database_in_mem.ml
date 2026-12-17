@@ -48,6 +48,7 @@ module type DB = Account_Db with type account := Account.t
 module Make_inputs
     (Account : Merkle_ledger.Intf.Account
                  with type account_id := Account_id.t
+                  and type hashed_account_id := Hashed_account_id.t
                   and type token_id := Token_id.t
                   and type balance := Balance.t)
     (Hash : Merkle_ledger.Intf.Hash with type account := Account.t) =

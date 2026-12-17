@@ -209,11 +209,15 @@ module type Account = sig
 
   type account_id
 
+  type hashed_account_id
+
   type balance
 
   val token : t -> token_id
 
   val identifier : t -> account_id
+
+  val hashed_identifier : t -> hashed_account_id
 
   val balance : t -> balance
 
@@ -337,12 +341,19 @@ module Inputs = struct
     module Account_id :
       Account_id with type key := Key.t and type token_id := Token_id.t
 
+    module Hashed_account_id :
+      Hashed_account_id
+        with type key := Key.t
+         and type token_id := Token_id.t
+         and type account_id := Account_id.t
+
     module Balance : Balance
 
     module Account :
       Account
         with type token_id := Token_id.t
          and type account_id := Account_id.t
+         and type hashed_account_id := Hashed_account_id.t
          and type balance := Balance.t
 
     module Hash : Hash with type account := Account.t
