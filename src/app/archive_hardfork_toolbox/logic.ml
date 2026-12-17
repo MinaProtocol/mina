@@ -148,9 +148,9 @@ let confirmations_check ~postgres_uri ~latest_state_hash ~fork_slot
     else
       Failure
         (sprintf
-           "Expected at least %d confirmations for the fork block %s at slot \
-            %d, however got only %d"
-           required_confirmations latest_state_hash fork_slot confirmations )
+           "Expected at least %d confirmations for the fork block at slot %d \
+            on the chain ending with %s, however got only %d"
+           required_confirmations fork_slot latest_state_hash confirmations )
   in
   let check_result =
     { id = "2.C"; name = "Confirmation count check"; result }
