@@ -338,14 +338,16 @@ struct
       type t =
         { verification_keys :
             (int * Zkapp_vk_cache_tag.t) Zkapp_basic.F_map.Table.t
-        ; account_id_to_vks : int Zkapp_basic.F_map.Map.t Account_id.Table.t
-        ; vk_to_account_ids : int Account_id.Map.t Zkapp_basic.F_map.Table.t
+        ; account_id_to_vks :
+            int Zkapp_basic.F_map.Map.t Hashed_account_id.Table.t
+        ; vk_to_account_ids :
+            int Hashed_account_id.Map.t Zkapp_basic.F_map.Table.t
         ; vk_cache_db : Zkapp_vk_cache_tag.cache_db
         }
 
       let create vk_cache_db () =
         { verification_keys = Zkapp_basic.F_map.Table.create ()
-        ; account_id_to_vks = Account_id.Table.create ()
+        ; account_id_to_vks = Hashed_account_id.Table.create ()
         ; vk_to_account_ids = Zkapp_basic.F_map.Table.create ()
         ; vk_cache_db
         }
@@ -379,7 +381,7 @@ struct
         Hashtbl.update t.account_id_to_vks account_id
           ~f:(inc_map ~default_map:Zkapp_basic.F_map.Map.empty vk.hash) ;
         Hashtbl.update t.vk_to_account_ids vk.hash
-          ~f:(inc_map ~default_map:Account_id.Map.empty account_id) ;
+          ~f:(inc_map ~default_map:Hashed_account_id.Map.empty account_id) ;
         Mina_metrics.(
           Gauge.set Transaction_pool.vk_refcount_table_size
             (Float.of_int (Zkapp_basic.F_map.Table.length t.verification_keys)))
@@ -406,7 +408,10 @@ struct
 
       let lift_common (t : t) table_modify cmd =
         User_command.extract_vks cmd
-        |> List.iter ~f:(fun (account_id, vk) -> table_modify t ~account_id ~vk)
+        |> List.iter ~f:(fun (account_id, vk) ->
+               table_modify t
+                 ~account_id:(Hashed_account_id.of_account_id account_id)
+                 ~vk )
 
       let lift (t : t) table_modify (cmd : User_command.Valid.t With_status.t) =
         With_status.data cmd |> User_command.forget_check
@@ -1126,7 +1131,8 @@ struct
           List.map account_ids ~f:(fun account_id ->
               let vks =
                 Vk_refcount_table.find_vks_by_account_id
-                  t.verification_key_table account_id
+                  t.verification_key_table
+                  (Hashed_account_id.of_account_id account_id)
               in
               let vks =
                 vks
