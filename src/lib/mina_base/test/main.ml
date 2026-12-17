@@ -9,6 +9,10 @@ let () =
               "Update verification key permission with current version should \
                be accepted."
               `Quick update_vk_perm_with_current_version
+          ; test_case
+              "Update verification key permission with a different version \
+               should be accepted."
+              `Quick update_vk_perm_with_different_version
           ] )
     ; Zkapp_account_test.
         ( "zkapp-accounts"
