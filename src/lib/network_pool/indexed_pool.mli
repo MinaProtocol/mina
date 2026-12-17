@@ -18,7 +18,7 @@ end
 module Sender_local_state : sig
   type t [@@deriving sexp, to_yojson]
 
-  val sender : t -> Account_id.t
+  val sender : t -> Hashed_account_id.t
 
   val is_remove : t -> bool
 end
@@ -28,7 +28,7 @@ type t [@@deriving equal, sexp_of]
 
 val config : t -> Config.t
 
-val get_sender_local_state : t -> Account_id.t -> Sender_local_state.t
+val get_sender_local_state : t -> Hashed_account_id.t -> Sender_local_state.t
 
 val set_sender_local_state : t -> Sender_local_state.t -> t
 
@@ -108,11 +108,13 @@ val add_from_backtrack :
 val member : t -> Transaction_hash.t -> bool
 
 (** Check whether the pool has any commands for a given fee payer *)
-val has_commands_for_fee_payer : t -> Account_id.t -> bool
+val has_commands_for_fee_payer : t -> Hashed_account_id.t -> bool
 
 (** Get all the user commands sent by a user with a particular account *)
 val all_from_account :
-  t -> Account_id.t -> Transaction_hash.User_command_with_valid_signature.t list
+     t
+  -> Hashed_account_id.t
+  -> Transaction_hash.User_command_with_valid_signature.t list
 
 (** Get all user commands in the pool. *)
 val get_all : t -> Transaction_hash.User_command_with_valid_signature.t list
@@ -128,8 +130,9 @@ val find_by_hash :
 val revalidate :
      t
   -> logger:Logger.t
-  -> [ `Entire_pool | `Subset of Account_id.Set.t ]
-  -> (Account_id.t -> Account.t) (** Lookup an account in the new ledger *)
+  -> [ `Entire_pool | `Subset of Hashed_account_id.Set.t ]
+  -> (Hashed_account_id.t -> Account.t)
+     (** Lookup an account in the new ledger *)
   -> t * Transaction_hash.User_command_with_valid_signature.t Sequence.t
 
 (** Get the global slot since genesis according to the pool's time controller. *)
@@ -152,7 +155,7 @@ module For_tests : sig
        t
     -> ( Transaction_hash.User_command_with_valid_signature.t F_sequence.t
        * Currency.Amount.t )
-       Account_id.Map.t
+       Hashed_account_id.Map.t
 
   val currency_consumed :
        Transaction_hash.User_command_with_valid_signature.t

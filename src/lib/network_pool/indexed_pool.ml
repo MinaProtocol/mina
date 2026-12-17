@@ -56,7 +56,7 @@ type t =
   ; all_by_sender :
       ( Transaction_hash.User_command_with_valid_signature.t F_sequence.t
       * Currency.Amount.t )
-      Account_id.Map.t
+      Hashed_account_id.Map.t
         (** All pending transactions along with the total currency required to
             execute them -- plus any currency spent from this account by
             transactions from other accounts -- indexed by sender account.
@@ -72,6 +72,11 @@ type t =
 [@@deriving equal, sexp_of]
 
 let config t = t.config
+
+(** The account whose queue a command belongs in. *)
+let sender_of_command cmd =
+  Transaction_hash.User_command_with_valid_signature.command cmd
+  |> User_command.fee_payer |> Hashed_account_id.of_account_id
 
 (* Compute the total currency required from the sender to execute a command.
    Returns None in case of overflow.
@@ -129,7 +134,7 @@ module For_tests = struct
       Set.of_list
         (List.bind
            ~f:(fun (cmds, _) -> F_sequence.to_list cmds)
-           (Account_id.Map.data pool.all_by_sender) )
+           (Map.data pool.all_by_sender) )
     in
     let all_by_fee = map_to_set (module Fee_rate.Map) pool.all_by_fee in
     let all_by_hash =
@@ -148,7 +153,7 @@ module For_tests = struct
         [ all_by_fee; all_by_hash; by_expiration; applicable_by_fee ]
     in
     let all_by_sender' =
-      Account_id.Map.data pool.all_by_sender
+      Map.data pool.all_by_sender
       |> List.map ~f:(fun (cmds, _) -> F_sequence.head_exn cmds)
       |> Set.of_list
     in
@@ -160,7 +165,7 @@ module For_tests = struct
     (* In each sender's queue nonces should be strictly increasing and the
        reserved currency should be equal to the sum of amounts and fees of
        all the commands in the queue. *)
-    Account_id.Map.iteri pool.all_by_sender
+    Map.iteri pool.all_by_sender
       ~f:(fun ~key ~data:(queue, reserved_currency) ->
         [%test_pred:
           Transaction_hash.User_command_with_valid_signature.t F_sequence.t]
@@ -169,11 +174,7 @@ module For_tests = struct
         let _, reserved_currency' =
           F_sequence.foldl
             (fun (last_nonce, reserved) cmd ->
-              let sender =
-                Transaction_hash.User_command_with_valid_signature.command cmd
-                |> User_command.fee_payer
-              in
-              [%test_eq: Account_id.t] sender key ;
+              [%test_eq: Hashed_account_id.t] (sender_of_command cmd) key ;
               let nonce =
                 Transaction_hash.User_command_with_valid_signature.command cmd
                 |> User_command.applicable_at_nonce
@@ -219,7 +220,7 @@ end
 let empty ~constraint_constants ~fork ~consensus_constants ~time_controller
     ~slot_tx_end : t =
   { applicable_by_fee = Currency.Fee_rate.Map.empty
-  ; all_by_sender = Account_id.Map.empty
+  ; all_by_sender = Hashed_account_id.Map.empty
   ; all_by_fee = Currency.Fee_rate.Map.empty
   ; all_by_hash = Transaction_hash.Map.empty
   ; transactions_with_expiration = Global_slot_since_genesis.Map.empty
@@ -242,12 +243,12 @@ let min_fee : t -> Currency.Fee_rate.t option =
 let member : t -> Transaction_hash.t -> bool =
  fun t hash -> Option.is_some (Map.find t.all_by_hash hash)
 
-let has_commands_for_fee_payer : t -> Account_id.t -> bool =
+let has_commands_for_fee_payer : t -> Hashed_account_id.t -> bool =
  fun t account_id -> Map.mem t.all_by_sender account_id
 
 let all_from_account :
        t
-    -> Account_id.t
+    -> Hashed_account_id.t
     -> Transaction_hash.User_command_with_valid_signature.t list =
  fun { all_by_sender; _ } account_id ->
   Option.value_map ~default:[] (Map.find all_by_sender account_id)
@@ -351,7 +352,7 @@ let remove_all_by_fee_and_hash_and_expiration_exn :
 
 module Sender_local_state = struct
   type t0 =
-    { sender : Account_id.t
+    { sender : Hashed_account_id.t
     ; data :
         ( Transaction_hash.User_command_with_valid_signature.t F_sequence.t
         * Currency.Amount.t )
@@ -515,7 +516,7 @@ let transactions ~logger t =
           else Map.set applicable_by_fee ~key:fee ~data:set'
         in
         let applicable_by_fee'', all_by_sender' =
-          let sender = User_command.fee_payer @@ command txn in
+          let sender = sender_of_command txn in
           let sender_queue = Map.find_exn all_by_sender sender in
           let head_txn, sender_queue' =
             Option.value_exn (F_sequence.uncons sender_queue)
@@ -538,7 +539,9 @@ let transactions ~logger t =
                $head_sender_queue); skipping transactions from $sender during \
                iteration"
               ~metadata:
-                [ ("sender", Account_id.to_yojson sender)
+                [ ( "sender"
+                  , Account_id.to_yojson @@ User_command.fee_payer
+                    @@ command txn )
                 ; ("head_applicable_by_fee", to_yojson txn)
                 ; ("head_sender_queue", to_yojson head_txn)
                 ] ;
@@ -548,7 +551,7 @@ let transactions ~logger t =
 
 let run :
     type a e.
-       sender:Account_id.t
+       sender:Hashed_account_id.t
     -> t
     -> (Sender_local_state.t ref -> (a, Update.single, e) Writer_result.t)
     -> (a * t, e) Result.t =
@@ -628,12 +631,7 @@ let remove_with_dependents_exn :
     } ;
   F_sequence.to_seq drop_queue
 
-let run' t cmd x =
-  run t
-    ~sender:
-      (User_command.fee_payer
-         (Transaction_hash.User_command_with_valid_signature.command cmd) )
-    x
+let run' t cmd x = run t ~sender:(sender_of_command cmd) x
 
 let remove_with_dependents_exn' t cmd =
   match run' t cmd (remove_with_dependents_exn cmd) with
@@ -677,8 +675,8 @@ let drop_until_sufficient_balance :
 let revalidate :
        t
     -> logger:Logger.t
-    -> [ `Entire_pool | `Subset of Account_id.Set.t ]
-    -> (Account_id.t -> Account.t)
+    -> [ `Entire_pool | `Subset of Hashed_account_id.Set.t ]
+    -> (Hashed_account_id.t -> Account.t)
     -> t * Transaction_hash.User_command_with_valid_signature.t Sequence.t =
  fun t_initial ~logger scope f ->
   let requires_revalidation =
@@ -703,17 +701,21 @@ let revalidate :
                ~global_slot:(global_slot_since_genesis t_initial.config)
                account )
         in
+        let first_cmd = F_sequence.head_exn queue in
         [%log debug]
           "Revalidating account $account in transaction pool ($account_nonce, \
            $account_balance)"
           ~metadata:
             [ ( "account"
-              , `String (Sexp.to_string @@ Account_id.sexp_of_t sender) )
+              , `String
+                  ( Transaction_hash.User_command_with_valid_signature.command
+                      first_cmd
+                  |> User_command.fee_payer |> Account_id.sexp_of_t
+                  |> Sexp.to_string ) )
             ; ("account_nonce", `Int (Account_nonce.to_int account.nonce))
             ; ( "account_balance"
               , `String (Currency.Amount.to_mina_string current_balance) )
             ] ;
-        let first_cmd = F_sequence.head_exn queue in
         let first_nonce =
           first_cmd
           |> Transaction_hash.User_command_with_valid_signature.command
@@ -1184,19 +1186,19 @@ let add_from_backtrack :
     Transaction_hash.User_command_with_valid_signature.command cmd
   in
   let%map () = check_expiry t.config unchecked in
-  let fee_payer = User_command.fee_payer unchecked in
+  let sender = sender_of_command cmd in
   let fee_per_wu = User_command.fee_per_wu unchecked in
   let cmd_hash =
     Transaction_hash.User_command_with_valid_signature.transaction_hash cmd
   in
   let consumed = Option.value_exn (currency_consumed cmd) in
-  match Map.find t.all_by_sender fee_payer with
+  match Map.find t.all_by_sender sender with
   | None ->
       { all_by_sender =
           (* If the command comes from backtracking, then we know it doesn't
              cause overflow, so it's OK to throw here.
           *)
-          Map.add_exn t.all_by_sender ~key:fee_payer
+          Map.add_exn t.all_by_sender ~key:sender
             ~data:(F_sequence.singleton cmd, consumed)
       ; all_by_fee = All_by_fee.insert t.all_by_fee fee_per_wu cmd
       ; all_by_hash = Map.set t.all_by_hash ~key:cmd_hash ~data:cmd
@@ -1235,7 +1237,7 @@ let add_from_backtrack :
                .transaction_hash cmd )
             ~data:cmd
       ; all_by_sender =
-          Map.set t'.all_by_sender ~key:fee_payer
+          Map.set t'.all_by_sender ~key:sender
             ~data:
               ( F_sequence.cons cmd queue
               , Option.value_exn Currency.Amount.(currency_reserved + consumed)
