@@ -619,15 +619,19 @@ include struct
     path_map ?max_length full_frontier breadcrumb ~f
 end
 
-let single_spec_of_job t job =
-  Staged_ledger.single_spec_of_job job ~get_state:(fun state_hash ->
+let single_spec_of_job t =
+  Staged_ledger.single_spec_of_job
+    ~get_state:(fun state_hash ->
       find_protocol_state t state_hash
       |> Result.of_option
            ~error:
              (Error.createf
                 !"Protocol state with hash %{sexp: State_hash.t} not found"
                 state_hash ) )
-  |> Deferred.return
+    ~get_witness:(fun transaction ->
+      Deferred.Or_error.return
+        (Transaction_snark_scan_state.Transaction_with_witness.ledger_witness
+           transaction ) )
 
 module For_tests = struct
   open Signature_lib

@@ -300,11 +300,14 @@ val all_work_jobs : t -> Available_job.t One_or_two.t list
     needed. *)
 val single_spec_of_job :
      get_state:(State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
+  -> get_witness:
+       (   Transaction_snark_scan_state.Transaction_with_witness.t
+        -> Transaction_snark_scan_state.Ledger_witness.t Deferred.Or_error.t )
   -> Available_job.t
   -> ( Transaction_witness.t
      , Ledger_proof.Cached.t )
      Snark_work_lib.Work.Single.Spec.t
-     Or_error.t
+     Deferred.Or_error.t
 
 (** The statement of a job (for selection/dedup); [None] only if a merge job's
     sub-statements fail to merge. *)

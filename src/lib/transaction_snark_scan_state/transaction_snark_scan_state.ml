@@ -17,6 +17,13 @@ module type Monad_with_Or_error_intf = sig
   end
 end
 
+module Ledger_witness = struct
+  type t =
+    { first_pass : Mina_ledger.Sparse_ledger.t
+    ; second_pass : Mina_ledger.Sparse_ledger.t
+    }
+end
+
 module Transaction_with_witness = struct
   [%%versioned
   module Stable = struct
@@ -215,6 +222,13 @@ module Transaction_with_witness = struct
     ; first_pass_ledger_witness
     ; second_pass_ledger_witness
     ; block_global_slot
+    }
+
+  let ledger_witness
+      { first_pass_ledger_witness; second_pass_ledger_witness; _ } :
+      Ledger_witness.t =
+    { first_pass = first_pass_ledger_witness
+    ; second_pass = second_pass_ledger_witness
     }
 end
 
@@ -1545,41 +1559,42 @@ let work_statements_for_new_diff t : Transaction_snark_work.Statement.t list =
              | Some stmt ->
                  stmt ) ) )
 
-let single_spec_of_job ~get_state :
-    job -> Snark_work_lib.Spec.Single.t Or_error.t = function
+let single_spec_of_job ~get_state ~get_witness :
+    job -> Snark_work_lib.Spec.Single.t Deferred.Or_error.t = function
   | Parallel_scan.Available_job.Base
-      { transaction_with_status
-      ; statement
-      ; state_hash
-      ; first_pass_ledger_witness
-      ; second_pass_ledger_witness
-      ; init_stack
-      ; block_global_slot
-      ; _
-      } ->
-      let%map.Or_error witness =
-        let { With_status.data = transaction; status } =
-          transaction_with_status
-        in
-        let%map.Or_error protocol_state_body =
-          get_state (fst state_hash)
-          |> Or_error.map ~f:Mina_state.Protocol_state.body
-        in
-        { Transaction_witness.first_pass_ledger = first_pass_ledger_witness
-        ; second_pass_ledger = second_pass_ledger_witness
-        ; transaction
-        ; protocol_state_body
+      ( { Transaction_with_witness.transaction_with_status =
+            { data = transaction; status }
+        ; statement
+        ; state_hash
         ; init_stack
-        ; status
         ; block_global_slot
-        }
+        ; _
+        } as transaction_with_witness ) ->
+      let open Deferred.Or_error.Let_syntax in
+      let%bind protocol_state_body =
+        get_state (fst state_hash)
+        |> Or_error.map ~f:Mina_state.Protocol_state.body
+        |> Deferred.return
       in
-      Snark_work_lib.Work.Single.Spec.Transition (statement, witness)
+      let%map { Ledger_witness.first_pass; second_pass } =
+        get_witness transaction_with_witness
+      in
+      Snark_work_lib.Work.Single.Spec.Transition
+        ( statement
+        , { Transaction_witness.first_pass_ledger = first_pass
+          ; second_pass_ledger = second_pass
+          ; transaction
+          ; protocol_state_body
+          ; init_stack
+          ; status
+          ; block_global_slot
+          } )
   | Merge ({ data = p1; _ }, { data = p2; _ }) ->
-      let%map.Or_error merged =
+      let%map.Deferred.Or_error merged =
         Transaction_snark.Statement.merge
           (Ledger_proof.Cached.statement p1)
           (Ledger_proof.Cached.statement p2)
+        |> Deferred.return
       in
       Snark_work_lib.Work.Single.Spec.Merge (merged, p1, p2)
 

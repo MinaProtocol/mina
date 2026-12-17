@@ -25,6 +25,15 @@ type t
 
 val hash : t -> Staged_ledger_hash.Aux_hash.t
 
+(** The parts of the ledger that a transaction's proof reads, as they were
+    before each of its passes. *)
+module Ledger_witness : sig
+  type t =
+    { first_pass : Mina_ledger.Sparse_ledger.t
+    ; second_pass : Mina_ledger.Sparse_ledger.t
+    }
+end
+
 module Transaction_with_witness : sig
   (* TODO: The statement is redundant here - it can be computed from the witness and the transaction *)
   type t =
@@ -47,6 +56,8 @@ module Transaction_with_witness : sig
     -> second_pass_ledger_witness:Mina_ledger.Sparse_ledger.t
     -> block_global_slot:Mina_numbers.Global_slot_since_genesis.t
     -> t
+
+  val ledger_witness : t -> Ledger_witness.t
 end
 
 module Ledger_proof_with_hash : sig
@@ -247,11 +258,13 @@ val all_work_jobs : t -> Available_job.t One_or_two.t list
     dispatched to a worker — not during work selection. *)
 val single_spec_of_job :
      get_state:(State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
+  -> get_witness:
+       (Transaction_with_witness.t -> Ledger_witness.t Deferred.Or_error.t)
   -> Available_job.t
   -> ( Transaction_witness.t
      , Ledger_proof.Cached.t )
      Snark_work_lib.Work.Single.Spec.t
-     Or_error.t
+     Deferred.Or_error.t
 
 val write_all_proofs_to_disk :
      signature_kind:Mina_signature_kind.t
