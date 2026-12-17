@@ -41,9 +41,8 @@ module Job_status = struct
   let to_string = function Todo -> "Todo" | Done -> "Done"
 end
 
-(**The number of new jobs- base and merge that can be added to this tree.
- * Each node has a weight associated to it and the
- * new jobs received are distributed across the tree based on this number. *)
+(**The number of new jobs- base and merge that could be added to a new tree.
+ * Each node has a weight associated to it, which nothing reads. *)
 module Weight = struct
   [%%versioned
   module Stable = struct
@@ -56,7 +55,7 @@ module Weight = struct
     end
   end]
 
-  type t = Stable.Latest.t = { base : int; merge : int } [@@deriving sexp, lens]
+  type t = Stable.Latest.t = { base : int; merge : int } [@@deriving sexp]
 end
 
 (**For base proofs (Proving new transactions)*)
@@ -439,30 +438,6 @@ module Tree = struct
         in
         (Node { depth; value = value'; sub_tree = sub }, scan_result)
 
-  let rec update_accumulate :
-      type merge_t base_t data.
-         f_merge:(data * data -> merge_t -> merge_t * data)
-      -> f_base:(base_t -> base_t * data)
-      -> (merge_t, base_t) t
-      -> (merge_t, base_t) t * data =
-   fun ~f_merge ~f_base t ->
-    let transpose ((x1, y1), (x2, y2)) = ((x1, x2), (y1, y2)) in
-    match t with
-    | Leaf d ->
-        let new_base, count_list = f_base d in
-        (Leaf new_base, count_list)
-    | Node { depth; value; sub_tree } ->
-        (*get the updated subtree*)
-        let sub, counts =
-          update_accumulate
-            ~f_merge:(fun (b1, b2) (x, y) ->
-              transpose (f_merge b1 x, f_merge b2 y) )
-            ~f_base:(fun (x, y) -> transpose (f_base x, f_base y))
-            sub_tree
-        in
-        let value', count_list = f_merge counts value in
-        (Node { depth; value = value'; sub_tree = sub }, count_list)
-
   (** Updates the jobs on [update_level] from the one at position [first], which
       counts from the left. *)
   let update :
@@ -470,64 +445,42 @@ module Tree = struct
       -> first:int
       -> update_level:int
       -> sequence_no:int
-      -> weight_lens:(Weight.t, int) Lens.t
       -> ('merge_t, 'base_t) t
       -> (('merge_t, 'base_t) t * 'b option) Or_error.t =
-   fun completed_jobs ~first ~update_level ~sequence_no:seq_no ~weight_lens tree ->
+   fun completed_jobs ~first ~update_level ~sequence_no:seq_no tree ->
     let open Or_error.Let_syntax in
-    let add_merges (_first, (jobs : ('b, 'c) Job.t list)) cur_level
-        (((w1, w2) as weight), m) =
-      let left, right = (weight_lens.get w1, weight_lens.get w2) in
+    let add_merges (_first, (jobs : ('b, 'c) Job.t list)) cur_level (weight, m)
+        =
       if cur_level = update_level - 1 then
         (*Create new jobs from the completed ones*)
-        let%map new_weight, m' =
+        let%map m' =
           match (jobs, m) with
           | [], _ ->
-              Ok (weight, m)
+              Ok m
           | [ Job.Merge a; Merge b ], Merge.Job.Empty ->
               Ok
-                ( (weight_lens.set (left - 1) w1, weight_lens.set (right - 1) w2)
-                , Full { left = a; right = b; seq_no; status = Job_status.Todo }
-                )
+                (Merge.Job.Full
+                   { left = a; right = b; seq_no; status = Job_status.Todo } )
           | [ Merge a ], Empty ->
-              Ok
-                ( (weight_lens.set (left - 1) w1, weight_lens.set right w2)
-                , Part a )
+              Ok (Part a)
           | [ Merge b ], Part a ->
-              Ok
-                ( (weight_lens.set left w1, weight_lens.set (right - 1) w2)
-                , Full { left = a; right = b; seq_no; status = Job_status.Todo }
-                )
-          | [ Base _ ], Empty ->
-              (*Depending on whether this is the first or second of the two base jobs*)
-              let weight =
-                if left = 0 then
-                  (weight_lens.set left w1, weight_lens.set (right - 1) w2)
-                else (weight_lens.set (left - 1) w1, weight_lens.set right w2)
-              in
-              Ok (weight, m)
-          | [ Base _; Base _ ], Empty ->
-              Ok
-                ( (weight_lens.set (left - 1) w1, weight_lens.set (right - 1) w2)
-                , m )
+              Ok (Full { left = a; right = b; seq_no; status = Job_status.Todo })
+          | ([ Base _ ] | [ Base _; Base _ ]), Empty ->
+              Ok m
           | xs, m ->
               Or_error.errorf
                 "Got %d jobs when updating level %d and when one of the merge \
                  nodes at level %d is %s"
                 (List.length xs) update_level cur_level (Merge.Job.job_str m)
         in
-        ((new_weight, m'), None)
+        ((weight, m'), None)
       else if cur_level = update_level then
         (*Mark completed jobs as Done*)
         match (jobs, m) with
         | [ Merge a ], Full ({ status = Job_status.Todo; _ } as x) ->
             let new_job = Merge.Job.Full { x with status = Job_status.Done } in
-            let scan_result, weight' =
-              if cur_level = 0 then
-                (Some a, (weight_lens.set 0 w1, weight_lens.set 0 w2))
-              else (None, weight)
-            in
-            Ok ((weight', new_job), scan_result)
+            let scan_result = if cur_level = 0 then Some a else None in
+            Ok ((weight, new_job), scan_result)
         | [], m ->
             Ok ((weight, m), None)
         | xs, m ->
@@ -535,32 +488,14 @@ module Tree = struct
               "Got %d jobs when updating level %d and when one of the merge \
                nodes at level %d is %s"
               (List.length xs) update_level cur_level (Merge.Job.job_str m)
-      else if cur_level < update_level - 1 then
-        (*Update the job count for all the level above*)
-        match jobs with
-        | [] ->
-            Ok ((weight, m), None)
-        | _ ->
-            let jobs_sent_left = min (List.length jobs) left in
-            let jobs_sent_right =
-              min (List.length jobs - jobs_sent_left) right
-            in
-            let new_weight =
-              ( weight_lens.set (left - jobs_sent_left) w1
-              , weight_lens.set (right - jobs_sent_right) w2 )
-            in
-            Ok ((new_weight, m), None)
       else Ok ((weight, m), None)
     in
     let add_bases (_first, jobs) (w, d) =
-      let weight = weight_lens.get w in
       match (jobs, d) with
       | [], _ ->
           Ok (w, d)
       | [ Job.Base d ], Base.Job.Empty ->
-          Ok
-            ( weight_lens.set (weight - 1) w
-            , Base.Job.Full { job = d; seq_no; status = Job_status.Todo } )
+          Ok (w, Base.Job.Full { job = d; seq_no; status = Job_status.Todo })
       | [ Job.Merge _ ], Full b ->
           Ok (w, Full { b with status = Job_status.Done })
       | xs, _ ->
@@ -575,74 +510,6 @@ module Tree = struct
         let left_width = Int.pow 2 (update_level - depth - 1) in
         let left, right = List.split_n jobs (max 0 (left_width - first)) in
         ((first, left), (max 0 (first - left_width), right)) )
-
-  let reset_weights :
-         [ `Base | `Merge | `Both ]
-      -> ('merge_t, 'base_t) t
-      -> ('merge_t, 'base_t) t =
-   fun weight_type tree ->
-    let set_all_zero weight = Weight.base.set 0 (Weight.merge.set 0 weight) in
-    let f_base base =
-      let set_one (lens : (Weight.t, int) Lens.t) weight = lens.set 1 weight in
-      let set_zero (lens : (Weight.t, int) Lens.t) weight = lens.set 0 weight in
-      let update_merge_weight weight =
-        (*When updating the merge-weight of base nodes, only the nodes with
-          "Todo" status needs to be included*)
-        match snd base with
-        | Base.Job.Full { status = Job_status.Todo; _ } ->
-            set_one Weight.merge weight
-        | _ ->
-            set_zero Weight.merge weight
-      in
-      let update_base_weight weight =
-        (*When updating the base-weight of base nodes, only the Empty nodes
-          need to be included*)
-        match snd base with
-        | Base.Job.Empty ->
-            set_one Weight.base weight
-        | _ ->
-            set_zero Weight.base weight
-      in
-      let new_weight, dummy_right_for_base_nodes =
-        match weight_type with
-        | `Merge ->
-            (update_merge_weight (fst base), set_zero Weight.merge (fst base))
-        | `Base ->
-            (update_base_weight (fst base), set_zero Weight.base (fst base))
-        | `Both ->
-            let w' = update_base_weight (fst base) in
-            (update_merge_weight w', set_all_zero w')
-      in
-      ((new_weight, snd base), (new_weight, dummy_right_for_base_nodes))
-    in
-    let f_merge lst m =
-      let (w1, w2), (w3, w4) = lst in
-      let reset (lens : (Weight.t, int) Lens.t) (w, w') =
-        (* Weights of all other jobs is sum of weights of its children*)
-        ( lens.set (lens.get w1 + lens.get w2) w
-        , lens.set (lens.get w3 + lens.get w4) w' )
-      in
-      let w' =
-        match weight_type with
-        | `Merge -> (
-            (*When updating the merge-weight of merge nodes, only the nodes
-              with "Todo" status needs to be included*)
-            let lens = Weight.merge in
-            match m with
-            | (w1', w2'), Merge.Job.Full { status = Job_status.Todo; _ } ->
-                (lens.set 1 w1', lens.set 0 w2')
-            | w, _ ->
-                reset lens w )
-        | `Base ->
-            (* The base-weight of merge nodes is the sum of weights of its
-               children*)
-            reset Weight.base (fst m)
-        | `Both ->
-            reset Weight.merge (reset Weight.base (fst m))
-      in
-      ((w', snd m), w')
-    in
-    fst (update_accumulate ~f_merge ~f_base tree)
 
   let jobs_on_level :
          depth:int
@@ -1195,8 +1062,7 @@ let add_merge_jobs :
                 Tree.update
                   (List.take jobs required_job_count)
                   ~first:(Int.pow 2 level - required_job_count)
-                  ~update_level:level ~sequence_no:state.curr_job_seq_no
-                  ~weight_lens:Weight.merge tree
+                  ~update_level:level ~sequence_no:state.curr_job_seq_no tree
               with
               | Ok (tree', scan_result') ->
                   Ok
@@ -1216,24 +1082,15 @@ let add_merge_jobs :
           return_error e ([], None, [])
     in
     let updated_trees, result_opt =
-      let updated_trees, result_opt =
-        Option.value_map result_opt
-          ~default:(List.rev updated_trees, None)
-          ~f:(fun res ->
-            match updated_trees with
-            | [] ->
-                ([], None)
-            | t :: ts ->
-                let tree_data = Tree.base_jobs t in
-                (List.rev ts, Some (res, tree_data)) )
-      in
-      if
-        Option.is_some result_opt
-        || List.length (curr_tree :: updated_trees) < max_trees state
-           && List.length completed_jobs = List.length jobs_required
-        (*exact number of jobs*)
-      then (List.map updated_trees ~f:(Tree.reset_weights `Merge), result_opt)
-      else (updated_trees, result_opt)
+      Option.value_map result_opt
+        ~default:(List.rev updated_trees, None)
+        ~f:(fun res ->
+          match updated_trees with
+          | [] ->
+              ([], None)
+          | t :: ts ->
+              let tree_data = Tree.base_jobs t in
+              (List.rev ts, Some (res, tree_data)) )
     in
     let all_trees = cons curr_tree updated_trees in
     let%map _ = State_or_error.put { state with trees = all_trees } in
@@ -1261,8 +1118,7 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
       match
         Tree.update base_jobs
           ~first:(Int.pow 2 depth - available_space)
-          ~update_level:depth ~sequence_no:state.curr_job_seq_no
-          ~weight_lens:Weight.base tree
+          ~update_level:depth ~sequence_no:state.curr_job_seq_no tree
       with
       | Ok res ->
           State_or_error.return res
@@ -1273,8 +1129,8 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
     in
     let updated_trees =
       if List.length base_jobs = available_space then
-        cons (create_tree ~depth) [ Tree.reset_weights `Both tree ]
-      else Mina_stdlib.Nonempty_list.singleton (Tree.reset_weights `Merge tree)
+        cons (create_tree ~depth) [ tree ]
+      else Mina_stdlib.Nonempty_list.singleton tree
     in
     let%map _ =
       State_or_error.put
