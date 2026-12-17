@@ -46,7 +46,7 @@ struct
             go 0 ) )
 
   let%test_unit "Failing to build a spec is an error in the monitor that the \
-                 state was created in" =
+                 state was created in, if the best tip still has the job" =
     let module T = struct
       include T
 
@@ -56,6 +56,18 @@ struct
         let single_spec_of_job ~get_state:_ _ =
           Or_error.error_string "no spec for this job"
       end
+
+      module Transition_frontier = struct
+        type t = Staged_ledger.t ref
+
+        type best_tip_view = T.Transition_frontier.best_tip_view
+
+        let best_tip_pipe t = T.Transition_frontier.best_tip_pipe !t
+
+        let best_tip_staged_ledger t = !t
+
+        let get_protocol_state t = T.Transition_frontier.get_protocol_state !t
+      end
     end in
     let module Lib = Work_lib.Make (T) in
     let module Selection_method = Make_selection_method (Lib) in
@@ -63,35 +75,32 @@ struct
     let gen_spec =
       Snark_work_lib.Work.Single.Spec.gen Int.quickcheck_generator Fee.gen
     in
+    let test spec ~best_tip_has_job =
+      let monitor = Monitor.create () in
+      let error = Monitor.detach_and_get_next_error monitor in
+      let frontier = ref [ spec ] in
+      let%bind work_state =
+        Scheduler.within' ~monitor (fun () ->
+            let frontier_broadcast_pipe, writer = Broadcast_pipe.create None in
+            let work_state = Lib.State.init ~frontier_broadcast_pipe ~logger in
+            let%map () = Broadcast_pipe.Writer.write writer (Some frontier) in
+            work_state )
+      in
+      if not best_tip_has_job then frontier := [] ;
+      let%bind work =
+        Monitor.try_with_or_error (fun () ->
+            return
+              (Selection_method.work ~snark_pool:(T.Snark_pool.create ())
+                 ~fee:Fee.zero ~logger work_state ) )
+      in
+      assert (Option.is_none (Or_error.ok_exn work)) ;
+      let%map () = Scheduler.yield_until_no_jobs_remain () in
+      [%test_eq: bool] (Deferred.is_determined error) best_tip_has_job
+    in
     Quickcheck.test gen_spec ~trials:1 ~f:(fun spec ->
         Async.Thread_safe.block_on_async_exn (fun () ->
-            let monitor = Monitor.create () in
-            let error = Monitor.detach_and_get_next_error monitor in
-            let%bind work_state =
-              Scheduler.within' ~monitor (fun () ->
-                  let frontier_broadcast_pipe, writer =
-                    Broadcast_pipe.create None
-                  in
-                  let work_state =
-                    Lib.State.init ~frontier_broadcast_pipe ~logger
-                  in
-                  let%map () =
-                    Broadcast_pipe.Writer.write writer (Some [ spec ])
-                  in
-                  work_state )
-            in
-            let%bind work =
-              Monitor.try_with_or_error (fun () ->
-                  return
-                    (Selection_method.work ~snark_pool:(T.Snark_pool.create ())
-                       ~fee:Fee.zero ~logger work_state ) )
-            in
-            assert (Option.is_none (Or_error.ok_exn work)) ;
-            match%map Clock.with_timeout (Time.Span.of_sec 10.) error with
-            | `Result _ ->
-                ()
-            | `Timeout ->
-                failwith "the error did not reach the monitor" ) )
+            let%bind () = test spec ~best_tip_has_job:true in
+            test spec ~best_tip_has_job:false ) )
 
   let gen_snark_pool (works : ('a, 'b) Lib.Work_spec.t One_or_two.t list) fee =
     let open Quickcheck.Generator.Let_syntax in
