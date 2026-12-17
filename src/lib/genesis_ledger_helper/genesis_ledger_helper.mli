@@ -6,7 +6,9 @@ open Mina_base
 module Accounts : sig
   module Single : sig
     (** Convert a stable account and its optional private key into the
-        [Runtime_config.Accounts.Single.t] JSON layout format *)
+        [Runtime_config.Accounts.Single.t] JSON layout format. Throws an
+        exception if the account is not staking, since the format cannot
+        represent that. *)
     val of_account :
       Account.t -> Private_key.t option -> Runtime_config.Accounts.Single.t
   end

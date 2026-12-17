@@ -8,16 +8,22 @@
   async_unix
   core
   core_kernel
+  digestif
   ;; local libraries
+  currency
   disk_cache.lmdb
   genesis_constants
   ledger_proof
   logger
   mina_base
+  mina_ledger
+  mina_numbers
   mina_state
   mina_stdlib_unix
+  mina_transaction
   pickles
   proof_cache_tag
+  transaction_snark
   transaction_snark_scan_state
   with_hash)
  (preprocess
