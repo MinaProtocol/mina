@@ -676,12 +676,7 @@ module Tree = struct
             acc
         | _ ->
             Job.Merge a :: acc )
-      ~f_base:(fun acc d ->
-        match d with
-        | _, Base.Job.Full { status = Job_status.Done; _ } ->
-            acc
-        | _ ->
-            Job.Base d :: acc )
+      ~f_base:(fun acc d -> Job.Base d :: acc)
       tree
     |> List.rev
 

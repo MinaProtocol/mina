@@ -39,9 +39,9 @@ let iter_states ~delay ~f =
    these is a hard fork. *)
 let%test_unit "scan state hashes are stable" =
   List.iter
-    [ (0, "c5c382cdc1fb866959a0eafda2cbf6b3cc6ba9a1b874d63c79e7afe464436185")
-    ; (1, "b167d497d74263243ed5bba7cf216f13bd64ecd61f0aad993fe008d360ba5d66")
-    ; (2, "371a5dbffa581a837abbe0e325172836ec181cbcf391340047275dbcaeca20ae")
+    [ (0, "29535554d6d4b6f024f2308aebfba3538cafcf3fa699b67e67aee914f09606eb")
+    ; (1, "fe9b24524e0ff690ddae33d764e711a71e7761d08a75473422c0f270f04dfc67")
+    ; (2, "00787a84717f676219d40bb9cb4c6cda612c4dde945e8c4a48569b7323f0c79a")
     ]
     ~f:(fun (delay, expected) ->
       let hashes = ref (Digestif.SHA256.init ()) in
@@ -51,3 +51,19 @@ let%test_unit "scan state hashes are stable" =
             Digestif.SHA256.feed_string !hashes
               (Digestif.SHA256.to_raw_string hash) ) ;
       [%test_eq: string] Digestif.SHA256.(to_hex (get !hashes)) expected )
+
+let%test_unit "a scan state's hash covers all of its base jobs" =
+  iter_states ~delay:1 ~f:(fun state ->
+      let hashed = ref [] in
+      let (_ : State.Hash.t) =
+        State.hash state Int.to_string (fun job ->
+            hashed := job :: !hashed ;
+            Int.to_string job )
+      in
+      let emitted =
+        Option.value_map ~default:[] ~f:snd (last_emitted_value state)
+      in
+      [%test_eq: int list]
+        (List.sort ~compare:Int.compare !hashed)
+        (List.sort ~compare:Int.compare
+           (emitted @ List.concat (pending_data state)) ) )
