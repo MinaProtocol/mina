@@ -152,7 +152,8 @@ module type Lib_intf = sig
 
     (** Mark the chosen [candidate] scheduled and build its proving spec — the
         one point a job's witness is needed. [None] if the spec cannot be
-        built. *)
+        built. If the best tip still has the job pending, the error is also sent
+        to the monitor that [init] ran in, which is fatal to the daemon. *)
     val schedule_and_build_spec :
          logger:Logger.t
       -> t

@@ -244,26 +244,8 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
         let best_tip_staged_ledger =
           Transition_frontier.Breadcrumb.staged_ledger best_tip
         in
-        match
-          Staged_ledger.all_work_pairs best_tip_staged_ledger
-            ~get_state:(fun state_hash ->
-              match Transition_frontier.find_protocol_state tf state_hash with
-              | None ->
-                  Error
-                    (Error.createf
-                       "Could not find state_hash %s in transition frontier \
-                        for uptime service"
-                       (State_hash.to_base58_check state_hash) )
-              | Some protocol_state ->
-                  Ok protocol_state )
-        with
-        | Error e ->
-            [%log error]
-              "Could not get SNARK work from best tip staged ledger for uptime \
-               service"
-              ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
-            Interruptible.return ()
-        | Ok [] ->
+        match Staged_ledger.all_work_jobs best_tip_staged_ledger with
+        | [] ->
             [%log info]
               "No SNARK jobs available for uptime service, sending just the \
                block" ;
@@ -281,15 +263,7 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
             in
             send_uptime_data ~logger ~interruptor ~submitter_keypair ~url
               ~state_hash ~produced:false block_data
-        | Ok job_one_or_twos -> (
-            let transitions =
-              List.concat_map job_one_or_twos ~f:One_or_two.to_list
-              |> List.filter ~f:(function
-                   | Snark_work_lib.Work.Single.Spec.Transition _ ->
-                       true
-                   | Merge _ ->
-                       false )
-            in
+        | job_one_or_twos -> (
             let staged_ledger_hash =
               Mina_block.header best_tip_block
               |> Mina_block.Header.protocol_state
@@ -297,15 +271,32 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
               |> Mina_state.Blockchain_state.staged_ledger_hash
             in
             match
-              List.find transitions ~f:(fun transition ->
-                  match transition with
-                  | Snark_work_lib.Work.Single.Spec.Transition ({ target; _ }, _)
-                    ->
-                      Pasta_bindings.Fp.equal target.second_pass_ledger
-                        (Staged_ledger_hash.ledger_hash staged_ledger_hash)
-                  | Merge _ ->
-                      (* unreachable *)
-                      failwith "Expected Transition work, not Merge" )
+              List.concat_map job_one_or_twos ~f:One_or_two.to_list
+              |> List.find ~f:(fun job ->
+                     let is_base_job =
+                       Option.is_some (Staged_ledger.job_transaction job)
+                     in
+                     is_base_job
+                     && Option.exists (Staged_ledger.statement_of_job job)
+                          ~f:(fun { target; _ } ->
+                            Pasta_bindings.Fp.equal target.second_pass_ledger
+                              (Staged_ledger_hash.ledger_hash staged_ledger_hash) ) )
+              |> Option.map
+                   ~f:
+                     (Staged_ledger.single_spec_of_job
+                        ~get_state:(fun state_hash ->
+                          match
+                            Transition_frontier.find_protocol_state tf
+                              state_hash
+                          with
+                          | None ->
+                              Error
+                                (Error.createf
+                                   "Could not find state_hash %s in transition \
+                                    frontier for uptime service"
+                                   (State_hash.to_base58_check state_hash) )
+                          | Some protocol_state ->
+                              Ok protocol_state ) )
             with
             | None ->
                 [%log info]
@@ -326,7 +317,13 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
                 in
                 send_uptime_data ~logger ~interruptor ~submitter_keypair ~url
                   ~state_hash ~produced:false block_data
-            | Some single_spec -> (
+            | Some (Error e) ->
+                [%log error]
+                  "Could not get SNARK work from best tip staged ledger for \
+                   uptime service"
+                  ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+                Interruptible.return ()
+            | Some (Ok single_spec) -> (
                 let s =
                   match single_spec with
                   | Transition (input, witness) -> (
