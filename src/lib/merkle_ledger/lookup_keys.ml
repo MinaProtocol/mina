@@ -2,15 +2,7 @@ open Core_kernel
 
 exception Format_mismatch of { expected : string option; found : string option }
 
-module Sexp (Inputs : sig
-  module Key : Intf.Key
-
-  module Token_id : Intf.Token_id
-
-  module Account_id :
-    Intf.Account_id with type key := Key.t and type token_id := Token_id.t
-end) =
-struct
+module Sexp (Inputs : Intf.LOOKUP_KEY_IDS) = struct
   open Inputs
 
   let format = None
@@ -30,15 +22,7 @@ struct
     Bigstring.of_string (Format.sprintf !"$tids!%{sexp: Key.t}" pk)
 end
 
-module Binary (Inputs : sig
-  module Key : Intf.Key
-
-  module Token_id : Intf.Token_id
-
-  module Account_id :
-    Intf.Account_id with type key := Key.t and type token_id := Token_id.t
-end) =
-struct
+module Binary (Inputs : Intf.LOOKUP_KEY_IDS) = struct
   open Inputs
 
   module Tag = struct
@@ -77,4 +61,34 @@ struct
   let tokens pk =
     tagged Tag.tokens ~size:(Key.Stable.V1.bin_size_t pk)
       ~write:(fun buf ~pos -> Key.Stable.V1.bin_write_t buf ~pos pk)
+end
+
+module Public_key_hash (Inputs : sig
+  module Key : T
+
+  module Token_id : Intf.Token_id
+
+  module Account_id : T
+
+  module Hashed_account_id :
+    Intf.Hashed_account_id
+      with type key := Key.t
+       and type token_id := Token_id.t
+       and type account_id := Account_id.t
+end) =
+struct
+  open Inputs
+
+  include Binary (struct
+    module Key = Hashed_account_id.Public_key_hash
+    module Token_id = Token_id
+
+    module Account_id = struct
+      include Hashed_account_id
+
+      let public_key = public_key_hash
+    end
+  end)
+
+  let format = Some "public_key_hash"
 end

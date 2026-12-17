@@ -116,6 +116,29 @@ end
 
 (** The keys under which a database stores its lookup indices, as the payloads
     of generic locations. *)
+module type LOOKUP_KEY_IDS = sig
+  module Key : sig
+    type t [@@deriving sexp]
+
+    module Stable : sig
+      module V1 : sig
+        type t [@@deriving bin_io]
+      end
+    end
+    with type V1.t = t
+  end
+
+  module Token_id : Token_id
+
+  module Account_id : sig
+    type t
+
+    val public_key : t -> Key.t
+
+    val token_id : t -> Token_id.t
+  end
+end
+
 module type LOOKUP_KEYS = sig
   type key
 
@@ -135,6 +158,40 @@ module type LOOKUP_KEYS = sig
 
   (** The key of the set of tokens held by this public key. *)
   val tokens : key -> Bigstring.t
+end
+
+(** An account id with the public key replaced by its hash. *)
+module type Hashed_account_id = sig
+  type key
+
+  type token_id
+
+  type account_id
+
+  module Public_key_hash : sig
+    type t [@@deriving sexp]
+
+    module Stable : sig
+      module V1 : sig
+        type t [@@deriving bin_io]
+      end
+    end
+    with type V1.t = t
+
+    val of_public_key : key -> t
+
+    include Comparable.S with type t := t
+  end
+
+  type t [@@deriving sexp]
+
+  val of_account_id : account_id -> t
+
+  val public_key_hash : t -> Public_key_hash.t
+
+  val token_id : t -> token_id
+
+  include Comparable.S with type t := t
 end
 
 module type Balance = sig

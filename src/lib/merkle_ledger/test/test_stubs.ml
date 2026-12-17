@@ -162,6 +162,14 @@ end = struct
   let eq2 = Core_kernel.Type_equal.T
 end
 
+module Hashed_account_id = struct
+  include Mina_base.Hashed_account_id
+
+  let of_account_id (account_id : Account_id.t) =
+    let T = Account_id.eq2 in
+    of_account_id account_id
+end
+
 module Account : sig
   include
     Merkle_ledger.Intf.Account

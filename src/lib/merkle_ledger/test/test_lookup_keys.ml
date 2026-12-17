@@ -10,6 +10,11 @@ end
 module Sexp_keys = Merkle_ledger.Lookup_keys.Sexp (Ids)
 module Binary_keys = Merkle_ledger.Lookup_keys.Binary (Ids)
 
+module Public_key_hash_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
+  include Ids
+  module Hashed_account_id = Hashed_account_id
+end)
+
 let key =
   Signature_lib.Public_key.Compressed.of_base58_check_exn
     "B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg"
@@ -34,6 +39,20 @@ let check_keys ~to_string
     account_location ;
   [%test_eq: string] (to_string (Keys.token_owner token_id)) token_owner ;
   [%test_eq: string] (to_string (Keys.tokens key)) tokens
+
+let public_key_hash_keys_unchanged () =
+  let hashed_account_id = Hashed_account_id.of_account_id account_id in
+  [%test_eq: string]
+    (to_hex (Public_key_hash_keys.account_location hashed_account_id))
+    "0127bf096f560a3f21b1f5cf4e7bcfa95f0d18fecc9d4339f67a9a43bfa98271363fb44b69024a6848f6d8ffe82557fe53d889239da18941847fc83cdfc47f541c" ;
+  [%test_eq: string]
+    (to_hex (Public_key_hash_keys.token_owner token_id))
+    "023fb44b69024a6848f6d8ffe82557fe53d889239da18941847fc83cdfc47f541c" ;
+  [%test_eq: string]
+    (to_hex
+       (Public_key_hash_keys.tokens
+          (Hashed_account_id.public_key_hash hashed_account_id) ) )
+    "0327bf096f560a3f21b1f5cf4e7bcfa95f0d18fecc9d4339f67a9a43bfa9827136"
 
 module Rocksdb_inputs
     (Keys : Merkle_ledger.Intf.LOOKUP_KEYS
@@ -137,6 +156,8 @@ let tests =
                "023fb44b69024a6848f6d8ffe82557fe53d889239da18941847fc83cdfc47f541c"
              ~tokens:
                "030f48c65bd25f85f3e4ea4efebeb75b797bd743603be04b4ead845698b76bd33100" )
+      ; Alcotest.test_case "public key hash keys are unchanged" `Quick
+          public_key_hash_keys_unchanged
       ; Alcotest.test_case "a database is refused by other lookup keys" `Quick
           refuses_other_format
       ; Alcotest.test_case
