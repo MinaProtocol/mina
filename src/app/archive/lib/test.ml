@@ -349,6 +349,43 @@ let%test_module "Archive node unit tests" =
           | Error e ->
               failwith @@ Caqti_error.show e )
 
+    let%test_unit "Coinbase: read and write its fee remainder" =
+      let conn = Lazy.force conn_lazy in
+      Thread_safe.block_on_async_exn
+      @@ fun () ->
+      Async.Quickcheck.async_test
+        ~sexp_of:[%sexp_of: Coinbase.t * Currency.Fee.t]
+        (Quickcheck.Generator.tuple2 coinbase_gen
+           (Currency.Fee.gen_incl
+              (Currency.Fee.of_nanomina_int_exn 1)
+              (Currency.Fee.of_nanomina_int_exn 1_000) ) )
+        ~f:(fun (coinbase, fee_remainder) ->
+          let coinbase =
+            Coinbase.create ~amount:(Coinbase.amount coinbase)
+              ~receiver:(Coinbase.receiver_pk coinbase)
+              ~fee_transfer:(Coinbase.fee_transfer coinbase)
+              ~fee_remainder
+            |> Or_error.ok_exn
+          in
+          let transaction_hash = Transaction_hash.hash_coinbase coinbase in
+          match%map
+            let open Deferred.Result.Let_syntax in
+            let%bind id =
+              Processor.Coinbase.add_if_doesn't_exist conn coinbase
+                ~transaction_hash
+            in
+            let%map internal_command =
+              Processor.Internal_command.load conn ~id
+            in
+            [%test_result: string option]
+              ~expect:(Some (Currency.Fee.to_string fee_remainder))
+              internal_command.fee_remainder
+          with
+          | Ok () ->
+              ()
+          | Error e ->
+              failwith @@ Caqti_error.show e )
+
     let%test_unit "Block: read and write" =
       let pool = Lazy.force conn_pool_lazy in
       Quickcheck.test ~trials:20

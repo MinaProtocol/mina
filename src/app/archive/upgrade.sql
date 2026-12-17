@@ -4,6 +4,7 @@
 -- + index user_commands.{fee_payer_id,source_id,receiver_id} for account lookups
 -- + genesis_accounts: the accounts of each era's genesis ledger
 -- + token_symbols.value, zkapp_uris.value: text -> bytea
+-- + internal_commands.fee_remainder: the part of a coinbase paid from fees
 -- + record status in migration_history
 --
 -- Add further 5.0.0 schema changes here as they land, and bump
@@ -26,7 +27,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '5.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.3';
+SET archive.migration_version = '0.0.4';
 
 -- TODO: put below in a common script
 
@@ -281,7 +282,14 @@ BEGIN
     END LOOP;
 END $$;
 
--- 5. Update schema_history
+-- 5. internal_commands.fee_remainder: the part of a coinbase's credit that
+-- comes from the block's fees rather than from minting. NULL for other internal
+-- commands, and for coinbases archived before the column existed, which had no
+-- remainder.
+
+ALTER TABLE internal_commands ADD COLUMN IF NOT EXISTS fee_remainder text;
+
+-- 6. Update schema_history
 
 DO $$
 BEGIN

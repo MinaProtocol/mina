@@ -496,6 +496,9 @@ module Sql = struct
               (receiver_account_creation_fee_paid t)
               ~f:Unsigned.UInt64.of_int64
         ; fee = Unsigned.UInt64.of_string ic.fee
+        ; fee_remainder =
+            Option.value_map ic.fee_remainder ~default:Unsigned.UInt64.zero
+              ~f:Unsigned.UInt64.of_string
         ; token = `Token_id token_id
         ; sequence_no = sequence_no t
         ; secondary_sequence_no = secondary_sequence_no t

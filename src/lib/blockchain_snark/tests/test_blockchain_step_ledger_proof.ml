@@ -59,6 +59,7 @@ let variant_ledger_proof_statement =
       { neg1_ledger_proof_statement.target with
         first_pass_ledger = other_ledger_hash
       ; second_pass_ledger = other_ledger_hash
+      ; ledger_after_coinbase = other_ledger_hash
       }
   }
 
@@ -69,11 +70,11 @@ let variant_blockchain_state =
   in
   { genesis_bs with ledger_proof_statement = variant_ledger_proof_statement }
 
-let variant_transition : Mina_state.Snark_transition.Value.t =
-  { blockchain_state = variant_blockchain_state
-  ; consensus_transition = Consensus.Data.Consensus_transition.genesis
-  ; pending_coinbase_update = Mina_base.Pending_coinbase.Update.genesis
-  }
+let variant_transition =
+  Mina_state.Snark_transition.create_value
+    ~blockchain_state:variant_blockchain_state
+    ~consensus_transition:Consensus.Data.Consensus_transition.genesis
+    ~pending_coinbase_update:Mina_base.Pending_coinbase.Update.genesis ()
 
 (* A transaction statement matching the previous state. *)
 let matching_txn_snark : Transaction_snark.Statement.With_sok.t =
@@ -100,11 +101,11 @@ let variant_new_state =
       (Mina_state.Protocol_state.consensus_state genesis_protocol_state)
     ~constants:(Mina_state.Protocol_state.constants genesis_protocol_state)
 
-let baseline_transition : Mina_state.Snark_transition.Value.t =
-  { blockchain_state = baseline_blockchain_state
-  ; consensus_transition = Consensus.Data.Consensus_transition.genesis
-  ; pending_coinbase_update = Mina_base.Pending_coinbase.Update.genesis
-  }
+let baseline_transition =
+  Mina_state.Snark_transition.create_value
+    ~blockchain_state:baseline_blockchain_state
+    ~consensus_transition:Consensus.Data.Consensus_transition.genesis
+    ~pending_coinbase_update:Mina_base.Pending_coinbase.Update.genesis ()
 
 (* A fork point that the circuit knows nothing about. *)
 let fork : Genesis_constants.Fork_constants.t option =
@@ -123,6 +124,14 @@ let forked_genesis_protocol_state =
   (Mina_state.Genesis_protocol_state.t ~genesis_ledger ~genesis_epoch_data
      ~constraint_constants ~fork ~consensus_constants ~genesis_body_reference )
     .data
+
+(* A transaction statement matching the forked previous state. *)
+let forked_matching_txn_snark : Transaction_snark.Statement.With_sok.t =
+  { ( forked_negative_one_state |> Mina_state.Protocol_state.blockchain_state
+    |> Mina_state.Blockchain_state.ledger_proof_statement )
+    with
+    sok_digest = Mina_base.Sok_message.Digest.default
+  }
 
 (* --- Tests --- *)
 
@@ -188,10 +197,12 @@ let test_forked_genesis_accepted () =
     ; transition =
         { baseline_transition with
           blockchain_state =
-            Mina_state.Protocol_state.blockchain_state
-              forked_genesis_protocol_state
+            Mina_state.Snark_transition.Blockchain_state_inputs
+            .of_blockchain_state
+              (Mina_state.Protocol_state.blockchain_state
+                 forked_genesis_protocol_state )
         }
-    ; txn_snark = matching_txn_snark
+    ; txn_snark = forked_matching_txn_snark
     ; txn_snark_proof = Lazy.force Mina_base.Proof.transaction_dummy
     }
   in

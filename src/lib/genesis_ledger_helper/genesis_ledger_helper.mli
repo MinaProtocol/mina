@@ -111,6 +111,15 @@ module Ledger : sig
     -> (Private_key.t option * Account.t) list Lazy.t
     -> Genesis_ledger.Packed.t
 
+  (** The accounts of the ledger that [load] gives for a config, in ledger
+      order, or [None] if the config only has a hash or an unknown name. *)
+  val padded_accounts_from_runtime_config_opt :
+       logger:Logger.t
+    -> proof_level:Genesis_constants.Proof_level.t
+    -> ledger_name_prefix:string
+    -> Runtime_config.Ledger.t
+    -> (Private_key.t option * Account.t) list Lazy.t option
+
   (** Take a JSON [Runtime_config.Ledger.t] and initialize a genesis ledger
       using its content. This method will create a new ledger database tar file
       if the ledger is given inline in the input. Otherwise, this method will

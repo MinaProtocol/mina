@@ -113,6 +113,25 @@ module type S = sig
     end]
   end
 
+  (** What a block asserts about itself, recorded by the coinbase that ends
+      it. *)
+  module Block_commitment : sig
+    type t =
+      { height : Mina_numbers.Length.t
+      ; staged_ledger_hash : Field.t
+      ; total_supply : Amount.t
+      }
+
+    type var =
+      { height : Mina_numbers.Length.Checked.t
+      ; staged_ledger_hash : Field.Var.t
+      ; total_supply : Amount.var
+      }
+
+    (** For tests and fixtures, where no block is making a claim. *)
+    val dummy : t
+  end
+
   module Coinbase_stack : sig
     [%%versioned:
     module Stable : sig
@@ -184,7 +203,7 @@ module type S = sig
     check one transaction snark statement follow the other.*)
     val connected : ?prev:t option -> first:t -> second:t -> unit -> bool
 
-    val push_coinbase : Coinbase.t -> t -> t
+    val push_coinbase : Coinbase.t -> block:Block_commitment.t -> t -> t
 
     val push_state :
       State_body_hash.t -> Mina_numbers.Global_slot_since_genesis.t -> t -> t
@@ -192,7 +211,8 @@ module type S = sig
     module Checked : sig
       type t = var
 
-      val push_coinbase : Coinbase_data.var -> t -> t Tick.Checked.t
+      val push_coinbase :
+        Coinbase_data.var -> block:Block_commitment.var -> t -> t Tick.Checked.t
 
       val push_state :
            State_body_hash.var
@@ -215,6 +235,11 @@ module type S = sig
     module Action : sig
       [%%versioned:
       module Stable : sig
+        module V2 : sig
+          type t = Update_none | Update_one | Update_two_coinbase_in_second
+          [@@deriving sexp, to_yojson]
+        end
+
         module V1 : sig
           type t =
             | Update_none
@@ -222,6 +247,8 @@ module type S = sig
             | Update_two_coinbase_in_first
             | Update_two_coinbase_in_second
           [@@deriving sexp, to_yojson]
+
+          val to_latest : t -> V2.t
         end
       end]
 
@@ -245,9 +272,16 @@ module type S = sig
 
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type t = (Action.Stable.V2.t, Amount.Stable.V1.t) Poly.Stable.V1.t
+        [@@deriving sexp, to_yojson]
+      end
+
       module V1 : sig
         type t = (Action.Stable.V1.t, Amount.Stable.V1.t) Poly.Stable.V1.t
         [@@deriving sexp, to_yojson]
+
+        val to_latest : t -> V2.t
       end
     end]
 
@@ -336,6 +370,7 @@ module type S = sig
       -> supercharge_coinbase:Boolean.var
       -> current:Mina_numbers.Index.Checked.t
       -> next:Mina_numbers.Index.Checked.t
+      -> block:Block_commitment.var
       -> State_body_hash.var
       -> Mina_numbers.Global_slot_since_genesis.Checked.t
       -> var Tick.Checked.t

@@ -150,6 +150,17 @@ end
 module Coinbase_applied = struct
   [%%versioned
   module Stable = struct
+    module V3 = struct
+      type t =
+        { coinbase : Coinbase.Stable.V2.t With_status.Stable.V2.t
+        ; new_accounts : Account_id.Stable.V2.t list
+        ; burned_tokens : Currency.Amount.Stable.V1.t
+        }
+      [@@deriving sexp, to_yojson]
+
+      let to_latest = Fn.id
+    end
+
     module V2 = struct
       type t =
         { coinbase : Coinbase.Stable.V1.t With_status.Stable.V2.t
@@ -158,7 +169,11 @@ module Coinbase_applied = struct
         }
       [@@deriving sexp, to_yojson]
 
-      let to_latest = Fn.id
+      let to_latest ({ coinbase; new_accounts; burned_tokens } : t) : Latest.t =
+        { coinbase = With_status.map coinbase ~f:Coinbase.Stable.V1.to_latest
+        ; new_accounts
+        ; burned_tokens
+        }
     end
   end]
 end
@@ -194,7 +209,7 @@ end = struct
       type t =
         | Command of Command_applied.Stable.V4.t
         | Fee_transfer of Fee_transfer_applied.Stable.V2.t
-        | Coinbase of Coinbase_applied.Stable.V2.t
+        | Coinbase of Coinbase_applied.Stable.V3.t
       [@@deriving sexp, to_yojson]
 
       let to_latest = Fn.id
