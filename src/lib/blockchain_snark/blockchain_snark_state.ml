@@ -343,17 +343,6 @@ let%snarkydef_ step ~(logger : Logger.t)
     in
     let%bind txn_snark_input_correct =
       let open Checked in
-      let%bind () =
-        (* The fee excess is carried in the registers, so a ledger proof that
-           settles all of the fees it collects starts and ends at zero. This is
-           the same requirement as the previous accumulated excess being zero,
-           given that the scan state's excess starts at zero. *)
-        Fee_excess.(
-          Checked.all_unit
-            [ assert_equal_checked (var_of_t zero) txn_snark.source.fee_excess
-            ; assert_equal_checked (var_of_t zero) txn_snark.target.fee_excess
-            ])
-      in
       (*TODO: Any assertion about the sok digest in the statement required?*)
       all
         [ statements_connected previous_ledger_statement

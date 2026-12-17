@@ -834,11 +834,19 @@ struct
               Transaction_snark.Statement.merge statement t |> Or_error.ignore_m )
         and () = check_registers registers_end target
         and () =
-          (*[check_registers] pins the excess the scan state ends with; the
-            excess it starts from must be settled too.*)
-          clarify_error
-            (Fee_excess.is_zero source.fee_excess)
-            "nonzero fee excess"
+          (*[check_registers] pins the excess the scan state ends with. The one
+            it starts from is whatever the last emitted proof left behind,
+            which the merge above pins; a block that spans the boundary leaves
+            it non-zero, to be settled by the coinbase in the next chunk. With
+            no proof emitted yet there is nothing to connect to, and the scan
+            state starts settled.*)
+          match last_proof_statement with
+          | Some _ ->
+              Ok ()
+          | None ->
+              clarify_error
+                (Fee_excess.is_zero source.fee_excess)
+                "nonzero fee excess"
         in
         ()
 
