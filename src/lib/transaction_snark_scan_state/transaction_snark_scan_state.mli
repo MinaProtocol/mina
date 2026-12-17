@@ -25,6 +25,15 @@ type t
 
 val hash : t -> Staged_ledger_hash.Aux_hash.t
 
+(** The parts of the ledger that a transaction's proof reads, as they were
+    before each of its passes. *)
+module Ledger_witness : sig
+  type t =
+    { first_pass : Mina_ledger.Sparse_ledger.t
+    ; second_pass : Mina_ledger.Sparse_ledger.t
+    }
+end
+
 module Transaction_with_witness : sig
   (* TODO: The statement is redundant here - it can be computed from the witness and the transaction *)
   type t =
@@ -159,6 +168,22 @@ val get_staged_ledger_async :
   -> signature_kind:Mina_signature_kind.t
   -> t
   -> [ `First_pass_ledger_hash of Ledger_hash.t ] Deferred.Or_error.t
+
+(** Recreate the ledger witnesses of a pending transaction, along with those of
+    every transaction that has to be replayed to reach it.
+
+    Starts from the nearest block at or before the transaction's whose starting
+    ledger [find_ledger] returns, and replays up to the end of the transaction's
+    block. The ledger itself isn't modified. *)
+val replay_witnesses :
+     constraint_constants:Genesis_constants.Constraint_constants.t
+  -> signature_kind:Mina_signature_kind.t
+  -> get_protocol_state:
+       (State_hash.t -> Mina_state.Protocol_state.Value.t Or_error.t)
+  -> find_ledger:(Ledger_hash.t -> Ledger.t option)
+  -> t
+  -> Transaction_with_witness.t
+  -> (Transaction_with_witness.t * Ledger_witness.t) list Or_error.t
 
 val free_space : t -> int
 
