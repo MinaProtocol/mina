@@ -51,6 +51,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           Option.is_some acct.delegate
           (* Only default tokens may delegate. *)
           && Token_id.equal acct.token_id Token_id.default
+          && acct.is_staking
           && Public_key.Compressed.Set.mem keys (Option.value_exn acct.delegate)
         then
           Public_key.Compressed.Table.update outer_table
@@ -194,7 +195,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       module Stable = struct
         [@@@no_toplevel_latest_type]
 
-        module V3 = struct
+        module V4 = struct
           type t =
             { epoch_ledger : Mina_base.Epoch_ledger.Value.Stable.V1.t
             ; epoch_seed : Mina_base.Epoch_seed.Stable.V1.t
@@ -203,7 +204,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; global_slot_since_genesis :
                 Mina_numbers.Global_slot_since_genesis.Stable.V1.t
             ; delegatee_table :
-                Mina_base.Account.Stable.V3.t
+                Mina_base.Account.Stable.V4.t
                 Mina_base.Account.Index.Stable.V1.Table.t
                 Public_key.Compressed.Stable.V1.Table.t
             }
@@ -718,6 +719,10 @@ module Make_str (A : Wire_types.Concrete) = struct
                       (Checked.constant default)) ) )
         in
         let%bind () =
+          [%with_label_ "Account is staking"] (fun () ->
+              Boolean.Assert.is_true account.is_staking )
+        in
+        let%bind () =
           [%with_label_ "Block stake winner matches account pk"] (fun () ->
               Public_key.Compressed.Checked.Assert.equal block_stake_winner
                 account.public_key )
@@ -799,17 +804,18 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           let empty_pending_coinbase =
             Mina_base.Pending_coinbase.create
-              ~depth:constraint_constants.pending_coinbase_depth ()
+              ~depth:constraint_constants.pending_coinbase_depth
+              ~ring_size:
+                (Genesis_constants.Constraint_constants
+                 .pending_coinbase_ring_size constraint_constants )
+              ()
             |> Or_error.ok_exn
           in
           let ledger_handler =
             unstage (Mina_ledger.Sparse_ledger.handler dummy_sparse_ledger)
           in
           let pending_coinbase_handler =
-            unstage
-              (Mina_base.Pending_coinbase.handler
-                 ~depth:constraint_constants.pending_coinbase_depth
-                 empty_pending_coinbase ~is_new_stack:true )
+            unstage (Mina_base.Pending_coinbase.handler empty_pending_coinbase)
           in
           let handlers =
             Snarky_backendless.Request.Handler.(
@@ -1879,7 +1885,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           ~(previous_consensus_state : Value.t)
           ~(consensus_transition : Consensus_transition.t)
           ~(previous_protocol_state_hash : Mina_base.State_hash.t)
-          ~(supply_increase : Currency.Amount.Signed.t)
+          ~(total_currency : Currency.Amount.t)
           ~(snarked_ledger_hash : Mina_base.Frozen_ledger_hash.t)
           ~(genesis_ledger_hash : Mina_base.Frozen_ledger_hash.t)
           ~(producer_vrf_result : Random_oracle.Digest.t)
@@ -1910,18 +1916,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     previous_consensus_state.curr_global_slot_since_hard_fork )
                ~f:(fun diff -> Ok diff)
         in
-        let%map total_currency =
-          let total, `Overflow overflow =
-            Amount.add_signed_flagged previous_consensus_state.total_currency
-              supply_increase
-          in
-          if overflow then
-            Or_error.errorf
-              !"New total currency less than zero. supply_increase: %{sexp: \
-                Amount.Signed.t} previous total currency: %{sexp: Amount.t}"
-              supply_increase previous_consensus_state.total_currency
-          else Ok total
-        and () =
+        let%map () =
           if
             Consensus_transition.(
               equal consensus_transition Consensus_transition.genesis)
@@ -2006,11 +2001,11 @@ module Make_str (A : Wire_types.Concrete) = struct
       let negative_one ~(genesis_ledger : Genesis_data.Hashed.t)
           ~(genesis_epoch_data : Genesis_data.Hashed.t Genesis_data.Epoch.t)
           ~(constants : Constants.t)
-          ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
+          ~(fork : Genesis_constants.Fork_constants.t option) =
         let max_sub_window_density = constants.slots_per_sub_window in
         let max_window_density = constants.slots_per_window in
         let blockchain_length, global_slot_since_genesis =
-          match constraint_constants.fork with
+          match fork with
           | None ->
               (Length.zero, Mina_numbers.Global_slot_since_genesis.zero)
           | Some { blockchain_length; global_slot_since_genesis; _ } ->
@@ -2061,7 +2056,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       let create_genesis_from_transition ~negative_one_protocol_state_hash
           ~consensus_transition ~(genesis_ledger : Genesis_data.Hashed.t)
           ~(genesis_epoch_data : Genesis_data.Hashed.t Genesis_data.Epoch.t)
-          ~constraint_constants ~constants : Value.t =
+          ~constraint_constants ~fork ~constants : Value.t =
         let staking_seed =
           Option.value_map genesis_epoch_data ~default:Epoch_seed.initial
             ~f:(fun data -> data.staking.seed)
@@ -2083,19 +2078,19 @@ module Make_str (A : Wire_types.Concrete) = struct
           (update ~constants ~producer_vrf_result
              ~previous_consensus_state:
                (negative_one ~genesis_ledger ~genesis_epoch_data ~constants
-                  ~constraint_constants )
+                  ~fork )
              ~previous_protocol_state_hash:negative_one_protocol_state_hash
-             ~consensus_transition ~supply_increase:Currency.Amount.Signed.zero
+             ~consensus_transition ~total_currency:genesis_ledger.total_currency
              ~snarked_ledger_hash ~genesis_ledger_hash:snarked_ledger_hash
              ~block_stake_winner:genesis_winner_pk
              ~block_creator:genesis_winner_pk
              ~coinbase_receiver:genesis_winner_pk ~supercharge_coinbase:true )
 
       let create_genesis ~negative_one_protocol_state_hash ~genesis_ledger
-          ~genesis_epoch_data ~constraint_constants ~constants : Value.t =
+          ~genesis_epoch_data ~constraint_constants ~fork ~constants : Value.t =
         create_genesis_from_transition ~negative_one_protocol_state_hash
           ~consensus_transition:Consensus_transition.genesis ~genesis_ledger
-          ~genesis_epoch_data ~constraint_constants ~constants
+          ~genesis_epoch_data ~constraint_constants ~fork ~constants
 
       (* ??? do these mean, genesis-of-all-time, or genesis-at-hard-fork? *)
       (* Check that both epoch and slot are zero. *)
@@ -2130,7 +2125,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       let%snarkydef_ update_var (previous_state : var)
           (transition_data : Consensus_transition.var)
           (previous_protocol_state_hash : Mina_base.State_hash.var)
-          ~(supply_increase : Currency.Amount.Signed.var)
+          ~(total_currency : Currency.Amount.var)
           ~(previous_blockchain_state_ledger_hash :
              Mina_base.Frozen_ledger_hash.var ) ~genesis_ledger_hash
           ~constraint_constants
@@ -2202,14 +2197,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           compute_supercharge_coinbase ~winner_account
             ~global_slot:global_slot_since_genesis
         in
-        let%bind new_total_currency, `Overflow overflow =
-          Currency.Amount.Checked.add_signed_flagged
-            previous_state.total_currency supply_increase
-        in
-        let%bind () =
-          [%with_label_ "Total currency is greater than or equal to zero"]
-            (fun () -> Boolean.Assert.is_true (Boolean.not overflow))
-        in
+        (*The total currency is carried in the transaction snark's registers
+          now, so it arrives already computed; the transaction snark is what
+          rejects an update that would take it out of range.*)
+        let new_total_currency = total_currency in
         let%bind has_ancestor_in_same_checkpoint_window =
           same_checkpoint_window ~constants ~prev:prev_global_slot
             ~next:next_global_slot
@@ -2405,19 +2396,15 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; ledger
           ; producer_private_key
           ; producer_public_key
-          } ~(constraint_constants : Genesis_constants.Constraint_constants.t)
+          } ~constraint_constants:(_ : Genesis_constants.Constraint_constants.t)
           ~pending_coinbase:
-            { Mina_base.Pending_coinbase_witness.pending_coinbases
-            ; is_new_stack
-            } : Snark_params.Tick.Handler.t =
+            { Mina_base.Pending_coinbase_witness.pending_coinbases } :
+          Snark_params.Tick.Handler.t =
         let ledger_handler =
           unstage (Mina_ledger.Sparse_ledger.handler ledger)
         in
         let pending_coinbase_handler =
-          unstage
-            (Mina_base.Pending_coinbase.handler
-               ~depth:constraint_constants.pending_coinbase_depth
-               pending_coinbases ~is_new_stack )
+          unstage (Mina_base.Pending_coinbase.handler pending_coinbases)
         in
         let handlers =
           Snarky_backendless.Request.Handler.(
@@ -3154,9 +3141,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let negative_one =
         Consensus_state.negative_one ~genesis_ledger ~genesis_epoch_data
-          ~constants
-          ~constraint_constants:
-            Genesis_constants.For_unit_tests.Constraint_constants.t
+          ~constants ~fork:None
       in
       let curr_epoch, curr_slot =
         Consensus_state.curr_epoch_and_slot negative_one
@@ -3181,9 +3166,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let negative_one =
         Consensus_state.negative_one ~genesis_ledger ~genesis_epoch_data
-          ~constants
-          ~constraint_constants:
-            Genesis_constants.For_unit_tests.Constraint_constants.t
+          ~constants ~fork:None
       in
       let start_time = Epoch.start_time ~constants epoch in
       let ((curr_epoch, curr_slot) as curr) =
@@ -3237,9 +3220,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                              and type consensus_state := Consensus_state.Value.t
                              and type consensus_state_var := Consensus_state.var)
         (Snark_transition : Intf.Snark_transition
-                              with type blockchain_state_var :=
-                                Blockchain_state.var
-                               and type consensus_transition_var :=
+                              with type consensus_transition_var :=
                                 Consensus_transition.var) :
       State_hooks_intf
         with type blockchain_state := Blockchain_state.Value.t
@@ -3285,8 +3266,8 @@ module Make_str (A : Wire_types.Concrete) = struct
           ~previous_protocol_state_hash ~blockchain_state ~consensus_transition
           ~producer_vrf_result ~block_stake_winner ~block_creator
           ~coinbase_receiver ~supercharge_coinbase ~snarked_ledger_hash
-          ~genesis_ledger_hash ~supply_increase
-          ?(adjust_consensus_state = Fn.id) ~logger () =
+          ~genesis_ledger_hash ~total_currency ?(adjust_consensus_state = Fn.id)
+          ~logger () =
         let open Or_error.Let_syntax in
         [%log internal] "Consensus_state_update" ;
         let%map consensus_state =
@@ -3294,7 +3275,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             ~previous_consensus_state:
               (Protocol_state.consensus_state previous_protocol_state)
             ~consensus_transition ~producer_vrf_result
-            ~previous_protocol_state_hash ~supply_increase ~snarked_ledger_hash
+            ~previous_protocol_state_hash ~total_currency ~snarked_ledger_hash
             ~genesis_ledger_hash ~block_stake_winner ~block_creator
             ~coinbase_receiver ~supercharge_coinbase
           >>| adjust_consensus_state
@@ -3313,7 +3294,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       let generate_transition
           ~(previous_protocol_state : Protocol_state.Value.t) ~blockchain_state
           ~current_time ~(block_data : Block_data.t) ~supercharge_coinbase
-          ~snarked_ledger_hash ~genesis_ledger_hash ~supply_increase ~logger
+          ~snarked_ledger_hash ~genesis_ledger_hash ~total_currency ~logger
           ~constraint_constants =
         [%log internal] "Generate_transition" ;
         let constants =
@@ -3343,14 +3324,14 @@ module Make_str (A : Wire_types.Concrete) = struct
                ~block_creator
                ~coinbase_receiver:block_data.stake_proof.coinbase_receiver_pk
                ~supercharge_coinbase ~snarked_ledger_hash ~genesis_ledger_hash
-               ~supply_increase ~logger () )
+               ~total_currency ~logger () )
         in
         [%log internal] "Generate_transition_done" ;
         (protocol_state, consensus_transition)
 
       let expected_protocol_state ~constraint_constants
           ~(previous_protocol_state : Protocol_state.Value.t)
-          ~previous_protocol_state_hash ~blockchain_state ~supply_increase
+          ~previous_protocol_state_hash ~blockchain_state ~total_currency
           ~(candidate : Protocol_state.Value.t) ~logger =
         let constants =
           constants_of_protocol_state ~constraint_constants
@@ -3395,17 +3376,17 @@ module Make_str (A : Wire_types.Concrete) = struct
             (Blockchain_state.snarked_ledger_hash previous_blockchain_state)
           ~genesis_ledger_hash:
             (Blockchain_state.genesis_ledger_hash previous_blockchain_state)
-          ~supply_increase ~adjust_consensus_state ~logger ()
+          ~total_currency ~adjust_consensus_state ~logger ()
 
       include struct
         let%snarkydef.Tick next_state_checked ~constraint_constants
             ~(prev_state : Protocol_state.var)
             ~(prev_state_hash : Mina_base.State_hash.var) transition
-            supply_increase =
+            total_currency =
           Consensus_state.update_var ~constraint_constants
             (Protocol_state.consensus_state prev_state)
             (Snark_transition.consensus_transition transition)
-            prev_state_hash ~supply_increase
+            prev_state_hash ~total_currency
             ~previous_blockchain_state_ledger_hash:
               ( Protocol_state.blockchain_state prev_state
               |> Blockchain_state.snarked_ledger_hash )
@@ -3423,7 +3404,7 @@ module Make_str (A : Wire_types.Concrete) = struct
              -> snarked_ledger_hash:Mina_base.Frozen_ledger_hash.t
              -> coinbase_receiver:Public_key.Compressed.t
              -> supercharge_coinbase:bool
-             -> supply_increase:Currency.Amount.Signed.t
+             -> total_currency:Currency.Amount.t
              -> Consensus_state.Value.t )
             Quickcheck.Generator.t =
           let open Consensus_state in
@@ -3437,7 +3418,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           fun ~(previous_protocol_state :
                  Protocol_state.Value.t Mina_base.State_hash.With_state_hashes.t
                  ) ~(snarked_ledger_hash : Mina_base.Frozen_ledger_hash.t)
-              ~coinbase_receiver ~supercharge_coinbase ~supply_increase ->
+              ~coinbase_receiver ~supercharge_coinbase ~total_currency ->
             let prev =
               Protocol_state.consensus_state
                 (With_hash.data previous_protocol_state)
@@ -3454,15 +3435,6 @@ module Make_str (A : Wire_types.Concrete) = struct
             in
             let curr_epoch, curr_slot =
               Global_slot.to_epoch_and_slot curr_global_slot_since_hard_fork
-            in
-            (* As in [Consensus_state.update]: the total currency only changes
-               by the supply increase of the emitted ledger proof. *)
-            let total_currency =
-              let total, `Overflow overflow =
-                Amount.add_signed_flagged prev.total_currency supply_increase
-              in
-              assert (not overflow) ;
-              total
             in
             let prev_epoch, prev_slot =
               Consensus_state.curr_epoch_and_slot prev
@@ -3541,7 +3513,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         let consensus_constants = constants
       end
 
-      let test_update constraint_constants =
+      let test_update ~fork =
         (* build pieces needed to apply "update" *)
         let snarked_ledger_hash =
           Frozen_ledger_hash.of_ledger_hash
@@ -3554,10 +3526,11 @@ module Make_str (A : Wire_types.Concrete) = struct
         let previous_consensus_state =
           Consensus_state.create_genesis
             ~negative_one_protocol_state_hash:previous_protocol_state_hash
-            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~constants
+            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~fork
+            ~constants
         in
         (*If this is a fork then check blockchain length and global_slot_since_genesis have been set correctly*)
-        ( match constraint_constants.fork with
+        ( match fork with
         | None ->
             ()
         | Some fork ->
@@ -3578,8 +3551,11 @@ module Make_str (A : Wire_types.Concrete) = struct
         let consensus_transition : Consensus_transition.t =
           Global_slot.slot_number global_slot
         in
-        let supply_increase =
-          Currency.Amount.(Signed.of_unsigned (of_nanomina_int_exn 42))
+        let total_currency =
+          Option.value_exn
+            Currency.Amount.(
+              add previous_consensus_state.total_currency
+                (of_nanomina_int_exn 42))
         in
         (* setup ledger, needed to compute producer_vrf_result here and handler below *)
         let open Mina_base in
@@ -3588,7 +3564,11 @@ module Make_str (A : Wire_types.Concrete) = struct
         let ledger = Ledger.Any_ledger.cast (module Ledger) ledger_data in
         let pending_coinbases =
           Pending_coinbase.create
-            ~depth:constraint_constants.pending_coinbase_depth ()
+            ~depth:constraint_constants.pending_coinbase_depth
+            ~ring_size:
+              (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+                 constraint_constants )
+            ()
           |> Or_error.ok_exn
         in
         let maybe_sk, account = Genesis_ledger.largest_account_exn () in
@@ -3623,7 +3603,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         in
         let next_consensus_state =
           update ~constants ~previous_consensus_state ~consensus_transition
-            ~previous_protocol_state_hash ~supply_increase ~snarked_ledger_hash
+            ~previous_protocol_state_hash ~total_currency ~snarked_ledger_hash
             ~genesis_ledger_hash:snarked_ledger_hash ~producer_vrf_result
             ~block_stake_winner:producer_public_key_compressed
             ~block_creator:producer_public_key_compressed
@@ -3632,7 +3612,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           |> Or_error.ok_exn
         in
         (*If this is a fork then check blockchain length and global_slot_since_genesis have increased correctly*)
-        ( match constraint_constants.fork with
+        ( match fork with
         | None ->
             ()
         | Some fork ->
@@ -3668,8 +3648,8 @@ module Make_str (A : Wire_types.Concrete) = struct
             exists State_hash.typ
               ~compute:(As_prover.return previous_protocol_state_hash)
           in
-          let%bind supply_increase =
-            exists Amount.Signed.typ ~compute:(As_prover.return supply_increase)
+          let%bind total_currency =
+            exists Amount.typ ~compute:(As_prover.return total_currency)
           in
           let%bind previous_blockchain_state_ledger_hash =
             exists Mina_base.Frozen_ledger_hash.typ
@@ -3685,7 +3665,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           in
           let result =
             update_var previous_state transition_data
-              previous_protocol_state_hash ~supply_increase
+              previous_protocol_state_hash ~total_currency
               ~previous_blockchain_state_ledger_hash ~genesis_ledger_hash
               ~constraint_constants ~protocol_constants:constants_checked
           in
@@ -3709,10 +3689,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               ; producer_private_key
               ; producer_public_key
               }
-              ~pending_coinbase:
-                { Pending_coinbase_witness.pending_coinbases
-                ; is_new_stack = true
-                }
+              ~pending_coinbase:{ Pending_coinbase_witness.pending_coinbases }
           in
           let%map `Success _, var =
             Snark_params.Tick.handle (fun () -> result) handler
@@ -3738,27 +3715,23 @@ module Make_str (A : Wire_types.Concrete) = struct
 
       let%test_unit "update, update_var agree starting from same genesis state"
           =
-        test_update constraint_constants
+        test_update ~fork:None
 
       let%test_unit "update, update_var agree starting from same genesis state \
                      after fork" =
-        let constraint_constants_with_fork =
-          let fork_constants =
-            Some
-              { Genesis_constants.Fork_constants.state_hash =
-                  Result.ok_or_failwith
-                    (State_hash.of_yojson
-                       (`String
-                         "3NL3bc213VQEFx6XTLbc3HxHqHH9ANbhHxRxSnBcRzXcKgeFA6TY"
-                         ) )
-              ; blockchain_length = Mina_numbers.Length.of_int 100
-              ; global_slot_since_genesis =
-                  Mina_numbers.Global_slot_since_genesis.of_int 200
-              }
-          in
-          { constraint_constants with fork = fork_constants }
+        let fork =
+          Some
+            { Genesis_constants.Fork_constants.state_hash =
+                Result.ok_or_failwith
+                  (State_hash.of_yojson
+                     (`String
+                       "3NL3bc213VQEFx6XTLbc3HxHqHH9ANbhHxRxSnBcRzXcKgeFA6TY" ) )
+            ; blockchain_length = Mina_numbers.Length.of_int 100
+            ; global_slot_since_genesis =
+                Mina_numbers.Global_slot_since_genesis.of_int 200
+            }
         in
-        test_update constraint_constants_with_fork
+        test_update ~fork
 
       let%test_unit "vrf win rate" =
         let constants = Lazy.force Constants.for_unit_tests in
@@ -3774,7 +3747,8 @@ module Make_str (A : Wire_types.Concrete) = struct
         let previous_consensus_state =
           Consensus_state.create_genesis
             ~negative_one_protocol_state_hash:previous_protocol_state_hash
-            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~constants
+            ~genesis_ledger ~genesis_epoch_data ~constraint_constants ~fork:None
+            ~constants
         in
         let seed = previous_consensus_state.staking_epoch_data.seed in
         let maybe_sk, account = Genesis_ledger.largest_account_exn () in

@@ -146,6 +146,7 @@ let scan_state_base_node_coinbase =
     let coinbase =
       Mina_base.Coinbase.create ~amount:Currency.Amount.zero
         ~receiver:sample_pk_compressed ~fee_transfer:None
+        ~fee_remainder:Currency.Fee.zero
       |> Or_error.ok_exn
     in
     Coinbase
@@ -283,12 +284,14 @@ let protocol_state =
     "blockchain_state": {
       "staged_ledger_hash": {
         "non_snark": {
-          "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
           "aux_hash": "VP3JQqSRC89B9jssP8oDX5otYuiK2gjqDjxnu2rLu2YmUPMnjF",
           "pending_coinbase_aux": "Wb66BTQUERqbNyqudPDrKUuxeUPAUDCFDnRFcp8psdDp9J6aWj"
         },
+        "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
         "pending_coinbase_hash": "2n1wauVtowJ7AK4VM77uePevFi9VawJjpdx8Ld8f9PNDwrMBFRCQ"
       },
+      "staged_total_supply": "1014488754000001000",
+      "pending_coinbase_stack_index": "0",
       "genesis_ledger_hash": "jxx14ajKiweveJ7iAxtzTiLfAm3KXj5Y4MMvkbLc2qhi2LYnzLS",
       "ledger_proof_statement": {
         "source": {
@@ -323,7 +326,17 @@ let protocol_state =
             "account_update_index": "0",
             "failure_status_tbl": [],
             "will_succeed": true
-          }
+          },
+          "fee_excess": {
+            "magnitude": "0",
+            "sgn": [
+              "Pos"
+            ]
+          },
+          "total_currency": "1014480845000001000",
+          "ledger_after_coinbase": "jw8by1TB1dqKwsj5NnPBZXiYnb291qe952gA7dhoeDo1VbzAAnB",
+          "total_supply_after_coinbase": "1014480845000001000",
+          "blockchain_snarked_up_to_height": "1653"
         },
         "target": {
           "first_pass_ledger": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
@@ -357,36 +370,20 @@ let protocol_state =
             "account_update_index": "0",
             "failure_status_tbl": [],
             "will_succeed": true
-          }
+          },
+          "fee_excess": {
+            "magnitude": "0",
+            "sgn": [
+              "Pos"
+            ]
+          },
+          "total_currency": "1014488754000001000",
+          "ledger_after_coinbase": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
+          "total_supply_after_coinbase": "1014488754000001000",
+          "blockchain_snarked_up_to_height": "1654"
         },
         "connecting_ledger_left": "jxmWGjNGaQNfoSuCfKamSGASFso7Xvbcqzzn1E3aA9iwwPV77Zq",
         "connecting_ledger_right": "jwGo7QJzxT2STkRzevRYQ1d79WAzYsFSgEFpSZZwcdptR7BWbZ7",
-        "supply_increase": {
-          "magnitude": "7909000000000",
-          "sgn": [
-            "Pos"
-          ]
-        },
-        "fee_excess": [
-          {
-            "token": "wSHV2S4qX9jFsLjQo8r1BsMLH2ZRKsZx6EJd1sbozGPieEC4Jf",
-            "amount": {
-              "magnitude": "0",
-              "sgn": [
-                "Pos"
-              ]
-            }
-          },
-          {
-            "token": "wSHV2S4qX9jFsLjQo8r1BsMLH2ZRKsZx6EJd1sbozGPieEC4Jf",
-            "amount": {
-              "magnitude": "0",
-              "sgn": [
-                "Pos"
-              ]
-            }
-          }
-        ],
         "sok_digest": null
       },
       "timestamp": "1681333381000",
@@ -448,7 +445,8 @@ let protocol_state =
       "slots_per_sub_window": "7",
       "grace_period_slots": "2160",
       "delta": "0",
-      "genesis_state_timestamp": "1680823801000"
+      "genesis_state_timestamp": "1680823801000",
+      "block_window_duration_ms": "180000"
     }
   }
 }
@@ -460,7 +458,12 @@ let pending_coinbase
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
   (* size is fixed, given a particular depth *)
   let depth = constraint_constants.pending_coinbase_depth in
-  Mina_base.Pending_coinbase.create ~depth () |> Or_error.ok_exn
+  Mina_base.Pending_coinbase.create ~depth
+    ~ring_size:
+      (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+         constraint_constants )
+    ()
+  |> Or_error.ok_exn
 
 let staged_ledger_diff =
   (* size varies, depending on number and size of commands *)
@@ -468,8 +471,7 @@ let staged_ledger_diff =
     Yojson.Safe.from_string
       {json|
   {
-      "diff": [
-        {
+      "diff": {
           "completed_works": [],
           "commands": [
             {
@@ -669,18 +671,13 @@ let staged_ledger_diff =
               ]
             }
           ],
-          "coinbase": [
-            "One",
-            null
-          ],
+          "coinbase": null,
           "internal_command_statuses": [
             [
               "Applied"
             ]
           ]
-        },
-        null
-      ]
+        }
     }
       |json}
   in

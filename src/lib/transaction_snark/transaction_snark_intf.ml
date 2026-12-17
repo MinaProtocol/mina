@@ -44,8 +44,14 @@ module type Full = sig
 
   [%%versioned:
   module Stable : sig
+    module V3 : sig
+      type t [@@deriving compare, equal, sexp, yojson, hash]
+    end
+
     module V2 : sig
       type t [@@deriving compare, equal, sexp, yojson, hash]
+
+      val to_latest : t -> V3.t
     end
   end]
 
@@ -95,7 +101,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -108,7 +114,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Signed_command.With_valid_signature.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -122,7 +128,7 @@ module type Full = sig
     -> source_first_pass_ledger:Frozen_ledger_hash.t
     -> target_first_pass_ledger:Frozen_ledger_hash.t
     -> init_stack:Pending_coinbase.Stack.t
-    -> pending_coinbase_stack_state:Pending_coinbase_stack_state.t
+    -> pending_coinbase_stack_source:Pending_coinbase.Stack.t
     -> supply_increase:Amount.Signed.t
     -> Transaction.Valid.t Transaction_protocol_state.t
     -> Tick.Handler.t
@@ -220,6 +226,10 @@ module type Full = sig
     -> global_slot:Mina_numbers.Global_slot_since_genesis.t
     -> state_body:Transaction_protocol_state.Block_data.t
     -> fee_excess:Currency.Amount.Signed.t
+    -> total_currency:Currency.Amount.t
+    -> ledger_after_coinbase:Frozen_ledger_hash.t
+    -> total_supply_after_coinbase:Currency.Amount.t
+    -> blockchain_snarked_up_to_height:Mina_numbers.Length.t
     -> ( [ `Pending_coinbase_init_stack of Pending_coinbase.Stack.t ]
        * [ `Pending_coinbase_of_statement of Pending_coinbase_stack_state.t ]
        * [ `Ledger of Mina_ledger.Ledger.t
@@ -291,6 +301,7 @@ module type Full = sig
            , 'f
            , 'g
            , 'h
+           , 'l
            , 'i
            , ( Tick.Boolean.var
              , Mina_numbers.Global_slot_since_genesis.Checked.var
@@ -433,13 +444,13 @@ module type Full = sig
       -> Zkapp_command.t Async.Deferred.t
 
     val trivial_zkapp_account :
-         ?permissions:Permissions.t
+         ?permissions:Permissions.Account.t
       -> vk:(Side_loaded_verification_key.t, Tick.Field.t) With_hash.t
       -> Account.key
       -> Account.t
 
     val create_trivial_zkapp_account :
-         ?permissions:Permissions.t
+         ?permissions:Permissions.Account.t
       -> vk:(Side_loaded_verification_key.t, Tick.Field.t) With_hash.t
       -> ledger:Mina_ledger.Ledger.t
       -> Account.key
