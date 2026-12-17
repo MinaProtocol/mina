@@ -780,7 +780,8 @@ module Sql = struct
               "i.command_type = 'coinbase'"
           | `Fee_receiver_inc ->
               "i.command_type = 'fee_transfer' OR i.command_type = \
-               'fee_transfer_via_coinbase'"
+               'fee_transfer_via_coinbase' OR (i.command_type = 'coinbase' AND \
+               i.fee_remainder <> '0')"
           | `Fee_payer_dec ->
               "i.command_type = 'fee_transfer_via_coinbase'"
           | `Account_creation_fee_via_fee_receiver ->

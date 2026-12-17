@@ -257,6 +257,27 @@ module Timing = Account_timing
 module Binable_arg = struct
   [%%versioned
   module Stable = struct
+    module V4 = struct
+      type t =
+        { public_key : Public_key.Compressed.Stable.V1.t
+        ; token_id : Token_id.Stable.V2.t
+        ; token_symbol : Token_symbol.Stable.V1.t
+        ; balance : Balance.Stable.V1.t
+        ; nonce : Nonce.Stable.V1.t
+        ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
+        ; delegate : Public_key.Compressed.Stable.V1.t option
+        ; voting_for : State_hash.Stable.V1.t
+        ; timing : Timing.Stable.V2.t
+        ; permissions : Permissions.Account.Stable.V1.t
+        ; zkapp : Zkapp_account.Stable.V4.t option
+        }
+      [@@deriving sexp, equal, hash, compare, yojson]
+
+      let to_latest = Fn.id
+
+      let public_key (t : t) : key = t.public_key
+    end
+
     module V3 = struct
       type t =
         { public_key : Public_key.Compressed.Stable.V1.t
@@ -273,7 +294,34 @@ module Binable_arg = struct
         }
       [@@deriving sexp, equal, hash, compare, yojson]
 
-      let to_latest = Fn.id
+      let to_latest
+          ({ public_key
+           ; token_id
+           ; token_symbol
+           ; balance
+           ; nonce
+           ; receipt_chain_hash
+           ; delegate
+           ; voting_for
+           ; timing
+           ; permissions
+           ; zkapp
+           } :
+            t ) : Latest.t =
+        { public_key
+        ; token_id
+        ; token_symbol
+        ; balance
+        ; nonce
+        ; receipt_chain_hash
+        ; delegate
+        ; voting_for
+        ; timing
+        ; permissions =
+            Permissions.Account.of_permissions
+              (Permissions.Stable.V2.to_latest permissions)
+        ; zkapp = Option.map zkapp ~f:Zkapp_account.Stable.V3.to_latest
+        }
 
       let public_key (t : t) : key = t.public_key
     end
@@ -284,6 +332,38 @@ let check = Fn.id
 
 [%%versioned_binable
 module Stable = struct
+  module V4 = struct
+    type t = Binable_arg.Stable.V4.t =
+      { public_key : Public_key.Compressed.Stable.V1.t
+      ; token_id : Token_id.Stable.V2.t
+      ; token_symbol : Token_symbol.Stable.V1.t
+      ; balance : Balance.Stable.V1.t
+      ; nonce : Nonce.Stable.V1.t
+      ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
+      ; delegate : Public_key.Compressed.Stable.V1.t option
+      ; voting_for : State_hash.Stable.V1.t
+      ; timing : Timing.Stable.V2.t
+      ; permissions : Permissions.Account.Stable.V1.t
+      ; zkapp : Zkapp_account.Stable.V4.t option
+      }
+    [@@deriving sexp, equal, hash, compare, yojson, hlist, fields]
+
+    include
+      Binable.Of_binable_without_uuid
+        (Binable_arg.Stable.V4)
+        (struct
+          type nonrec t = t
+
+          let to_binable = check
+
+          let of_binable = check
+        end)
+
+    let to_latest = Fn.id
+
+    let public_key (t : t) : key = t.public_key
+  end
+
   module V3 = struct
     type t = Binable_arg.Stable.V3.t =
       { public_key : Public_key.Compressed.Stable.V1.t
@@ -311,7 +391,7 @@ module Stable = struct
           let of_binable = check
         end)
 
-    let to_latest = Fn.id
+    let to_latest = Binable_arg.Stable.V3.to_latest
 
     let public_key (t : t) : key = t.public_key
   end
@@ -397,7 +477,7 @@ let initialize account_id : t =
   ; delegate
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -420,7 +500,7 @@ let to_input (t : t) =
     ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
     ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
     ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-    ~permissions:(f Permissions.to_input)
+    ~permissions:(f Permissions.Account.to_input)
   |> List.reduce_exn ~f:append
 
 let crypto_hash_prefix = Hash_prefix.account
@@ -439,7 +519,7 @@ type var =
   , Public_key.Compressed.var
   , State_hash.var
   , Timing.var
-  , Permissions.Checked.t
+  , Permissions.Account.Checked.t
     (* TODO: This is a hack that lets us avoid unhashing zkApp accounts when we don't need to *)
   , Field.Var.t * Zkapp_account.t option Typ.prover_value )
   Poly.t
@@ -461,7 +541,7 @@ let typ' zkapp =
           else Some delegate )
     ; State_hash.typ
     ; Timing.typ
-    ; Permissions.typ
+    ; Permissions.Account.typ
     ; zkapp
     ]
     ~var_to_hlist:Poly.to_hlist ~var_of_hlist:Poly.of_hlist
@@ -505,7 +585,7 @@ let var_of_t
   ; delegate = Public_key.Compressed.var_of_t (delegate_opt delegate)
   ; voting_for = State_hash.var_of_t voting_for
   ; timing = Timing.var_of_t timing
-  ; permissions = Permissions.Checked.constant permissions
+  ; permissions = Permissions.Account.Checked.constant permissions
   ; zkapp = Field.Var.constant (hash_zkapp_account_opt zkapp)
   }
 
@@ -521,7 +601,7 @@ module Checked = struct
       , Public_key.Compressed.var
       , State_hash.var
       , Timing.var
-      , Permissions.Checked.t
+      , Permissions.Account.Checked.t
       , Zkapp_account.Checked.t )
       Poly.t
 
@@ -538,7 +618,7 @@ module Checked = struct
     List.reduce_exn ~f:append
       (Poly.Fields.fold ~init:[]
          ~zkapp:(f (fun (x, _) -> field x))
-         ~permissions:(f Permissions.Checked.to_input)
+         ~permissions:(f Permissions.Account.Checked.to_input)
          ~public_key:(f Public_key.Compressed.Checked.to_input)
          ~token_id:(f Token_id.Checked.to_input)
          ~token_symbol:(f Token_symbol.var_to_input)
@@ -667,7 +747,7 @@ let empty =
   ; delegate = None
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -692,7 +772,7 @@ let create account_id balance =
   ; delegate
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -720,7 +800,7 @@ let create_timed account_id balance ~initial_minimum_balance ~cliff_time
       ; delegate
       ; voting_for = State_hash.dummy
       ; zkapp = None
-      ; permissions = Permissions.user_default
+      ; permissions = Permissions.Account.user_default
       ; timing =
           Timing.Timed
             { initial_minimum_balance
@@ -1076,7 +1156,7 @@ let deriver obj =
        ~nonce:!.uint32 ~receipt_chain_hash:!.receipt_chain_hash
        ~delegate:!.(option ~js_type:Or_undefined (public_key @@ o ()))
        ~voting_for:!.field ~timing:!.Timing.deriver
-       ~permissions:!.Permissions.deriver
+       ~permissions:!.Permissions.Account.deriver
        ~zkapp:!.(option ~js_type:Or_undefined (Zkapp_account.deriver @@ o ()))
        obj
 
@@ -1099,7 +1179,7 @@ module Hardfork = struct
     ; delegate : Public_key.Compressed.Stable.Latest.t option
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
-    ; permissions : Permissions.Stable.Latest.t
+    ; permissions : Permissions.Account.Stable.Latest.t
     ; zkapp : Zkapp_account.Hardfork.t option
     }
   [@@deriving
@@ -1186,7 +1266,7 @@ module Hardfork = struct
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-      ~permissions:(f Permissions.to_input)
+      ~permissions:(f Permissions.Account.to_input)
     |> List.reduce_exn ~f:append
 
   let digest t =
@@ -1212,7 +1292,7 @@ module Unstable = struct
     ; delegate : Public_key.Compressed.Stable.Latest.t option
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
-    ; permissions : Permissions.Stable.Latest.t
+    ; permissions : Permissions.Account.Stable.Latest.t
     ; zkapp : Zkapp_account.Stable.Latest.t option
     ; unstable_field : Nonce.Stable.Latest.t
     }
@@ -1231,7 +1311,7 @@ module Unstable = struct
     ; delegate = None
     ; voting_for = State_hash.dummy
     ; timing = Timing.Untimed
-    ; permissions = Permissions.user_default
+    ; permissions = Permissions.Account.user_default
     ; zkapp = None
     ; unstable_field = Nonce.zero
     }
@@ -1252,7 +1332,8 @@ module Unstable = struct
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-      ~permissions:(f Permissions.to_input) ~unstable_field:(f Nonce.to_input)
+      ~permissions:(f Permissions.Account.to_input)
+      ~unstable_field:(f Nonce.to_input)
     |> List.reduce_exn ~f:append
 
   let digest t =

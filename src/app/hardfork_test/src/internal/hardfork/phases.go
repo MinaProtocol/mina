@@ -54,13 +54,17 @@ func (t *HardforkTest) RunMainNetworkPhase(mainGenesisTs int64, beforeShutdown H
 
 	defer t.gracefulShutdown(mainNetCmd, "Main network")
 
-	t.WaitForBestTip(t.Config.AnyDaemon().Port(config.PORT_REST), func(block client.BlockData) bool {
-		return block.Slot >= 1
-	}, fmt.Sprintf("best tip reached slot 1"),
-		time.Until(
-			time.Unix(mainGenesisTs, 0).
-				Add(time.Duration(2*t.Config.MainSlot)*time.Second)),
-	)
+	// Non-seed nodes can spend their first minute after genesis waiting for peers,
+	// and have no best tip until then. The slots on top leave time for a block.
+	bestTipDeadline := time.Unix(mainGenesisTs, 0).
+		Add(time.Minute + time.Duration(8*t.Config.MainSlot)*time.Second)
+	for _, info := range t.Config.DaemonInfos {
+		if err := t.WaitForBestTip(info.Port(config.PORT_REST), func(block client.BlockData) bool {
+			return block.Slot >= 1
+		}, "best tip reached slot 1", time.Until(bestTipDeadline)); err != nil {
+			return nil, fmt.Errorf("node %s isn't ready: %w", info.Name, err)
+		}
+	}
 
 	analysis, err := t.AnalyzeBlocksOnMainNetwork(mainGenesisTs)
 	if err != nil {
@@ -151,6 +155,18 @@ func (t *HardforkTest) RunForkNetworkPhase(latestPreForkHeight int, mainGenesisT
 	// Validate user commands in blocks
 	if err := t.ValidateBlockWithUserCommandCreatedForkNetwork(t.Config.AnyDaemon().Port(config.PORT_REST)); err != nil {
 		return err
+	}
+
+	if t.Config.ArchiveEnabled() {
+		t.Logger.Info("Phase 5: Repairing and validating the archive across the fork...")
+		if err := t.RepairAndValidateArchive(*commonGenesisBlock, latestPreForkHeight); err != nil {
+			return err
+		}
+
+		t.Logger.Info("Phase 6: Running rosetta-cli against the fork network...")
+		if err := t.RunRosettaChecks(); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -344,14 +360,15 @@ func (t *HardforkTest) ForkPhase(analysis *BlockAnalysisResult, mainGenesisTs in
 }
 
 // ComputeChainId computes the chain_id for the given config files using the
-// post-fork mina binary's `internal chain-id --from-config-hashes-only` command.
-// Returns empty string if the chain_id cannot be computed (e.g. config lacks hashes).
-func (t *HardforkTest) ComputeChainId(configFiles ...string) (string, error) {
-	args := []string{"internal", "chain-id"}
+// post-fork mina binary's `internal chain-id` command. It loads the genesis
+// and epoch ledgers from genesisDir the same way the post-fork daemon does at
+// boot, so a fork config whose ledger tarballs the post-fork binary cannot
+// find fails here instead of as a crashed node in the fork network.
+func (t *HardforkTest) ComputeChainId(genesisDir string, configFiles ...string) (string, error) {
+	args := []string{"internal", "chain-id", "--genesis-ledger-dir", genesisDir}
 	for _, f := range configFiles {
 		args = append(args, "--config-file", f)
 	}
-	args = append(args, "--from-config-hashes-only")
 	cmd := exec.Command(t.Config.ForkMinaExe, args...)
 	output, err := cmd.Output()
 	if err != nil {
@@ -361,7 +378,8 @@ func (t *HardforkTest) ComputeChainId(configFiles ...string) (string, error) {
 		}
 		return "", fmt.Errorf("failed to run mina internal chain-id: %w", err)
 	}
-	return strings.TrimSpace(string(output)), nil
+	lines := strings.Split(strings.TrimSpace(string(output)), "\n")
+	return strings.TrimSpace(lines[len(lines)-1]), nil
 }
 
 type MoveFileSpec struct {
@@ -418,14 +436,18 @@ func (t *HardforkTest) CleanUpNetworkForForkPhase() error {
 		// the nested directory structure the post-fork daemon will use. The daemon
 		// loads its config-directory daemon.json first, then overlays --config-file
 		// args, so we pass both in the same order.
-		chainId, err := t.ComputeChainId(forkConfigFile, networkDaemonConfig)
+		chainId, err := t.ComputeChainId(filepath.Join(forkDataBase, "genesis"), forkConfigFile, networkDaemonConfig)
 		if err != nil {
-			return fmt.Errorf("failed to compute chain_id from fork config on node %s: %w", info.Name, err)
+			return fmt.Errorf("post-fork binary cannot load fork config and genesis ledgers of node %s: %w", info.Name, err)
 		}
 		t.Logger.Info("Computed chain_id for fork config on node %s: %s", info.Name, chainId)
 		chainStateDir := filepath.Join(nodeDir, chainId)
 		if err = os.Mkdir(chainStateDir, 0755); err != nil {
 			return err
+		}
+		if t.forkGenesisDir == "" {
+			// All nodes have the same fork ledgers; the archive uses the first.
+			t.forkGenesisDir = filepath.Join(chainStateDir, "genesis")
 		}
 		filesToMove := []MoveFileSpec{
 			{from: forkConfigFile, to: filepath.Join(nodeDir, "daemon.json")},

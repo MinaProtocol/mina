@@ -63,6 +63,38 @@ module type Full = sig
   module Poly : sig
     [%%versioned:
     module Stable : sig
+      module V3 : sig
+        type ( 'ledger_hash
+             , 'amount
+             , 'pending_coinbase
+             , 'fee_excess
+             , 'sok_digest
+             , 'local_state
+             , 'length )
+             t =
+          { source :
+              ( 'ledger_hash
+              , 'pending_coinbase
+              , 'local_state
+              , 'fee_excess
+              , 'amount
+              , 'length )
+              Registers.Stable.V2.t
+          ; target :
+              ( 'ledger_hash
+              , 'pending_coinbase
+              , 'local_state
+              , 'fee_excess
+              , 'amount
+              , 'length )
+              Registers.Stable.V2.t
+          ; connecting_ledger_left : 'ledger_hash
+          ; connecting_ledger_right : 'ledger_hash
+          ; sok_digest : 'sok_digest
+          }
+        [@@deriving compare, equal, hash, sexp, yojson]
+      end
+
       module V2 : sig
         type ( 'ledger_hash
              , 'amount
@@ -92,8 +124,16 @@ module type Full = sig
     end]
 
     val with_empty_local_state :
-         supply_increase:'amount
-      -> fee_excess:'fee_excess
+         source_total_currency:'amount
+      -> target_total_currency:'amount
+      -> source_ledger_after_coinbase:'ledger_hash
+      -> target_ledger_after_coinbase:'ledger_hash
+      -> source_total_supply_after_coinbase:'amount
+      -> target_total_supply_after_coinbase:'amount
+      -> source_blockchain_snarked_up_to_height:'length
+      -> target_blockchain_snarked_up_to_height:'length
+      -> source_fee_excess:'fee_excess
+      -> target_fee_excess:'fee_excess
       -> sok_digest:'sok_digest
       -> source_first_pass_ledger:'ledger_hash
       -> target_first_pass_ledger:'ledger_hash
@@ -108,7 +148,8 @@ module type Full = sig
          , 'pending_coinbase
          , 'fee_excess
          , 'sok_digest
-         , Mina_transaction_logic.Zkapp_command_logic.Local_state.Value.t )
+         , Mina_transaction_logic.Zkapp_command_logic.Local_state.Value.t
+         , 'length )
          t
 
     val drop_sok :
@@ -117,14 +158,16 @@ module type Full = sig
          , 'pending_coinbase
          , 'fee_excess
          , 'sok_digest
-         , 'local_state )
+         , 'local_state
+         , 'length )
          t
       -> ( 'ledger_hash
          , 'amount
          , 'pending_coinbase
          , 'fee_excess
          , unit
-         , 'local_state )
+         , 'local_state
+         , 'length )
          t
   end
 
@@ -155,13 +198,27 @@ module type Full = sig
            , _
            , _
            , _ )
-           Mina_transaction_logic.Zkapp_command_logic.Local_state.t )
+           Mina_transaction_logic.Zkapp_command_logic.Local_state.t
+         , Mina_numbers.Length.Checked.t )
          Poly.t
       -> 'a t
   end
 
   [%%versioned:
   module Stable : sig
+    module V3 : sig
+      type t =
+        ( Frozen_ledger_hash.Stable.V1.t
+        , Amount.Stable.V1.t
+        , Pending_coinbase.Stack_versioned.Stable.V1.t
+        , Fee_excess.Stable.V2.t
+        , unit
+        , Local_state.Stable.V1.t
+        , Mina_numbers.Length.Stable.V1.t )
+        Poly.Stable.V3.t
+      [@@deriving compare, equal, hash, sexp, yojson]
+    end
+
     module V2 : sig
       type t =
         ( Frozen_ledger_hash.Stable.V1.t
@@ -172,26 +229,35 @@ module type Full = sig
         , Local_state.Stable.V1.t )
         Poly.Stable.V2.t
       [@@deriving compare, equal, hash, sexp, yojson]
+
+      val to_latest : t -> V3.t
+
+      val to_input : t -> Tick.Field.t Random_oracle.Input.Chunked.t
     end
   end]
 
   type var =
     ( Frozen_ledger_hash.var
-    , Currency.Amount.Signed.var
+    , Currency.Amount.var
     , Pending_coinbase.Stack.var
     , Fee_excess.var
     , unit
-    , Local_state.Checked.t )
+    , Local_state.Checked.t
+    , Mina_numbers.Length.Checked.t )
     Poly.t
 
   val typ : (var, t) Tick.Typ.t
 
   type display =
-    (string, string, string, string, unit, Local_state.display) Poly.t
+    (string, string, string, string, unit, Local_state.display, string) Poly.t
 
   val display : Stable.Latest.t -> display
 
-  val genesis : genesis_ledger_hash:Frozen_ledger_hash.t -> t
+  val genesis :
+       genesis_ledger_hash:Frozen_ledger_hash.t
+    -> genesis_total_currency:Currency.Amount.t
+    -> genesis_height:Mina_numbers.Length.t
+    -> t
 
   val to_input : t -> Tick.Field.t Random_oracle.Input.Chunked.t
 
@@ -210,6 +276,19 @@ module type Full = sig
   module With_sok : sig
     [%%versioned:
     module Stable : sig
+      module V3 : sig
+        type t =
+          ( Frozen_ledger_hash.Stable.V1.t
+          , Amount.Stable.V1.t
+          , Pending_coinbase.Stack_versioned.Stable.V1.t
+          , Fee_excess.Stable.V2.t
+          , Sok_message.Digest.Stable.V1.t
+          , Local_state.Stable.V1.t
+          , Mina_numbers.Length.Stable.V1.t )
+          Poly.Stable.V3.t
+        [@@deriving compare, equal, hash, sexp, yojson]
+      end
+
       module V2 : sig
         type t =
           ( Frozen_ledger_hash.Stable.V1.t
@@ -220,23 +299,37 @@ module type Full = sig
           , Local_state.Stable.V1.t )
           Poly.Stable.V2.t
         [@@deriving compare, equal, hash, sexp, yojson]
+
+        val to_latest : t -> V3.t
       end
     end]
 
     type display =
-      (string, string, string, string, string, Local_state.display) Poly.t
+      ( string
+      , string
+      , string
+      , string
+      , string
+      , Local_state.display
+      , string )
+      Poly.t
 
     val display : Stable.Latest.t -> display
 
-    val genesis : genesis_ledger_hash:Frozen_ledger_hash.t -> t
+    val genesis :
+         genesis_ledger_hash:Frozen_ledger_hash.t
+      -> genesis_total_currency:Currency.Amount.t
+      -> genesis_height:Mina_numbers.Length.t
+      -> t
 
     type var =
       ( Frozen_ledger_hash.var
-      , Amount.Signed.var
+      , Amount.var
       , Pending_coinbase.Stack.var
       , Fee_excess.var
       , Sok_message.Digest.Checked.t
-      , Local_state.Checked.t )
+      , Local_state.Checked.t
+      , Mina_numbers.Length.Checked.t )
       Poly.t
 
     val typ : (var, t) Tick.Typ.t
@@ -253,7 +346,8 @@ module type Full = sig
 
   val merge : t -> t -> t Or_error.t
 
-  val snarked_ledger_hash : ('ledger_hash, _, _, _, _, _) Poly.t -> 'ledger_hash
+  val snarked_ledger_hash :
+    ('ledger_hash, _, _, _, _, _, _) Poly.t -> 'ledger_hash
 
   include Hashable.S_binable with type t := t
 
