@@ -400,23 +400,21 @@ module Tree = struct
     result -> final proof
     f_merge, f_base are to update the nodes with new jobs and mark old jobs as "Done"*)
   let rec update_split :
-      type merge_t base_t data weight result.
+      type merge_t base_t data result.
          f_merge:(data -> int -> merge_t -> (merge_t * result option) Or_error.t)
       -> f_base:(data -> base_t -> base_t Or_error.t)
-      -> weight_merge:(merge_t -> weight * weight)
       -> jobs:data
       -> update_level:int
-      -> jobs_split:(weight * weight -> data -> data * data)
+      -> jobs_split:(depth:int -> data -> data * data)
       -> (merge_t, base_t) t
       -> ((merge_t, base_t) t * result option) Or_error.t =
-   fun ~f_merge ~f_base ~weight_merge ~jobs ~update_level ~jobs_split t ->
+   fun ~f_merge ~f_base ~jobs ~update_level ~jobs_split t ->
     let open Or_error.Let_syntax in
     match t with
     | Leaf d ->
         let%map updated = f_base jobs d in
         (Leaf updated, None)
     | Node { depth; value; sub_tree } ->
-        let weight_left_subtree, weight_right_subtree = weight_merge value in
         (*update the jobs at the current level*)
         let%bind value', scan_result = f_merge jobs depth value in
         (*get the updated subtree*)
@@ -424,9 +422,7 @@ module Tree = struct
           if update_level = depth then Ok (sub_tree, None)
           else
             (*split the jobs for the next level*)
-            let new_jobs_list =
-              jobs_split (weight_left_subtree, weight_right_subtree) jobs
-            in
+            let new_jobs_list = jobs_split ~depth jobs in
             update_split
               ~f_merge:(fun (b, b') i (x, y) ->
                 let%bind left = f_merge b i x in
@@ -436,9 +432,9 @@ module Tree = struct
                 let%bind left = f_base b x in
                 let%map right = f_base b' x' in
                 (left, right) )
-              ~weight_merge:(fun (a, b) -> (weight_merge a, weight_merge b))
               ~update_level
-              ~jobs_split:(fun (x, y) (a, b) -> (jobs_split x a, jobs_split y b))
+              ~jobs_split:(fun ~depth (a, b) ->
+                (jobs_split ~depth a, jobs_split ~depth b) )
               ~jobs:new_jobs_list sub_tree
         in
         (Node { depth; value = value'; sub_tree = sub }, scan_result)
@@ -467,16 +463,19 @@ module Tree = struct
         let value', count_list = f_merge counts value in
         (Node { depth; value = value'; sub_tree = sub }, count_list)
 
+  (** Updates the jobs on [update_level] from the one at position [first], which
+      counts from the left. *)
   let update :
          ('merge_job, 'base_job) Job.t list
+      -> first:int
       -> update_level:int
       -> sequence_no:int
       -> weight_lens:(Weight.t, int) Lens.t
       -> ('merge_t, 'base_t) t
       -> (('merge_t, 'base_t) t * 'b option) Or_error.t =
-   fun completed_jobs ~update_level ~sequence_no:seq_no ~weight_lens tree ->
+   fun completed_jobs ~first ~update_level ~sequence_no:seq_no ~weight_lens tree ->
     let open Or_error.Let_syntax in
-    let add_merges (jobs : ('b, 'c) Job.t list) cur_level
+    let add_merges (_first, (jobs : ('b, 'c) Job.t list)) cur_level
         (((w1, w2) as weight), m) =
       let left, right = (weight_lens.get w1, weight_lens.get w2) in
       if cur_level = update_level - 1 then
@@ -553,7 +552,7 @@ module Tree = struct
             Ok ((new_weight, m), None)
       else Ok ((weight, m), None)
     in
-    let add_bases jobs (w, d) =
+    let add_bases (_first, jobs) (w, d) =
       let weight = weight_lens.get w in
       match (jobs, d) with
       | [], _ ->
@@ -570,12 +569,12 @@ module Tree = struct
              is %s"
             (List.length xs) update_level (Base.Job.job_str d)
     in
-    let jobs = completed_jobs in
-    update_split ~f_merge:add_merges ~f_base:add_bases tree ~weight_merge:fst
-      ~jobs ~update_level ~jobs_split:(fun (w1, w2) a ->
-        let l = weight_lens.get w1 in
-        let r = weight_lens.get w2 in
-        (List.take a l, List.take (List.drop a l) r) )
+    update_split ~f_merge:add_merges ~f_base:add_bases tree
+      ~jobs:(first, completed_jobs) ~update_level
+      ~jobs_split:(fun ~depth (first, jobs) ->
+        let left_width = Int.pow 2 (update_level - depth - 1) in
+        let left, right = List.split_n jobs (max 0 (left_width - first)) in
+        ((first, left), (max 0 (first - left_width), right)) )
 
   let reset_weights :
          [ `Base | `Merge | `Both ]
@@ -1210,6 +1209,7 @@ let add_merge_jobs :
               match
                 Tree.update
                   (List.take jobs required_job_count)
+                  ~first:(Int.pow 2 level - required_job_count)
                   ~update_level:level ~sequence_no:state.curr_job_seq_no
                   ~weight_lens:Weight.merge tree
               with
@@ -1274,8 +1274,10 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
     in
     let%bind tree, _ =
       match
-        Tree.update base_jobs ~update_level:depth
-          ~sequence_no:state.curr_job_seq_no ~weight_lens:Weight.base tree
+        Tree.update base_jobs
+          ~first:(Int.pow 2 depth - available_space)
+          ~update_level:depth ~sequence_no:state.curr_job_seq_no
+          ~weight_lens:Weight.base tree
       with
       | Ok res ->
           State_or_error.return res
