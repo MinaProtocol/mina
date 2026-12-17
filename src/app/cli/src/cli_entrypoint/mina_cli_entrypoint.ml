@@ -198,6 +198,14 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
          likely get tracked in your history. Mainly to be used from the \
          daemon.json config file"
       (optional string)
+  and graphql_auth_keys =
+    flag "--graphql-auth-keys" ~aliases:[ "graphql-auth-keys" ]
+      (optional string)
+      ~doc:
+        "PUBLICKEYS A comma-delimited list of Ed25519 public keys that are \
+         permitted to send requests to the GraphQL server (--rest-port). \
+         Requests to /graphql must be signed the same way as requests to the \
+         incentivized testnet GraphQL server. Default: no authentication"
   and itn_keys =
     if itn_features then
       flag "--itn-keys" ~aliases:[ "itn-keys" ] (optional string)
@@ -1530,7 +1538,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
              ~f:ignore ) ;
         Mina_run.setup_local_server ?client_trustlist ~rest_server_port
           ~insecure_rest_server ~open_limited_graphql_port ?limited_graphql_port
-          ?itn_graphql_port ?auth_keys:itn_keys mina ;
+          ?itn_graphql_port ?auth_keys:itn_keys ?graphql_auth_keys mina ;
         let%bind () =
           Option.map metrics_server_port ~f:(fun port ->
               let forward_uri =
