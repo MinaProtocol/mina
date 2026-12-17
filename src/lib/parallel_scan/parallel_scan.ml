@@ -873,6 +873,10 @@ module T = struct
 
   [%%define_locally Stable.Latest.(with_leaner_trees)]
 
+  let to_stable = Fn.id
+
+  let of_stable = Fn.id
+
   let create_tree_for_level ~level ~depth ~merge_job ~base_job =
     let rec go :
         type merge_t base_t.
