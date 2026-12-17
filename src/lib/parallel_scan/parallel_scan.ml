@@ -958,33 +958,23 @@ module State = struct
             match job with Job.Merge a -> f_merge a | Base d -> f_base d )
       in
       Mina_stdlib.Nonempty_list.iter trees ~f:(fun tree ->
-          let add_weight_to_hash { Weight.base = b; merge = m } =
-            add_string @@ Int.to_string b ;
-            add_string @@ Int.to_string m
-          in
-          let add_weight_pair_to_hash (w1, w2) =
-            add_weight_to_hash w1 ; add_weight_to_hash w2
-          in
           let f_merge = function
-            | w, Merge.Job.Empty ->
-                add_weight_pair_to_hash w ; add_string "Empty"
-            | w, Merge.Job.Full { left; right; status; seq_no } ->
-                add_weight_pair_to_hash w ;
+            | _, Merge.Job.Empty ->
+                add_string "Empty"
+            | _, Merge.Job.Full { left; right; status; seq_no } ->
                 add_string "Full" ;
                 add_string @@ Int.to_string seq_no ;
                 add_string @@ Job_status.to_string status ;
                 add_string (f_merge left) ;
                 add_string (f_merge right)
-            | w, Merge.Job.Part j ->
-                add_weight_pair_to_hash w ;
+            | _, Merge.Job.Part j ->
                 add_string "Part" ;
                 add_string (f_merge j)
           in
           let f_base = function
-            | w, Base.Job.Empty ->
-                add_weight_to_hash w ; add_string "Empty"
-            | w, Base.Job.Full { job; status; seq_no } ->
-                add_weight_to_hash w ;
+            | _, Base.Job.Empty ->
+                add_string "Empty"
+            | _, Base.Job.Full { job; status; seq_no } ->
                 add_string "Full" ;
                 add_string @@ Int.to_string seq_no ;
                 add_string @@ Job_status.to_string status ;
