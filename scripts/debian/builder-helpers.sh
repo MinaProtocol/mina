@@ -45,8 +45,6 @@ source "${SCRIPTPATH}/../export-git-env-vars.sh"
 # SUGGESTED_DEPS should only be used for Suggests, not Depends.
 SUGGESTED_DEPS="jq, wget"
 
-TEST_EXECUTIVE_DEPS=", mina-logproc, python3, docker-ce, libpq5 "
-
 case "${MINA_DEB_CODENAME}" in
   noble)
     SHARED_DEPS="libssl3t64, libgmp10, libgomp1, tzdata, liblmdb0"
@@ -388,115 +386,6 @@ build_logproc_deb() {
 }
 ## END LOGPROC PACKAGE ##
 
-## GENERATE TEST_EXECUTIVE PACKAGE ##
-
-#
-# Builds mina-test-executive package for automated testing
-#
-# Output: mina-test-executive_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${TEST_EXECUTIVE_DEPS} (includes docker, python3)
-#
-# Package for running automated tests against full mina testnets.
-#
-build_test_executive_deb () {
-  create_control_file mina-test-executive \
-    "${SHARED_DEPS}${TEST_EXECUTIVE_DEPS}" \
-    'Tool to run automated tests against a full mina testnet with multiple \
-    nodes.'
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/test_executive/test_executive.exe \
-    "${BUILDDIR}/usr/local/bin/mina-test-executive"
-
-  build_deb mina-test-executive
-}
-## END TEST_EXECUTIVE PACKAGE ##
-
-## GENERATE TX TOOLS PACKAGE ##
-
-#
-# Builds mina-tx-tools package containing both transaction-testing binaries
-#
-# Output: mina-tx-tools_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${DAEMON_DEPS} (zkapp tool needs daemon deps)
-#
-# Ships both binaries that previously lived in the standalone mina-batch-txn
-# and mina-zkapp-test-transaction packages, which no longer exist.
-#
-build_tx_tools_deb() {
-  echo "--- Building mina-tx-tools (batch-txn + zkapp-test-transaction):"
-
-  # Replaces/Breaks lets apt cleanly take over /usr/local/bin/mina-batch-txn
-  # and /usr/local/bin/mina-zkapp-test-transaction from the older standalone
-  # packages of those names (removed in favour of this consolidated package).
-  create_control_file mina-tx-tools "${SHARED_DEPS}${DAEMON_DEPS}" \
-    'Mina transaction testing tools: load-test (batch-txn) and zkApp transaction generator.' \
-    "" \
-    "mina-batch-txn (<< ${MINA_DEB_VERSION}), mina-zkapp-test-transaction (<< ${MINA_DEB_VERSION})"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/batch_txn_tool/batch_txn_tool.exe \
-    "${BUILDDIR}/usr/local/bin/mina-batch-txn"
-  cp ./default/src/app/zkapp_test_transaction/zkapp_test_transaction.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-test-transaction"
-
-  build_deb mina-tx-tools
-}
-## END TX TOOLS PACKAGE ##
-
-## GENERATE TEST SUITE PACKAGE ##
-
-#
-# Builds mina-test-suite package containing various testing utilities
-#
-# Output: mina-test-suite_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}
-#
-# Comprehensive package with command line tests, benchmarks, archive tests,
-# and performance analysis tools. Includes sample database for archive testing.
-#
-build_functional_test_suite_deb() {
-  create_control_file mina-test-suite "${SHARED_DEPS}" \
-    'Test suite apps for mina.'
-
-  mkdir -p "${BUILDDIR}/etc/mina/test/archive"
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  cp -r ../src/test/archive/* "${BUILDDIR}"/etc/mina/test/archive/
-
-  # Binaries
-  cp ./default/src/test/command_line_tests/command_line_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-command-line-tests"
-  cp ./default/src/app/benchmarks/benchmarks.exe \
-    "${BUILDDIR}/usr/local/bin/mina-benchmarks"
-  cp ./default/src/app/ledger_export_bench/ledger_export_benchmark.exe \
-    "${BUILDDIR}/usr/local/bin/mina-ledger-export-benchmark"
-  cp ./default/src/app/disk_caching_stats/disk_caching_stats.exe \
-    "${BUILDDIR}/usr/local/bin/mina-disk-caching-stats"
-  cp ./default/src/app/heap_usage/heap_usage.exe \
-    "${BUILDDIR}/usr/local/bin/mina-heap-usage"
-  cp ./default/src/app/zkapp_limits/zkapp_limits.exe \
-    "${BUILDDIR}/usr/local/bin/mina-zkapp-limits"
-  cp ./default/src/test/archive/patch_archive_test/patch_archive_test.exe \
-    "${BUILDDIR}/usr/local/bin/mina-patch-archive-test"
-  cp ./default/src/test/archive/archive_node_tests/archive_node_tests.exe \
-    "${BUILDDIR}/usr/local/bin/mina-archive-node-test"
-  cp ./default/src/test/node_status_mock_server/node_status_mock_server.exe \
-    "${BUILDDIR}/usr/local/bin/mina-node-status-mock-server"
-
-  mkdir -p ${BUILDDIR}/etc/mina/test/archive/sample_db
-  rsync -Huav ../src/test/archive/sample_db* "${BUILDDIR}/etc/mina/test/archive"
-
-  build_deb mina-test-suite
-
-}
-## END TEST SUITE PACKAGE ##
-
 ## ROSETTA GENERIC PACKAGE ##
 
 #
@@ -537,10 +426,6 @@ build_rosetta_generic_deb() {
     "${BUILDDIR}/etc/mina/rosetta/rosetta-cli-config"
   cp ../src/app/rosetta/rosetta-cli-config/*.ros \
     "${BUILDDIR}/etc/mina/rosetta/rosetta-cli-config"
-  cp ./default/src/app/rosetta/indexer_test/indexer_test.exe \
-    "${BUILDDIR}/usr/local/bin/mina-rosetta-indexer-test"
-  cp ./default/src/app/rosetta/search_test/rosetta_search_test.exe \
-    "${BUILDDIR}/usr/local/bin/mina-rosetta-search-test"
 
   build_deb "${package_name}"
 }
@@ -588,10 +473,10 @@ build_profile_deb() {
   # The per-profile daemon layer that sits between the network-free
   # mina-generic package and the per-network mina-${network} config package:
   #   mina-generic  ->  mina-${profile}-profile  ->  mina-${network}
-  # Devnet/Mainnet carry the "-profile" suffix; Lightnet and Dev do not
-  # (mina-lightnet, mina-dev). breaks_pkgs supersedes the legacy monolithic
+  # Devnet/Mainnet carry the "-profile" suffix; Lightnet does not
+  # (mina-lightnet). breaks_pkgs supersedes the legacy monolithic
   # mina-${profile} package, but only where that name differs from the package
-  # we are building (avoids a self-conflict for the lightnet/dev names).
+  # we are building (avoids a self-conflict for the lightnet name).
   local package_name
   local breaks_pkgs
   case "${profile}" in
@@ -599,7 +484,7 @@ build_profile_deb() {
       package_name="mina-${profile}-profile"
       breaks_pkgs="mina-${profile} (<< ${MINA_DEB_VERSION})"
       ;;
-    lightnet|dev)
+    lightnet)
       package_name="mina-${profile}"
       breaks_pkgs=""
       ;;
@@ -611,7 +496,7 @@ build_profile_deb() {
 
   echo "--- Building package ${package_name}"
   echo "build_profile_deb inputs:"
-  echo "Profile Name: ${1} (like mainnet, devnet, lightnet, dev)"
+  echo "Profile Name: ${1} (like mainnet, devnet, lightnet)"
 
   # The profile package ships only the PROFILE hint file; the actual daemon
   # binaries live in the network-free mina-generic package. The profile
@@ -632,7 +517,7 @@ build_profile_deb() {
 
 #
 # Builds mina-${PROFILE}-generic convenience tent for Devnet/Mainnet profiles.
-# Lightnet and Dev don't use this — they ship directly as mina-${profile}.
+# Lightnet doesn't use this — it ships directly as mina-lightnet.
 #
 # This is an empty metapackage that depends on mina-generic (the daemon
 # binaries) and mina-${PROFILE}-profile (the PROFILE hint file), so that
@@ -1282,45 +1167,15 @@ build_delegation_verify_deb () {
 ## CREATE PREFORK GENESIS PACKAGE ##
 
 #
-# Builds mina-create-devnet-prefork-genesis package for prefork genesis creation
+# Builds the mina-create-${network}-prefork-genesis-ledger package
 #
-# Output: mina-create-devnet-prefork-genesis_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${DAEMON_DEPS}
-#
-# Utility for creating prefork genesis ledgers for post-hardfork verification.
-# Contains the runtime_genesis_ledger tool for Mina protocol.
-#
-build_prefork_devnet_genesis_ledger_deb() {
-  echo "--- Building Mina Generic devnet create prefork genesis tool:"
-
-  DEB_NAME="mina-create-devnet-prefork-genesis-ledger"
-
-  create_control_file "$DEB_NAME" \
-    "${SHARED_DEPS}${DAEMON_DEPS}" \
-    'Utility to verify post hardfork ledger for Mina'
-
-  mkdir -p "${BUILDDIR}/usr/local/bin"
-
-  # Binaries
-  cp ./default/src/app/runtime_genesis_ledger/runtime_genesis_ledger.exe \
-    "${BUILDDIR}/usr/local/bin/mina-create-prefork-genesis"
-
-  build_deb "$DEB_NAME"
-}
-
-#
-# Builds mina-create-mainnet-prefork-genesis package for prefork genesis creation
-#
-# Output: mina-create-mainnet-prefork-genesis_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
-# Dependencies: ${SHARED_DEPS}${DAEMON_DEPS}
-#
-# Output: mina-create-${NETWORK}-prefork-genesis_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
+# Arguments: $1 - network (devnet or mainnet)
+# Output: mina-create-${network}-prefork-genesis-ledger_${MINA_DEB_VERSION}_${ARCHITECTURE}.deb
 # Dependencies: ${SHARED_DEPS}${DAEMON_DEPS}
 #
 # Utility for creating prefork genesis ledgers for postfork verification.
 # Contains the runtime_genesis_ledger tool for Mina protocol.
 #
-
 build_prefork_genesis_ledger_deb() {
 
   local network="$1"

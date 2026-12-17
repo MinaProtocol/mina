@@ -32,6 +32,7 @@ VALUE_TRANSFERS=false
 SNARK_WORKERS_COUNT=2
 ZKAPP_TRANSACTIONS=false
 CONFIG_MODE=inherit
+CONFIG_ONLY=false
 UPDATE_GENESIS_TIMESTAMP=no
 OVERRIDE_SLOT_TIME_MS=""
 PROOF_LEVEL="full"
@@ -55,6 +56,8 @@ PG_PASSWD=${PG_PW:-""}
 PG_DB=${PG_DB:-archive}
 PG_HOST=${PG_HOST:-localhost}
 PG_PORT=${PG_PORT:-5432}
+PG_SCHEMA_FILE=./src/app/archive/create_schema.sql
+ARCHIVE_CONFIG_FILE=
 
 DEMO_MODE=false
 SLOT_TX_END=
@@ -135,6 +138,10 @@ help() {
                                          |   Default: <empty_string>
 -pd  |--pg-db <db>                       | PostgreSQL database name
                                          |   Default: ${PG_DB}
+-psf |--pg-schema-file <path>            | SQL file that creates the archive schema when the database is recreated (not in inherit config mode)
+                                         |   Default: ${PG_SCHEMA_FILE}
+-acf |--archive-config-file <path>       | Runtime config file given to the Archive Node (--config-file)
+                                         |   Default: the network daemon.json
 -vt  |--value-transfer-txns              | Whether to execute periodic value transfer transactions (presence of argument)
                                          |   Default: ${VALUE_TRANSFERS}
 -zt  |--zkapp-transactions               | Whether to execute periodic zkapp transactions (presence of argument)
@@ -149,6 +156,7 @@ help() {
                                          |   Default: ${PROOF_LEVEL}
 -c   |--config <mode>                    | Config to use. Set to 'reset' to generate a new config, new keypairs and new ledgers, 'inherit' to reuse the one found in previously deployed networks
                                          |   Default: ${CONFIG_MODE}
+-co  |--config-only                      | Whether to stop once the keys and config are written, without launching any node (presence of argument). A later run with '--config inherit' launches the network from them.
 -u   |--update-genesis-timestamp <mode>  | Whether to update the Genesis Ledger timestamp (presence of argument). Set to 'fixed:TIMESTAMP' to be a fixed time, 'delay_sec:SECONDS' to be set genesis to be SECONDS in the future, or 'no' to do nothing.
                                          |   Default: ${UPDATE_GENESIS_TIMESTAMP}
 -st  |--override-slot-time <milliseconds>| Override the slot time for block production
@@ -256,6 +264,14 @@ on-exit() {
       if [[ -n "${SEED_PID}" ]]; then
         stop-node "seed" "$SEED_START_PORT"
       fi
+
+      # 4. stop the archive node last, so it receives the last blocks.
+      if [[ -n "${ARCHIVE_PID}" ]]; then
+        echo "Stopping archive (pid ${ARCHIVE_PID})"
+        kill "$ARCHIVE_PID"
+        # The archive exits with a non-zero status on SIGTERM; that is expected.
+        wait "$ARCHIVE_PID" || echo "Archive exited with status $?"
+      fi
       ;;
     kill_snark_workers)
       # NOTE: SNARK workers are already killed out of this case-statement. Hence
@@ -362,7 +378,7 @@ exec-snark-worker() {
 exec-archive-node() {
   # shellcheck disable=SC2068
   exec ${ARCHIVE_EXE} run \
-    --config-file "${CONFIG}" \
+    --config-file "${ARCHIVE_CONFIG_FILE:-${CONFIG}}" \
     --log-level "${LOG_LEVEL}" \
     --postgres-uri postgresql://"${PG_USER}":"${PG_PASSWD}"@"${PG_HOST}":"${PG_PORT}"/"${PG_DB}" \
     --server-port "${ARCHIVE_SERVER_PORT}" \
@@ -373,7 +389,7 @@ exec-rosetta-node() {
   # shellcheck disable=SC2068
   MINA_ROSETTA_MAX_DB_POOL_SIZE=${MINA_ROSETTA_MAX_DB_POOL_SIZE} exec ${ROSETTA_EXE} \
     --archive-uri postgresql://"${PG_USER}":"${PG_PASSWD}"@"${PG_HOST}":"${PG_PORT}"/"${PG_DB}" \
-    --graphql-uri $((SEED_START_PORT + 1)) \
+    --graphql-uri "http://127.0.0.1:$((SEED_START_PORT + 1))/graphql" \
     --port "${ROSETTA_PORT}" \
     --log-level "${LOG_LEVEL}" \
     $@
@@ -490,8 +506,10 @@ recreate-schema() {
 
   # We need to change our working directory as script has relation to others subscripts
   # and calling them from local folder
-  pushd ./src/app/archive
-  psql postgresql://"${PG_USER}":"${PG_PASSWD}"@"${PG_HOST}":"${PG_PORT}"/"${PG_DB}" < create_schema.sql
+  local schema_file
+  schema_file="$(realpath "${PG_SCHEMA_FILE}")"
+  pushd "$(dirname "${schema_file}")"
+  psql postgresql://"${PG_USER}":"${PG_PASSWD}"@"${PG_HOST}":"${PG_PORT}"/"${PG_DB}" < "${schema_file}"
   popd
 
   echo "Schema '${PG_DB}' created successfully."
@@ -610,6 +628,14 @@ while [[ "$#" -gt 0 ]]; do
     PG_DB="${2}"
     shift
     ;;
+  -psf | --pg-schema-file)
+    PG_SCHEMA_FILE="${2}"
+    shift
+    ;;
+  -acf | --archive-config-file)
+    ARCHIVE_CONFIG_FILE="${2}"
+    shift
+    ;;
   -vt | --value-transfer-txns) VALUE_TRANSFERS=true ;;
   -zt | --zkapp-transactions) ZKAPP_TRANSACTIONS=true ;;
   -ti | --transaction-interval)
@@ -628,6 +654,9 @@ while [[ "$#" -gt 0 ]]; do
   -c | --config)
     CONFIG_MODE="${2}"
     shift
+    ;;
+  -co | --config-only)
+    CONFIG_ONLY=true
     ;;
   -u | --update-genesis-timestamp) 
     UPDATE_GENESIS_TIMESTAMP="${2}"
@@ -803,7 +832,7 @@ if [ ! -d "${ROOT}" ]; then
     FILE=$(find "${ROOT}/offline_fish_keys" -mindepth 1 -maxdepth 1 -type f | head -n 1)
     OWNER=$(stat -c "%U" "${FILE}")
 
-    if [ "${FILE}" != "${OWNER}" ]; then
+    if [ "${OWNER}" != "$(id -un)" ]; then
       # Check if sudo command exists
       if command -v sudo >/dev/null 2>&1; then
         SUDO_CMD="sudo"
@@ -959,8 +988,8 @@ update_genesis_timestamp() {
 update_genesis_timestamp "${UPDATE_GENESIS_TIMESTAMP}"
 
 if [ ! -z "${OVERRIDE_SLOT_TIME_MS}" ]; then
-  echo "Setting genesis.block_window_duration_ms to ${OVERRIDE_SLOT_TIME_MS}..."
-  jq-inplace "del(.proof.block_window_duration_ms) | .genesis.block_window_duration_ms=${OVERRIDE_SLOT_TIME_MS}" "${CONFIG}"
+  echo "Setting proof.block_window_duration_ms to ${OVERRIDE_SLOT_TIME_MS}..."
+  jq-inplace "del(.genesis.block_window_duration_ms) | .proof.block_window_duration_ms=${OVERRIDE_SLOT_TIME_MS}" "${CONFIG}"
 fi
 
 if [ ! -z "${SLOT_TX_END}" ]; then
@@ -976,6 +1005,11 @@ fi
 if [ ! -z "${HARDFORK_GENESIS_SLOT_DELTA}" ]; then
   echo "Setting daemon.hard_fork_genesis_slot_delta to ${HARDFORK_GENESIS_SLOT_DELTA}..."
   jq-inplace ".daemon.hard_fork_genesis_slot_delta=${HARDFORK_GENESIS_SLOT_DELTA}" "${CONFIG}"
+fi
+
+if ${CONFIG_ONLY}; then
+  echo "Config written to ${CONFIG}; not launching the nodes"
+  exit 0
 fi
 
 # ================================================
@@ -1008,23 +1042,6 @@ if [[ -n "${ARCHIVE_SERVER_PORT}" ]]; then
 
   spawn-archive-node "${NODES_FOLDER}"/archive
   ARCHIVE_PID=$!
-fi
-
-if [[ -n "${ROSETTA_PORT}" ]]; then
-  if [[ -z "${ARCHIVE_SERVER_PORT}" ]]; then
-    echo "Rosetta server requires Archive node to be running!"
-    printf "\n"
-
-    exit 1
-  fi
-
-  echo 'Starting the Rosetta server...'
-  printf "\n"
-
-  mkdir -p "${NODES_FOLDER}"/rosetta
-
-  spawn-rosetta-server "${NODES_FOLDER}"/rosetta
-  ROSETTA_PID=$!
 fi
 
 # ----------
@@ -1070,6 +1087,31 @@ case "${SEED}" in
     ;;
 esac
 printf "$SEED_PEER_ID" > "${ROOT}/seed_peer_id.txt"
+
+#---------- Starting Rosetta
+
+# Rosetta reads the GraphQL API of the seed, so it starts after the seed is up.
+if [[ -n "${ROSETTA_PORT}" ]]; then
+  if [[ -z "${ARCHIVE_SERVER_PORT}" ]]; then
+    echo "Rosetta server requires Archive node to be running!"
+    printf "\n"
+
+    exit 1
+  fi
+
+  if [[ -z "${SEED_START_PORT}" ]]; then
+    echo "Rosetta server requires a seed spawned by this script (--seed spawn:PORT)!" >&2
+    exit 1
+  fi
+
+  echo 'Starting the Rosetta server...'
+  printf "\n"
+
+  mkdir -p "${NODES_FOLDER}"/rosetta
+
+  spawn-rosetta-server "${NODES_FOLDER}"/rosetta
+  ROSETTA_PID=$!
+fi
 
 #---------- Starting snark coordinator
 

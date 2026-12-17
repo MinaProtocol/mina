@@ -1115,6 +1115,16 @@ let registers : (Mina_lib.t, Mina_state.Registers.Value.t option) typ =
           ~typ:(non_null amount)
           ~resolve:(fun _ ({ total_supply_after_coinbase; _ } : _ M.t) ->
             total_supply_after_coinbase )
+      ; field "blockchainSnarkedUpToHeight"
+          ~args:Arg.[]
+          ~doc:
+            "Height of the chain the transaction snark covers, as of the most \
+             recent coinbase. A block at or below this height that is \
+             connected to the tip has a staged ledger the snark has already \
+             accounted for."
+          ~typ:(non_null length)
+          ~resolve:(fun _ ({ blockchain_snarked_up_to_height; _ } : _ M.t) ->
+            blockchain_snarked_up_to_height )
       ] )
 
 let snarked_ledger_state :
@@ -1272,6 +1282,15 @@ let blockchain_state :
           ~args:Arg.[]
           ~resolve:(fun _ t ->
             Staged_ledger_hash.pending_coinbase_hash (staged_ledger_hash t) )
+      ; field "pendingCoinbaseStackIndex" ~typ:(non_null uint32)
+          ~doc:
+            "Ring slot of the pending coinbase stack for the newest scan state \
+             tree"
+          ~args:Arg.[]
+          ~resolve:(fun _ (blockchain_state, _) ->
+            Mina_numbers.Index.to_uint32
+              (Mina_state.Blockchain_state.pending_coinbase_stack_index
+                 blockchain_state ) )
       ; field "stagedLedgerProofEmitted" ~typ:bool
           ~doc:
             "Block finished a staged ledger, and a proof was emitted from it \
@@ -3061,15 +3080,15 @@ module Input = struct
   end
 
   module ExtensionalBlock = struct
-    type input = Archive_lib.Extensional.Block.t
+    type input = Archive_rpc.Extensional.Block.t
 
     let arg_typ =
       scalar "ExtensionalBlock" ~doc:"Block encoded in extensional block format"
         ~coerce:(fun json ->
           let json = Utils.to_yojson json in
-          Archive_lib.Extensional.Block.of_yojson json )
+          Archive_rpc.Extensional.Block.of_yojson json )
         ~to_json:(fun (x : input) ->
-          Yojson.Safe.to_basic @@ Archive_lib.Extensional.Block.to_yojson x )
+          Yojson.Safe.to_basic @@ Archive_rpc.Extensional.Block.to_yojson x )
   end
 
   module type Numeric_type = sig
