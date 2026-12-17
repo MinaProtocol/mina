@@ -37,10 +37,7 @@ let check (db : B.Db.t) ~latest ~required_confirmations =
 
 let counts_and_names_the_blocks server_uri () =
   let s, latest = scenario () in
-  (* [Logic.confirmations_check] leaves its connection pool open, so the
-     database cannot be dropped in this process; the next run drops it first. *)
-  B.Db.with_fresh ~keep:true ~server_uri ~name:"test_toolbox_confirmations"
-    (fun db ->
+  B.Db.with_fresh ~server_uri ~name:"test_toolbox_confirmations" (fun db ->
       let open Deferred.Or_error.Let_syntax in
       let%bind (_ : B.built) = B.materialize s db in
       (* fork, e1 and e2 *)
