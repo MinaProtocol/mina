@@ -171,10 +171,16 @@ module For_tests = struct
           Transaction_hash.User_command_with_valid_signature.t F_sequence.t]
           (Fn.compose not F_sequence.is_empty)
           queue ;
+        let fee_payer cmd =
+          Transaction_hash.User_command_with_valid_signature.command cmd
+          |> User_command.fee_payer
+        in
+        let first_cmd = F_sequence.head_exn queue in
+        [%test_eq: Hashed_account_id.t] (sender_of_command first_cmd) key ;
         let _, reserved_currency' =
           F_sequence.foldl
             (fun (last_nonce, reserved) cmd ->
-              [%test_eq: Hashed_account_id.t] (sender_of_command cmd) key ;
+              [%test_eq: Account_id.t] (fee_payer cmd) (fee_payer first_cmd) ;
               let nonce =
                 Transaction_hash.User_command_with_valid_signature.command cmd
                 |> User_command.applicable_at_nonce
