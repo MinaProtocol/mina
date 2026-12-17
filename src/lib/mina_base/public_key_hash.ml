@@ -45,3 +45,19 @@ let gen : t Quickcheck.Generator.t = Snark_params.Tick.Field.gen
 let of_public_key (pk : Signature_lib.Public_key.Compressed.t) : t =
   Random_oracle.hash ~init:Hash_prefix.public_key_hash
     (Random_oracle.pack_input (Signature_lib.Public_key.Compressed.to_input pk))
+
+type var = Snark_params.Tick.Field.Var.t
+
+let typ : (var, t) Snark_params.Tick.Typ.t = Snark_params.Tick.Field.typ
+
+let var_of_t : t -> var = Snark_params.Tick.Field.Var.constant
+
+module Checked = struct
+  let of_public_key (pk : Signature_lib.Public_key.Compressed.var) :
+      var Snark_params.Tick.Checked.t =
+    Snark_params.Tick.make_checked (fun () ->
+        Random_oracle.Checked.(
+          hash ~init:Hash_prefix.public_key_hash
+            (pack_input
+               (Signature_lib.Public_key.Compressed.Checked.to_input pk) )) )
+end

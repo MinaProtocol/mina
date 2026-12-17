@@ -162,6 +162,8 @@ let () =
               public_key_is_rejected
           ; test_case "Hash of a public key is stable" `Quick
               of_public_key_stable
+          ; test_case "Checked hash agrees with unchecked" `Quick
+              checked_agrees_with_unchecked
           ] )
     ; Signature_test.
         ( "signatures"

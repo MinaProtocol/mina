@@ -37,3 +37,12 @@ let of_public_key_stable () =
   [%test_eq: string]
     (to_base58_check (of_public_key public_key))
     "21cqZHZYPdpE45SZ6aooJjbR2AzJCxJiPZbE9GZ65oJXdXdYC6F"
+
+let checked_agrees_with_unchecked () =
+  let module Compressed = Signature_lib.Public_key.Compressed in
+  let check =
+    Snark_params.Tick.Test.test_equal ~equal ~sexp_of_t Compressed.typ typ
+      Checked.of_public_key of_public_key
+  in
+  check Compressed.empty ;
+  Quickcheck.test ~trials:20 Compressed.gen ~f:check
