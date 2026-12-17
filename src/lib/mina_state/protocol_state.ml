@@ -185,6 +185,12 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let blockchain_state { Poly.blockchain_state; _ } = blockchain_state
 
+    let blockchain_length (t : Value.t) =
+      Consensus.Data.Consensus_state.blockchain_length t.consensus_state
+
+    let blockchain_length_var (t : var) =
+      Consensus.Data.Consensus_state.blockchain_length_var t.consensus_state
+
     let view_checked (t : var) :
         Zkapp_precondition.Protocol_state.View.Checked.t =
       let module C = Consensus.Proof_of_stake.Exported.Consensus_state in
@@ -354,7 +360,7 @@ module Make_str (A : Wire_types.Concrete) = struct
     ; body =
         { Body.Poly.blockchain_state =
             Blockchain_state.negative_one ~constraint_constants
-              ~consensus_constants
+              ~consensus_constants ~fork
               ~genesis_ledger_hash:
                 (Consensus.Genesis_data.Hashed.hash genesis_ledger)
               ~genesis_total_currency:genesis_ledger.total_currency

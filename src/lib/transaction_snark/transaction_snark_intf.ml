@@ -229,6 +229,7 @@ module type Full = sig
     -> total_currency:Currency.Amount.t
     -> ledger_after_coinbase:Frozen_ledger_hash.t
     -> total_supply_after_coinbase:Currency.Amount.t
+    -> blockchain_snarked_up_to_height:Mina_numbers.Length.t
     -> ( [ `Pending_coinbase_init_stack of Pending_coinbase.Stack.t ]
        * [ `Pending_coinbase_of_statement of Pending_coinbase_stack_state.t ]
        * [ `Ledger of Mina_ledger.Ledger.t

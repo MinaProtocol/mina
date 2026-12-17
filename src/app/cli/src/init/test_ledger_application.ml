@@ -168,6 +168,7 @@ let apply_txs ~transfer_parties_get_actions_events ~action_elements
         ; ledger_after_coinbase =
             Frozen_ledger_hash.of_ledger_hash (Ledger.merkle_root ledger)
         ; total_supply_after_coinbase = Currency.Amount.zero
+        ; blockchain_snarked_up_to_height = Mina_numbers.Length.zero
         }
       (Mina_ledger.Mutable_ledger.unsafe_of_ledger ledger)
       pending_coinbase zkapps' prev_state_view

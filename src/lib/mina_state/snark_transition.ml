@@ -164,6 +164,7 @@ let genesis ~constraint_constants ~consensus_constants ~genesis_ledger
   { Poly.blockchain_state =
       Blockchain_state_inputs.of_blockchain_state
         (Blockchain_state.genesis ~constraint_constants ~consensus_constants
+           ~fork:None
            ~genesis_ledger_hash:(Mina_ledger.Ledger.merkle_root genesis_ledger)
            ~genesis_total_currency ~genesis_body_reference )
   ; consensus_transition = Consensus.Data.Consensus_transition.genesis

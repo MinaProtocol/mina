@@ -9,7 +9,8 @@ module Poly = struct
          , 'pending_coinbase_stack
          , 'fee_excess
          , 'sok_digest
-         , 'pending_coinbase_stack_index )
+         , 'pending_coinbase_stack_index
+         , 'length )
          t =
       { staged_ledger_hash : 'staged_ledger_hash
       ; staged_total_supply : 'signed_amount
@@ -21,7 +22,8 @@ module Poly = struct
           , 'pending_coinbase_stack
           , 'fee_excess
           , 'sok_digest
-          , 'local_state )
+          , 'local_state
+          , 'length )
           Mina_state_snarked_ledger_state.Poly.V3.t
       ; timestamp : 'time
       ; body_reference : 'body_reference
@@ -67,7 +69,8 @@ module Value = struct
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t
       , Mina_base.Fee_excess.V2.t
       , unit
-      , Mina_numbers.Index.V1.t )
+      , Mina_numbers.Index.V1.t
+      , Mina_numbers.Length.V1.t )
       Poly.V3.t
   end
 end

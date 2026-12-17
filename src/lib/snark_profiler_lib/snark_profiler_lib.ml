@@ -145,6 +145,7 @@ module Transaction_key = struct
           (Frozen_ledger_hash.of_ledger_hash
              (Mina_ledger.Ledger.merkle_root ledger) )
         ~total_supply_after_coinbase:Currency.Amount.zero
+        ~blockchain_snarked_up_to_height:Mina_numbers.Length.zero
         [ ( `Pending_coinbase_init_stack Pending_coinbase.Stack.empty
           , `Pending_coinbase_of_statement
               { Transaction_snark.Pending_coinbase_stack_state.source =
@@ -605,6 +606,8 @@ let profile_user_command (module T : Transaction_snark.S) ~genesis_constants
                      ; ledger_after_coinbase =
                          Sparse_ledger.merkle_root source_ledger
                      ; total_supply_after_coinbase = Currency.Amount.zero
+                     ; blockchain_snarked_up_to_height =
+                         Mina_numbers.Length.zero
                      }
                  ; target =
                      { first_pass_ledger = target_hash
@@ -622,6 +625,8 @@ let profile_user_command (module T : Transaction_snark.S) ~genesis_constants
                      ; total_supply_after_coinbase =
                          Transaction.expected_supply_increase txn
                          |> Or_error.ok_exn
+                     ; blockchain_snarked_up_to_height =
+                         Mina_numbers.Length.zero
                      }
                  ; connecting_ledger_left = target_hash
                  ; connecting_ledger_right = target_hash
