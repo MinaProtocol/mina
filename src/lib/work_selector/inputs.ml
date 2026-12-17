@@ -116,8 +116,6 @@ module Test_inputs = struct
           Some (Transaction_witness.transaction w)
       | Merge _ ->
           None
-
-    let single_spec_of_job ~get_state:_ (j : Available_job.t) = Ok j
   end
 
   module Transition_frontier = struct
@@ -132,11 +130,7 @@ module Test_inputs = struct
 
     let best_tip_staged_ledger = Fn.id
 
-    let get_protocol_state _t _hash =
-      Ok
-        (Lazy.force Precomputed_values.for_unit_tests)
-          .protocol_state_with_hashes
-          .data
+    let single_spec_of_job _t (j : Staged_ledger.Available_job.t) = Ok j
   end
 end
 
@@ -167,13 +161,6 @@ module Implementation_inputs = struct
     let best_tip_staged_ledger t =
       Transition_frontier.(best_tip t |> Breadcrumb.staged_ledger)
 
-    let get_protocol_state t state_hash =
-      match Transition_frontier.find_protocol_state t state_hash with
-      | Some p ->
-          Ok p
-      | None ->
-          Or_error.errorf
-            !"Protocol state with hash %{sexp: State_hash.t} not found"
-            state_hash
+    let single_spec_of_job = Transition_frontier.single_spec_of_job
   end
 end

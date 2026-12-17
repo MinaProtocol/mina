@@ -281,22 +281,7 @@ let send_block_and_transaction_snark ~logger ~constraint_constants ~interruptor
                           ~f:(fun { target; _ } ->
                             Pasta_bindings.Fp.equal target.second_pass_ledger
                               (Staged_ledger_hash.ledger_hash staged_ledger_hash) ) )
-              |> Option.map
-                   ~f:
-                     (Staged_ledger.single_spec_of_job
-                        ~get_state:(fun state_hash ->
-                          match
-                            Transition_frontier.find_protocol_state tf
-                              state_hash
-                          with
-                          | None ->
-                              Error
-                                (Error.createf
-                                   "Could not find state_hash %s in transition \
-                                    frontier for uptime service"
-                                   (State_hash.to_base58_check state_hash) )
-                          | Some protocol_state ->
-                              Ok protocol_state ) )
+              |> Option.map ~f:(Transition_frontier.single_spec_of_job tf)
             with
             | None ->
                 [%log info]

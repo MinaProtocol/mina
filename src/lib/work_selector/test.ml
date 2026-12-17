@@ -50,13 +50,6 @@ struct
     let module T = struct
       include T
 
-      module Staged_ledger = struct
-        include T.Staged_ledger
-
-        let single_spec_of_job ~get_state:_ _ =
-          Or_error.error_string "no spec for this job"
-      end
-
       module Transition_frontier = struct
         type t = Staged_ledger.t ref
 
@@ -66,7 +59,8 @@ struct
 
         let best_tip_staged_ledger t = !t
 
-        let get_protocol_state t = T.Transition_frontier.get_protocol_state !t
+        let single_spec_of_job _ _ =
+          Or_error.error_string "no spec for this job"
       end
     end in
     let module Lib = Work_lib.Make (T) in

@@ -145,6 +145,15 @@ val rejected_blocks :
 val validated_blocks :
   (State_hash.t * Network_peer.Envelope.Sender.t * Block_time.t) Core.Queue.t
 
+(** Build the proving spec for a job that is pending in the best tip. *)
+val single_spec_of_job :
+     t
+  -> Staged_ledger.Available_job.t
+  -> ( Transaction_witness.t
+     , Ledger_proof.Cached.t )
+     Snark_work_lib.Work.Single.Spec.t
+     Core_kernel.Or_error.t
+
 module For_tests : sig
   open Core_kernel
   open Signature_lib

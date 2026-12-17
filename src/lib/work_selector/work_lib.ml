@@ -44,7 +44,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
        the job(s) to build a proving spec from if it is dispatched. *)
     type candidate = Job_key.t * SL.Available_job.t One_or_two.t
 
-    let no_get_state _ = Or_error.error_string "work_selector: no frontier yet"
+    let no_frontier _ = Or_error.error_string "work_selector: no frontier yet"
 
     (* Whether the frontier's best tip, as it is now, still has [job] pending. *)
     let is_pending frontier job =
@@ -66,8 +66,12 @@ module Make (Inputs : Intf.Inputs_intf) = struct
                very slow! *)
             (** Statements already scheduled by the selector; pruned when a new
                 batch arrives. *)
-      ; mutable get_state :
-          Mina_base.State_hash.t -> Mina_state.Protocol_state.value Or_error.t
+      ; mutable single_spec_of_job :
+             SL.Available_job.t
+          -> ( Inputs.Transaction_witness.t
+             , Inputs.Ledger_proof.Cached.t )
+             Work_spec.t
+             Or_error.t
             (** Captured per best-tip, to build a job's proving spec when it is
                 dispatched. *)
       ; mutable is_pending : SL.Available_job.t -> bool
@@ -83,7 +87,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
       let t =
         { available_jobs = []
         ; jobs_scheduled = Job_key.Set.empty
-        ; get_state = no_get_state
+        ; single_spec_of_job = no_frontier
         ; is_pending = const false
         ; monitor = Monitor.current ()
         }
@@ -94,16 +98,13 @@ module Make (Inputs : Intf.Inputs_intf) = struct
           | None ->
               [%log debug] "No frontier, setting available work to be empty" ;
               t.available_jobs <- [] ;
-              t.get_state <- no_get_state ;
+              t.single_spec_of_job <- no_frontier ;
               t.is_pending <- const false
           | Some frontier ->
               Pipe_lib.Broadcast_pipe.Reader.iter
                 (Inputs.Transition_frontier.best_tip_pipe frontier) ~f:(fun _ ->
                   let best_tip_staged_ledger =
                     Inputs.Transition_frontier.best_tip_staged_ledger frontier
-                  in
-                  let get_state =
-                    Inputs.Transition_frontier.get_protocol_state frontier
                   in
                   let start_time = Time.now () in
                   let new_available_jobs =
@@ -131,7 +132,8 @@ module Make (Inputs : Intf.Inputs_intf) = struct
                     List.map ~f:fst old_available_jobs |> Job_key.Set.of_list
                   in
                   t.available_jobs <- new_available_jobs ;
-                  t.get_state <- get_state ;
+                  t.single_spec_of_job <-
+                    Inputs.Transition_frontier.single_spec_of_job frontier ;
                   t.is_pending <- is_pending frontier ;
                   let new_job_keys =
                     List.map ~f:fst new_available_jobs |> Job_key.Set.of_list
@@ -198,7 +200,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
     let schedule_and_build_spec ~logger t ((_key, job) as candidate) =
       mark_scheduled ~logger t candidate ;
       let build_spec job =
-        SL.single_spec_of_job ~get_state:t.get_state job
+        t.single_spec_of_job job
         |> Result.map_error ~f:(fun e ->
                if t.is_pending job then (
                  [%log fatal]
@@ -231,12 +233,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
   let all_work ~snark_pool (state : State.t) =
     O1trace.sync_thread "work_lib_all_unseen_works" (fun () ->
         List.filter_map state.available_jobs ~f:(fun (key, job) ->
-            match
-              One_or_two.Or_error.map job
-                ~f:
-                  (Inputs.Staged_ledger.single_spec_of_job
-                     ~get_state:state.get_state )
-            with
+            match One_or_two.Or_error.map job ~f:state.single_spec_of_job with
             | Error _ ->
                 None
             | Ok spec ->

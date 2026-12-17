@@ -89,18 +89,6 @@ module type Inputs_intf = sig
 
     (** The transaction of a base job (for log summaries); [None] for merge. *)
     val job_transaction : Available_job.t -> Transaction.t option
-
-    (** Build the full proving spec (statement and witness) for one job — the
-        witness is needed only to prove, so this is called when a job is
-        dispatched to a worker. *)
-    val single_spec_of_job :
-         get_state:
-           (Mina_base.State_hash.t -> Mina_state.Protocol_state.value Or_error.t)
-      -> Available_job.t
-      -> ( Transaction_witness.t
-         , Ledger_proof.Cached.t )
-         Snark_work_lib.Work.Single.Spec.t
-         Or_error.t
   end
 
   module Transition_frontier : sig
@@ -112,8 +100,16 @@ module type Inputs_intf = sig
 
     val best_tip_staged_ledger : t -> Staged_ledger.t
 
-    val get_protocol_state :
-      t -> Mina_base.State_hash.t -> Mina_state.Protocol_state.value Or_error.t
+    (** Build the full proving spec (statement and witness) for one job — the
+        witness is needed only to prove, so this is called when a job is
+        dispatched to a worker. *)
+    val single_spec_of_job :
+         t
+      -> Staged_ledger.Available_job.t
+      -> ( Transaction_witness.t
+         , Ledger_proof.Cached.t )
+         Snark_work_lib.Work.Single.Spec.t
+         Or_error.t
   end
 end
 
