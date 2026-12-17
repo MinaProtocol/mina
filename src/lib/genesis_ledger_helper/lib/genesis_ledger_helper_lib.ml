@@ -191,6 +191,12 @@ module Accounts = struct
         -> Signature_lib.Private_key.t option
         -> Runtime_config.Accounts.Single.t =
      fun account sk ->
+      if not account.is_staking then
+        failwithf
+          "account %s is not staking, which the runtime config cannot represent"
+          (Signature_lib.Public_key.Compressed.to_base58_check
+             account.public_key )
+          () ;
       let timing =
         match account.timing with
         | Account.Timing.Untimed ->
