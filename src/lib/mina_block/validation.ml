@@ -499,7 +499,8 @@ let rec json_diff_paths ~path (expected : Yojson.Safe.t) (actual : Yojson.Safe.t
 *)
 let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
     ~parent_state_hash ~ledger_proof_statement ~staged_ledger_hash
-    ~pending_coinbase_stack_index ~body_reference protocol_state =
+    ~staged_total_supply ~pending_coinbase_stack_index ~body_reference
+    protocol_state =
   let parent_blockchain_state =
     Protocol_state.blockchain_state parent_protocol_state
   in
@@ -513,7 +514,7 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
             (Protocol_state.consensus_state parent_protocol_state) )
   in
   let blockchain_state =
-    Blockchain_state.create_value ~staged_ledger_hash
+    Blockchain_state.create_value ~staged_ledger_hash ~staged_total_supply
       ~pending_coinbase_stack_index
       ~genesis_ledger_hash:
         (Blockchain_state.genesis_ledger_hash parent_blockchain_state)
@@ -590,7 +591,8 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
   let%bind.Deferred.Result ( `Ledger_proof proof_opt
                            , `Staged_ledger transitioned_staged_ledger
                            , `Accounts_created accounts_created
-                           , `Pending_coinbase_update _ ) =
+                           , `Pending_coinbase_update _
+                           , `Staged_total_supply staged_total_supply ) =
     Staged_ledger.apply ?skip_verification:skip_staged_ledger_verification
       ~get_completed_work
       ~constraint_constants:
@@ -661,6 +663,7 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
         ~staged_ledger_hash:
           (Option.value staged_ledger_hash_opt
              ~default:(Blockchain_state.staged_ledger_hash blockchain_state) )
+        ~staged_total_supply
         ~pending_coinbase_stack_index:
           ( Staged_ledger.pending_coinbase_collection transitioned_staged_ledger
           |> Pending_coinbase.current_index )

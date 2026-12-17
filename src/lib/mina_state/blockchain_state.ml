@@ -30,6 +30,12 @@ module Poly = struct
             , 'pending_coinbase_stack_index )
             Mina_wire_types.Mina_state.Blockchain_state.Poly.V3.t =
         { staged_ledger_hash : 'staged_ledger_hash
+              (* The supply the staged ledger this block produced leaves in
+                 circulation. Distinct from consensus's [total_currency], which
+                 is the supply of the *snarked* ledger and lags by everything
+                 in the scan state; that one, not this, is what stake
+                 fractions are measured against. *)
+        ; staged_total_supply : 'signed_amount
         ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
         ; genesis_ledger_hash : 'snarked_ledger_hash
         ; ledger_proof_statement :
@@ -88,6 +94,7 @@ end
 [%%define_locally
 Poly.
   ( staged_ledger_hash
+  , staged_total_supply
   , pending_coinbase_stack_index
   , genesis_ledger_hash
   , timestamp
@@ -145,12 +152,16 @@ module Value = struct
            ; body_reference
            } :
             t ) : Latest.t =
+        let ledger_proof_statement =
+          Snarked_ledger_state.Stable.V2.to_latest ledger_proof_statement
+        in
         { staged_ledger_hash =
             Staged_ledger_hash.Stable.V1.to_latest staged_ledger_hash
+        ; staged_total_supply =
+            ledger_proof_statement.target.total_supply_after_coinbase
         ; pending_coinbase_stack_index = Mina_numbers.Index.zero
         ; genesis_ledger_hash
-        ; ledger_proof_statement =
-            Snarked_ledger_state.Stable.V2.to_latest ledger_proof_statement
+        ; ledger_proof_statement
         ; timestamp
         ; body_reference
         }
@@ -191,9 +202,11 @@ type var =
 let staged_ledger_ledger_hash (t : Value.t) =
   Staged_ledger_hash.ledger_hash t.staged_ledger_hash
 
-let create_value ~staged_ledger_hash ~pending_coinbase_stack_index
-    ~genesis_ledger_hash ~timestamp ~body_reference ~ledger_proof_statement =
+let create_value ~staged_ledger_hash ~staged_total_supply
+    ~pending_coinbase_stack_index ~genesis_ledger_hash ~timestamp
+    ~body_reference ~ledger_proof_statement =
   { Poly.staged_ledger_hash
+  ; staged_total_supply
   ; pending_coinbase_stack_index
   ; timestamp
   ; genesis_ledger_hash
@@ -204,6 +217,7 @@ let create_value ~staged_ledger_hash ~pending_coinbase_stack_index
 let typ : (var, Value.t) Typ.t =
   Typ.of_hlistable
     [ Staged_ledger_hash.typ
+    ; Currency.Amount.typ
     ; Mina_numbers.Index.typ
     ; Frozen_ledger_hash.typ
     ; Snarked_ledger_state.typ
@@ -217,6 +231,7 @@ module Impl = Pickles.Impls.Step
 
 let var_to_input
     ({ staged_ledger_hash
+     ; staged_total_supply
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; timestamp
@@ -231,6 +246,7 @@ let var_to_input
   in
   List.reduce_exn ~f:append
     [ Staged_ledger_hash.var_to_input staged_ledger_hash
+    ; Currency.Amount.var_to_input staged_total_supply
     ; Mina_numbers.Index.Checked.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.var_to_input genesis_ledger_hash
     ; ledger_proof_statement
@@ -240,6 +256,7 @@ let var_to_input
 
 let to_input
     ({ staged_ledger_hash
+     ; staged_total_supply
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; timestamp
@@ -250,6 +267,7 @@ let to_input
   let open Random_oracle.Input.Chunked in
   List.reduce_exn ~f:append
     [ Staged_ledger_hash.to_input staged_ledger_hash
+    ; Currency.Amount.to_input staged_total_supply
     ; Mina_numbers.Index.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.to_input genesis_ledger_hash
     ; Snarked_ledger_state.to_input ledger_proof_statement
@@ -265,6 +283,8 @@ let negative_one
     ~genesis_total_currency ~genesis_body_reference : Value.t =
   { staged_ledger_hash =
       Staged_ledger_hash.genesis ~constraint_constants ~genesis_ledger_hash
+      (*Nothing is staged at genesis, so the staged supply is the snarked one.*)
+  ; staged_total_supply = genesis_total_currency
   ; pending_coinbase_stack_index = Mina_numbers.Index.zero
   ; genesis_ledger_hash
   ; ledger_proof_statement =
@@ -292,6 +312,7 @@ type display =
 
 let display
     ({ staged_ledger_hash
+     ; staged_total_supply
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; ledger_proof_statement
@@ -302,6 +323,7 @@ let display
   { Poly.staged_ledger_hash =
       Visualization.display_prefix_of_string @@ Ledger_hash.to_base58_check
       @@ Staged_ledger_hash.ledger_hash staged_ledger_hash
+  ; staged_total_supply = Currency.Amount.to_string staged_total_supply
   ; pending_coinbase_stack_index =
       Mina_numbers.Index.to_string pending_coinbase_stack_index
   ; genesis_ledger_hash =

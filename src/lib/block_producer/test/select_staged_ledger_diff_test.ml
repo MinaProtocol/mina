@@ -89,7 +89,7 @@ let apply staged_ledger diff =
       ~state_and_body_hash ~coinbase_receiver:(pk producer)
       ~supercharge_coinbase:false ~zkapp_cmd_limit_hardcap:200 ~signature_kind
   with
-  | Ok (_, `Staged_ledger staged_ledger, _, _) ->
+  | Ok (_, `Staged_ledger staged_ledger, _, _, _) ->
       staged_ledger
   | Error e ->
       Error.raise (Staged_ledger.Staged_ledger_error.to_error e)

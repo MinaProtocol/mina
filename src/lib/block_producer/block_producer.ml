@@ -375,6 +375,7 @@ let select_staged_ledger_diff ~commit_id ~logger ~constraint_constants
 
 type applied_staged_ledger_diff =
   { staged_ledger_hash : Staged_ledger_hash.t
+  ; staged_total_supply : Currency.Amount.t
   ; pending_coinbase_stack_index : Mina_numbers.Index.t
   ; ledger_proof : Ledger_proof.Cached.t option
   ; pending_coinbase_update : Pending_coinbase.Update.t
@@ -393,7 +394,8 @@ let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
       ( `Ledger_proof ledger_proof_opt
       , `Staged_ledger transitioned_staged_ledger
       , `Accounts_created _
-      , `Pending_coinbase_update (_advance, pending_coinbase_update) ) ->
+      , `Pending_coinbase_update (_advance, pending_coinbase_update)
+      , `Staged_total_supply staged_total_supply ) ->
       [%log internal] "Hash_new_staged_ledger" ;
       let staged_ledger_hash = Staged_ledger.hash transitioned_staged_ledger in
       [%log internal] "Hash_new_staged_ledger_done" ;
@@ -407,6 +409,7 @@ let apply_staged_ledger_diff ~logger ~constraint_constants ~staged_ledger
       in
       Some
         { staged_ledger_hash
+        ; staged_total_supply
         ; pending_coinbase_stack_index
         ; ledger_proof = ledger_proof_opt
         ; pending_coinbase_update
@@ -544,6 +547,7 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
       | Some
           ( diff
           , { staged_ledger_hash = next_staged_ledger_hash
+            ; staged_total_supply
             ; pending_coinbase_stack_index
             ; ledger_proof = ledger_proof_opt
             ; pending_coinbase_update
@@ -587,8 +591,8 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                   Blockchain_state.create_value ~timestamp:scheduled_time
                     ~genesis_ledger_hash
                     ~staged_ledger_hash:next_staged_ledger_hash
-                    ~pending_coinbase_stack_index ~body_reference
-                    ~ledger_proof_statement
+                    ~staged_total_supply ~pending_coinbase_stack_index
+                    ~body_reference ~ledger_proof_statement
                 in
                 let current_time =
                   Block_time.now time_controller
