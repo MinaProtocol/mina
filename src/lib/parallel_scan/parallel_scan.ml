@@ -840,6 +840,8 @@ module T = struct
 
   [%%versioned_binable
   module Stable = struct
+    [@@@no_toplevel_latest_type]
+
     module V1 = struct
       type ('merge, 'base) t = ('merge, 'base) Binable_arg.Stable.V1.t =
         { trees :
@@ -868,9 +870,23 @@ module T = struct
     end
   end]
 
-  let to_stable = Fn.id
+  type ('merge, 'base) t =
+    { trees : ('merge Merge.t, 'base Base.t) Tree.t Mina_stdlib.Nonempty_list.t
+    ; acc : ('merge * 'base list) option
+    ; curr_job_seq_no : int
+    ; max_base_jobs : int
+    ; delay : int
+    }
+  [@@deriving sexp]
 
-  let of_stable = Fn.id
+  let to_stable { trees; acc; curr_job_seq_no; max_base_jobs; delay } :
+      _ Stable.Latest.t =
+    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
+
+  let of_stable
+      ({ trees; acc; curr_job_seq_no; max_base_jobs; delay } : _ Stable.Latest.t)
+      =
+    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
 
   let create_tree_for_level ~level ~depth ~merge_job ~base_job =
     let rec go :
