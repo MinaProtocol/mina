@@ -83,15 +83,17 @@ Make sure you have the following critical tools installed on the machine which y
 
 - docker (https://docs.docker.com/get-docker/)
  
-### `mina-test-executive` command line breakdown
+### `test_executive` command line breakdown
 
 If you were to run Lucy's test executive directly in the terminal, the command line would look something like this:
 
 ```
-mina-test-executive docker $TEST_NAME --mina-image $MINA_IMAGE --archive-image $ARCHIVE_IMAGE --debug | tee test.log | mina-logproc -i inline -f '!(.level in ["Spam", "Debug"])'
+test_executive docker $TEST_NAME --mina-image $MINA_IMAGE --archive-image $ARCHIVE_IMAGE --debug | tee test.log | logproc -i inline -f '!(.level in ["Spam", "Debug"])'
 ```
 
-Running it directly in the terminal is not the most recommended method, but it is technologically speaking the simplest method (even if not practically the most streamlined) and all the other methods are based on it eventually, and so before moving on, it's worth breaking down the command line arguments and options for `mina-test-executive`.
+Running it directly in the terminal is not the most recommended method, but it is technologically speaking the simplest method (even if not practically the most streamlined) and all the other methods are based on it eventually, and so before moving on, it's worth breaking down the command line arguments and options for `test_executive`.
+
+In these commands, `test_executive` and `logproc` are the executables that you compile from source. The section [Compile Lucy from source](README.md#compile-lucy-from-source) shows how to compile them and how to set the two aliases.
 
 - `local` : the first argument specifies if you'd like to run the testnet locally in docker.  only the `local` option works at the moment
 - `$TEST_NAME`: the second argument is the name of the pre-written test which you wish to run.
@@ -101,42 +103,11 @@ Running it directly in the terminal is not the most recommended method, but it i
 - `--mina-image $MINA_IMAGE`: this must be a url to a docker image which is the mina-daemon.  This is required.  Go to the [mina-daemon dockerhub page](https://hub.docker.com/r/minaprotocol/mina-daemon/tags) or the [mina-daemon GCR page](https://console.cloud.google.com/gcr/images/o1labs-192920/global/mina-daemon) and pick a suitable, preferably recent, image to run the tests with.  When choosing an image, keep in mind the following tips.  1. Usually, you should choose the most recent image from the branch one is currently working on.  2. Generally use "-devnet" images instead of "-mainnet" images for testing, although it usually won't make a difference.  Also, please keep in mind that changes to Lucy itself do not make it into the daemon image, ie they are compiled separately and built into separate images.  This means that if you make changes to Lucy in a branch, the changes will not be reflected in the latest mina image off of the same branch.
 - `--archive-image $ARCHIVE_IMAGE`: this must be a url to a docker image which is the mina-archive.  These can be found in the [mina-archive dockerhub page](https://hub.docker.com/r/minaprotocol/mina-archive/tags) or in the [mina-archive GCR page](https://console.cloud.google.com/gcr/images/o1labs-192920/global/mina-archive).  An archive-image is required even if you're not using archive nodes, in which case any image will do.
 - `--debug`: if this flag is not present, then Lucy will automatically destroy the testnet.  If it is present, it will wait for your to manually prompt it before destroying the testnet.
-- `mina-logproc` is simply an auxiliary program that makes the large quantity of log output from the Lucy test_executive be prettier and more human readable.  It can also filter log lines based on the severity level, usually we filter out `Debug` and `Spam` logs (those log levels are very verbose and are intended for debugging test framework internals).  In the idiomatic command line expression, the bit with `tee test.log` is used to store the raw output into the file `test.log` so that it can be saved and later inspected.
+- `logproc` is simply an auxiliary program that makes the large quantity of log output from the Lucy test_executive be prettier and more human readable.  It can also filter log lines based on the severity level, usually we filter out `Debug` and `Spam` logs (those log levels are very verbose and are intended for debugging test framework internals).  In the idiomatic command line expression, the bit with `tee test.log` is used to store the raw output into the file `test.log` so that it can be saved and later inspected.
 
 ### Running the Lucy test_executive from your local machine
 
-There are several ways to run Lucy: 
-1. Running the mina-test-executive package directly from command line.  (not particularly recommended but it'll be fine)
-2. Running from the pre-built debian package.  (most recommended method)
-3. compiling from source code, then running what you compiled.  (if you want to modify or extend existing tests, or write new tests, then you will need to do this)
-
-We will go over each method in turn.
-
-#### Installing the mina-test-executive package and running directly in command line
-
-The first and most basic way is to use the debian/ubuntu `apt` package manager to download the test_executive, and then run it in the command line directly.  This method isn't recommended for most people-- if you're "most people" then skip ahead to the section [Run Lucy in dockerized form](README.md#run-lucy-in-dockerized-form)
-
-First you must download and install the debian package `mina-test-executive` and you can do that by running the following commands:
-
-```
-echo "deb [trusted=yes] http://packages.o1test.net $(lsb_release -cs) stable" > /etc/apt/sources.list.d/o1.list \
-  && apt-get update --yes \
-  && apt-get install --yes --allow-downgrades "mina-test-executive"
-```
-
-This will put the `mina-test-executive` executable binary in your terminal path.
-
-Once you've configured test executive, the idiomatic command to run Lucy is as follows:
-
-```
-export $TEST_NAME=<test>
-export $MINA_IMAGE="<url to mina daemon image>"
-export $ARCHIVE_IMAGE="<url to mina archiver image>"
-
-mina-test-executive docker $TEST_NAME --mina-image $MINA_IMAGE --archive-image $ARCHIVE_IMAGE --debug | tee test.log | mina-logproc -i inline -f '!(.level in ["Spam", "Debug"])'
-```
-
-If you prefer, it is also idiomatic to just manually edit and execute the `mina-test-executive` line instead of exporting the env vars.
+There is no Debian package of the test executive.  To run Lucy on your machine, compile the test executive from source, then run the compiled executable from the command line.
 
 #### Compile Lucy from source
 
@@ -152,18 +123,31 @@ make build
 dune build src/app/test_executive/test_executive.exe src/app/logproc/logproc.exe
 ```
 
-Once you've compiled the test executive executable binary, you can run the binary the same way as detailed in the section [Installing the mina-test-executive package and running directly in command-line](README.md#installing-the-mina-test-executive-package-and-running-directly-in-command-line).  The only difference is that you will have to provide the path to the binary instead of just typing `mina-test-executive`, because of course you won't have the debian package `mina-test-executive`.  The compiled executable will be at:
+The compiled executables will be at:
 
 ```
 ./_build/default/src/app/test_executive/test_executive.exe
+./_build/default/src/app/logproc/logproc.exe
 ```
 
-Optionally, you can set the following aliases in one's .bashrc or .bash_aliases (protip: aliases don't work if set in .profile):
+Set the following aliases in one's .bashrc or .bash_aliases (protip: aliases don't work if set in .profile), so that the commands in this document work as written:
 
 ```
 alias test_executive=./_build/default/src/app/test_executive/test_executive.exe
 alias logproc=./_build/default/src/app/logproc/logproc.exe
 ```
+
+Once you've compiled the test executive, the idiomatic command to run Lucy is as follows:
+
+```
+export TEST_NAME=<test>
+export MINA_IMAGE="<url to mina daemon image>"
+export ARCHIVE_IMAGE="<url to mina archiver image>"
+
+test_executive docker $TEST_NAME --mina-image $MINA_IMAGE --archive-image $ARCHIVE_IMAGE --debug | tee test.log | logproc -i inline -f '!(.level in ["Spam", "Debug"])'
+```
+
+If you prefer, it is also idiomatic to just manually edit and execute the `test_executive` line instead of exporting the env vars.
 
 
 ### Notes on Docker namespace name

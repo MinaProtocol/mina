@@ -5,6 +5,7 @@
  (libraries
   ;; opam libraries
   async
+  async_kernel
   async_ssl
   caqti
   caqti-driver-postgresql
@@ -12,10 +13,11 @@
   cohttp-async
   conduit-async
   core
+  core_kernel
   uri
-  yojson
   ;; local libraries
   archive_blocks_lib
+  archive_health_queries
   cli_lib
   genesis_constants
   logger

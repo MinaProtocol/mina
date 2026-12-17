@@ -178,8 +178,6 @@ assert_rosetta_binaries() {
     assert_file_captured "$captured_files" "usr/local/bin/rosetta-healthcheck"
     assert_file_captured "$captured_files" "usr/local/bin/rosetta-client"
     assert_file_captured "$captured_files" "usr/local/bin/mina-ocaml-signer"
-    assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-indexer-test"
-    assert_file_captured "$captured_files" "usr/local/bin/mina-rosetta-search-test"
 }
 
 assert_rosetta_configs() {
@@ -393,16 +391,6 @@ MOCKEXE
 
     # All .exe files referenced by builder-helpers.sh (relative to BUILD_DIR)
     create_mock_exe "default/src/app/logproc/logproc.exe"
-    create_mock_exe "default/src/app/test_executive/test_executive.exe"
-    create_mock_exe "default/src/app/batch_txn_tool/batch_txn_tool.exe"
-    create_mock_exe "default/src/test/command_line_tests/command_line_tests.exe"
-    create_mock_exe "default/src/app/benchmarks/benchmarks.exe"
-    create_mock_exe "default/src/app/ledger_export_bench/ledger_export_benchmark.exe"
-    create_mock_exe "default/src/app/disk_caching_stats/disk_caching_stats.exe"
-    create_mock_exe "default/src/app/heap_usage/heap_usage.exe"
-    create_mock_exe "default/src/app/zkapp_limits/zkapp_limits.exe"
-    create_mock_exe "default/src/test/archive/patch_archive_test/patch_archive_test.exe"
-    create_mock_exe "default/src/test/archive/archive_node_tests/archive_node_tests.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_mainnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/rosetta_testnet_signatures.exe"
     create_mock_exe "default/src/app/rosetta/ocaml-signer/signer_mainnet_signatures.exe"
@@ -411,8 +399,6 @@ MOCKEXE
     # build_rosetta_deb / build_rosetta_generic_deb functions.
     create_mock_exe "default/src/app/rosetta/rosetta.exe"
     create_mock_exe "default/src/app/rosetta/ocaml-signer/signer.exe"
-    create_mock_exe "default/src/app/rosetta/indexer_test/indexer_test.exe"
-    create_mock_exe "default/src/app/rosetta/search_test/rosetta_search_test.exe"
     create_mock_exe "default/src/app/rosetta/healthcheck/rosetta_healthcheck.exe"
     create_mock_exe "default/src/app/rosetta/client/rosetta_client_cli.exe"
     create_mock_exe "default/src/app/runtime_genesis_ledger/runtime_genesis_ledger.exe"
@@ -426,7 +412,6 @@ MOCKEXE
     # Unified (profile-dispatched-at-runtime) mina binary, used by
     # copy_common_daemon_apps.
     create_mock_exe "default/src/app/cli/src/mina.exe"
-    create_mock_exe "default/src/test/node_status_mock_server/node_status_mock_server.exe"
     create_mock_exe "default/src/app/mina_archive_healthcheck/mina_archive_healthcheck.exe"
     create_mock_exe "default/src/app/archive/archive.exe"
     create_mock_exe "default/src/app/archive_blocks/archive_blocks.exe"
@@ -435,7 +420,6 @@ MOCKEXE
     create_mock_exe "default/src/app/missing_blocks_auditor/missing_blocks_auditor.exe"
     create_mock_exe "default/src/app/missing_blocks_guardian/missing_blocks_guardian.exe"
     create_mock_exe "default/src/app/replayer/replayer.exe"
-    create_mock_exe "default/src/app/zkapp_test_transaction/zkapp_test_transaction.exe"
     create_mock_exe "default/src/app/delegation_verify/delegation_verify.exe"
     create_mock_exe "default/src/app/dump_slot_ledger/dump_slot_ledger.exe"
     create_mock_exe "default/src/app/mina_graphql_client/mina_graphql_client_app.exe"
@@ -489,11 +473,6 @@ SVCEOF
     mkdir -p "${PROJECT_ROOT}/src/app/archive"
     echo "CREATE TABLE test;" > "${PROJECT_ROOT}/src/app/archive/create_schema.sql"
     echo "ALTER TABLE test;" > "${PROJECT_ROOT}/src/app/archive/migrations.sql"
-
-    # test archive files
-    mkdir -p "${PROJECT_ROOT}/src/test/archive/sample_db"
-    echo "test-data" > "${PROJECT_ROOT}/src/test/archive/sample_db/data.txt"
-    echo "archive-test-file" > "${PROJECT_ROOT}/src/test/archive/test_config.txt"
 
     # delegation verify scripts
     create_mock_exe "src/app/delegation_verify/scripts/authenticate.sh" "$PROJECT_ROOT"
@@ -593,76 +572,25 @@ test_build_daemon_storage_toolbox_deb() {
     assert_control_no_field "$CAPTURED_CONTROL" "Replaces"
 }
 
-test_build_test_executive_deb() {
-    safe_build build_test_executive_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-test-executive" "$CAPTURED_DEB_NAME"
-
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-test-executive"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libssl1.1"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "mina-logproc"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "python3"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "docker-ce"
-    # test_executive reaches libpq through mina_graphql -> archive_lib ->
-    # caqti-driver-postgresql, so it needs libpq5 at run time.
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libpq5"
-
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-test-executive"
-}
-
-test_build_tx_tools_deb() {
-    # Real package containing both tx-tooling binaries.
-    safe_build build_tx_tools_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-tx-tools" "$CAPTURED_DEB_NAME"
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-tx-tools"
-    assert_control_contains "$CAPTURED_CONTROL" "Depends" "libssl1.1"
-
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-batch-txn"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-zkapp-test-transaction"
-
-    # Must Replaces/Breaks the older standalone mina-batch-txn and
-    # mina-zkapp-test-transaction so apt can take over their binaries on upgrade.
-    assert_control_contains "$CAPTURED_CONTROL" "Replaces" "mina-batch-txn"
-    assert_control_contains "$CAPTURED_CONTROL" "Replaces" "mina-zkapp-test-transaction"
-    assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-batch-txn"
-    assert_control_contains "$CAPTURED_CONTROL" "Breaks" "mina-zkapp-test-transaction"
-}
-
-################################################################################
-# Tests: Multi-binary packages
-################################################################################
-
-test_build_functional_test_suite_deb() {
-    safe_build build_functional_test_suite_deb
-    build_succeeded || return
-
-    load_captured_state
-    assert_eq "deb name" "mina-test-suite" "$CAPTURED_DEB_NAME"
-    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-test-suite"
-
-    # Test binaries
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-command-line-tests"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-benchmarks"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-ledger-export-benchmark"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-disk-caching-stats"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-heap-usage"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-zkapp-limits"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-patch-archive-test"
-    assert_file_captured "$CAPTURED_FILES" "usr/local/bin/mina-archive-node-test"
-
-    # Archive test data (copied via cp -r and rsync)
-    assert_file_captured "$CAPTURED_FILES" "etc/mina/test/archive/test_config.txt"
-    assert_file_captured "$CAPTURED_FILES" "etc/mina/test/archive/sample_db/data.txt"
-}
-
 ################################################################################
 # Tests: Rosetta packages
 ################################################################################
+
+test_build_rosetta_generic_deb() {
+    safe_build build_rosetta_generic_deb
+    build_succeeded || return
+
+    load_captured_state
+    assert_eq "deb name" "mina-rosetta-generic" "$CAPTURED_DEB_NAME"
+    assert_control_field "$CAPTURED_CONTROL" "Package" "mina-rosetta-generic"
+    assert_rosetta_binaries "$CAPTURED_FILES"
+    assert_rosetta_configs "$CAPTURED_FILES"
+
+    # Test executables are not packaged; the Rosetta tests restore them from
+    # the apps cache.
+    assert_file_not_captured "$CAPTURED_FILES" "usr/local/bin/mina-rosetta-indexer-test"
+    assert_file_not_captured "$CAPTURED_FILES" "usr/local/bin/mina-rosetta-search-test"
+}
 
 test_build_rosetta_mainnet_deb() {
     safe_build build_rosetta_deb mainnet
@@ -1466,13 +1394,9 @@ main() {
     # Simple packages
     run_test test_build_logproc_deb
     run_test test_build_daemon_storage_toolbox_deb
-    run_test test_build_test_executive_deb
-    run_test test_build_tx_tools_deb
-
-    # Multi-binary packages
-    run_test test_build_functional_test_suite_deb
 
     # Rosetta packages
+    run_test test_build_rosetta_generic_deb
     run_test test_build_rosetta_mainnet_deb
     run_test test_build_rosetta_devnet_deb
 

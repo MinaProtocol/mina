@@ -12,6 +12,9 @@ libp2p_helper: ../../libp2p_ipc/libp2p_ipc.capnp.go
 	$(WRAPAPP) ../../../scripts/build-go-helper.sh libp2p_helper
 
 test: ../../libp2p_ipc/libp2p_ipc.capnp.go
+	cd src \
+		&& (ulimit -n 65536 || true) \
+		&& $(GO) test -short -timeout 60m .
 	cd src/libp2p_helper \
 		&& (ulimit -n 65536 || true) \
 		&& $(GO) test -short -timeout 60m

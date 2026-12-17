@@ -2230,7 +2230,7 @@ let archive_blocks =
                      send_versioned_precomputed_block block_json
                else if extensional_flag then
                  let%bind extensional_block =
-                   Archive_lib.Extensional.Block.of_yojson block_json
+                   Archive_rpc.Extensional.Block.of_yojson block_json
                    |> Result.map_error ~f:(fun err ->
                           Error.tag_arg (Error.of_string err)
                             "Could not parse JSON as an extensional block from \
@@ -2573,7 +2573,11 @@ module Visualization = struct
 
     let command =
       create_command ~name Daemon_rpcs.Visualization.Registered_masks.rpc
-        ~f:(fun filename () -> Visualization_message.success name filename)
+        ~f:(fun filename -> function
+        | `Active () ->
+            Visualization_message.success name filename
+        | `Bootstrapping ->
+            Visualization_message.bootstrap name )
   end
 
   let command_group =
