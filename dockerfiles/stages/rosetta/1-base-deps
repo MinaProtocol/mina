@@ -31,7 +31,6 @@ RUN apt-get update --quiet --yes \
     curl \
     build-essential \
     dnsutils \
-    dumb-init \
     gettext \
     gnupg2 \
     libgmp10 \
