@@ -767,31 +767,6 @@ let signed_amount =
           ~resolve:(fun _ amount -> Currency.Amount.Signed.magnitude amount)
       ] )
 
-let fee_excess : (Mina_lib.t, Fee_excess.t option) typ =
-  let module M = Fee_excess.Poly in
-  obj "FeeExcess" ~doc:"Fee excess divided into left, right components"
-    ~fields:(fun _ ->
-      [ field "feeTokenLeft"
-          ~args:Arg.[]
-          ~doc:"Token id for left component of fee excess"
-          ~typ:(non_null token_id)
-          ~resolve:(fun _ ({ fee_token_l; _ } : _ M.t) -> fee_token_l)
-      ; field "feeExcessLeft"
-          ~args:Arg.[]
-          ~doc:"Fee for left component of fee excess" ~typ:(non_null signed_fee)
-          ~resolve:(fun _ ({ fee_excess_l; _ } : _ M.t) -> fee_excess_l)
-      ; field "feeTokenRight"
-          ~args:Arg.[]
-          ~doc:"Token id for right component of fee excess"
-          ~typ:(non_null token_id)
-          ~resolve:(fun _ ({ fee_token_r; _ } : _ M.t) -> fee_token_r)
-      ; field "feeExcessRight"
-          ~args:Arg.[]
-          ~doc:"Fee for right component of fee excess"
-          ~typ:(non_null signed_fee)
-          ~resolve:(fun _ ({ fee_excess_r; _ } : _ M.t) -> fee_excess_r)
-      ] )
-
 let work_statement =
   obj "WorkDescription"
     ~doc:
@@ -817,26 +792,26 @@ let work_statement =
           ~args:Arg.[]
           ~resolve:(fun _ { Transaction_snark.Statement.Poly.target; _ } ->
             target.second_pass_ledger )
-      ; field "feeExcess" ~typ:(non_null fee_excess)
-          ~doc:
-            "Total transaction fee that is not accounted for in the transition \
-             from source ledger to target ledger"
+      ; field "sourceFeeExcess" ~typ:(non_null signed_fee)
+          ~doc:"Unsettled transaction fees at the source ledger"
           ~args:Arg.[]
-          ~resolve:(fun _ ({ fee_excess; _ } : Transaction_snark.Statement.t) ->
-            fee_excess )
-      ; field "supplyIncrease" ~typ:(non_null amount)
-          ~doc:"Increase in total supply"
+          ~resolve:(fun _ ({ source; _ } : Transaction_snark.Statement.t) ->
+            source.fee_excess )
+      ; field "targetFeeExcess" ~typ:(non_null signed_fee)
+          ~doc:"Unsettled transaction fees at the target ledger"
           ~args:Arg.[]
-          ~deprecated:(Deprecated (Some "Use supplyChange"))
-          ~resolve:(fun _
-                        ({ supply_increase; _ } : Transaction_snark.Statement.t) ->
-            supply_increase.magnitude )
-      ; field "supplyChange" ~typ:(non_null signed_amount)
-          ~doc:"Increase/Decrease in total supply"
+          ~resolve:(fun _ ({ target; _ } : Transaction_snark.Statement.t) ->
+            target.fee_excess )
+      ; field "sourceTotalCurrency" ~typ:(non_null amount)
+          ~doc:"Total currency at the source ledger"
           ~args:Arg.[]
-          ~resolve:(fun _
-                        ({ supply_increase; _ } : Transaction_snark.Statement.t) ->
-            supply_increase )
+          ~resolve:(fun _ ({ source; _ } : Transaction_snark.Statement.t) ->
+            source.total_currency )
+      ; field "targetTotalCurrency" ~typ:(non_null amount)
+          ~doc:"Total currency at the target ledger"
+          ~args:Arg.[]
+          ~resolve:(fun _ ({ target; _ } : Transaction_snark.Statement.t) ->
+            target.total_currency )
       ; field "workId" ~doc:"Unique identifier for a snark work"
           ~typ:(non_null int)
           ~args:Arg.[]
@@ -1118,6 +1093,38 @@ let registers : (Mina_lib.t, Mina_state.Registers.Value.t option) typ =
           ~args:Arg.[]
           ~doc:"Local state" ~typ:(non_null local_state)
           ~resolve:(fun _ ({ local_state; _ } : _ M.t) -> local_state)
+      ; field "feeExcess"
+          ~args:Arg.[]
+          ~doc:"Transaction fees collected but not yet settled"
+          ~typ:(non_null signed_fee)
+          ~resolve:(fun _ ({ fee_excess; _ } : _ M.t) -> fee_excess)
+      ; field "totalCurrency"
+          ~args:Arg.[]
+          ~doc:"Total currency in the ledger at this point"
+          ~typ:(non_null amount)
+          ~resolve:(fun _ ({ total_currency; _ } : _ M.t) -> total_currency)
+      ; field "ledgerAfterCoinbase"
+          ~args:Arg.[]
+          ~doc:"Second-pass ledger hash as of the most recent coinbase"
+          ~typ:(non_null ledger_hash)
+          ~resolve:(fun _ ({ ledger_after_coinbase; _ } : _ M.t) ->
+            ledger_after_coinbase )
+      ; field "totalSupplyAfterCoinbase"
+          ~args:Arg.[]
+          ~doc:"Total currency as of the most recent coinbase"
+          ~typ:(non_null amount)
+          ~resolve:(fun _ ({ total_supply_after_coinbase; _ } : _ M.t) ->
+            total_supply_after_coinbase )
+      ; field "blockchainSnarkedUpToHeight"
+          ~args:Arg.[]
+          ~doc:
+            "Height of the chain the transaction snark covers, as of the most \
+             recent coinbase. A block at or below this height that is \
+             connected to the tip has a staged ledger the snark has already \
+             accounted for."
+          ~typ:(non_null length)
+          ~resolve:(fun _ ({ blockchain_snarked_up_to_height; _ } : _ M.t) ->
+            blockchain_snarked_up_to_height )
       ] )
 
 let snarked_ledger_state :
@@ -1142,14 +1149,6 @@ let snarked_ledger_state :
           ~typ:(non_null ledger_hash)
           ~resolve:(fun _ ({ connecting_ledger_right; _ } : _ M.t) ->
             connecting_ledger_right )
-      ; field "supplyIncrease"
-          ~args:Arg.[]
-          ~typ:(non_null signed_amount)
-          ~resolve:(fun _ ({ supply_increase; _ } : _ M.t) -> supply_increase)
-      ; field "feeExcess"
-          ~args:Arg.[]
-          ~typ:(non_null fee_excess)
-          ~resolve:(fun _ ({ fee_excess; _ } : _ M.t) -> fee_excess)
       ; field "sokDigest"
           ~args:Arg.[]
           ~doc:"Placeholder for SOK digest" ~typ:string
@@ -1283,6 +1282,15 @@ let blockchain_state :
           ~args:Arg.[]
           ~resolve:(fun _ t ->
             Staged_ledger_hash.pending_coinbase_hash (staged_ledger_hash t) )
+      ; field "pendingCoinbaseStackIndex" ~typ:(non_null uint32)
+          ~doc:
+            "Ring slot of the pending coinbase stack for the newest scan state \
+             tree"
+          ~args:Arg.[]
+          ~resolve:(fun _ (blockchain_state, _) ->
+            Mina_numbers.Index.to_uint32
+              (Mina_state.Blockchain_state.pending_coinbase_stack_index
+                 blockchain_state ) )
       ; field "stagedLedgerProofEmitted" ~typ:bool
           ~doc:
             "Block finished a staged ledger, and a proof was emitted from it \
@@ -1585,7 +1593,7 @@ module AccountObj = struct
         , Public_key.Compressed.t option
         , State_hash.t option
         , Account.Timing.t
-        , Permissions.t option
+        , Permissions.Account.t option
         , Zkapp_account.t option )
         Account.Poly.t
     ; locked : bool option
@@ -1638,89 +1646,79 @@ module AccountObj = struct
         ; enum_value "Impossible" ~value:Impossible
         ]
 
-  let set_verification_key_perm =
-    obj "VerificationKeyPermission" ~fields:(fun _ ->
-        [ field "auth" ~typ:(non_null auth_required)
-            ~doc:
-              "Authorization required to set the verification key of the zkApp \
-               associated with the account"
-            ~args:Arg.[]
-            ~resolve:(fun _ (auth, _) -> auth)
-        ; field "txnVersion" ~typ:(non_null string)
-            ~args:Arg.[]
-            ~resolve:(fun _ (_, version) ->
-              Mina_numbers.Txn_version.to_string version )
-        ] )
-
   let account_permissions =
     obj "AccountPermissions" ~fields:(fun _ ->
         [ field "editState" ~typ:(non_null auth_required)
             ~doc:"Authorization required to edit zkApp state"
             ~args:Arg.[]
-            ~resolve:(fun _ permission -> permission.Permissions.Poly.edit_state)
+            ~resolve:(fun _ permission ->
+              permission.Permissions.Account.Poly.edit_state )
         ; field "send" ~typ:(non_null auth_required)
             ~doc:"Authorization required to send tokens"
             ~args:Arg.[]
-            ~resolve:(fun _ permission -> permission.Permissions.Poly.send)
+            ~resolve:(fun _ permission ->
+              permission.Permissions.Account.Poly.send )
         ; field "receive" ~typ:(non_null auth_required)
             ~doc:"Authorization required to receive tokens"
             ~args:Arg.[]
-            ~resolve:(fun _ permission -> permission.Permissions.Poly.receive)
+            ~resolve:(fun _ permission ->
+              permission.Permissions.Account.Poly.receive )
         ; field "access" ~typ:(non_null auth_required)
             ~doc:"Authorization required to access the account"
             ~args:Arg.[]
-            ~resolve:(fun _ permission -> permission.Permissions.Poly.access)
+            ~resolve:(fun _ permission ->
+              permission.Permissions.Account.Poly.access )
         ; field "setDelegate" ~typ:(non_null auth_required)
             ~doc:"Authorization required to set the delegate"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_delegate )
+              permission.Permissions.Account.Poly.set_delegate )
         ; field "setPermissions" ~typ:(non_null auth_required)
             ~doc:"Authorization required to change permissions"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_permissions )
-        ; field "setVerificationKey"
-            ~typ:(non_null set_verification_key_perm)
+              permission.Permissions.Account.Poly.set_permissions )
+        ; field "setVerificationKey" ~typ:(non_null auth_required)
             ~doc:
               "Authorization required to set the verification key of the zkApp \
                associated with the account"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_verification_key )
+              permission.Permissions.Account.Poly.set_verification_key )
         ; field "setZkappUri" ~typ:(non_null auth_required)
             ~doc:
               "Authorization required to change the URI of the zkApp \
                associated with the account "
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_zkapp_uri )
+              permission.Permissions.Account.Poly.set_zkapp_uri )
         ; field "editActionState" ~typ:(non_null auth_required)
             ~doc:"Authorization required to edit the action state"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.edit_action_state )
+              permission.Permissions.Account.Poly.edit_action_state )
         ; field "setTokenSymbol" ~typ:(non_null auth_required)
             ~doc:"Authorization required to set the token symbol"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_token_symbol )
+              permission.Permissions.Account.Poly.set_token_symbol )
         ; field "incrementNonce" ~typ:(non_null auth_required)
             ~doc:"Authorization required to increment the nonce"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.increment_nonce )
+              permission.Permissions.Account.Poly.increment_nonce )
         ; field "setVotingFor" ~typ:(non_null auth_required)
             ~doc:
               "Authorization required to set the state hash the account is \
                voting for"
             ~args:Arg.[]
             ~resolve:(fun _ permission ->
-              permission.Permissions.Poly.set_voting_for )
+              permission.Permissions.Account.Poly.set_voting_for )
         ; field "setTiming" ~typ:(non_null auth_required)
             ~doc:"Authorization required to set the timing of the account"
             ~args:Arg.[]
-            ~resolve:(fun _ permission -> permission.Permissions.Poly.set_timing)
+            ~resolve:(fun _ permission ->
+              permission.Permissions.Account.Poly.set_timing )
         ] )
 
   (* A token symbol or zkApp URI is any bytes on chain. The string field of the
@@ -3082,15 +3080,15 @@ module Input = struct
   end
 
   module ExtensionalBlock = struct
-    type input = Archive_lib.Extensional.Block.t
+    type input = Archive_rpc.Extensional.Block.t
 
     let arg_typ =
       scalar "ExtensionalBlock" ~doc:"Block encoded in extensional block format"
         ~coerce:(fun json ->
           let json = Utils.to_yojson json in
-          Archive_lib.Extensional.Block.of_yojson json )
+          Archive_rpc.Extensional.Block.of_yojson json )
         ~to_json:(fun (x : input) ->
-          Yojson.Safe.to_basic @@ Archive_lib.Extensional.Block.to_yojson x )
+          Yojson.Safe.to_basic @@ Archive_rpc.Extensional.Block.to_yojson x )
   end
 
   module type Numeric_type = sig

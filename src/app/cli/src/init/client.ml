@@ -1079,14 +1079,30 @@ let pending_snark_work =
                  (Array.map
                     ~f:(fun bundle ->
                       Array.map bundle.workBundle ~f:(fun w ->
-                          let fee_excess_left = w.fee_excess.feeExcessLeft in
                           { Cli_lib.Graphql_types.Pending_snark_work.Work
                             .work_id = w.work_id
                           ; fee_excess =
+                              (* The excess is now a register either side of
+                                 the work, so what the work settles is the
+                                 difference between them. *)
                               Currency.Amount.Signed.of_fee
-                                (to_signed_fee_exn fee_excess_left.sign
-                                   fee_excess_left.feeMagnitude )
-                          ; supply_increase = w.supply_increase
+                                (Option.value_exn ~message:"fee excess overflow"
+                                   (Currency.Fee.Signed.add
+                                      (to_signed_fee_exn
+                                         w.target_fee_excess.sign
+                                         w.target_fee_excess.feeMagnitude )
+                                      (Currency.Fee.Signed.negate
+                                         (to_signed_fee_exn
+                                            w.source_fee_excess.sign
+                                            w.source_fee_excess.feeMagnitude ) ) ) )
+                          ; supply_increase =
+                              (* The total currency is a register either side of
+                                 the work, so the supply it adds is the
+                                 difference. *)
+                              Option.value_exn
+                                ~message:"supply increase out of range"
+                                (Currency.Amount.sub w.target_total_currency
+                                   w.source_total_currency )
                           ; source_first_pass_ledger_hash =
                               w.source_first_pass_ledger_hash
                           ; target_first_pass_ledger_hash =
@@ -1988,7 +2004,7 @@ let compile_time_constants =
                )
              ; ( "block_window_duration_ms"
                , `Int
-                   precomputed_values.constraint_constants
+                   precomputed_values.genesis_constants.protocol
                      .block_window_duration_ms )
              ; ("delta", `Int (Unsigned.UInt32.to_int consensus_constants.delta))
              ; ( "sub_windows_per_window"
@@ -2230,7 +2246,7 @@ let archive_blocks =
                      send_versioned_precomputed_block block_json
                else if extensional_flag then
                  let%bind extensional_block =
-                   Archive_lib.Extensional.Block.of_yojson block_json
+                   Archive_rpc.Extensional.Block.of_yojson block_json
                    |> Result.map_error ~f:(fun err ->
                           Error.tag_arg (Error.of_string err)
                             "Could not parse JSON as an extensional block from \
@@ -2467,8 +2483,6 @@ let test_ledger_application =
      and max_depth =
        flag "--max-depth" ~doc:"NN Maximum depth of masks (default: 290)"
          (optional int)
-     and no_new_stack =
-       flag "--old-stack" ~doc:"Use is_new_stack: false (scan state)" no_arg
      and has_second_partition =
        flag "--has-second-partition"
          ~doc:"Assume there is a second partition (scan state)" no_arg
@@ -2500,10 +2514,9 @@ let test_ledger_application =
      let genesis_constants = G.genesis_constants in
      Test_ledger_application.test ~privkey_path
        ~ledger_path:(ledger_path, Stable_db) ?prev_block_path
-       ~first_partition_slots ~no_new_stack ~has_second_partition
-       ~num_txs_per_round ~rounds ~no_masks ~max_depth ~tracing
-       ~transfer_parties_get_actions_events num_txs ~constraint_constants
-       ~genesis_constants ~benchmark )
+       ~first_partition_slots ~has_second_partition ~num_txs_per_round ~rounds
+       ~no_masks ~max_depth ~tracing ~transfer_parties_get_actions_events
+       num_txs ~constraint_constants ~genesis_constants ~benchmark )
 
 let itn_create_accounts =
   let compile_config =

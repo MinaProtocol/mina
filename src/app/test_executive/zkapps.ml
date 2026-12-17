@@ -233,7 +233,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
         ; new_zkapp_account = false
         ; snapp_update =
             { Account_update.Update.dummy with
-              permissions = Set new_permissions
+              permissions = Set (Permissions.Update.of_account new_permissions)
             }
         ; current_auth =
             (* current set_permissions permission requires Signature *)
@@ -291,7 +291,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
         { app_state
         ; delegate = Set new_delegate
         ; verification_key = Set new_verification_key
-        ; permissions = Set new_permissions
+        ; permissions = Set (Permissions.Update.of_account new_permissions)
         ; zkapp_uri = Set new_zkapp_uri
         ; token_symbol = Set new_token_symbol
         ; timing = (* timing can't be updated for an existing account *)
@@ -643,7 +643,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       in
       let permissions_compat =
         compatible requested_update.permissions ledger_update.permissions
-          ~equal:Permissions.equal
+          ~equal:Permissions.Update.equal
       in
       let zkapp_uris_compat =
         compatible requested_update.zkapp_uri ledger_update.zkapp_uri
@@ -745,16 +745,20 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
                  (Network.Node.get_ingress_uri node)
                  account_id
              in
-             if Permissions.equal ledger_permissions permissions_updated then (
+             let permissions_updated =
+               Permissions.Account.of_permissions permissions_updated
+             in
+             if Permissions.Account.equal ledger_permissions permissions_updated
+             then (
                [%log info] "Ledger, updated permissions are equal" ;
                return () )
              else (
                [%log error] "Ledger, updated permissions differ"
                  ~metadata:
                    [ ( "ledger_permissions"
-                     , Permissions.to_yojson ledger_permissions )
+                     , Permissions.Account.to_yojson ledger_permissions )
                    ; ( "updated_permissions"
-                     , Permissions.to_yojson permissions_updated )
+                     , Permissions.Account.to_yojson permissions_updated )
                    ] ;
                Malleable_error.hard_error
                  (Error.of_string
@@ -773,7 +777,14 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
            (Network.Node.get_ingress_uri node)
            zkapp_command_insufficient_fee "Insufficient fee" )
     in
-    let%bind () = wait_for t (Wait_condition.blocks_to_be_produced 1) in
+    let%bind () =
+      (* This wait only lines the following sends up with a fresh block, so a
+         block that arrives a slot or two late is fine: allow the whole hard
+         timeout (6 slots) before reporting a soft timeout. *)
+      wait_for t
+        (Wait_condition.with_timeouts ~soft_timeout:(Network_time_span.Slots 6)
+           (Wait_condition.blocks_to_be_produced 1) )
+    in
     let%bind.Deferred () =
       (* Wait for the start of the next slot, attempting to submit all commands
          within the same slot.
@@ -792,7 +803,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
           |> Int64.to_float |> Time.Span.of_ms |> Time.of_span_since_epoch
         in
         let block_duration_ms =
-          constants.constraint_constants.block_window_duration_ms
+          constants.genesis_constants.protocol.block_window_duration_ms
           |> Int.to_float
         in
         let current_slot_span_ms =
