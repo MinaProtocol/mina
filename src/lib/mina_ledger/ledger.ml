@@ -162,10 +162,11 @@ module Ledger_inner = struct
     module Location = Location_at_depth
     module Location_binable = Location_binable
 
-    module Lookup_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+    module Lookup_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
       module Key = Key
       module Token_id = Token_id
       module Account_id = Account_id
+      module Hashed_account_id = Hashed_account_id
     end)
   end
 

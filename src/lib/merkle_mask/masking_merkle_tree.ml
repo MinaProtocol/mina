@@ -688,10 +688,7 @@ module Make (Inputs : Inputs_intf.S) = struct
         let t = repr t in
         t.current_location <- Some last_location ;
         Mina_stdlib.Nonempty_list.iter account_to_location_list
-          ~f:(fun (account_id, location) ->
-            self_set_location t
-              (Hashed_account_id.of_account_id account_id)
-              location )
+          ~f:(fun (key, data) -> self_set_location t key data)
 
       let set_raw_account_batch t locations_and_accounts =
         let t = repr t in

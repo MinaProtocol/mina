@@ -15,6 +15,17 @@ module Public_key_hash_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
   module Hashed_account_id = Hashed_account_id
 end)
 
+module Hashed_sexp_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+  module Key = Hashed_account_id.Public_key_hash
+  module Token_id = Token_id
+
+  module Account_id = struct
+    include Hashed_account_id
+
+    let public_key = public_key_hash
+  end
+end)
+
 let key =
   Signature_lib.Public_key.Compressed.of_base58_check_exn
     "B62qiy32p8kAKnny8ZFwoMhYpBppM1DWVCqAPBYNcXnsAHhnfAAuXgg"
@@ -56,17 +67,18 @@ let public_key_hash_keys_unchanged () =
 
 module Rocksdb_inputs
     (Keys : Merkle_ledger.Intf.LOOKUP_KEYS
-              with type key := Key.t
+              with type key := Hashed_account_id.Public_key_hash.t
                and type token_id := Token_id.t
-               and type account_id := Account_id.t) =
+               and type account_id := Hashed_account_id.t) =
 struct
   include Test_database_in_mem.Inputs
   module Kvdb = Rocksdb.Database
   module Lookup_keys = Keys
 end
 
-module Sexp_db = Merkle_ledger.Database.Make (Rocksdb_inputs (Sexp_keys))
-module Binary_db = Merkle_ledger.Database.Make (Rocksdb_inputs (Binary_keys))
+module Sexp_db = Merkle_ledger.Database.Make (Rocksdb_inputs (Hashed_sexp_keys))
+module Public_key_hash_db =
+  Merkle_ledger.Database.Make (Rocksdb_inputs (Public_key_hash_keys))
 
 let depth = 4
 
@@ -94,7 +106,7 @@ let refuses_other_format () =
           |> Or_error.ok_exn
           : [ `Added | `Existed ] * Sexp_db.Location.t ) ;
       Sexp_db.close db ;
-      refuses ~create:(Binary_db.create ~directory_name ~depth) ;
+      refuses ~create:(Public_key_hash_db.create ~directory_name ~depth) ;
       let db = Sexp_db.create ~directory_name ~depth () in
       assert (
         Option.is_some
@@ -102,22 +114,28 @@ let refuses_other_format () =
       Sexp_db.close db ) ;
   with_directory ~f:(fun directory_name ->
       let account = Quickcheck.random_value Account.gen in
-      let db = Binary_db.create ~directory_name ~depth ~fresh:true () in
+      let db =
+        Public_key_hash_db.create ~directory_name ~depth ~fresh:true ()
+      in
       ignore
-        ( Binary_db.get_or_create_account db (Account.identifier account) account
+        ( Public_key_hash_db.get_or_create_account db
+            (Account.identifier account)
+            account
           |> Or_error.ok_exn
-          : [ `Added | `Existed ] * Binary_db.Location.t ) ;
-      Binary_db.close db ;
+          : [ `Added | `Existed ] * Public_key_hash_db.Location.t ) ;
+      Public_key_hash_db.close db ;
       refuses ~create:(Sexp_db.create ~directory_name ~depth) ;
-      let db = Binary_db.create ~directory_name ~depth () in
+      let db = Public_key_hash_db.create ~directory_name ~depth () in
       assert (
         Option.is_some
-          (Binary_db.location_of_account db (Account.identifier account)) ) ;
-      Binary_db.close db )
+          (Public_key_hash_db.location_of_account db
+             (Account.identifier account) ) ) ;
+      Public_key_hash_db.close db )
 
 let empty_takes_first_format () =
   with_directory ~f:(fun directory_name ->
-      Binary_db.close (Binary_db.create ~directory_name ~depth ()) ;
+      Public_key_hash_db.close
+        (Public_key_hash_db.create ~directory_name ~depth ()) ;
       refuses ~create:(Sexp_db.create ~directory_name ~depth) )
 
 let tests =

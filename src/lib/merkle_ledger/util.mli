@@ -50,7 +50,7 @@ module type Common_inputs_intf = sig
   val set_location_batch :
        last_location:Location.t
     -> Base.t
-    -> (Account_id.t * Location.t) Mina_stdlib.Nonempty_list.t
+    -> (Hashed_account_id.t * Location.t) Mina_stdlib.Nonempty_list.t
     -> unit
 end
 

@@ -370,9 +370,9 @@ module Inputs = struct
 
     module Lookup_keys :
       LOOKUP_KEYS
-        with type key := Key.t
+        with type key := Hashed_account_id.Public_key_hash.t
          and type token_id := Token_id.t
-         and type account_id := Account_id.t
+         and type account_id := Hashed_account_id.t
   end
 end
 
