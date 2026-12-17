@@ -72,7 +72,7 @@ in  { pipeline =
                           }
                     , label = label
                     , key = key
-                    , target = Size.Integration
+                    , target = Size.Generic
                     , soft_fail = Some (B/SoftFail.Boolean False)
                     , docker = None Docker.Type
                     , timeout_in_minutes = Some +420
