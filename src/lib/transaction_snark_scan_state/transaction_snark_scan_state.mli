@@ -302,3 +302,9 @@ val read_all_proofs_from_disk : t -> Stable.Latest.t
     copied from the proof cache as stored, and base jobs are loaded one at a
     time. Each call to [size] or [write] reads them again. *)
 val bin_writer_stable : t Bin_prot.Type_class.writer
+
+module For_tests : sig
+  (** The transactions in the trees that haven't emitted a proof, oldest
+      first. *)
+  val pending_transactions : t -> Transaction_with_witness.t list
+end

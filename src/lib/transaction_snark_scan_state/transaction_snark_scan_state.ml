@@ -1933,3 +1933,8 @@ let bin_writer_stable : t Bin_prot.Type_class.writer =
         let pos = tx_list.write buf ~pos txs in
         border_status.write buf ~pos border )
   }
+
+module For_tests = struct
+  let pending_transactions t =
+    List.concat (Parallel_scan.pending_data t.scan_state)
+end
