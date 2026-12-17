@@ -1806,18 +1806,20 @@ let%test_module "scans" =
           Quickcheck.test g ~sexp_of:[%sexp_of: (int64, int64) State.t]
             ~trials:50 ~f:(fun s ->
               let hash_s = State.hash s Int64.to_string Int64.to_string in
+              let stable = State.to_stable s in
               let sz =
                 State.Stable.Latest.bin_size_t Int64.bin_size_t Int64.bin_size_t
-                  s
+                  stable
               in
               let buf = Bin_prot.Common.create_buf sz in
               ignore
                 ( State.Stable.Latest.bin_write_t Int64.bin_write_t
-                    Int64.bin_write_t buf ~pos:0 s
+                    Int64.bin_write_t buf ~pos:0 stable
                   : int ) ;
               let deserialized =
                 State.Stable.Latest.bin_read_t Int64.bin_read_t Int64.bin_read_t
                   ~pos_ref:(ref 0) buf
+                |> State.of_stable
               in
               let new_hash =
                 State.hash deserialized Int64.to_string Int64.to_string
