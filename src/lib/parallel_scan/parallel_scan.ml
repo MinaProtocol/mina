@@ -759,17 +759,19 @@ module Tree = struct
         in
         curr ^ subtree
 
-  let required_job_count = function
-    | Node { value = (w1, w2), _; _ } ->
-        Weight.merge.get w1 + Weight.merge.get w2
-    | Leaf (w, _) ->
-        Weight.merge.get w
+  (** The number of jobs still to be completed on [level]. *)
+  let required_job_count ~depth ~level tree =
+    List.length (jobs_on_level ~depth ~level tree)
 
-  let available_space = function
-    | Node { value = (w1, w2), _; _ } ->
-        Weight.base.get w1 + Weight.base.get w2
-    | Leaf (w, _) ->
-        Weight.base.get w
+  (** The number of empty leaves. *)
+  let available_space :
+      (_ * 'merge_job Merge.Job.t, _ * 'base_job Base.Job.t) t -> int =
+   fun tree ->
+    fold_depth ~init:0
+      ~f_merge:(fun _ count _ -> count)
+      ~f_base:(fun count (_, job) ->
+        match job with Base.Job.Empty -> count + 1 | Full _ -> count )
+      tree
 
   let view_jobs_with_position (tree : ('a, 'd) t) fa fd : 'c Job_view.t list =
     let f_merge acc a =
@@ -1201,18 +1203,21 @@ let add_merge_jobs :
             let%bind trees, scan_result, jobs = acc in
             if i % delay = delay - 1 && not (List.is_empty jobs) then
               (*Every nth (n=delay) tree*)
+              let level = depth - (i / delay) in
+              let required_job_count =
+                Tree.required_job_count ~depth ~level tree
+              in
               match
                 Tree.update
-                  (List.take jobs (Tree.required_job_count tree))
-                  ~update_level:(depth - (i / delay))
-                  ~sequence_no:state.curr_job_seq_no ~weight_lens:Weight.merge
-                  tree
+                  (List.take jobs required_job_count)
+                  ~update_level:level ~sequence_no:state.curr_job_seq_no
+                  ~weight_lens:Weight.merge tree
               with
               | Ok (tree', scan_result') ->
                   Ok
                     ( tree' :: trees
                     , scan_result'
-                    , List.drop jobs (Tree.required_job_count tree) )
+                    , List.drop jobs required_job_count )
               | Error e ->
                   Error
                     (Error.tag_arg e "Error while adding merge jobs to tree"
