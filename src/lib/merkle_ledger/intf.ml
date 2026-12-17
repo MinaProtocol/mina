@@ -396,6 +396,8 @@ module Ledger = struct
 
     type account_id_set
 
+    type hashed_account_id
+
     type index = int
 
     (** no deriving, purposely; signatures that include this one may add deriving *)
@@ -470,6 +472,15 @@ module Ledger = struct
 
     val location_of_account_batch :
       t -> account_id list -> (account_id * Location.t option) list
+
+    (** [location_of_account], for a caller that has the hash of the public
+        key. *)
+    val location_of_hashed_account : t -> hashed_account_id -> Location.t option
+
+    val location_of_hashed_account_batch :
+         t
+      -> hashed_account_id list
+      -> (hashed_account_id * Location.t option) list
 
     (** This may return an error if the ledger is full. *)
     val get_or_create_account :
@@ -558,6 +569,8 @@ module Ledger = struct
 
     type account_id_set
 
+    type hashed_account_id
+
     type account
 
     type hash
@@ -577,6 +590,7 @@ module Ledger = struct
          and type token_id_set := token_id_set
          and type account_id := account_id
          and type account_id_set := account_id_set
+         and type hashed_account_id := hashed_account_id
          and type hash := hash
          and type root_hash := hash
          and type account := account

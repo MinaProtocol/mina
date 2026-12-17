@@ -180,6 +180,7 @@ module Ledger_inner = struct
        and type token_id := Token_id.t
        and type token_id_set := Token_id.Set.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type account_id := Account_id.t
 
   module Mask_maps = Mask_maps.F (Location_at_depth)
@@ -207,6 +208,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t =
     Merkle_ledger.Any_ledger.Make_base (Inputs)
 
@@ -220,6 +222,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type location := Location_at_depth.t
        and type parent := Any_ledger.M.t
@@ -256,6 +259,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type location := Location_at_depth.t
        and type parent := Any_ledger.M.t
@@ -276,6 +280,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type root_hash := Hash.t
        and type unattached_mask := Mask.t
@@ -321,6 +326,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type converted_account := Account.Hardfork.t
        and type primary_ledger = Db.t
        and type converting_ledger = Hardfork_db.t =
@@ -514,6 +520,7 @@ module Ledger_inner = struct
          and type token_id_set := Token_id.Set.t
          and type account_id := Account_id.t
          and type account_id_set := Account_id.Set.t
+         and type hashed_account_id := Hashed_account_id.t
          and type converted_account := Account.Hardfork.t
          and type primary_ledger = Db.t
          and type converting_ledger = Hardfork_db.t =

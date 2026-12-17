@@ -753,25 +753,33 @@ module Make (Inputs : Inputs_intf.S) = struct
               failwith "Expected mask current location to represent an account"
           )
 
-    let self_lookup_account ~(maps : maps_t) account_id =
-      let hashed_account_id = Hashed_account_id.of_account_id account_id in
+    let self_lookup_account ~(maps : maps_t) hashed_account_id =
       if Set.mem maps.non_existent_accounts hashed_account_id then Some None
       else
         Option.map ~f:Option.some @@ Map.find maps.locations hashed_account_id
 
-    let location_of_account t account_id =
+    let location_of_hashed_account t hashed_account_id =
       let t = repr t in
       let maps, ancestor = maps_and_ancestor t in
-      match self_lookup_account ~maps account_id with
+      match self_lookup_account ~maps hashed_account_id with
       | Some r ->
           r
       | None ->
-          Base.location_of_account ancestor account_id
+          Base.location_of_hashed_account ancestor hashed_account_id
 
-    let location_of_account_batch t =
+    let location_of_hashed_account_batch t =
       self_find_or_batch_lookup
         (fun ~maps id -> (id, self_lookup_account ~maps id))
-        Base.location_of_account_batch (repr t)
+        Base.location_of_hashed_account_batch (repr t)
+
+    let location_of_account t account_id =
+      location_of_hashed_account t (Hashed_account_id.of_account_id account_id)
+
+    let location_of_account_batch t account_ids =
+      List.map account_ids ~f:Hashed_account_id.of_account_id
+      |> location_of_hashed_account_batch t
+      |> List.map2_exn account_ids ~f:(fun account_id (_, location) ->
+             (account_id, location) )
 
     (* Adds specified accounts to the mask by laoding them from parent ledger.
 
@@ -782,7 +790,10 @@ module Make (Inputs : Inputs_intf.S) = struct
     *)
     let unsafe_preload_accounts_from_parent t account_ids =
       assert_is_attached t ;
-      let locations = location_of_account_batch t account_ids in
+      let locations =
+        location_of_hashed_account_batch t
+          (List.map account_ids ~f:Hashed_account_id.of_account_id)
+      in
       let non_empty_locations, empty_keys =
         List.partition_map locations ~f:(function
           | _, Some loc ->
@@ -794,8 +805,7 @@ module Make (Inputs : Inputs_intf.S) = struct
           { maps with
             non_existent_accounts =
               Set.union maps.non_existent_accounts
-                (Hashed_account_id.Set.of_list
-                   (List.map ~f:Hashed_account_id.of_account_id empty_keys) )
+                (Hashed_account_id.Set.of_list empty_keys)
           } ) ;
       let accounts = get_batch t non_empty_locations in
       let empty_locations =
@@ -990,7 +1000,9 @@ module Make (Inputs : Inputs_intf.S) = struct
             add_location ()
           else
             (* not in mask, maybe in parent *)
-            match Base.location_of_account ancestor account_id with
+            match
+              Base.location_of_hashed_account ancestor hashed_account_id
+            with
             | Some location ->
                 Ok (`Existed, location)
             | None ->

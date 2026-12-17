@@ -28,6 +28,7 @@ module Db :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
 
 module Hardfork_db :
   Merkle_ledger.Intf.Ledger.DATABASE
@@ -41,6 +42,7 @@ module Hardfork_db :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
 
 module Any_ledger :
   Merkle_ledger.Intf.Ledger.ANY
@@ -51,6 +53,7 @@ module Any_ledger :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type hash := Ledger_hash.t
 
 module Mask :
@@ -63,6 +66,7 @@ module Mask :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type hash := Ledger_hash.t
      and type location := Location.t
      and type parent := Any_ledger.M.t
@@ -78,6 +82,7 @@ module Maskable :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type hash := Ledger_hash.t
      and type root_hash := Ledger_hash.t
      and type unattached_mask := Mask.t
@@ -100,6 +105,7 @@ end) :
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type converted_account := Account.Hardfork.t
      and type primary_ledger = Db.t
      and type converting_ledger = Hardfork_db.t
@@ -116,6 +122,7 @@ include
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type t = Mask.Attached.t
      and type attached_mask = Mask.Attached.t
      and type unattached_mask = Mask.t

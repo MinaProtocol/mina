@@ -446,19 +446,24 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         ~key_data_pairs:(add_batch_create mdb pks_to_tokens)
   end
 
-  let location_of_account t account_id =
-    match
-      Account_location.get t (Hashed_account_id.of_account_id account_id)
-    with
+  let location_of_hashed_account t key =
+    match Account_location.get t key with
     | Error _ ->
         None
     | Ok location ->
         Some location
 
-  let location_of_account_batch t keys =
-    List.zip_exn keys
-      (Account_location.get_batch t
-         (List.map keys ~f:Hashed_account_id.of_account_id) )
+  let location_of_hashed_account_batch t keys =
+    List.zip_exn keys (Account_location.get_batch t keys)
+
+  let location_of_account t account_id =
+    location_of_hashed_account t (Hashed_account_id.of_account_id account_id)
+
+  let location_of_account_batch t account_ids =
+    List.map account_ids ~f:Hashed_account_id.of_account_id
+    |> location_of_hashed_account_batch t
+    |> List.map2_exn account_ids ~f:(fun account_id (_, location) ->
+           (account_id, location) )
 
   let last_filled t = Account_location.last_location t
 
