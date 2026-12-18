@@ -1817,5 +1817,88 @@ let suite () =
                       Transaction_status.Failure.Update_not_permitted_balance
                     ~new_kp ~spec ledger ;
                   Async.Deferred.return () ) ) )
+
+    let fee_receiver_transactions ~receiver ~other_receiver =
+      let fee = U.constraint_constants.account_creation_fee in
+      let fee_transfer pk1 pk2 =
+        let single receiver_pk =
+          Fee_transfer.Single.create ~receiver_pk ~fee
+            ~fee_token:Token_id.default
+        in
+        Transaction.Fee_transfer
+          ( Fee_transfer.create (single pk1) (Option.map pk2 ~f:single)
+          |> Or_error.ok_exn )
+      in
+      let coinbase receiver fee_receiver =
+        let fee_transfer =
+          Option.map fee_receiver ~f:(fun receiver_pk ->
+              Coinbase.Fee_transfer.create ~receiver_pk ~fee )
+        in
+        Transaction.Coinbase
+          ( Coinbase.create ~amount:U.constraint_constants.coinbase_amount
+              ~receiver ~fee_transfer
+          |> Or_error.ok_exn )
+      in
+      function
+      | `Only_fee_transfer ->
+          fee_transfer receiver None
+      | `First_fee_transfer ->
+          fee_transfer receiver (Some other_receiver)
+      | `Second_fee_transfer ->
+          fee_transfer other_receiver (Some receiver)
+      | `Coinbase ->
+          coinbase receiver None
+      | `Coinbase_with_fee_transfer ->
+          coinbase receiver (Some other_receiver)
+      | `Coinbase_fee_transfer ->
+          coinbase other_receiver (Some receiver)
+
+    let () =
+      let open Mina_transaction_logic.For_tests in
+      List.iter
+        [ ("Signature", Permissions.Auth_required.Signature)
+        ; ("Proof", Permissions.Auth_required.Proof)
+        ]
+        ~f:(fun (access_name, access) ->
+          List.iter
+            [ ( "only fee transfer"
+              , `Only_fee_transfer
+              , Transaction_status.Failure.Update_not_permitted_access )
+            ; ( "first fee transfer"
+              , `First_fee_transfer
+              , Transaction_status.Failure.Update_not_permitted_balance )
+            ; ( "second fee transfer"
+              , `Second_fee_transfer
+              , Transaction_status.Failure.Update_not_permitted_access )
+            ; ( "coinbase"
+              , `Coinbase
+              , Transaction_status.Failure.Update_not_permitted_access )
+            ; ( "coinbase with fee transfer"
+              , `Coinbase_with_fee_transfer
+              , Transaction_status.Failure.Update_not_permitted_balance )
+            ; ( "coinbase fee transfer"
+              , `Coinbase_fee_transfer
+              , Transaction_status.Failure.Update_not_permitted_access )
+            ]
+            ~f:(fun (position_name, position, expected_failure) ->
+              test
+                (sprintf "Failed %s to zkapp account- Access=%s" position_name
+                   access_name )
+              @@ fun () ->
+              Quickcheck.test ~trials:1 U.gen_snapp_ledger
+                ~f:(fun ({ init_ledger; specs }, new_kp) ->
+                  Ledger.with_ledger ~depth:U.ledger_depth ~f:(fun ledger ->
+                      Init_ledger.init
+                        (module Ledger.Ledger_inner)
+                        init_ledger ledger ;
+                      let receiver = Public_key.compress new_kp.public_key in
+                      let other_receiver = (List.hd_exn specs).receiver in
+                      Transaction_snark.For_tests.create_trivial_zkapp_account
+                        ~permissions:{ Permissions.user_default with access }
+                        ~vk ~ledger receiver ;
+                      U.test_transaction_union
+                        ~expected_failure:[ expected_failure ] ledger
+                        (fee_receiver_transactions ~receiver ~other_receiver
+                           position ) ) ) ) )
   end in
   ()
