@@ -1,4 +1,6 @@
 use kimchi::circuits::{
+    berkeley_columns::{BerkeleyChallengeTerm, Column},
+    constraints::FeatureFlags,
     expr::FeatureFlag,
     lookup::{
         lookups::{LookupFeatures, LookupPattern, LookupPatterns},
@@ -6,12 +8,14 @@ use kimchi::circuits::{
         tables::caml::CamlLookupTable,
     },
 };
+use kimchi::linearization::{FfiConstantTerm, FfiPolishToken};
 use kimchi::proof::{caml::CamlRecursionChallenge, PointEvaluations};
 use kimchi_stubs::{
     // we must import all here, to have access to the derived functions
     arkworks::{bigint_256::*, group_affine::*, group_projective::*, pasta_fp::*, pasta_fq::*},
     field_vector::{fp::*, fq::*},
     gate_vector::{fp::*, fq::*},
+    linearization::*,
     oracles::{fp::*, fq::*, CamlOracles},
     pasta_fp_plonk_index::*,
     pasta_fp_plonk_proof::*,
@@ -118,10 +122,16 @@ fn generate_types_bindings(mut w: impl std::io::Write, env: &mut Env) {
     decl_type!(w, env, LookupPattern => "lookup_pattern");
     decl_type!(w, env, LookupPatterns => "lookup_patterns");
     decl_type!(w, env, LookupFeatures => "lookup_features");
+    decl_type!(w, env, FeatureFlags => "feature_flags");
     decl_type!(w, env, FeatureFlag => "feature_flag");
     decl_type!(w, env, CamlCircuitGate<T1> => "circuit_gate");
 
     decl_type!(w, env, CurrOrNext => "curr_or_next");
+
+    decl_type!(w, env, Column => "column");
+    decl_type!(w, env, BerkeleyChallengeTerm => "challenge_term");
+    decl_type!(w, env, FfiConstantTerm => "constant_term");
+    decl_type!(w, env, FfiPolishToken => "polish_token_for_ocaml_evaluation_order");
 
     decl_type!(w, env, CamlOracles<T1> => "oracles");
     decl_module!(w, env, "VerifierIndex", {
@@ -489,6 +499,11 @@ fn generate_kimchi_bindings(mut w: impl std::io::Write, env: &mut Env) {
                 decl_func!(w, env, caml_pasta_fq_plonk_proof_dummy => "dummy");
                 decl_func!(w, env, caml_pasta_fq_plonk_proof_deep_copy => "deep_copy");
             });
+        });
+
+        decl_module!(w, env, "Linearization", {
+            decl_func!(w, env, fp_linearization_tokens => "fp_linearization_tokens");
+            decl_func!(w, env, fq_linearization_tokens => "fq_linearization_tokens");
         });
     });
 }
