@@ -1919,16 +1919,6 @@ module Make (L : Ledger_intf.S) :
             , `Has_permission_to_receive
                 (Account.has_permission_to_receive receiver_account) ) )
 
-  (* The transaction snark asserts this for the account in its fee payer
-     position: the last receiver of a fee transfer, and the fee transfer
-     receiver of a coinbase, or the coinbase receiver if there is none.
-  *)
-  let check_access_without_authorization account =
-    if Account.has_permission_to_access_without_authorization account then Ok ()
-    else
-      Or_error.error_string
-        Transaction_status.Failure.(describe Update_not_permitted_access)
-
   let no_failure = []
 
   let update_failed =
@@ -1973,7 +1963,6 @@ module Make (L : Ledger_intf.S) :
         let a, action, `Has_permission_to_receive can_receive =
           has_permission_to_receive ~ledger:t account_id
         in
-        let%bind () = check_access_without_authorization a in
         let%bind timing = modify_timing a in
         let%bind balance = modify_balance action account_id a.balance ft.fee in
         if can_receive then (
@@ -1989,7 +1978,6 @@ module Make (L : Ledger_intf.S) :
         in
         let account_id2 = Fee_transfer.Single.receiver ft2 in
         if Account_id.equal account_id1 account_id2 then
-          let%bind () = check_access_without_authorization a1 in
           let%bind fee = error_opt "overflow" (Fee.add ft1.fee ft2.fee) in
           let%bind timing = modify_timing a1 in
           let%bind balance =
@@ -2010,7 +1998,6 @@ module Make (L : Ledger_intf.S) :
           let a2, action2, `Has_permission_to_receive can_receive2 =
             has_permission_to_receive ~ledger:t account_id2
           in
-          let%bind () = check_access_without_authorization a2 in
           let%bind balance1 =
             modify_balance action1 account_id1 a1.balance ft1.fee
           in
@@ -2106,7 +2093,6 @@ module Make (L : Ledger_intf.S) :
               =
             has_permission_to_receive ~ledger:t transferee_id
           in
-          let%bind () = check_access_without_authorization transferee_account in
           let new_accounts = get_new_accounts action transferee_id in
           let%bind timing =
             update_timing_when_no_deduction ~txn_global_slot transferee_account
@@ -2134,11 +2120,6 @@ module Make (L : Ledger_intf.S) :
     let receiver_id = Account_id.create receiver Token_id.default in
     let receiver_account, action2, `Has_permission_to_receive can_receive =
       has_permission_to_receive ~ledger:t receiver_id
-    in
-    let%bind () =
-      if Option.is_none fee_transfer then
-        check_access_without_authorization receiver_account
-      else Ok ()
     in
     let new_accounts2 = get_new_accounts action2 receiver_id in
     (* Note: Updating coinbase receiver timing only if there is no fee transfer.
