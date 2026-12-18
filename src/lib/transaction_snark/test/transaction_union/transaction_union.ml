@@ -252,7 +252,7 @@ let suite () =
               in
               let sok_message =
                 Sok_message.create ~fee:Fee.zero
-                  ~prover:wallets.(1).account.public_key
+                  ~prover:(Account.public_key wallets.(1).account)
               in
               let pending_coinbase_stack = Pending_coinbase.Stack.empty in
               let pending_coinbase_stack_target =
@@ -369,7 +369,8 @@ let suite () =
                       Or_error.ok_exn @@ Fee_transfer.of_singles
                       @@ One_or_two.map receiver ~f:(fun receiver ->
                              Fee_transfer.Single.create
-                               ~receiver_pk:receiver.account.public_key
+                               ~receiver_pk:
+                                 (Account.public_key receiver.account)
                                ~fee:(Currency.Fee.of_nanomina_int_exn fee)
                                ~fee_token:receiver.account.token_id )
                     in
@@ -407,7 +408,7 @@ let suite () =
                 let fts =
                   List.map (List.init ft_count ~f:Fn.id) ~f:(fun _ ->
                       Coinbase.Fee_transfer.create
-                        ~receiver_pk:other.account.public_key
+                        ~receiver_pk:(Account.public_key other.account)
                         ~fee:constraint_constants.account_creation_fee )
                 in
                 List.fold ~init:(fts, []) (List.init coinbase_count ~f:Fn.id)
@@ -415,7 +416,7 @@ let suite () =
                     let cb =
                       Coinbase.create
                         ~amount:(Currency.Amount.of_nanomina_int_exn reward)
-                        ~receiver:receiver.account.public_key
+                        ~receiver:(Account.public_key receiver.account)
                         ~fee_transfer:(List.hd fts)
                         ~fee_remainder:Currency.Fee.zero
                       |> Or_error.ok_exn
@@ -487,7 +488,7 @@ let suite () =
               in
               let sok_digest =
                 Sok_message.create ~fee:Fee.zero
-                  ~prover:wallets.(0).account.public_key
+                  ~prover:(Account.public_key wallets.(0).account)
                 |> Sok_message.digest
               in
               let sparse_ledger =
@@ -771,9 +772,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -808,9 +809,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -857,9 +858,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -896,9 +897,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -934,9 +935,9 @@ let suite () =
             Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                 let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                 let signer = wallets.(0).private_key in
-                let fee_payer_pk = wallets.(0).account.public_key in
-                let source_pk = wallets.(1).account.public_key in
-                let receiver_pk = wallets.(2).account.public_key in
+                let fee_payer_pk = (Account.public_key wallets.(0).account) in
+                let source_pk = (Account.public_key wallets.(1).account) in
+                let receiver_pk = (Account.public_key wallets.(2).account) in
                 let fee_token = Token_id.default in
                 let accounts =
                   [| create_account fee_payer_pk fee_token 20_000_000_000 |]
@@ -969,9 +970,9 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
               let source_pk = fee_payer_pk in
-              let receiver_pk = wallets.(1).account.public_key in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let fee_token = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk fee_token 20_000_000_000 |]
@@ -1006,8 +1007,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:3 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(2).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(2).account in
               let fee_token = Token_id.default in
               let token_id = Token_id.default in
               let accounts =
@@ -1041,8 +1042,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(0).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(0).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 50_000_000_000 |]
@@ -1072,8 +1073,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(1).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 5_000_000_000 |]
@@ -1096,8 +1097,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(1).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 5_000_000_000 |]

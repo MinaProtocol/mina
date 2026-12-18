@@ -2372,7 +2372,8 @@ module Queries = struct
                        Types.AccountObj.Partial_account.of_full_account
                          ~breadcrumb account
                      in
-                     Types.AccountObj.lift mina account.public_key
+                     Types.AccountObj.lift mina
+                       (Account.public_key account)
                        partial_account
                      :: acct_objs ) )
         | None ->

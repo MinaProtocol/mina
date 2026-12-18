@@ -828,7 +828,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
   in
   (* TODO: token permissions is going away *)
   let account =
-    ( { public_key
+    ( { public_key = Hashed_public_key.of_public_key public_key
       ; token_id
       ; token_symbol
       ; balance

@@ -1052,9 +1052,12 @@ module Make_str (A : Wire_types.Concrete) = struct
           let set_token_symbol token_symbol ({ data = a; hash } : t) : t =
             { data = { a with token_symbol }; hash }
 
-          let public_key (a : t) = a.data.public_key
+          let public_key (a : t) = a.data.public_key.curve_point
 
           let set_public_key public_key ({ data = a; hash } : t) : t =
+            let public_key =
+              run_checked (Hashed_public_key.Checked.of_public_key public_key)
+            in
             { data = { a with public_key }; hash }
 
           let delegate (a : t) = a.data.delegate
@@ -1553,7 +1556,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               let is_new =
                 run_checked
                   (Signature_lib.Public_key.Compressed.Checked.equal
-                     account.public_key
+                     account.public_key.curve_point
                      Signature_lib.Public_key.Compressed.(var_of_t empty) )
               in
               with_label __LOC__ (fun () ->
@@ -1561,7 +1564,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     [ is_new
                     ; run_checked
                         (Signature_lib.Public_key.Compressed.Checked.equal
-                           public_key account.public_key )
+                           public_key account.public_key.curve_point )
                     ] ) ;
               with_label __LOC__ (fun () ->
                   Boolean.Assert.any
@@ -1807,7 +1810,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           | Init_account { account_update = { account_update; _ }; account } ->
               let account' : Account.Checked.Unhashed.t =
                 { account.data with
-                  public_key = account_update.data.public_key
+                  public_key =
+                    run_checked
+                      (Hashed_public_key.Checked.of_public_key
+                         account_update.data.public_key )
                 ; token_id = account_update.data.token_id
                 }
               in
@@ -2619,8 +2625,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                         ~else_:account.balance )
                 in
                 let%map public_key =
-                  Public_key.Compressed.Checked.if_ is_empty_and_writeable
-                    ~then_:(Account_id.Checked.public_key fee_payer)
+                  let%bind then_ =
+                    Hashed_public_key.Checked.of_public_key
+                      (Account_id.Checked.public_key fee_payer)
+                  in
+                  Hashed_public_key.Checked.if_ is_empty_and_writeable ~then_
                     ~else_:account.public_key
                 and token_id =
                   make_checked (fun () ->
@@ -2840,8 +2849,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                     ~then_:(Account_id.Checked.public_key receiver)
                     ~else_:account.delegate
                 and public_key =
-                  Public_key.Compressed.Checked.if_ is_empty_and_writeable
-                    ~then_:(Account_id.Checked.public_key receiver)
+                  let%bind then_ =
+                    Hashed_public_key.Checked.of_public_key
+                      (Account_id.Checked.public_key receiver)
+                  in
+                  Hashed_public_key.Checked.if_ is_empty_and_writeable ~then_
                     ~else_:account.public_key
                 and token_id =
                   make_checked (fun () ->

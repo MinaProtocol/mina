@@ -221,7 +221,7 @@ module Values (S : Sample) = struct
       Mina_base.Receipt.Chain_hash.empty
 
   let account () : Mina_base.Account.t =
-    { public_key = public_key ()
+    { public_key = Mina_base.Hashed_public_key.of_public_key (public_key ())
     ; token_id = token_id ()
     ; token_symbol = token_symbol ()
     ; balance = balance ()

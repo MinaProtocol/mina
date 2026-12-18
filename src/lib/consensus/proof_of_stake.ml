@@ -725,7 +725,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         let%bind () =
           [%with_label_ "Block stake winner matches account pk"] (fun () ->
               Public_key.Compressed.Checked.Assert.equal block_stake_winner
-                account.public_key )
+                account.public_key.curve_point )
         in
         let%bind () =
           [%with_label_ "Block creator matches delegate pk"] (fun () ->
@@ -874,7 +874,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                   [ ( "delegator"
                     , `Int (Mina_base.Account.Index.to_int delegator) )
                   ; ( "delegator_pk"
-                    , Public_key.Compressed.to_yojson account.public_key )
+                    , Public_key.Compressed.to_yojson
+                        (Mina_base.Account.public_key account) )
                   ; ("balance", `Int (Balance.to_nanomina_int account.balance))
                   ; ("amount", `Int (Amount.to_nanomina_int total_stake))
                   ; ( "result"
@@ -899,7 +900,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                     (Some
                        ( `Vrf_eval vrf_eval
                        , `Vrf_output vrf_result
-                       , `Delegator (account.public_key, delegator)
+                       , `Delegator
+                           (Mina_base.Account.public_key account, delegator)
                        , `Producer producer ) )
                     delegators
                 in
