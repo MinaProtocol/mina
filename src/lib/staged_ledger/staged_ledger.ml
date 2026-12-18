@@ -1299,6 +1299,17 @@ module T = struct
       ?(transaction_pool_proxy = Check_commands.dummy_transaction_pool_proxy) t
       (witness : Staged_ledger_diff.t) =
     let open Deferred.Result.Let_syntax in
+    let%bind () =
+      if
+        List.for_all
+          (Staged_ledger_diff.internal_command_statuses witness)
+          ~f:Transaction_status.(equal Applied)
+      then return ()
+      else
+        Deferred.Result.fail
+          (Staged_ledger_error.Unexpected
+             (Error.of_string "Failed internal command") )
+    in
     let work = Staged_ledger_diff.completed_works witness in
     let%bind () =
       O1trace.thread "check_completed_works" (fun () ->
