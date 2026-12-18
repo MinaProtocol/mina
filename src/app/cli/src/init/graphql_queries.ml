@@ -108,19 +108,16 @@ query pendingSnarkWork {
       target_first_pass_ledger_hash: targetFirstPassLedgerHash
       source_second_pass_ledger_hash: sourceSecondPassLedgerHash
       target_second_pass_ledger_hash: targetSecondPassLedgerHash
-      fee_excess: feeExcess {
-        feeTokenLeft
-        feeExcessLeft {
-          sign
-          feeMagnitude
-        }
-        feeTokenRight
-        feeExcessRight {
-          sign
-          feeMagnitude
-        }
+      source_fee_excess: sourceFeeExcess {
+        sign
+        feeMagnitude
       }
-      supply_increase : supplyIncrease
+      target_fee_excess: targetFeeExcess {
+        sign
+        feeMagnitude
+      }
+      source_total_currency: sourceTotalCurrency
+      target_total_currency: targetTotalCurrency
       work_id: workId
       }
     }
@@ -190,8 +187,8 @@ mutation ($sender: PublicKey!,
 module Export_logs =
 [%graphql
 {|
-mutation ($basename: String) @encoders(module: "Encoders"){
-  exportLogs(basename: $basename) {
+mutation @encoders(module: "Encoders"){
+  exportLogs {
     exportLogs {
       tarfile
     }

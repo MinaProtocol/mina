@@ -38,7 +38,7 @@ module type S = sig
     Intf.Network_pool_base_intf
       with type resource_pool := Resource_pool.t
        and type resource_pool_diff :=
-        Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V2.t
+        Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V3.t
        and type resource_pool_diff_verified := Resource_pool.Diff.Cached.t
        and type transition_frontier := transition_frontier
        and type config := Resource_pool.Config.t
@@ -182,14 +182,32 @@ struct
           |> Base_ledger.location_of_account_batch ledger
           |> Account_id.Map.of_alist_exn
         in
+        let not_permitted_to_receive =
+          let existing_ids, locations =
+            Map.to_alist account_locations
+            |> List.filter_map ~f:(fun (id, location) ->
+                   Option.map location ~f:(fun location -> (id, location)) )
+            |> List.unzip
+          in
+          Base_ledger.get_batch ledger locations
+          |> List.map ~f:snd |> List.zip_exn existing_ids
+          |> List.filter_map ~f:(fun (id, account) ->
+                 let%bind.Option account = account in
+                 Option.some_if
+                   (not (Account.has_permission_to_receive account))
+                   id )
+          |> Account_id.Set.of_list
+        in
         Map.iteri !(t.snark_tables).all
           ~f:(fun ~key ~data:{ fee = { fee; prover }; _ } ->
+            let account_id = Map.find_exn account_ids prover in
             let account_exists =
-              prover |> Map.find_exn account_ids
-              |> Map.find_exn account_locations
-              |> Option.is_some
+              Map.find_exn account_locations account_id |> Option.is_some
             in
-            let keep = fee_is_sufficient t ~fee ~account_exists in
+            let keep =
+              fee_is_sufficient t ~fee ~account_exists
+              && not (Set.mem not_permitted_to_receive account_id)
+            in
             if not keep then
               t.snark_tables :=
                 { all = Map.remove !(t.snark_tables).all key
@@ -409,7 +427,7 @@ struct
                 ( ( "receive_permission"
                   , Mina_base.Permissions.Auth_required.to_yojson
                       (Option.value_map account_opt
-                         ~default:Mina_base.Permissions.user_default
+                         ~default:Mina_base.Permissions.Account.user_default
                          ~f:(fun (a : Mina_base.Account.t) -> a.permissions) )
                         .receive )
                 :: metadata ) ;
@@ -544,8 +562,20 @@ module Diff_versioned = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
+    module V3 = struct
+      type t = Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V3.t =
+        | Add_solved_work of
+            Transaction_snark_work.Statement.Stable.V3.t
+            * Ledger_proof.Stable.V3.t One_or_two.Stable.V1.t
+              Priced_proof.Stable.V1.t
+        | Empty
+      [@@deriving equal]
+
+      let to_latest = Fn.id
+    end
+
     module V2 = struct
-      type t = Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V2.t =
+      type t =
         | Add_solved_work of
             Transaction_snark_work.Statement.Stable.V2.t
             * Ledger_proof.Stable.V2.t One_or_two.Stable.V1.t
@@ -553,7 +583,17 @@ module Diff_versioned = struct
         | Empty
       [@@deriving equal]
 
-      let to_latest = Fn.id
+      let to_latest : t -> Latest.t = function
+        | Add_solved_work (statements, priced_proof) ->
+            Add_solved_work
+              ( Transaction_snark_work.Statement.Stable.V2.to_latest statements
+              , { priced_proof with
+                  proof =
+                    One_or_two.Stable.V1.to_latest
+                      Ledger_proof.Stable.V2.to_latest priced_proof.proof
+                } )
+        | Empty ->
+            Empty
     end
   end]
 
@@ -825,7 +865,7 @@ let%test_module "random set test" =
         let sort = List.sort ~compare in
         if
           not
-          @@ [%equal: Diff_versioned.Stable.V2.t list] (sort got)
+          @@ [%equal: Diff_versioned.Stable.V3.t list] (sort got)
                (sort expected)
         then failwith "diffs don't match"
       in
@@ -942,4 +982,91 @@ let%test_module "random set test" =
               ; Add_solved_work (stmt4, { proof = proof4; fee = fee4 })
               ] ;
           Deferred.unit )
+
+    let%test_unit "Work is removed when its prover can no longer receive fees" =
+      let open Quickcheck.Generator.Let_syntax in
+      let gen =
+        let%map pool = gen ~length:0 ()
+        and work =
+          List.gen_with_length 3 Mocks.Transaction_snark_work.Statement.gen
+          |> Quickcheck.Generator.filter ~f:(fun stmts ->
+                 not
+                   (List.contains_dup stmts
+                      ~compare:Transaction_snark_work.Statement.compare ) )
+        and removed_fee = Fee_with_prover.gen
+        and kept_fee = Fee_with_prover.gen
+        and new_prover_fee = Fee_with_prover.gen in
+        (pool, work, removed_fee, kept_fee, new_prover_fee)
+      in
+      Quickcheck.test ~trials:5 gen
+        ~f:(fun (pool, work, removed_fee, kept_fee, new_prover_fee) ->
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              let open Deferred.Let_syntax in
+              let%bind pool, tf = pool in
+              let%bind () =
+                Mocks.Transition_frontier.refer_statements tf work
+              in
+              let ledger = tf.ledger in
+              let create_account (fee : Fee_with_prover.t) =
+                let id = Account_id.create fee.prover Token_id.default in
+                Mocks.Base_ledger.create_new_account_exn ledger id
+                  (Account.initialize id)
+              in
+              create_account removed_fee ;
+              create_account kept_fee ;
+              let removed_work, kept_work, new_prover_work =
+                match work with [ a; b; c ] -> (a, b, c) | _ -> assert false
+              in
+              let%bind () =
+                Deferred.List.iter
+                  [ (removed_work, removed_fee)
+                  ; (kept_work, kept_fee)
+                  ; (new_prover_work, new_prover_fee)
+                  ]
+                  ~f:(fun (work, fee) ->
+                    let%map res = apply_diff pool work fee in
+                    assert (Result.is_ok res) )
+              in
+              let has_work stmt =
+                Option.is_some
+                  (Mock_snark_pool.Resource_pool.request_proof pool stmt)
+              in
+              let handle_new_best_tip () =
+                Mock_snark_pool.Resource_pool.handle_transition_frontier_diff
+                  (`New_best_tip ledger) pool
+              in
+              handle_new_best_tip () ;
+              assert (List.for_all work ~f:has_work) ;
+              let location =
+                Account_id.create removed_fee.prover Token_id.default
+                |> Mocks.Base_ledger.location_of_account ledger
+                |> Option.value_exn
+              in
+              let account =
+                Mocks.Base_ledger.get ledger location |> Option.value_exn
+              in
+              Mocks.Base_ledger.set ledger location
+                { account with
+                  permissions = { account.permissions with receive = Proof }
+                } ;
+              handle_new_best_tip () ;
+              assert (not (has_work removed_work)) ;
+              assert (has_work kept_work) ;
+              assert (has_work new_prover_work) ;
+              assert (
+                not
+                  (List.exists
+                     (Mock_snark_pool.For_tests.get_rebroadcastable pool
+                        ~has_timed_out:(Fn.const `Ok) )
+                     ~f:(function
+                       | Add_solved_work (stmt, _) ->
+                           Transaction_snark_work.Statement.equal stmt
+                             removed_work
+                       | Empty ->
+                           false ) ) ) ;
+              let%bind resubmitted = apply_diff pool removed_work removed_fee in
+              assert (Result.is_error resubmitted) ;
+              let%map replaced = apply_diff pool removed_work kept_fee in
+              assert (Result.is_ok replaced) ;
+              assert (has_work removed_work) ) )
   end )

@@ -153,6 +153,45 @@ let which_blocks_are_visible () =
       expect_transaction "pay in B and B_orphan" [ "pay in B and B_orphan @ B" ] ;
       expect_transaction "zkapp in B_orphan" [] )
 
+(* A zkApp command with a fee payer and no account update is found like any
+   other: by its hash, by the fee payer as an address or an account
+   identifier, and by the type of its one operation, the fee payer's. *)
+let a_zkapp_command_with_no_account_update () =
+  let chain = Chain.create () in
+  let alice = Chain.account chain "alice" in
+  let bob = Chain.account chain "bob" in
+  let b1 = Chain.canonical chain ~height:1 "b1" in
+  Chain.zkapp chain "fee payer only" ~fee_payer:alice ~updating:[] ~in_:[ b1 ] ;
+  Chain.zkapp chain "updating bob" ~fee_payer:alice ~updating:[ bob ]
+    ~in_:[ b1 ] ;
+  with_search chain (fun s ->
+      let q = Search.query s and find = Search.rows s in
+      let both = [ "fee payer only @ b1"; "updating bob @ b1" ] in
+      expect "by transaction hash"
+        ~found:(find (q ~transaction:"fee payer only" ()))
+        [ "fee payer only @ b1" ] ;
+      expect "alice, by address" ~found:(find (q ~address:"alice" ())) both ;
+      expect "alice, by account identifier"
+        ~found:(find (q ~account:"alice" ()))
+        both ;
+      expect "bob, by address"
+        ~found:(find (q ~address:"bob" ()))
+        [ "updating bob @ b1" ] ;
+      let of_type op_type = find (q ~address:"alice" ~op_type ()) in
+      expect "with a fee payer operation"
+        ~found:(of_type "zkapp_fee_payer_dec")
+        both ;
+      expect "with a balance update"
+        ~found:(of_type "zkapp_balance_update")
+        [ "updating bob @ b1" ] ;
+      expect "with an account creation fee"
+        ~found:(of_type "account_creation_fee_via_zkapp")
+        [] ;
+      Alcotest.(check (list (pair string (list string))))
+        "its operations"
+        [ ("fee payer only @ b1", [ "zkapp_fee_payer_dec" ]) ]
+        (Search.operation_types s (q ~transaction:"fee payer only" ())) )
+
 (* Pages of any size, read by following next_offset, add up to the whole
    result in its order, and every page reports the size of the whole result
    as total_count. *)
@@ -172,7 +211,10 @@ let pages_add_up_to_the_whole ~with_coinbases_and_zkapps () =
         Chain.zkapp chain
           (sprintf "zkapp in h%d" (i + 1))
           ~fee_payer:alice ~updating:[ bob ] ~in_:[ block ] ) ;
-  let whole_size = 12 + if with_coinbases_and_zkapps then 4 + 2 else 0 in
+  if with_coinbases_and_zkapps then
+    Chain.zkapp chain "fee payer only in h3" ~fee_payer:alice ~updating:[]
+      ~in_:[ List.nth_exn blocks 2 ] ;
+  let whole_size = 12 + if with_coinbases_and_zkapps then 4 + 3 else 0 in
   with_search chain (fun s ->
       (* AND lets the account narrow the search; OR does not *)
       List.iter
@@ -209,6 +251,74 @@ let pages_add_up_to_the_whole ~with_coinbases_and_zkapps () =
           Alcotest.(check int)
             (label ^ ": past the end, still the total_count")
             whole_size past_the_end.total_count ) )
+
+(* A request with no limit gets pages of the default size, and a limit of the
+   maximum gets pages of the maximum size. Both lead through the whole result
+   by next_offset. A limit of 0 gets no transactions, and a limit over the
+   maximum is an error that names the maximum. *)
+let page_size_has_a_default_and_a_maximum () =
+  let default_size =
+    Int64.to_int_exn Lib.Search.Transaction_query.default_page_size
+  in
+  let max_size = Int64.to_int_exn Lib.Search.Transaction_query.max_page_size in
+  let chain = Chain.create () in
+  let alice = Chain.account chain "alice" in
+  let bob = Chain.account chain "bob" in
+  let blocks = Chain.canonical_chain chain ~length:4 in
+  let whole_size = max_size + 5 in
+  List.iter (List.range 0 whole_size) ~f:(fun i ->
+      Chain.payment chain (sprintf "pay %d" i) ~from:alice ~to_:bob
+        ~in_:[ List.nth_exn blocks (i * List.length blocks / whole_size) ] ) ;
+  with_search chain (fun s ->
+      let no_limit = Search.query s ~address:"alice" () in
+      let at_the_maximum = Search.query s ~address:"alice" ~limit:max_size () in
+      let whole =
+        List.concat_map (Search.pages s ~size:250 no_limit) ~f:(fun page ->
+            page.rows )
+      in
+      Alcotest.(check int) "the whole result" whole_size (List.length whole) ;
+      List.iter
+        [ ("no limit", no_limit, default_size)
+        ; ("a limit of the maximum", at_the_maximum, max_size)
+        ]
+        ~f:(fun (what, request, size) ->
+          let pages = Search.pages s request in
+          let first = List.hd_exn pages in
+          Alcotest.(check int)
+            (what ^ ": size of the first page")
+            size (List.length first.rows) ;
+          Alcotest.(check (option int))
+            (what ^ ": next_offset of the first page")
+            (Some size) first.next_offset ;
+          List.iter pages ~f:(fun page ->
+              Alcotest.(check int)
+                (what ^ ": total_count") whole_size page.total_count ;
+              Alcotest.(check bool)
+                (what ^ ": not over-full") true
+                (List.length page.rows <= size) ) ;
+          Alcotest.(check (list string))
+            (what ^ ": pages add up to the whole")
+            whole
+            (List.concat_map pages ~f:(fun page -> page.rows)) ) ;
+      let none = Search.run s (Search.query s ~address:"alice" ~limit:0 ()) in
+      Alcotest.(check (list string))
+        "a limit of 0: no transactions" [] none.rows ;
+      Alcotest.(check int)
+        "a limit of 0: the total_count" whole_size none.total_count ;
+      Alcotest.(check (option int))
+        "a limit of 0: next_offset is the same offset" (Some 0) none.next_offset ;
+      Alcotest.check_raises "a limit over the maximum is an error"
+        (Failure
+           (Rosetta_lib.Errors.show
+              (Rosetta_lib.Errors.create
+                 (`Exception
+                   (sprintf "limit %d is above the maximum of %d" (max_size + 1)
+                      max_size ) ) ) ) )
+        (fun () ->
+          ignore
+            ( Search.run s
+                (Search.query s ~address:"alice" ~limit:(max_size + 1) ())
+              : Search.result ) ) )
 
 (* Rosetta builds every database request once, so the connection that serves
    it holds one prepared statement for each query shape, however many requests
@@ -294,12 +404,16 @@ let () =
             which_transactions_an_account_matches
         ; Alcotest.test_case "which blocks are visible" `Quick
             which_blocks_are_visible
+        ; Alcotest.test_case "a zkApp command with no account update" `Quick
+            a_zkapp_command_with_no_account_update
         ; Alcotest.test_case "pages of user commands add up to the whole" `Quick
             (pages_add_up_to_the_whole ~with_coinbases_and_zkapps:false)
         ; Alcotest.test_case
             "pages across user, internal and zkApp commands add up to the whole"
             `Quick
             (pages_add_up_to_the_whole ~with_coinbases_and_zkapps:true)
+        ; Alcotest.test_case "the page size has a default and a maximum" `Quick
+            page_size_has_a_default_and_a_maximum
         ] )
       (* the memory gate, kept apart from the other suites *)
     ; ( "memory"

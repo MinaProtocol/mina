@@ -42,7 +42,7 @@
   mina_stdlib
   mina_stdlib_unix
   snark_profiler_lib
-  archive_lib
+  archive_rpc
   mina_wire_types
   perf_histograms
   one_or_two
@@ -123,8 +123,7 @@
   zkapp_command_builder
   internal_tracing
   transaction_snark_scan_state
-  chain_id
-  )
+  chain_id)
  (instrumentation
   (backend bisect_ppx))
  (preprocessor_deps

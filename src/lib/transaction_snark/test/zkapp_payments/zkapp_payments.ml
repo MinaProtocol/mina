@@ -46,7 +46,7 @@ let suite () =
         { fee_payer =
             Account_update.Fee_payer.make
               ~body:
-                { public_key = acct1.account.public_key
+                { public_key = Account.public_key acct1.account
                 ; fee = Fee.of_nanomina_int_exn full_amount
                 ; valid_until = None
                 ; nonce = acct1.account.nonce
@@ -56,7 +56,7 @@ let suite () =
             [ Account_update.with_no_aux
                 ~body:
                   { Account_update.Body.Simple.public_key =
-                      acct1.account.public_key
+                      Account.public_key acct1.account
                   ; update =
                       { app_state =
                           Pickles_types.Vector.map new_state ~f:(fun x ->
@@ -92,7 +92,7 @@ let suite () =
             ; Account_update.with_no_aux
                 ~body:
                   { Account_update.Body.Simple.public_key =
-                      acct2.account.public_key
+                      Account.public_key acct2.account
                   ; update = Account_update.Update.noop
                   ; token_id = Token_id.default
                   ; balance_change = Amount.Signed.(of_unsigned receiver_amount)

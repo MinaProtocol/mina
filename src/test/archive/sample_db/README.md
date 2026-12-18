@@ -8,6 +8,39 @@ mina-replayer --archive-uri {connection_string} --input-file input.json
 
 It expects success
 
+### Ledger hashes
+
+The data is written by the latest release, whose accounts can have another
+format than those of this code. `patch_archive_fixture` gives the blocks in the
+database the ledger hashes that the replayer computes now; run it after loading
+`archive_db.sql`:
+
+```
+patch_archive_fixture.exe --archive-uri {connection_string} --network-data-folder src/test/archive/sample_db
+```
+
+It only reads the release's precomputed block version, so regenerate the data
+with the release, not with this code.
+
+### Genesis block
+
+`genesis_block.json` is the genesis block of the local network that produced
+`precomputed_blocks.tar.xz`, under the devnet profile, as a versioned
+precomputed block, and its state hash is the parent hash of the height 2
+blocks in `precomputed_blocks.tar.xz`. It is built from that network's full
+config rather than from `genesis.json`, which keeps only its ledger and
+genesis timestamp. Tests send it to
+the archive ahead of those blocks, so that their chain reaches genesis even
+when the archive, built from newer code, hashes the genesis block it computes
+from `genesis.json` differently. It holds no accounts, so a change to the
+account format does not affect it.
+
+It must be regenerated along with `precomputed_blocks.tar.xz`, by code whose
+latest precomputed block version is the one those blocks were produced at.
+`./scripts/regenerate-archive.sh` does so with
+`src/test/archive/precomputed_genesis_block`, from the network's
+`daemon.json`.
+
 ### Regenerate data
 
 The data can be regenerated with the script `./scripts/regenerate-archive.sh`

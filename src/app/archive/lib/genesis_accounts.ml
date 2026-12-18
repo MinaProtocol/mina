@@ -53,7 +53,8 @@ let row_of_account (account : Account.t) =
           }
   in
   { public_key =
-      Signature_lib.Public_key.Compressed.to_base58_check account.public_key
+      Signature_lib.Public_key.Compressed.to_base58_check
+        (Account.public_key account)
   ; token = Token_id.to_string account.token_id
   ; balance = Currency.Balance.to_string account.balance
   ; nonce = Account.Nonce.to_uint32 account.nonce |> Unsigned.UInt32.to_int64

@@ -13,13 +13,13 @@ type mina_initialization =
   ; itn_graphql_port : int option
   }
 
-let make_ledger_backing ~constraint_constants ~runtime_config ~hardfork_handling
-    =
+let make_ledger_backing ~(fork : Genesis_constants.Fork_constants.t option)
+    ~runtime_config ~hardfork_handling =
   let current_genesis_global_slot =
     let%map.Option { global_slot_since_genesis = current_genesis_global_slot
                    ; _
                    } =
-      constraint_constants.Genesis_constants.Constraint_constants.fork
+      fork
     in
     current_genesis_global_slot
   in
@@ -77,6 +77,12 @@ let load_config_files ~logger ~genesis_constants ~constraint_constants ~conf_dir
   let config =
     List.fold ~init:Runtime_config.default config_jsons
       ~f:(fun config (config_file, config_json) ->
+        if Runtime_config.sets_legacy_block_window_duration_ms config_json then
+          [%log warn]
+            "Configuration file $config_file sets the deprecated \
+             proof.block_window_duration_ms; set \
+             genesis.block_window_duration_ms instead"
+            ~metadata:[ ("config_file", `String config_file) ] ;
         match Runtime_config.of_yojson config_json with
         | Ok loaded_config ->
             Runtime_config.combine config loaded_config
@@ -149,8 +155,7 @@ let load_config_files ~logger ~genesis_constants ~constraint_constants ~conf_dir
             (to_string chain_id) ()
   in
   let ledger_backing =
-    make_ledger_backing
-      ~constraint_constants:precomputed_values.constraint_constants
+    make_ledger_backing ~fork:precomputed_values.genesis_constants.fork
       ~runtime_config:config ~hardfork_handling
   in
   ( precomputed_values
@@ -198,6 +203,14 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
          likely get tracked in your history. Mainly to be used from the \
          daemon.json config file"
       (optional string)
+  and graphql_auth_keys =
+    flag "--graphql-auth-keys" ~aliases:[ "graphql-auth-keys" ]
+      (optional string)
+      ~doc:
+        "PUBLICKEYS A comma-delimited list of Ed25519 public keys that are \
+         permitted to send requests to the GraphQL server (--rest-port). \
+         Requests to /graphql must be signed the same way as requests to the \
+         incentivized testnet GraphQL server. Default: no authentication"
   and itn_keys =
     if itn_features then
       flag "--itn-keys" ~aliases:[ "itn-keys" ] (optional string)
@@ -852,7 +865,7 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
               ~proof_level:G.proof_level config_files ~genesis_constants
               ~constraint_constants ~cli_proof_level ~hardfork_handling
           in
-          constraint_constants.block_window_duration_ms |> Float.of_int
+          genesis_constants.protocol.block_window_duration_ms |> Float.of_int
           |> Time.Span.of_ms |> Mina_metrics.initialize_all ;
 
           let rev_daemon_configs =
@@ -1530,7 +1543,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
              ~f:ignore ) ;
         Mina_run.setup_local_server ?client_trustlist ~rest_server_port
           ~insecure_rest_server ~open_limited_graphql_port ?limited_graphql_port
-          ?itn_graphql_port ?auth_keys:itn_keys mina ;
+          ?itn_graphql_port ?auth_keys:itn_keys ?graphql_auth_keys mina ;
         let%bind () =
           Option.map metrics_server_port ~f:(fun port ->
               let forward_uri =

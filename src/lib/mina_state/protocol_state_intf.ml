@@ -32,6 +32,16 @@ module type Full = sig
     module Value : sig
       [%%versioned:
       module Stable : sig
+        module V4 : sig
+          type t =
+            ( State_hash.Stable.V1.t
+            , Blockchain_state.Value.Stable.V3.t
+            , Consensus.Data.Consensus_state.Value.Stable.V3.t
+            , Protocol_constants_checked.Value.Stable.V2.t )
+            Poly.Stable.V1.t
+          [@@deriving equal, ord, bin_io, hash, sexp, yojson, version]
+        end
+
         module V3 : sig
           type t =
             ( State_hash.Stable.V1.t
@@ -40,6 +50,10 @@ module type Full = sig
             , Protocol_constants_checked.Value.Stable.V1.t )
             Poly.Stable.V1.t
           [@@deriving equal, ord, bin_io, hash, sexp, yojson, version]
+
+          val to_latest : t -> V4.t
+
+          val hash : t -> State_body_hash.t
         end
       end]
     end
@@ -63,6 +77,15 @@ module type Full = sig
 
     val consensus_state : (_, _, 'a, _) Poly.t -> 'a
 
+    val blockchain_state : (_, 'a, _, _) Poly.t -> 'a
+
+    (** The height of the chain ending at this block. The transaction snark
+        records it at a coinbase, so that the snarked state says how far the
+        chain it covers reaches. *)
+    val blockchain_length : Value.t -> Mina_numbers.Length.t
+
+    val blockchain_length_var : var -> Mina_numbers.Length.Checked.t
+
     val view : Value.t -> Zkapp_precondition.Protocol_state.View.t
 
     val view_checked : var -> Zkapp_precondition.Protocol_state.View.Checked.t
@@ -70,16 +93,28 @@ module type Full = sig
     module For_tests : sig
       val with_consensus_state :
         Value.t -> Consensus.Data.Consensus_state.Value.t -> Value.t
+
+      val with_blockchain_state : Value.t -> Blockchain_state.Value.t -> Value.t
     end
   end
 
   module Value : sig
     [%%versioned:
     module Stable : sig
+      module V4 : sig
+        type t =
+          (State_hash.Stable.V1.t, Body.Value.Stable.V4.t) Poly.Stable.V1.t
+        [@@deriving sexp, compare, equal, yojson]
+      end
+
       module V3 : sig
         type t =
           (State_hash.Stable.V1.t, Body.Value.Stable.V3.t) Poly.Stable.V1.t
         [@@deriving sexp, compare, equal, yojson]
+
+        val to_latest : t -> V4.t
+
+        val hashes : t -> State_hash.State_hashes.t
       end
     end]
 
@@ -132,6 +167,8 @@ module type Full = sig
            , _
            , _
            , _
+           , _
+           , _
            , _ )
            Blockchain_state.Poly.t
          , _
@@ -152,6 +189,7 @@ module type Full = sig
     -> genesis_epoch_data:
          Consensus.Genesis_data.Hashed.t Consensus.Genesis_data.Epoch.t
     -> constraint_constants:Genesis_constants.Constraint_constants.t
+    -> fork:Genesis_constants.Fork_constants.t option
     -> consensus_constants:Consensus.Constants.t
     -> genesis_body_reference:Consensus.Body_reference.t
     -> Value.t
