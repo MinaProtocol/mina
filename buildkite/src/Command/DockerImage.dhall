@@ -1,5 +1,7 @@
 -- Execute Docker artifact release script according to build scoped DOCKER_DEPLOY_ENV
 
+let Prelude = ../External/Prelude.dhall
+
 let B = ../External/Buildkite.dhall
 
 let B/If = B.definitions/commandStep/properties/if/Type
@@ -69,6 +71,7 @@ let ReleaseSpec =
           , base_cache_dir : Optional Text
           , image_name : Optional Text
           , generic : Bool
+          , also_build : List Docker.Type
           , verify : Bool
           , size : Size
           , if_ : Optional B/If
@@ -103,6 +106,7 @@ let ReleaseSpec =
           , image_name = None Text
           , if_ = None B/If
           , generic = False
+          , also_build = [] : List Docker.Type
           }
       }
 
@@ -168,29 +172,33 @@ let generateStep =
                   { Arm64 = " --custom-suffix arm64 ", Amd64 = "" }
                   spec.arch
 
-          let customSuffix =
+          let customSuffixFor =
               -- Only Daemon/Rosetta ("*-config" images) need an arch marker
               -- baked into the custom suffix build-arg on top of --platform;
               -- --platform alone already derives -arm64 for everyone else
               -- (scripts/docker/helper.sh get_platform_suffix).
-                merge
-                  { Base = ""
-                  , DaemonGeneric = ""
-                  , DaemonProfiled = \(args : { profile : Profiles.Type }) -> ""
-                  , Daemon =
-                      \(args : { network : Network.Type }) -> archCustomSuffix
-                  , DaemonLegacyHardfork =
-                      \(args : { network : Network.Type }) -> ""
-                  , DaemonAutoHardfork =
-                      \(args : { network : Network.Type }) -> ""
-                  , Archive = \(args : { network : Network.Type }) -> ""
-                  , RosettaGeneric = ""
-                  , Rosetta =
-                      \(args : { network : Network.Type }) -> archCustomSuffix
-                  , DelegationVerifier = ""
-                  , Toolchain = ""
-                  }
-                  spec.service
+                    \(service : Docker.Type)
+                ->  merge
+                      { Base = ""
+                      , DaemonGeneric = ""
+                      , DaemonProfiled =
+                          \(args : { profile : Profiles.Type }) -> ""
+                      , Daemon =
+                              \(args : { network : Network.Type })
+                          ->  archCustomSuffix
+                      , DaemonLegacyHardfork =
+                          \(args : { network : Network.Type }) -> ""
+                      , DaemonAutoHardfork =
+                          \(args : { network : Network.Type }) -> ""
+                      , Archive = \(args : { network : Network.Type }) -> ""
+                      , RosettaGeneric = ""
+                      , Rosetta =
+                              \(args : { network : Network.Type })
+                          ->  archCustomSuffix
+                      , DelegationVerifier = ""
+                      , Toolchain = ""
+                      }
+                      service
 
           let imageRefFile = "docker-image-id"
 
@@ -209,18 +217,20 @@ let generateStep =
               -- one, so it does not depend on the image being pushed.
                 spec.verify
 
-          let maybeVerify =
-                      if verifies
+          let maybeVerifyFor =
+                    \(service : Docker.Type)
+                ->  \(refFile : Text)
+                ->        if verifies
 
-                then      " && "
-                      ++  VerifyDockers.verify
-                            VerifyDockers.Spec::{
-                            , service = spec.service
-                            , arch = spec.arch
-                            , imageRefFile = imageRefFile
-                            }
+                    then      " && "
+                          ++  VerifyDockers.verify
+                                VerifyDockers.Spec::{
+                                , service = service
+                                , arch = spec.arch
+                                , imageRefFile = refFile
+                                }
 
-                else  ""
+                    else  ""
 
           let pruneDockerImages =
               -- Single source of truth for the prune (see disk-cleanup.sh).
@@ -230,16 +240,15 @@ let generateStep =
               -- SKIP_DOCKER_PRUNE itself.
                 "DISK_PRUNE_THRESHOLD=0 ./buildkite/scripts/docker/disk-cleanup.sh"
 
-          let loadOnlyArg =
-                      if DockerPublish.shouldPublish
-                           spec.docker_publish
-                           spec.service
+          let loadOnlyArgFor =
+                    \(service : Docker.Type)
+                ->        if DockerPublish.shouldPublish
+                               spec.docker_publish
+                               service
 
-                then  ""
+                    then  ""
 
-                else  " --load-only "
-
-          let serviceName = Docker.serviceName spec.service
+                    else  " --load-only "
 
           let maybeSaveToCacheArg =
                       if spec.save_to_ci_cache
@@ -274,55 +283,106 @@ let generateStep =
                   }
                   spec.base_image
 
-          let buildDockerCmd =
-                    "./scripts/docker/build.sh"
-                ++  " --service ${serviceName}"
-                ++  " --network ${Network.debianSuffix spec.network}"
-                ++  " --version ${spec.version}"
-                ++  " --branch ${spec.branch}"
-                ++  " ${maybeCacheOption} "
-                ++  " --deb-codename ${DebianVersions.lowerName
-                                         spec.deb_codename}"
-                ++  " --deb-release ${spec.deb_release}"
-                ++  " --deb-version ${spec.deb_version}"
-                ++  " --deb-profile ${Profiles.lowerName spec.deb_profile}"
-                ++  " --deb-build-flags ${BuildFlags.lowerName
-                                            spec.build_flags}"
-                ++  " --deb-legacy-version ${spec.deb_legacy_version}"
-                ++  dockerTargetArg
-                ++  baseImageArg
-                ++  debSuffix
-                ++  " --repo ${spec.repo}"
-                ++  " --platform ${Arch.platform spec.arch}"
-                ++  " --docker-registry ${DockerRepo.show spec.docker_repo}"
-                ++  (       if     DockerRepo.hashTag spec.docker_repo
-                               ||  Docker.pinnedByHashTag spec.service
+          let Image =
+              -- What differs between the images one step builds. The step's
+              -- version, network, codename, profile, flags, registry, platform
+              -- and build cache apply to all of them.
+                { service : Docker.Type
+                , target : Text
+                , base : Text
+                , suffix : Text
+                , name : Text
+                , baseCache : Text
+                , refFile : Text
+                }
 
-                      then  ""
+          let buildDockerCmdFor =
+                    \(image : Image)
+                ->      "./scripts/docker/build.sh"
+                    ++  " --service ${Docker.serviceName image.service}"
+                    ++  " --network ${Network.debianSuffix spec.network}"
+                    ++  " --version ${spec.version}"
+                    ++  " --branch ${spec.branch}"
+                    ++  " ${maybeCacheOption} "
+                    ++  " --deb-codename ${DebianVersions.lowerName
+                                             spec.deb_codename}"
+                    ++  " --deb-release ${spec.deb_release}"
+                    ++  " --deb-version ${spec.deb_version}"
+                    ++  " --deb-profile ${Profiles.lowerName spec.deb_profile}"
+                    ++  " --deb-build-flags ${BuildFlags.lowerName
+                                                spec.build_flags}"
+                    ++  " --deb-legacy-version ${spec.deb_legacy_version}"
+                    ++  image.target
+                    ++  image.base
+                    ++  image.suffix
+                    ++  " --repo ${spec.repo}"
+                    ++  " --platform ${Arch.platform spec.arch}"
+                    ++  " --docker-registry ${DockerRepo.show spec.docker_repo}"
+                    ++  (       if     DockerRepo.hashTag spec.docker_repo
+                                   ||  Docker.pinnedByHashTag image.service
 
-                      else  " --no-hash-tag"
-                    )
-                ++  loadOnlyArg
-                ++  customSuffix
-                ++  imageNameArg
-                ++  maybeSaveToCacheArg
-                ++  (       if verifies
+                          then  ""
 
-                      then  " --image-ref-file ${imageRefFile}"
+                          else  " --no-hash-tag"
+                        )
+                    ++  loadOnlyArgFor image.service
+                    ++  customSuffixFor image.service
+                    ++  image.name
+                    ++  maybeSaveToCacheArg
+                    ++  (       if verifies
 
-                      else  ""
-                    )
-                ++  merge
-                      { Some = \(dir : Text) -> " --build-cache-dir ${dir}"
-                      , None = ""
-                      }
-                      spec.build_cache_dir
-                ++  merge
+                          then  " --image-ref-file ${image.refFile}"
+
+                          else  ""
+                        )
+                    ++  merge
+                          { Some = \(dir : Text) -> " --build-cache-dir ${dir}"
+                          , None = ""
+                          }
+                          spec.build_cache_dir
+                    ++  image.baseCache
+                    ++  " --owned-refs-file ${ownedRefsFile}"
+
+          let mainImage =
+                { service = spec.service
+                , target = dockerTargetArg
+                , base = baseImageArg
+                , suffix = debSuffix
+                , name = imageNameArg
+                , baseCache =
+                    merge
                       { Some = \(dir : Text) -> " --base-cache-dir ${dir}"
                       , None = ""
                       }
                       spec.base_cache_dir
-                ++  " --owned-refs-file ${ownedRefsFile}"
+                , refFile = imageRefFile
+                }
+
+          let alsoBuildCmds =
+              -- also_build: more images built in this step, before the main
+              -- one, with the step's common options and none of the main
+              -- image's own (target, base image, deb suffix, image name, base
+              -- cache). A layered main image reuses their layers from the
+              -- build cache of this agent.
+                Prelude.Text.concatMap
+                  Docker.Type
+                  (     \(service : Docker.Type)
+                    ->  let refFile =
+                              "${imageRefFile}-${Docker.lowerName service}"
+
+                        in      buildDockerCmdFor
+                                  { service = service
+                                  , target = ""
+                                  , base = ""
+                                  , suffix = ""
+                                  , name = ""
+                                  , baseCache = ""
+                                  , refFile = refFile
+                                  }
+                            ++  maybeVerifyFor service refFile
+                            ++  " && "
+                  )
+                  spec.also_build
 
           let commands =
                 [ Cmd.run
@@ -336,8 +396,9 @@ let generateStep =
                       ++  " && source ./buildkite/scripts/export-git-env-vars.sh "
                       ++  " && "
                       ++  maybeLoadBaseImage
-                      ++  buildDockerCmd
-                      ++  maybeVerify
+                      ++  alsoBuildCmds
+                      ++  buildDockerCmdFor mainImage
+                      ++  maybeVerifyFor spec.service imageRefFile
                     )
                 ]
 
