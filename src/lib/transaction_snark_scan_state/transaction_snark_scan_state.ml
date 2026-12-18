@@ -368,7 +368,7 @@ module Stable = struct
       { scan_state :
           ( Ledger_proof.Stable.V3.t
           , Transaction_with_witness.Stable.V4.t )
-          Parallel_scan.State.Stable.V1.t
+          Parallel_scan.State.Stable.V2.t
       ; previous_incomplete_zkapp_updates :
           Transaction_with_witness.Stable.V4.t list
           * [ `Border_block_continued_in_the_next_tree of bool ]
@@ -401,7 +401,8 @@ module Stable = struct
         ({ scan_state; previous_incomplete_zkapp_updates = updates, continued } :
           t ) : Latest.t =
       { scan_state =
-          Parallel_scan.State.of_stable scan_state
+          Parallel_scan.State.Stable.V1.to_latest scan_state
+          |> Parallel_scan.State.of_stable
           |> Parallel_scan.State.map ~f1:Ledger_proof.Stable.V2.to_latest
                ~f2:Transaction_with_witness.Stable.V3.to_latest
           |> Parallel_scan.State.to_stable
@@ -785,14 +786,14 @@ struct
     in
     let%bind.Deferred res =
       Fold.fold_chronological_until tree ~init:(None, None)
-        ~f_merge:(fun acc (_weight, job) ->
+        ~f_merge:(fun acc job ->
           let open Container.Continue_or_stop in
           match%map.Deferred fold_step_a acc job with
           | Ok next ->
               Continue next
           | e ->
               Stop e )
-        ~f_base:(fun acc (_weight, job) ->
+        ~f_base:(fun acc job ->
           let open Container.Continue_or_stop in
           match%map.Deferred fold_step_d acc job with
           | Ok next ->
@@ -1816,7 +1817,7 @@ let bin_writer_stable : t Bin_prot.Type_class.writer =
             (Transaction_with_witness.read_all_proofs_from_disk x) )
     }
   in
-  let scan_state = Parallel_scan.State.Stable.V1.bin_writer_t merge base in
+  let scan_state = Parallel_scan.State.Stable.V2.bin_writer_t merge base in
   let tx_list = Bin_prot.Type_class.bin_writer_list base in
   let border_status = Border_status.bin_writer_t in
   { size =
