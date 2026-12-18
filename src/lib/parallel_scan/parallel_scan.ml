@@ -1375,7 +1375,11 @@ let update_helper :
   let%bind () = incr_sequence_no t in
   let latest_tree = Mina_stdlib.Nonempty_list.head t.trees in
   let available_space = Tree.available_space latest_tree in
-  (*Possible that new base jobs is added to a new tree within an update i.e., part of it is added to the first tree and the rest of it to a new tree. This happens when the throughput is not max. This also requires merge jobs to be done on two different set of trees*)
+  (* Possible that new base jobs is added to a new tree within an update i.e.,
+     part of it is added to the first tree and the rest of it to a new tree.
+     This happens when the throughput is not max. This also requires merge jobs
+     to be done on two different set of trees.
+  *)
   let data1, data2 = List.split_n data available_space in
   let required_jobs_for_current_tree =
     work
