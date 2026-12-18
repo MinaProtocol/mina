@@ -182,14 +182,32 @@ struct
           |> Base_ledger.location_of_account_batch ledger
           |> Account_id.Map.of_alist_exn
         in
+        let not_permitted_to_receive =
+          let existing_ids, locations =
+            Map.to_alist account_locations
+            |> List.filter_map ~f:(fun (id, location) ->
+                   Option.map location ~f:(fun location -> (id, location)) )
+            |> List.unzip
+          in
+          Base_ledger.get_batch ledger locations
+          |> List.map ~f:snd |> List.zip_exn existing_ids
+          |> List.filter_map ~f:(fun (id, account) ->
+                 let%bind.Option account = account in
+                 Option.some_if
+                   (not (Account.has_permission_to_receive account))
+                   id )
+          |> Account_id.Set.of_list
+        in
         Map.iteri !(t.snark_tables).all
           ~f:(fun ~key ~data:{ fee = { fee; prover }; _ } ->
+            let account_id = Map.find_exn account_ids prover in
             let account_exists =
-              prover |> Map.find_exn account_ids
-              |> Map.find_exn account_locations
-              |> Option.is_some
+              Map.find_exn account_locations account_id |> Option.is_some
             in
-            let keep = fee_is_sufficient t ~fee ~account_exists in
+            let keep =
+              fee_is_sufficient t ~fee ~account_exists
+              && not (Set.mem not_permitted_to_receive account_id)
+            in
             if not keep then
               t.snark_tables :=
                 { all = Map.remove !(t.snark_tables).all key
