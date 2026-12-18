@@ -2827,36 +2827,33 @@ module Queries = struct
      fun ~mapper { ctx = mina; _ } () account_infos state_hash ->
       let open Deferred.Let_syntax in
       let state_hash = State_hash.of_base58_check_exn state_hash in
-      let%bind ledger =
-        Mina_lib.get_snarked_ledger_full mina (Some state_hash)
-      in
-      let ledger =
-        match ledger with
-        | Ok ledger ->
-            ledger
-        | Error err ->
-            raise
-              (Failure
-                 ("Failed to get snarked ledger: " ^ Error.to_string_hum err) )
-      in
-      let%map memberships =
-        Deferred.List.map account_infos ~f:(fun (pk, token) ->
-            let token = Option.value ~default:Token_id.default token in
-            let account_id = Account_id.create pk token in
-            let location = Ledger.location_of_account ledger account_id in
-            match location with
+      let membership ledger (pk, token) =
+        let token = Option.value ~default:Token_id.default token in
+        let account_id = Account_id.create pk token in
+        let location = Ledger.location_of_account ledger account_id in
+        match location with
+        | None ->
+            raise (Failure "Account not found in snarked ledger")
+        | Some location -> (
+            let account = Ledger.get ledger location in
+            match account with
             | None ->
                 raise (Failure "Account not found in snarked ledger")
-            | Some location -> (
-                let account = Ledger.get ledger location in
-                match account with
-                | None ->
-                    raise (Failure "Account not found in snarked ledger")
-                | Some account ->
-                    let proof = Ledger.merkle_path ledger location in
-                    mapper proof account |> Deferred.return ) )
+            | Some account ->
+                let proof = Ledger.merkle_path ledger location in
+                mapper proof account )
       in
-      Ok memberships
+      let%map memberships =
+        Mina_lib.with_snarked_ledger mina state_hash ~f:(fun ledger ->
+            List.map account_infos ~f:(membership ledger) )
+      in
+      match memberships with
+      | Ok memberships ->
+          Ok memberships
+      | Error err ->
+          raise
+            (Failure ("Failed to get snarked ledger: " ^ Error.to_string_hum err)
+            )
 
     let snarked_ledger_account_membership =
       io_field "snarkedLedgerAccountMembership"
