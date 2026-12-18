@@ -16,6 +16,7 @@ let Package =
       | DaemonAutoHardfork : { network : Network.Type }
       | Archive : { network : Network.Type }
       | RosettaGeneric
+      | RosettaSlim : { network : Network.Type }
       | Rosetta : { network : Network.Type }
       | DelegationVerifier
       | Toolchain
@@ -35,6 +36,8 @@ let capitalName =
                 \(args : { network : Network.Type }) -> "DaemonAutoHardfork"
             , Archive = \(args : { network : Network.Type }) -> "Archive"
             , RosettaGeneric = "RosettaGeneric"
+            , RosettaSlim =
+                \(args : { network : Network.Type }) -> "RosettaSlim"
             , Rosetta = \(args : { network : Network.Type }) -> "Rosetta"
             , DelegationVerifier = "DelegationVerifier"
             , Toolchain = "Toolchain"
@@ -55,6 +58,8 @@ let lowerName =
                 \(args : { network : Network.Type }) -> "daemon_auto_hardfork"
             , Archive = \(args : { network : Network.Type }) -> "archive"
             , RosettaGeneric = "rosetta_profile"
+            , RosettaSlim =
+                \(args : { network : Network.Type }) -> "rosetta_slim"
             , Rosetta = \(args : { network : Network.Type }) -> "rosetta_config"
             , DelegationVerifier = "delegation_verifier"
             , Toolchain = "toolchain"
@@ -73,6 +78,7 @@ let isEssential =
             , DaemonAutoHardfork = \(args : { network : Network.Type }) -> True
             , Archive = \(args : { network : Network.Type }) -> True
             , RosettaGeneric = True
+            , RosettaSlim = \(args : { network : Network.Type }) -> True
             , Rosetta = \(args : { network : Network.Type }) -> True
             , DelegationVerifier = True
             , Toolchain = True
@@ -91,6 +97,7 @@ let isGeneric =
             , DaemonAutoHardfork = \(args : { network : Network.Type }) -> False
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = True
+            , RosettaSlim = \(args : { network : Network.Type }) -> False
             , Rosetta = \(args : { network : Network.Type }) -> False
             , DelegationVerifier = False
             , Toolchain = False
@@ -109,6 +116,7 @@ let isNetworked =
             , DaemonAutoHardfork = \(args : { network : Network.Type }) -> True
             , Archive = \(args : { network : Network.Type }) -> True
             , RosettaGeneric = False
+            , RosettaSlim = \(args : { network : Network.Type }) -> True
             , Rosetta = \(args : { network : Network.Type }) -> True
             , DelegationVerifier = False
             , Toolchain = False
@@ -127,6 +135,7 @@ let isProfiled =
             , DaemonAutoHardfork = \(args : { network : Network.Type }) -> False
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = False
+            , RosettaSlim = \(args : { network : Network.Type }) -> False
             , Rosetta = \(args : { network : Network.Type }) -> False
             , DelegationVerifier = False
             , Toolchain = False
@@ -148,6 +157,7 @@ let pinnedByHashTag =
             , DaemonAutoHardfork = \(args : { network : Network.Type }) -> False
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = False
+            , RosettaSlim = \(args : { network : Network.Type }) -> False
             , Rosetta = \(args : { network : Network.Type }) -> False
             , DelegationVerifier = False
             , Toolchain = True
@@ -171,6 +181,8 @@ let serviceName =
                 ->  "mina-daemon-auto-hardfork"
             , Archive = \(args : { network : Network.Type }) -> "mina-archive"
             , RosettaGeneric = "mina-rosetta"
+            , RosettaSlim =
+                \(args : { network : Network.Type }) -> "mina-rosetta-slim"
             , Rosetta =
                     \(args : { network : Network.Type })
                 ->  "mina-rosetta-configured"
@@ -195,6 +207,8 @@ let dockerName =
                 ->  "mina-daemon-auto-hardfork"
             , Archive = \(args : { network : Network.Type }) -> "mina-archive"
             , RosettaGeneric = "mina-rosetta"
+            , RosettaSlim =
+                \(args : { network : Network.Type }) -> "mina-rosetta-slim"
             , Rosetta = \(args : { network : Network.Type }) -> "mina-rosetta"
             , DelegationVerifier = "mina-delegation-verifier"
             , Toolchain = "mina-toolchain"
