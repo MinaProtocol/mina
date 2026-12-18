@@ -887,13 +887,9 @@ let has_permission_to_send account =
   has_permission ~control:Control.Tag.Signature ~to_:`Access account
   && has_permission ~control:Control.Tag.Signature ~to_:`Send account
 
-(** [true] iff account has permissions set that enable it to be accessed without any authorization *)
-let has_permission_to_access_without_authorization account =
-  has_permission ~control:Control.Tag.None_given ~to_:`Access account
-
 (** [true] iff account has permissions set that enable them to receive Mina *)
 let has_permission_to_receive account =
-  has_permission_to_access_without_authorization account
+  has_permission ~control:Control.Tag.None_given ~to_:`Access account
   && has_permission ~control:Control.Tag.None_given ~to_:`Receive account
 
 (** [true] iff account has permissions set that enable them to set their delegate (assuming the command is signed) *)
