@@ -192,6 +192,7 @@ let generateStep =
                           \(args : { network : Network.Type }) -> ""
                       , Archive = \(args : { network : Network.Type }) -> ""
                       , RosettaGeneric = ""
+                      , RosettaSlim = \(args : { network : Network.Type }) -> ""
                       , Rosetta =
                               \(args : { network : Network.Type })
                           ->  archCustomSuffix

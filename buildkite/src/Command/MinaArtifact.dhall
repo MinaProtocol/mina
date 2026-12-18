@@ -814,6 +814,8 @@ let docker_step
                     , build_flags = spec.buildFlags
                     , deb_legacy_version = spec.deb_legacy_version
                     , generic = True
+                    , also_build =
+                      [ Docker.Type.RosettaSlim { network = network } ]
                     , verify = True
                     , arch = spec.arch
                     , if_ = spec.if_
@@ -840,6 +842,9 @@ let docker_step
                           , size = size
                           }
                         ]
+                , RosettaSlim =
+                        \(args : { network : Network.Type })
+                    ->  [] : List DockerImage.ReleaseSpec.Type
                 , Toolchain = [] : List DockerImage.ReleaseSpec.Type
                 , Base = [] : List DockerImage.ReleaseSpec.Type
                 }
