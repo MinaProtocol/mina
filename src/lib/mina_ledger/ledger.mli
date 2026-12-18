@@ -263,7 +263,10 @@ module Non_hashing_ledger : sig
     end
 
     type 'applied fully_applied =
-      { previous_hash : Ledger_hash.t; applied : 'applied }
+      { previous_hash : Ledger_hash.t
+      ; applied : 'applied
+      ; active_stake_increase : Currency.Amount.Signed.t
+      }
 
     type t =
       | Signed_command of
