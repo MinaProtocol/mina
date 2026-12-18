@@ -182,7 +182,7 @@ struct
           |> Base_ledger.location_of_account_batch ledger
           |> Account_id.Map.of_alist_exn
         in
-        let inaccessible_accounts =
+        let not_permitted_to_receive =
           let existing_ids, locations =
             Map.to_alist account_locations
             |> List.filter_map ~f:(fun (id, location) ->
@@ -194,9 +194,7 @@ struct
           |> List.filter_map ~f:(fun (id, account) ->
                  let%bind.Option account = account in
                  Option.some_if
-                   (not
-                      (Account.has_permission_to_access_without_authorization
-                         account ) )
+                   (not (Account.has_permission_to_receive account))
                    id )
           |> Account_id.Set.of_list
         in
@@ -208,7 +206,7 @@ struct
             in
             let keep =
               fee_is_sufficient t ~fee ~account_exists
-              && not (Set.mem inaccessible_accounts account_id)
+              && not (Set.mem not_permitted_to_receive account_id)
             in
             if not keep then
               t.snark_tables :=
@@ -963,7 +961,7 @@ let%test_module "random set test" =
               ] ;
           Deferred.unit )
 
-    let%test_unit "Work is evicted when its prover restricts access" =
+    let%test_unit "Work is removed when its prover can no longer receive fees" =
       let open Quickcheck.Generator.Let_syntax in
       let gen =
         let%map pool = gen ~length:0 ()
@@ -973,13 +971,13 @@ let%test_module "random set test" =
                  not
                    (List.contains_dup stmts
                       ~compare:Transaction_snark_work.Statement.compare ) )
-        and restricted_fee = Fee_with_prover.gen
-        and accessible_fee = Fee_with_prover.gen
-        and absent_fee = Fee_with_prover.gen in
-        (pool, work, restricted_fee, accessible_fee, absent_fee)
+        and removed_fee = Fee_with_prover.gen
+        and kept_fee = Fee_with_prover.gen
+        and new_prover_fee = Fee_with_prover.gen in
+        (pool, work, removed_fee, kept_fee, new_prover_fee)
       in
       Quickcheck.test ~trials:5 gen
-        ~f:(fun (pool, work, restricted_fee, accessible_fee, absent_fee) ->
+        ~f:(fun (pool, work, removed_fee, kept_fee, new_prover_fee) ->
           Async.Thread_safe.block_on_async_exn (fun () ->
               let open Deferred.Let_syntax in
               let%bind pool, tf = pool in
@@ -992,16 +990,16 @@ let%test_module "random set test" =
                 Mocks.Base_ledger.create_new_account_exn ledger id
                   (Account.initialize id)
               in
-              create_account restricted_fee ;
-              create_account accessible_fee ;
-              let restricted_work, accessible_work, absent_work =
+              create_account removed_fee ;
+              create_account kept_fee ;
+              let removed_work, kept_work, new_prover_work =
                 match work with [ a; b; c ] -> (a, b, c) | _ -> assert false
               in
               let%bind () =
                 Deferred.List.iter
-                  [ (restricted_work, restricted_fee)
-                  ; (accessible_work, accessible_fee)
-                  ; (absent_work, absent_fee)
+                  [ (removed_work, removed_fee)
+                  ; (kept_work, kept_fee)
+                  ; (new_prover_work, new_prover_fee)
                   ]
                   ~f:(fun (work, fee) ->
                     let%map res = apply_diff pool work fee in
@@ -1018,7 +1016,7 @@ let%test_module "random set test" =
               handle_new_best_tip () ;
               assert (List.for_all work ~f:has_work) ;
               let location =
-                Account_id.create restricted_fee.prover Token_id.default
+                Account_id.create removed_fee.prover Token_id.default
                 |> Mocks.Base_ledger.location_of_account ledger
                 |> Option.value_exn
               in
@@ -1027,12 +1025,12 @@ let%test_module "random set test" =
               in
               Mocks.Base_ledger.set ledger location
                 { account with
-                  permissions = { account.permissions with access = Proof }
+                  permissions = { account.permissions with receive = Proof }
                 } ;
               handle_new_best_tip () ;
-              assert (not (has_work restricted_work)) ;
-              assert (has_work accessible_work) ;
-              assert (has_work absent_work) ;
+              assert (not (has_work removed_work)) ;
+              assert (has_work kept_work) ;
+              assert (has_work new_prover_work) ;
               assert (
                 not
                   (List.exists
@@ -1041,16 +1039,12 @@ let%test_module "random set test" =
                      ~f:(function
                        | Add_solved_work (stmt, _) ->
                            Transaction_snark_work.Statement.equal stmt
-                             restricted_work
+                             removed_work
                        | Empty ->
                            false ) ) ) ;
-              let%bind resubmitted =
-                apply_diff pool restricted_work restricted_fee
-              in
+              let%bind resubmitted = apply_diff pool removed_work removed_fee in
               assert (Result.is_error resubmitted) ;
-              let%map replaced =
-                apply_diff pool restricted_work accessible_fee
-              in
+              let%map replaced = apply_diff pool removed_work kept_fee in
               assert (Result.is_ok replaced) ;
-              assert (has_work restricted_work) ) )
+              assert (has_work removed_work) ) )
   end )

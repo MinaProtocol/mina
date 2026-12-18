@@ -136,3 +136,78 @@ let%test_module "state operations" =
       in
       assert !got_result
   end )
+
+let%test_module "filling the scan state" =
+  ( module struct
+    let job_done = function Available_job.Base () -> () | Merge ((), ()) -> ()
+
+    let next_jobs s = List.concat (jobs_for_next_update s)
+
+    let apply s ~slots ~jobs =
+      update s
+        ~data:(List.init slots ~f:(const ()))
+        ~completed_jobs:(List.map ~f:job_done (List.take (next_jobs s) jobs))
+
+    let apply_exn s ~slots ~jobs = Or_error.ok_exn (apply s ~slots ~jobs) |> snd
+
+    let apply_full s =
+      apply s ~slots:(free_space s) ~jobs:(List.length (next_jobs s))
+
+    let assert_still_emits s ~blocks =
+      let emitted, _ =
+        List.fold (List.init blocks ~f:Fn.id) ~init:(false, s)
+          ~f:(fun (emitted, s) _ ->
+            let result, s = Or_error.ok_exn (apply_full s) in
+            (emitted || Option.is_some result, s) )
+      in
+      assert emitted
+
+    (* 32 slots and 64 jobs are left on the current tree. *)
+    let partially_filled () =
+      let s =
+        Fn.apply_n_times ~n:3
+          (fun s -> snd (Or_error.ok_exn (apply_full s)))
+          (empty ~max_base_jobs:128 ~delay:2)
+      in
+      apply_exn s ~slots:96 ~jobs:64
+
+    let%test_unit "filling the tree exactly without its work is rejected" =
+      let s = partially_filled () in
+      assert (Or_error.is_error (apply s ~slots:32 ~jobs:0)) ;
+      assert (Or_error.is_error (apply s ~slots:32 ~jobs:63))
+
+    let%test_unit "overflowing the tree without its work is rejected" =
+      let s = apply_exn (partially_filled ()) ~slots:0 ~jobs:32 in
+      assert (Or_error.is_error (apply s ~slots:48 ~jobs:0))
+
+    let%test_unit "leaving a slot free without its work is accepted" =
+      let s = apply_exn (partially_filled ()) ~slots:31 ~jobs:0 in
+      assert_still_emits s ~blocks:30
+
+    let%test_unit "filling the tree with all of its work is accepted" =
+      let s = apply_exn (partially_filled ()) ~slots:32 ~jobs:64 in
+      assert_still_emits s ~blocks:30
+
+    let%test_unit "no accepted sequence of blocks stops the scan state" =
+      let max_base_jobs = 8 in
+      let gen =
+        let open Quickcheck.Generator in
+        tuple2 (Int.gen_incl 0 2)
+          (list
+             (tuple2
+                (Int.gen_uniform_incl 0 max_base_jobs)
+                (Int.gen_uniform_incl 0 max_base_jobs) ) )
+      in
+      Quickcheck.test gen ~trials:1000
+        ~sexp_of:[%sexp_of: int * (int * int) list] ~f:(fun (delay, blocks) ->
+          let s =
+            List.fold blocks ~init:(empty ~max_base_jobs ~delay)
+              ~f:(fun s (slots, pairs) ->
+                match apply s ~slots ~jobs:(2 * pairs) with
+                | Ok (_, s) ->
+                    s
+                | Error _ ->
+                    s )
+          in
+          assert_still_emits s ~blocks:(5 * (delay + 1) * 2) )
+  end )
