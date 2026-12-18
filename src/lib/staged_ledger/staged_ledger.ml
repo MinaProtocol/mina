@@ -2144,16 +2144,6 @@ module T = struct
               |> Option.is_none
             in
             let is_coinbase_receiver_new = is_new_account coinbase_receiver in
-            let permits_access pk =
-              let open Option.Let_syntax in
-              (let%bind location =
-                 Ledger.Non_hashing_ledger.location_of_account packing_ledger
-                   (Account_id.create pk Token_id.default)
-               in
-               Ledger.Non_hashing_ledger.get packing_ledger location )
-              |> Option.for_all
-                   ~f:Account.has_permission_to_access_without_authorization
-            in
             if supercharge_coinbase then
               [%log info]
                 "No locked tokens in the delegator/delegatee account, applying \
@@ -2172,43 +2162,13 @@ module T = struct
                       let prover =
                         Transaction_snark_work.Checked.prover cw_checked
                       in
-                      (* A fee paid to an account that cannot be accessed can
-                         make the whole block invalid. Checking the ledger before the
-                         block is enough: fees are paid in the first pass over
-                         the block's transactions, and permissions only change
-                         in the second.
-                      *)
+                      (*If new provers can't pay the account-creation-fee then discard
+                        their work unless their fee is zero in which case their account
+                        won't be created. This is to encourage using an existing accounts
+                        for snarking.
+                        This also imposes new snarkers to have a min fee until one of
+                        their snarks are purchased and their accounts get created*)
                       if
-                        Currency.Fee.(fee > zero) && not (permits_access prover)
-                      then (
-                        [%log debug]
-                          ~metadata:
-                            [ ("prover", Public_key.Compressed.to_yojson prover)
-                            ; ( "work_ids"
-                              , Transaction_snark_work.Statement.compact_json w
-                              )
-                            ]
-                          !"Staged_ledger_diff creation: Snark worker account \
-                            $prover does not permit access" ;
-                        [%log internal] "@block_metadata"
-                          ~metadata:
-                            [ ("interrupt_get_completed_work_at", `Int count)
-                            ; ( "interrupt_get_completed_work_reason"
-                              , `String
-                                  "Snark worker account does not permit access"
-                              )
-                            ; ( "interrupt_get_completed_work_ids"
-                              , Transaction_snark_work.Statement.compact_json w
-                              )
-                            ] ;
-                        Stop (seq, count) )
-                      else if
-                        (*If new provers can't pay the account-creation-fee then discard
-                          their work unless their fee is zero in which case their account
-                          won't be created. This is to encourage using an existing accounts
-                          for snarking.
-                          This also imposes new snarkers to have a min fee until one of
-                          their snarks are purchased and their accounts get created*)
                         Currency.Fee.(fee = zero)
                         || Currency.Fee.(
                              fee >= constraint_constants.account_creation_fee)
