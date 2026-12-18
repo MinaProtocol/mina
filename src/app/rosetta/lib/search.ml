@@ -33,11 +33,33 @@ module Transaction_query = struct
     }
   [@@deriving to_yojson, make]
 
+  (* The number of transactions in one response: [default_page_size] for a
+     request with no limit, and at most [max_page_size]. A limit above the
+     maximum is an error rather than a shorter page, so that a client which
+     steps its offset by its own limit cannot skip transactions. A client
+     reads the rest of a result by following next_offset. *)
+  let default_page_size = 100L
+
+  let max_page_size = 1000L
+
   module T (M : Monad_fail.S) = struct
     module Token_id = Amount_of.Token_id.T (M)
 
+    let page_size limit =
+      match limit with
+      | None ->
+          M.return default_page_size
+      | Some limit when Int64.(limit > max_page_size) ->
+          M.fail @@ Errors.create
+          @@ `Exception
+               (sprintf "limit %Ld is above the maximum of %Ld" limit
+                  max_page_size )
+      | Some limit ->
+          M.return limit
+
     let of_search_transaction_request (req : Search_transactions_request.t) =
       let open M.Let_syntax in
+      let%bind limit = page_size req.limit in
       let operator =
         Option.map req.operator ~f:(function `_and -> `And | `_or -> `Or)
       in
@@ -74,11 +96,60 @@ module Transaction_query = struct
       in
       { max_block = req.max_block
       ; offset = req.offset
-      ; limit = req.limit
+      ; limit = Some limit
       ; operator
       ; filter
       }
   end
+
+  let%test_module "page size" =
+    ( module struct
+      module Query = T (Result)
+
+      let request limit =
+        { (Search_transactions_request.create
+             (Network_identifier.create "x" "y") )
+          with
+          limit
+        }
+
+      (* the limit of the database query that [limit] in a request gives *)
+      let check limit ~expected =
+        Test.assert_
+          ~f:(fun limit ->
+            `String (Option.value_map limit ~default:"none" ~f:Int64.to_string)
+            )
+          ~expected
+          ~actual:
+            (Result.map
+               (Query.of_search_transaction_request (request limit))
+               ~f:(fun query -> query.limit) )
+
+      let over_the_maximum limit =
+        Result.fail
+          (Errors.create
+             (`Exception
+               (sprintf "limit %Ld is above the maximum of 1000" limit) ) )
+
+      let%test_unit "no limit gets the default" =
+        check None ~expected:(Ok (Some 100L))
+
+      let%test_unit "a limit of 0 is kept" =
+        check (Some 0L) ~expected:(Ok (Some 0L))
+
+      let%test_unit "a limit of 1 is kept" =
+        check (Some 1L) ~expected:(Ok (Some 1L))
+
+      let%test_unit "a limit of the maximum is kept" =
+        check (Some 1000L) ~expected:(Ok (Some 1000L))
+
+      let%test_unit "a limit one over the maximum is an error" =
+        check (Some 1001L) ~expected:(over_the_maximum 1001L)
+
+      let%test_unit "the largest limit is an error" =
+        check (Some Int64.max_value)
+          ~expected:(over_the_maximum Int64.max_value)
+    end )
 end
 
 module Make_info_with_block_id (Info : sig
