@@ -157,17 +157,14 @@ let get_hw_info () =
   else (* TODO: Mac, other Unixes *)
     return None
 
-let export_logs_to_tar ?basename ~conf_dir =
+let export_logs_to_tar ~conf_dir =
   let open Async in
   let open Deferred.Result.Let_syntax in
   let basename =
-    match basename with
-    | None ->
-        let date, day = Time.(now () |> to_date_ofday ~zone:Zone.utc) in
-        let Time.Span.Parts.{ hr; min; sec; _ } = Time.Ofday.to_parts day in
-        sprintf "%s_%02d-%02d-%02d" (Date.to_string date) hr min sec
-    | Some basename ->
-        basename
+    let date, day = Time.(now () |> to_date_ofday ~zone:Zone.utc) in
+    let Time.Span.Parts.{ hr; min; sec; _ } = Time.Ofday.to_parts day in
+    sprintf "mina-daemon-logs-%s_%02d-%02d-%02d" (Date.to_string date) hr min
+      sec
   in
   let export_dir = conf_dir ^/ "exported_logs" in
   ( match Core.Sys.file_exists export_dir with
@@ -204,7 +201,7 @@ let export_logs_to_tar ?basename ~conf_dir =
     Option.value_map hw_file_opt ~default:base_files ~f:(fun hw_file ->
         hw_file :: base_files )
   in
-  let tmp_dir = Filename.temp_dir ~in_dir:"/tmp" ("mina-logs_" ^ basename) "" in
+  let tmp_dir = Filename.temp_dir ~in_dir:"/tmp" basename "" in
   let files_in_dir dir = List.map files ~f:(fun file -> dir ^/ file) in
   let conf_dir_files = files_in_dir conf_dir in
   let%bind _result0 =
