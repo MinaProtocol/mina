@@ -960,4 +960,91 @@ let%test_module "random set test" =
               ; Add_solved_work (stmt4, { proof = proof4; fee = fee4 })
               ] ;
           Deferred.unit )
+
+    let%test_unit "Work is removed when its prover can no longer receive fees" =
+      let open Quickcheck.Generator.Let_syntax in
+      let gen =
+        let%map pool = gen ~length:0 ()
+        and work =
+          List.gen_with_length 3 Mocks.Transaction_snark_work.Statement.gen
+          |> Quickcheck.Generator.filter ~f:(fun stmts ->
+                 not
+                   (List.contains_dup stmts
+                      ~compare:Transaction_snark_work.Statement.compare ) )
+        and removed_fee = Fee_with_prover.gen
+        and kept_fee = Fee_with_prover.gen
+        and new_prover_fee = Fee_with_prover.gen in
+        (pool, work, removed_fee, kept_fee, new_prover_fee)
+      in
+      Quickcheck.test ~trials:5 gen
+        ~f:(fun (pool, work, removed_fee, kept_fee, new_prover_fee) ->
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              let open Deferred.Let_syntax in
+              let%bind pool, tf = pool in
+              let%bind () =
+                Mocks.Transition_frontier.refer_statements tf work
+              in
+              let ledger = tf.ledger in
+              let create_account (fee : Fee_with_prover.t) =
+                let id = Account_id.create fee.prover Token_id.default in
+                Mocks.Base_ledger.create_new_account_exn ledger id
+                  (Account.initialize id)
+              in
+              create_account removed_fee ;
+              create_account kept_fee ;
+              let removed_work, kept_work, new_prover_work =
+                match work with [ a; b; c ] -> (a, b, c) | _ -> assert false
+              in
+              let%bind () =
+                Deferred.List.iter
+                  [ (removed_work, removed_fee)
+                  ; (kept_work, kept_fee)
+                  ; (new_prover_work, new_prover_fee)
+                  ]
+                  ~f:(fun (work, fee) ->
+                    let%map res = apply_diff pool work fee in
+                    assert (Result.is_ok res) )
+              in
+              let has_work stmt =
+                Option.is_some
+                  (Mock_snark_pool.Resource_pool.request_proof pool stmt)
+              in
+              let handle_new_best_tip () =
+                Mock_snark_pool.Resource_pool.handle_transition_frontier_diff
+                  (`New_best_tip ledger) pool
+              in
+              handle_new_best_tip () ;
+              assert (List.for_all work ~f:has_work) ;
+              let location =
+                Account_id.create removed_fee.prover Token_id.default
+                |> Mocks.Base_ledger.location_of_account ledger
+                |> Option.value_exn
+              in
+              let account =
+                Mocks.Base_ledger.get ledger location |> Option.value_exn
+              in
+              Mocks.Base_ledger.set ledger location
+                { account with
+                  permissions = { account.permissions with receive = Proof }
+                } ;
+              handle_new_best_tip () ;
+              assert (not (has_work removed_work)) ;
+              assert (has_work kept_work) ;
+              assert (has_work new_prover_work) ;
+              assert (
+                not
+                  (List.exists
+                     (Mock_snark_pool.For_tests.get_rebroadcastable pool
+                        ~has_timed_out:(Fn.const `Ok) )
+                     ~f:(function
+                       | Add_solved_work (stmt, _) ->
+                           Transaction_snark_work.Statement.equal stmt
+                             removed_work
+                       | Empty ->
+                           false ) ) ) ;
+              let%bind resubmitted = apply_diff pool removed_work removed_fee in
+              assert (Result.is_error resubmitted) ;
+              let%map replaced = apply_diff pool removed_work kept_fee in
+              assert (Result.is_ok replaced) ;
+              assert (has_work removed_work) ) )
   end )
