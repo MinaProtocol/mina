@@ -189,6 +189,15 @@ struct
             let body = Yojson.Basic.to_string err in
             respond_string ~status:`OK ~body () )
 
+  (* A signature covers only the request body, so a signed request must carry
+     its whole query there: a POST with no query parameters in the URL. *)
+  let is_body_only_request (req : Cohttp.Request.t) =
+    match (req.meth, Uri.query (Cohttp.Request.uri req)) with
+    | `POST, [] ->
+        true
+    | _ ->
+        false
+
   let make_callback :
          ?auth_keys:Itn_crypto.pubkey list
       -> (with_seq_no:bool -> Cohttp.Request.t -> 'ctx)
@@ -244,9 +253,18 @@ struct
           respond_string ~status:`Precondition_failed
             ~body:"Invalid sequence number" ()
         in
+        let not_body_only () =
+          respond_string ~status:`Bad_request
+            ~body:
+              "Signed requests must be POST requests with the query in the \
+               body and no URL query parameters"
+            ()
+        in
         match auth_keys with
         | None ->
             respond false
+        | Some _ when not (is_body_only_request req) ->
+            not_body_only ()
         | Some pks -> (
             (* auth_keys is Some iff authentication is required
                only caller is `create_graphql_server`, which enforces that invariant
