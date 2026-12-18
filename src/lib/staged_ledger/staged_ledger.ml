@@ -5335,4 +5335,66 @@ let%test_module "staged ledger tests" =
                             failwith
                               "block should be rejected because batch \
                                verification failed" ) ) ) )
+
+    let%test_unit "Blocks with failed internal commands are rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      let global_slot = Mina_numbers.Global_slot_since_genesis.of_int 1 in
+      let state, current_state_view = dummy_state_and_view ~global_slot () in
+      let state_and_body_hash =
+        let hashes = Mina_state.Protocol_state.hashes state in
+        (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+      in
+      let apply_block permissions ~f =
+        Ledger.with_ledger ~depth:constraint_constants.ledger_depth
+          ~f:(fun ledger ->
+            let account_id =
+              Account_id.create coinbase_receiver Token_id.default
+            in
+            Ledger.create_new_account_exn ledger account_id
+              { (Account.create account_id Balance.zero) with permissions } ;
+            let sl = Sl.create_exn ~constraint_constants ~ledger in
+            let diff, _invalid_txns =
+              Sl.create_diff ~constraint_constants ~global_slot sl ~logger
+                ~current_state_view ~transactions_by_fee:Sequence.empty
+                ~get_completed_work:(Fn.const None) ~coinbase_receiver
+                ~supercharge_coinbase:false ~zkapp_cmd_limit:None
+              |> Result.map_error ~f:Pre_diff_info.Error.to_error
+              |> Or_error.ok_exn
+            in
+            let pre_diff, _ = (Staged_ledger_diff.forget diff).diff in
+            let pre_diff =
+              { pre_diff with
+                internal_command_statuses = f pre_diff.internal_command_statuses
+              }
+            in
+            Async.Thread_safe.block_on_async_exn (fun () ->
+                Sl.apply ~constraint_constants ~global_slot sl
+                  { diff = (pre_diff, None) }
+                  ~logger ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view ~state_and_body_hash ~coinbase_receiver
+                  ~supercharge_coinbase:false ~zkapp_cmd_limit_hardcap
+                  ~signature_kind ) )
+      in
+      let user_default = Permissions.user_default in
+      assert (Result.is_ok (apply_block user_default ~f:Fn.id)) ;
+      List.iter
+        [ { user_default with access = Permissions.Auth_required.Signature }
+        ; { user_default with access = Permissions.Auth_required.Proof }
+        ; { user_default with receive = Permissions.Auth_required.Signature }
+        ; { user_default with receive = Permissions.Auth_required.Proof }
+        ]
+        ~f:(fun permissions ->
+          ( match apply_block permissions ~f:Fn.id with
+          | Error (Staged_ledger_error.Unexpected _) ->
+              ()
+          | Ok _ | Error _ ->
+              failwith "failed internal command should be rejected" ) ;
+          match
+            apply_block permissions
+              ~f:(List.map ~f:(fun _ -> Transaction_status.Applied))
+          with
+          | Error (Staged_ledger_error.Mismatched_statuses _) ->
+              ()
+          | Ok _ | Error _ ->
+              failwith "incorrect status should be rejected" )
   end )
