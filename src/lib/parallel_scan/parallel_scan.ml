@@ -1164,6 +1164,18 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
              !"Data count (%d) exceeded available space (%d)"
              (List.length data) available_space )
     in
+    let%bind () =
+      let outstanding_jobs = work_for_tree state ~data_tree:`Current in
+      let outstanding = (List.length outstanding_jobs + 1) / 2 in
+      let remaining_space = available_space - List.length data in
+      check
+        (outstanding > remaining_space)
+        ~message:
+          (sprintf
+             !"Insufficient jobs: %d outstanding for the current tree exceeds \
+               the remaining space (%d)"
+             outstanding remaining_space )
+    in
     let%bind tree, _ =
       match
         Tree.update base_jobs
@@ -1272,9 +1284,10 @@ let update_helper :
            data_count t.max_base_jobs )
   in
   let required_jobs = List.concat @@ work_for_next_update t ~data_count in
+  let num_completed_jobs = List.length completed_jobs in
   let%bind () =
     let required = (List.length required_jobs + 1) / 2 in
-    let got = (List.length completed_jobs + 1) / 2 in
+    let got = (num_completed_jobs + 1) / 2 in
     check
       (got < required && List.length data > t.max_base_jobs - required + got)
       ~message:
@@ -1287,13 +1300,26 @@ let update_helper :
   let%bind () = incr_sequence_no t in
   let latest_tree = Mina_stdlib.Nonempty_list.head t.trees in
   let available_space = Tree.available_space latest_tree in
-  (*Possible that new base jobs is added to a new tree within an update i.e., part of it is added to the first tree and the rest of it to a new tree. This happens when the throughput is not max. This also requires merge jobs to be done on two different set of trees*)
+  (* Possible that new base jobs is added to a new tree within an update i.e.,
+     part of it is added to the first tree and the rest of it to a new tree.
+     This happens when the throughput is not max. This also requires merge jobs
+     to be done on two different set of trees.
+  *)
   let data1, data2 = List.split_n data available_space in
   let required_jobs_for_current_tree =
     work
       (Mina_stdlib.Nonempty_list.tail t.trees)
       ~max_base_jobs:t.max_base_jobs ~delay
     |> List.length
+  in
+  let%bind () =
+    check
+      ( data_count >= available_space
+      && num_completed_jobs < required_jobs_for_current_tree )
+      ~message:
+        (sprintf
+           !"Insufficient jobs (Data count %d): Required- %d got- %d"
+           data_count required_jobs_for_current_tree num_completed_jobs )
   in
   let jobs1, jobs2 =
     List.split_n completed_jobs required_jobs_for_current_tree
