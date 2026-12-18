@@ -48,6 +48,44 @@ let%test_module "Full_frontier tests" =
                 breadcrumb queried_breadcrumb ;
               clean_up_persistent_root ~frontier ) )
 
+    let%test_unit "A block claiming the wrong staged total supply is rejected" =
+      let overclaim (blockchain_state : Mina_state.Blockchain_state.Value.t) =
+        { blockchain_state with
+          staged_total_supply =
+            Currency.Amount.(
+              blockchain_state.staged_total_supply + of_nanomina_int_exn 1)
+            |> Option.value_exn
+        }
+      in
+      Quickcheck.test
+        (gen_breadcrumb ~verifier ~map_blockchain_state:overclaim ()) ~trials:1
+        ~f:(fun make_breadcrumb ->
+          Async.Thread_safe.block_on_async_exn (fun () ->
+              let%bind frontier =
+                create_frontier ~epoch_ledger_backing_type:Stable_db ()
+              in
+              let root = Full_frontier.root frontier in
+              let%map result =
+                Deferred.Or_error.try_with (fun () -> make_breadcrumb root)
+              in
+              ( match result with
+              | Ok _ ->
+                  failwith
+                    "A block claiming the wrong staged total supply was \
+                     accepted"
+              | Error e ->
+                  let message = Error.to_string_hum e in
+                  if
+                    not
+                      (String.is_substring message
+                         ~substring:"staged_total_supply" )
+                  then
+                    failwithf
+                      "The block was rejected for something other than its \
+                       staged total supply: %s"
+                      message () ) ;
+              clean_up_persistent_root ~frontier ) )
+
     let%test_unit "Constructing a better branch should change the best tip" =
       let gen_branches =
         let open Quickcheck.Generator.Let_syntax in

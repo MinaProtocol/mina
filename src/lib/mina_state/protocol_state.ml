@@ -16,10 +16,10 @@ module Make_sig (A : Wire_types.Types.S) = struct
         , 'consensus_state
         , 'constants )
         A.Body.Poly.V1.t
-       and type Body.Value.Stable.V3.t = A.Body.Value.V3.t
+       and type Body.Value.Stable.V4.t = A.Body.Value.V4.t
        and type ('state_hash, 'body) Poly.Stable.V1.t =
         ('state_hash, 'body) A.Poly.V1.t
-       and type Value.Stable.V3.t = A.Value.V3.t
+       and type Value.Stable.V4.t = A.Value.V4.t
 end
 
 module Make_str (A : Wire_types.Concrete) = struct
@@ -70,6 +70,18 @@ module Make_str (A : Wire_types.Concrete) = struct
     module Value = struct
       [%%versioned
       module Stable = struct
+        module V4 = struct
+          type t =
+            ( State_hash.Stable.V1.t
+            , Blockchain_state.Value.Stable.V3.t
+            , Consensus.Data.Consensus_state.Value.Stable.V3.t
+            , Protocol_constants_checked.Value.Stable.V2.t )
+            Poly.Stable.V1.t
+          [@@deriving equal, ord, bin_io, hash, sexp, yojson, version]
+
+          let to_latest = Fn.id
+        end
+
         module V3 = struct
           type t =
             ( State_hash.Stable.V1.t
@@ -79,7 +91,32 @@ module Make_str (A : Wire_types.Concrete) = struct
             Poly.Stable.V1.t
           [@@deriving equal, ord, bin_io, hash, sexp, yojson, version]
 
-          let to_latest = Fn.id
+          let to_latest (t : t) : Latest.t =
+            { t with
+              blockchain_state =
+                Blockchain_state.Value.Stable.V2.to_latest t.blockchain_state
+            ; constants =
+                Protocol_constants_checked.Value.Stable.V1.to_latest t.constants
+            }
+
+          let hash
+              ({ Poly.genesis_state_hash : State_hash.t
+               ; blockchain_state
+               ; consensus_state
+               ; constants
+               } :
+                t ) =
+            Random_oracle.Input.Chunked.(
+              append
+                (Blockchain_state.Value.Stable.V2.to_input blockchain_state)
+                (Consensus.Data.Consensus_state.to_input consensus_state)
+              |> append (field (genesis_state_hash :> Field.t))
+              |> append
+                   (Protocol_constants_checked.Value.Stable.V1.to_input
+                      constants ))
+            |> Random_oracle.pack_input
+            |> Random_oracle.hash ~init:Hash_prefix.protocol_state_body
+            |> State_body_hash.of_hash
         end
       end]
     end
@@ -146,6 +183,14 @@ module Make_str (A : Wire_types.Concrete) = struct
 
     let consensus_state { Poly.consensus_state; _ } = consensus_state
 
+    let blockchain_state { Poly.blockchain_state; _ } = blockchain_state
+
+    let blockchain_length (t : Value.t) =
+      Consensus.Data.Consensus_state.blockchain_length t.consensus_state
+
+    let blockchain_length_var (t : var) =
+      Consensus.Data.Consensus_state.blockchain_length_var t.consensus_state
+
     let view_checked (t : var) :
         Zkapp_precondition.Protocol_state.View.Checked.t =
       let module C = Consensus.Proof_of_stake.Exported.Consensus_state in
@@ -181,18 +226,32 @@ module Make_str (A : Wire_types.Concrete) = struct
     module For_tests = struct
       let with_consensus_state (t : Value.t) consensus_state =
         { t with consensus_state }
+
+      let with_blockchain_state (t : Value.t) blockchain_state =
+        { t with blockchain_state }
     end
   end
 
   module Value = struct
     [%%versioned
     module Stable = struct
+      module V4 = struct
+        type t =
+          (State_hash.Stable.V1.t, Body.Value.Stable.V4.t) Poly.Stable.V1.t
+        [@@deriving sexp, hash, compare, equal, yojson]
+
+        let to_latest = Fn.id
+      end
+
       module V3 = struct
         type t =
           (State_hash.Stable.V1.t, Body.Value.Stable.V3.t) Poly.Stable.V1.t
         [@@deriving sexp, hash, compare, equal, yojson]
 
-        let to_latest = Fn.id
+        let to_latest (t : t) : Latest.t =
+          { t with body = Body.Value.Stable.V3.to_latest t.body }
+
+        let hashes = hashes_abstract ~hash_body:Body.Value.Stable.V3.hash
       end
     end]
 
@@ -294,22 +353,22 @@ module Make_str (A : Wire_types.Concrete) = struct
     else state.body.genesis_state_hash
 
   let negative_one ~(genesis_ledger : Consensus.Genesis_data.Hashed.t)
-      ~genesis_epoch_data ~constraint_constants ~consensus_constants
+      ~genesis_epoch_data ~constraint_constants ~fork ~consensus_constants
       ~genesis_body_reference =
     { Poly.Stable.Latest.previous_state_hash =
         State_hash.of_hash Outside_hash_image.t
     ; body =
         { Body.Poly.blockchain_state =
             Blockchain_state.negative_one ~constraint_constants
-              ~consensus_constants
+              ~consensus_constants ~fork
               ~genesis_ledger_hash:
                 (Consensus.Genesis_data.Hashed.hash genesis_ledger)
+              ~genesis_total_currency:genesis_ledger.total_currency
               ~genesis_body_reference
         ; genesis_state_hash = State_hash.of_hash Outside_hash_image.t
         ; consensus_state =
             Consensus.Data.Consensus_state.negative_one ~genesis_ledger
-              ~genesis_epoch_data ~constants:consensus_constants
-              ~constraint_constants
+              ~genesis_epoch_data ~constants:consensus_constants ~fork
         ; constants =
             Consensus.Constants.to_protocol_constants consensus_constants
         }

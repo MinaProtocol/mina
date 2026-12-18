@@ -563,6 +563,64 @@ let output_there_and_back_cmds =
        ~graphql_target_node_option ~minimum_user_command_fee
        ~signature_kind:Mina_signature_kind.t_DEPRECATED )
 
+let output_signed_payments =
+  let open Command.Let_syntax in
+  Command.async
+    ~summary:
+      "Sign a run of payments with consecutive nonces, and print the GraphQL \
+       request that sends each of them, one per line"
+    (let%map_open sender_secret_key_path =
+       flag "--sender-sk-path" ~doc:"PRIVATE_KEY Path to the sender's key"
+         (required string)
+     and sender_secret_key_pw_option =
+       flag "--sender-sk-pw"
+         ~doc:
+           "PASSWORD Password of the sender's key, if this is not present then \
+            we use the env var MINA_PRIVKEY_PASS"
+         (optional string)
+     and receiver_pub_key =
+       flag "--receiver" ~doc:"PUBLIC_KEY Receiver of the payments"
+         (required Cli_lib.Arg_type.public_key_compressed)
+     and first_nonce =
+       flag "--first-nonce" ~doc:"NONCE Nonce of the first payment"
+         (required Cli_lib.Arg_type.txn_nonce)
+     and count = flag "--count" ~doc:"NUM Number of payments" (required int)
+     and amount =
+       flag "--amount" ~doc:"AMOUNT Amount of each payment, in MINA"
+         (required Cli_lib.Arg_type.txn_amount)
+     and fee =
+       flag "--fee" ~doc:"FEE Fee of each payment, in MINA"
+         (required Cli_lib.Arg_type.txn_fee)
+     in
+     fun () ->
+       let open Deferred.Let_syntax in
+       let logger = Logger.null () in
+       let%map sender_keypair =
+         get_keypair ~logger sender_secret_key_path sender_secret_key_pw_option
+       in
+       let sender_pub_key = Public_key.compress sender_keypair.public_key in
+       let memo = "" in
+       let valid_until = Mina_numbers.Global_slot_since_genesis.max_value in
+       for i = 0 to count - 1 do
+         let nonce = Account.Nonce.add first_nonce (Account.Nonce.of_int i) in
+         let raw_signature =
+           Client.sign_payment ~sender_keypair ~receiver_pub_key ~amount ~fee
+             ~nonce ~memo ~valid_until
+             ~signature_kind:Mina_signature_kind.t_DEPRECATED
+         in
+         let query_obj =
+           Client.send_payment_with_raw_sig_query ~sender_pub_key
+             ~receiver_pub_key ~amount ~fee ~nonce ~memo ~valid_until
+             ~raw_signature
+         in
+         print_endline
+           (Yojson.Basic.to_string
+              (`Assoc
+                [ ("query", `String query_obj#query)
+                ; ("variables", query_obj#variables)
+                ] ) )
+       done )
+
 let () =
   Command.run
     (Command.group
@@ -570,4 +628,5 @@ let () =
        [ ("gen-keys", output_keys)
        ; ("gen-txns", output_cmds)
        ; ("gen-there-and-back-txns", output_there_and_back_cmds)
+       ; ("sign-payments", output_signed_payments)
        ] )

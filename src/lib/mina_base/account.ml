@@ -212,6 +212,7 @@ module Poly = struct
            , 'nonce
            , 'receipt_chain_hash
            , 'delegate
+           , 'bool
            , 'state_hash
            , 'timing
            , 'permissions
@@ -224,6 +225,7 @@ module Poly = struct
         ; nonce : 'nonce
         ; receipt_chain_hash : 'receipt_chain_hash
         ; delegate : 'delegate
+        ; is_staking : 'bool
         ; voting_for : 'state_hash
         ; timing : 'timing
         ; permissions : 'permissions
@@ -257,6 +259,28 @@ module Timing = Account_timing
 module Binable_arg = struct
   [%%versioned
   module Stable = struct
+    module V4 = struct
+      type t =
+        { public_key : Hashed_public_key.Stable.V1.t
+        ; token_id : Token_id.Stable.V2.t
+        ; token_symbol : Token_symbol.Stable.V1.t
+        ; balance : Balance.Stable.V1.t
+        ; nonce : Nonce.Stable.V1.t
+        ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
+        ; delegate : Public_key.Compressed.Stable.V1.t option
+        ; is_staking : bool
+        ; voting_for : State_hash.Stable.V1.t
+        ; timing : Timing.Stable.V2.t
+        ; permissions : Permissions.Account.Stable.V1.t
+        ; zkapp : Zkapp_account.Stable.V4.t option
+        }
+      [@@deriving sexp, equal, hash, compare, yojson]
+
+      let to_latest = Fn.id
+
+      let public_key (t : t) : key = t.public_key.curve_point
+    end
+
     module V3 = struct
       type t =
         { public_key : Public_key.Compressed.Stable.V1.t
@@ -273,7 +297,35 @@ module Binable_arg = struct
         }
       [@@deriving sexp, equal, hash, compare, yojson]
 
-      let to_latest = Fn.id
+      let to_latest
+          ({ public_key
+           ; token_id
+           ; token_symbol
+           ; balance
+           ; nonce
+           ; receipt_chain_hash
+           ; delegate
+           ; voting_for
+           ; timing
+           ; permissions
+           ; zkapp
+           } :
+            t ) : Latest.t =
+        { public_key = Hashed_public_key.of_public_key public_key
+        ; token_id
+        ; token_symbol
+        ; balance
+        ; nonce
+        ; receipt_chain_hash
+        ; delegate
+        ; is_staking = true
+        ; voting_for
+        ; timing
+        ; permissions =
+            Permissions.Account.of_permissions
+              (Permissions.Stable.V2.to_latest permissions)
+        ; zkapp = Option.map zkapp ~f:Zkapp_account.Stable.V3.to_latest
+        }
 
       let public_key (t : t) : key = t.public_key
     end
@@ -284,6 +336,39 @@ let check = Fn.id
 
 [%%versioned_binable
 module Stable = struct
+  module V4 = struct
+    type t = Binable_arg.Stable.V4.t =
+      { public_key : Hashed_public_key.Stable.V1.t
+      ; token_id : Token_id.Stable.V2.t
+      ; token_symbol : Token_symbol.Stable.V1.t
+      ; balance : Balance.Stable.V1.t
+      ; nonce : Nonce.Stable.V1.t
+      ; receipt_chain_hash : Receipt.Chain_hash.Stable.V1.t
+      ; delegate : Public_key.Compressed.Stable.V1.t option
+      ; is_staking : bool
+      ; voting_for : State_hash.Stable.V1.t
+      ; timing : Timing.Stable.V2.t
+      ; permissions : Permissions.Account.Stable.V1.t
+      ; zkapp : Zkapp_account.Stable.V4.t option
+      }
+    [@@deriving sexp, equal, hash, compare, yojson, hlist, fields]
+
+    include
+      Binable.Of_binable_without_uuid
+        (Binable_arg.Stable.V4)
+        (struct
+          type nonrec t = t
+
+          let to_binable = check
+
+          let of_binable = check
+        end)
+
+    let to_latest = Fn.id
+
+    let public_key (t : t) : key = t.public_key.curve_point
+  end
+
   module V3 = struct
     type t = Binable_arg.Stable.V3.t =
       { public_key : Public_key.Compressed.Stable.V1.t
@@ -311,7 +396,7 @@ module Stable = struct
           let of_binable = check
         end)
 
-    let to_latest = Fn.id
+    let to_latest = Binable_arg.Stable.V3.to_latest
 
     let public_key (t : t) : key = t.public_key
   end
@@ -328,6 +413,7 @@ let to_poly
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -340,6 +426,7 @@ let to_poly
   ; nonce
   ; receipt_chain_hash
   ; delegate
+  ; is_staking
   ; voting_for
   ; timing
   ; permissions
@@ -354,6 +441,7 @@ let of_poly
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -366,6 +454,7 @@ let of_poly
   ; nonce
   ; receipt_chain_hash
   ; delegate
+  ; is_staking
   ; voting_for
   ; timing
   ; permissions
@@ -375,7 +464,7 @@ let of_poly
 [%%define_locally Stable.Latest.(public_key)]
 
 let identifier ({ public_key; token_id; _ } : t) =
-  Account_id.create public_key token_id
+  Account_id.create public_key.curve_point token_id
 
 type value = t [@@deriving sexp]
 
@@ -388,16 +477,17 @@ let initialize account_id : t =
     (* Only allow delegation if this account is for the default token. *)
     if Token_id.(equal default token_id) then Some public_key else None
   in
-  { public_key
+  { public_key = Hashed_public_key.of_public_key public_key
   ; token_id
   ; token_symbol = ""
   ; balance = Balance.zero
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -413,14 +503,15 @@ let to_input (t : t) =
   let open Random_oracle.Input.Chunked in
   let f mk acc field = mk (Core_kernel.Field.get field t) :: acc in
   Fields.fold ~init:[]
-    ~public_key:(f Public_key.Compressed.to_input)
+    ~public_key:(f Hashed_public_key.to_input)
     ~token_id:(f Token_id.to_input) ~balance:(f Balance.to_input)
     ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
     ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
     ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+    ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
     ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
     ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-    ~permissions:(f Permissions.to_input)
+    ~permissions:(f Permissions.Account.to_input)
   |> List.reduce_exn ~f:append
 
 let crypto_hash_prefix = Hash_prefix.account
@@ -430,26 +521,27 @@ let crypto_hash t =
     (Random_oracle.pack_input (to_input t))
 
 type var =
-  ( Public_key.Compressed.var
+  ( Hashed_public_key.var
   , Token_id.Checked.t
   , Token_symbol.var
   , Balance.var
   , Nonce.Checked.t
   , Receipt.Chain_hash.var
   , Public_key.Compressed.var
+  , Boolean.var
   , State_hash.var
   , Timing.var
-  , Permissions.Checked.t
+  , Permissions.Account.Checked.t
     (* TODO: This is a hack that lets us avoid unhashing zkApp accounts when we don't need to *)
   , Field.Var.t * Zkapp_account.t option Typ.prover_value )
   Poly.t
 
 let identifier_of_var ({ public_key; token_id; _ } : var) =
-  Account_id.Checked.create public_key token_id
+  Account_id.Checked.create public_key.curve_point token_id
 
 let typ' zkapp =
   Typ.of_hlistable
-    [ Public_key.Compressed.typ
+    [ Hashed_public_key.typ
     ; Token_id.typ
     ; Token_symbol.typ
     ; Balance.typ
@@ -459,9 +551,10 @@ let typ' zkapp =
         ~back:(fun delegate ->
           if Public_key.Compressed.(equal empty) delegate then None
           else Some delegate )
+    ; Boolean.typ
     ; State_hash.typ
     ; Timing.typ
-    ; Permissions.typ
+    ; Permissions.Account.typ
     ; zkapp
     ]
     ~var_to_hlist:Poly.to_hlist ~var_of_hlist:Poly.of_hlist
@@ -490,38 +583,41 @@ let var_of_t
      ; nonce
      ; receipt_chain_hash
      ; delegate
+     ; is_staking
      ; voting_for
      ; timing
      ; permissions
      ; zkapp
      } :
       value ) =
-  { Poly.public_key = Public_key.Compressed.var_of_t public_key
+  { Poly.public_key = Hashed_public_key.var_of_t public_key
   ; token_id = Token_id.Checked.constant token_id
   ; token_symbol = Token_symbol.var_of_value token_symbol
   ; balance = Balance.var_of_t balance
   ; nonce = Nonce.Checked.constant nonce
   ; receipt_chain_hash = Receipt.Chain_hash.var_of_t receipt_chain_hash
   ; delegate = Public_key.Compressed.var_of_t (delegate_opt delegate)
+  ; is_staking = Boolean.var_of_value is_staking
   ; voting_for = State_hash.var_of_t voting_for
   ; timing = Timing.var_of_t timing
-  ; permissions = Permissions.Checked.constant permissions
+  ; permissions = Permissions.Account.Checked.constant permissions
   ; zkapp = Field.Var.constant (hash_zkapp_account_opt zkapp)
   }
 
 module Checked = struct
   module Unhashed = struct
     type t =
-      ( Public_key.Compressed.var
+      ( Hashed_public_key.var
       , Token_id.Checked.t
       , Token_symbol.var
       , Balance.var
       , Nonce.Checked.t
       , Receipt.Chain_hash.var
       , Public_key.Compressed.var
+      , Boolean.var
       , State_hash.var
       , Timing.var
-      , Permissions.Checked.t
+      , Permissions.Account.Checked.t
       , Zkapp_account.Checked.t )
       Poly.t
 
@@ -538,13 +634,15 @@ module Checked = struct
     List.reduce_exn ~f:append
       (Poly.Fields.fold ~init:[]
          ~zkapp:(f (fun (x, _) -> field x))
-         ~permissions:(f Permissions.Checked.to_input)
-         ~public_key:(f Public_key.Compressed.Checked.to_input)
+         ~permissions:(f Permissions.Account.Checked.to_input)
+         ~public_key:(f Hashed_public_key.Checked.to_input)
          ~token_id:(f Token_id.Checked.to_input)
          ~token_symbol:(f Token_symbol.var_to_input)
          ~balance:(f Balance.var_to_input) ~nonce:(f Nonce.Checked.to_input)
          ~receipt_chain_hash:(f Receipt.Chain_hash.var_to_input)
          ~delegate:(f Public_key.Compressed.Checked.to_input)
+         ~is_staking:
+           (f (fun (b : Boolean.var) -> packed ((b :> Field.Var.t), 1)))
          ~voting_for:(f State_hash.var_to_input)
          ~timing:(f Timing.var_to_input) )
 
@@ -658,16 +756,17 @@ end
 let digest = crypto_hash
 
 let empty =
-  { public_key = Public_key.Compressed.empty
+  { public_key = Hashed_public_key.empty
   ; token_id = Token_id.default
   ; token_symbol = Token_symbol.default
   ; balance = Balance.zero
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate = None
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -683,16 +782,17 @@ let create account_id balance =
     (* Only allow delegation if this account is for the default token. *)
     if Token_id.(equal default) token_id then Some public_key else None
   in
-  { public_key
+  { public_key = Hashed_public_key.of_public_key public_key
   ; token_id
   ; token_symbol = Token_symbol.default
   ; balance
   ; nonce = Nonce.zero
   ; receipt_chain_hash = Receipt.Chain_hash.empty
   ; delegate
+  ; is_staking = true
   ; voting_for = State_hash.dummy
   ; timing = Timing.Untimed
-  ; permissions = Permissions.user_default
+  ; permissions = Permissions.Account.user_default
   ; zkapp = None
   }
 
@@ -711,16 +811,17 @@ let create_timed account_id balance ~initial_minimum_balance ~cliff_time
       if Token_id.(equal default) token_id then Some public_key else None
     in
     Or_error.return
-      { public_key
+      { public_key = Hashed_public_key.of_public_key public_key
       ; token_id
       ; token_symbol = Token_symbol.default
       ; balance
       ; nonce = Nonce.zero
       ; receipt_chain_hash = Receipt.Chain_hash.empty
       ; delegate
+      ; is_staking = true
       ; voting_for = State_hash.dummy
       ; zkapp = None
-      ; permissions = Permissions.user_default
+      ; permissions = Permissions.Account.user_default
       ; timing =
           Timing.Timed
             { initial_minimum_balance
@@ -1067,16 +1168,22 @@ let gen_timed : t Quickcheck.Generator.t =
 let deriver obj =
   let open Fields_derivers_zkapps in
   let ( !. ) = ( !. ) ~t_fields_annots:Poly.t_fields_annots in
+  let hashed_public_key obj =
+    iso ~map:Hashed_public_key.of_public_key
+      ~contramap:(fun ({ curve_point; _ } : Hashed_public_key.t) -> curve_point)
+      (public_key @@ o ())
+      obj
+  in
   let receipt_chain_hash =
     needs_custom_js ~js_type:field ~name:"ReceiptChainHash" field
   in
   finish "Account" ~t_toplevel_annots:Poly.t_toplevel_annots
-  @@ Poly.Fields.make_creator ~public_key:!.public_key
+  @@ Poly.Fields.make_creator ~public_key:!.hashed_public_key
        ~token_id:!.Token_id.deriver ~token_symbol:!.string ~balance:!.balance
        ~nonce:!.uint32 ~receipt_chain_hash:!.receipt_chain_hash
        ~delegate:!.(option ~js_type:Or_undefined (public_key @@ o ()))
-       ~voting_for:!.field ~timing:!.Timing.deriver
-       ~permissions:!.Permissions.deriver
+       ~is_staking:!.bool ~voting_for:!.field ~timing:!.Timing.deriver
+       ~permissions:!.Permissions.Account.deriver
        ~zkapp:!.(option ~js_type:Or_undefined (Zkapp_account.deriver @@ o ()))
        obj
 
@@ -1090,16 +1197,17 @@ let deriver obj =
 *)
 module Hardfork = struct
   type t =
-    { public_key : Public_key.Compressed.Stable.Latest.t
+    { public_key : Hashed_public_key.Stable.Latest.t
     ; token_id : Token_id.Stable.Latest.t
     ; token_symbol : Token_symbol.Stable.Latest.t
     ; balance : Balance.Stable.Latest.t
     ; nonce : Nonce.Stable.Latest.t
     ; receipt_chain_hash : Receipt.Chain_hash.Stable.Latest.t
     ; delegate : Public_key.Compressed.Stable.Latest.t option
+    ; is_staking : bool
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
-    ; permissions : Permissions.Stable.Latest.t
+    ; permissions : Permissions.Account.Stable.Latest.t
     ; zkapp : Zkapp_account.Hardfork.t option
     }
   [@@deriving
@@ -1114,6 +1222,7 @@ module Hardfork = struct
        ; nonce
        ; receipt_chain_hash
        ; delegate
+       ; is_staking
        ; voting_for
        ; timing
        ; permissions
@@ -1127,6 +1236,7 @@ module Hardfork = struct
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -1143,6 +1253,7 @@ module Hardfork = struct
          ; nonce
          ; receipt_chain_hash
          ; delegate
+         ; is_staking
          ; voting_for
          ; timing
          ; permissions
@@ -1158,6 +1269,7 @@ module Hardfork = struct
     ; nonce
     ; receipt_chain_hash
     ; delegate
+    ; is_staking
     ; voting_for
     ; timing
     ; permissions
@@ -1165,7 +1277,7 @@ module Hardfork = struct
     }
 
   let identifier ({ public_key; token_id; _ } : t) =
-    Account_id.create public_key token_id
+    Account_id.create public_key.curve_point token_id
 
   let token_id ({ token_id; _ } : t) = token_id
 
@@ -1179,14 +1291,15 @@ module Hardfork = struct
     let open Random_oracle.Input.Chunked in
     let f mk acc field = mk (Core_kernel.Field.get field t) :: acc in
     Fields.fold ~init:[]
-      ~public_key:(f Public_key.Compressed.to_input)
+      ~public_key:(f Hashed_public_key.to_input)
       ~token_id:(f Token_id.to_input) ~balance:(f Balance.to_input)
       ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
       ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+      ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-      ~permissions:(f Permissions.to_input)
+      ~permissions:(f Permissions.Account.to_input)
     |> List.reduce_exn ~f:append
 
   let digest t =
@@ -1203,16 +1316,17 @@ end
    and storing all writes to the original ledger to the new ledger. *)
 module Unstable = struct
   type t =
-    { public_key : Public_key.Compressed.Stable.Latest.t
+    { public_key : Hashed_public_key.Stable.Latest.t
     ; token_id : Token_id.Stable.Latest.t
     ; token_symbol : Token_symbol.Stable.Latest.t
     ; balance : Balance.Stable.Latest.t
     ; nonce : Nonce.Stable.Latest.t
     ; receipt_chain_hash : Receipt.Chain_hash.Stable.Latest.t
     ; delegate : Public_key.Compressed.Stable.Latest.t option
+    ; is_staking : bool
     ; voting_for : State_hash.Stable.Latest.t
     ; timing : Timing.Stable.Latest.t
-    ; permissions : Permissions.Stable.Latest.t
+    ; permissions : Permissions.Account.Stable.Latest.t
     ; zkapp : Zkapp_account.Stable.Latest.t option
     ; unstable_field : Nonce.Stable.Latest.t
     }
@@ -1222,22 +1336,23 @@ module Unstable = struct
   let balance { balance; _ } = balance
 
   let empty =
-    { public_key = Public_key.Compressed.empty
+    { public_key = Hashed_public_key.empty
     ; token_id = Token_id.default
     ; token_symbol = Token_symbol.default
     ; balance = Balance.zero
     ; nonce = Nonce.zero
     ; receipt_chain_hash = Receipt.Chain_hash.empty
     ; delegate = None
+    ; is_staking = true
     ; voting_for = State_hash.dummy
     ; timing = Timing.Untimed
-    ; permissions = Permissions.user_default
+    ; permissions = Permissions.Account.user_default
     ; zkapp = None
     ; unstable_field = Nonce.zero
     }
 
   let identifier ({ public_key; token_id; _ } : t) =
-    Account_id.create public_key token_id
+    Account_id.create public_key.curve_point token_id
 
   let token_id ({ token_id; _ } : t) = token_id
 
@@ -1245,14 +1360,16 @@ module Unstable = struct
     let open Random_oracle.Input.Chunked in
     let f mk acc field = mk (Core_kernel.Field.get field t) :: acc in
     Fields.fold ~init:[]
-      ~public_key:(f Public_key.Compressed.to_input)
+      ~public_key:(f Hashed_public_key.to_input)
       ~token_id:(f Token_id.to_input) ~balance:(f Balance.to_input)
       ~token_symbol:(f Token_symbol.to_input) ~nonce:(f Nonce.to_input)
       ~receipt_chain_hash:(f Receipt.Chain_hash.to_input)
       ~delegate:(f (Fn.compose Public_key.Compressed.to_input delegate_opt))
+      ~is_staking:(f (fun b -> packed (field_of_bool b, 1)))
       ~voting_for:(f State_hash.to_input) ~timing:(f Timing.to_input)
       ~zkapp:(f (Fn.compose field hash_zkapp_account_opt))
-      ~permissions:(f Permissions.to_input) ~unstable_field:(f Nonce.to_input)
+      ~permissions:(f Permissions.Account.to_input)
+      ~unstable_field:(f Nonce.to_input)
     |> List.reduce_exn ~f:append
 
   let digest t =
@@ -1269,6 +1386,7 @@ module Unstable = struct
     ; nonce = account.nonce
     ; receipt_chain_hash = account.receipt_chain_hash
     ; delegate = account.delegate
+    ; is_staking = account.is_staking
     ; voting_for = account.voting_for
     ; timing = account.timing
     ; permissions = account.permissions
