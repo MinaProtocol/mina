@@ -2839,22 +2839,31 @@ module Queries = struct
               (Failure
                  ("Failed to get snarked ledger: " ^ Error.to_string_hum err) )
       in
+      (* [get_snarked_ledger_full] registers a new mask on the root snarked
+         ledger for each call. Unregister it once the answer is built, or
+         every query leaves a mask behind that the root ledger keeps notifying
+         on each commit. *)
       let%map memberships =
-        Deferred.List.map account_infos ~f:(fun (pk, token) ->
-            let token = Option.value ~default:Token_id.default token in
-            let account_id = Account_id.create pk token in
-            let location = Ledger.location_of_account ledger account_id in
-            match location with
-            | None ->
-                raise (Failure "Account not found in snarked ledger")
-            | Some location -> (
-                let account = Ledger.get ledger location in
-                match account with
+        Monitor.protect
+          ~finally:(fun () ->
+            ignore @@ Ledger.unregister_mask_exn ~loc:__LOC__ ledger ;
+            Deferred.unit )
+          (fun () ->
+            Deferred.List.map account_infos ~f:(fun (pk, token) ->
+                let token = Option.value ~default:Token_id.default token in
+                let account_id = Account_id.create pk token in
+                let location = Ledger.location_of_account ledger account_id in
+                match location with
                 | None ->
                     raise (Failure "Account not found in snarked ledger")
-                | Some account ->
-                    let proof = Ledger.merkle_path ledger location in
-                    mapper proof account |> Deferred.return ) )
+                | Some location -> (
+                    let account = Ledger.get ledger location in
+                    match account with
+                    | None ->
+                        raise (Failure "Account not found in snarked ledger")
+                    | Some account ->
+                        let proof = Ledger.merkle_path ledger location in
+                        mapper proof account |> Deferred.return ) ) )
       in
       Ok memberships
 
