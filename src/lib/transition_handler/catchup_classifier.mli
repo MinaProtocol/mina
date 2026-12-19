@@ -28,7 +28,8 @@ val relation :
        , 'e
        , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
        , 'f
-       , 'g )
+       , 'g
+       , 'h )
        Mina_block.Validation.t
   -> ( ('a, State_hash.State_hashes.t) With_hash.t
      * ( 'b
@@ -37,7 +38,8 @@ val relation :
        , 'e
        , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
        , 'f
-       , 'g )
+       , 'g
+       , 'h )
        Mina_block.Validation.t )
      relation
 
@@ -65,6 +67,7 @@ val classify :
            * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
          , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
          , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+         , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
          Mina_block.Validation.t )
        relation ]

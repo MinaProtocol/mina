@@ -34,6 +34,7 @@ let lift (b, v) =
     , (`Delta_block_chain, Mina_stdlib.Truth.True delta_block_chain_proof)
     , _
     , _
+    , _
     , _ ) ->
       (b, delta_block_chain_proof)
 
@@ -47,7 +48,8 @@ let remember (b, delta_block_chain_proof) =
     , (`Delta_block_chain, Mina_stdlib.Truth.True delta_block_chain_proof)
     , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
     , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
-    , (`Protocol_versions, Mina_stdlib.Truth.True ()) ) )
+    , (`Protocol_versions, Mina_stdlib.Truth.True ())
+    , (`Block_contents, Mina_stdlib.Truth.False) ) )
 
 let delta_block_chain_proof (_, d) = d
 

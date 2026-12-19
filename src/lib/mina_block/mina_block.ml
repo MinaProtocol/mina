@@ -48,7 +48,8 @@ let genesis ~precomputed_values : Block.with_hash * Validation.fully_valid =
           @@ Protocol_state.previous_state_hash protocol_state ) )
     , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
     , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
-    , (`Protocol_versions, Mina_stdlib.Truth.True ()) )
+    , (`Protocol_versions, Mina_stdlib.Truth.True ())
+    , (`Block_contents, Mina_stdlib.Truth.False) )
   in
   (block_with_hash, validation)
 

@@ -224,6 +224,7 @@ let process_transition ~context:(module Context : CONTEXT) ~trust_system
               , (`Delta_block_chain, Mina_stdlib.Truth.True delta_state_hashes)
               , _
               , _
+              , _
               , _ ) ->
                 let timeout_duration =
                   Option.fold
