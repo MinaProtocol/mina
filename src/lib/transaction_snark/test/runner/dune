@@ -1,5 +1,5 @@
-(test
- (name main)
+(tests
+ (names main1 main2 main3)
  (libraries
   ;; opam libraries
   alcotest

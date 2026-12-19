@@ -11,11 +11,12 @@ These tests are run on CI for any PR that changes the daemon OCaml code. As
 such, the tests added here should add value for the time they take, and should
 not take too long.
 
-#### One runner
+#### Shared runners
 
 Every suite needs the transaction snark keys, which take ~17s to generate. The
-suites therefore run as Alcotest suites in a single runner, `runner/main.exe`,
-so that the keys are generated once. To add a suite:
+suites therefore run as Alcotest suites in three runners, `runner/main1.exe` to
+`runner/main3.exe`, so that the keys are generated once per runner. The suites
+are divided so that the runners take about as long as each other. To add a suite:
 * in its library, define
   ```ocaml
   let suite () =
@@ -29,9 +30,10 @@ so that the keys are generated once. To add a suite:
     ()
   ```
   depending on `transaction_snark_test_suite` (see `suite/`);
-* add the library to `runner/dune`, and its `suite ()` to `runner/main.ml`.
+* add the library to `runner/dune`, and its `suite ()` to one of the
+  runners.
 
-Run a single suite with `./main.exe test <name>` from
+Run a single suite with `./main<N>.exe test <name>` from
 `_build/default/src/lib/transaction_snark/test/runner`.
 
 #### Caching proofs
@@ -63,12 +65,12 @@ suite a cache:
 * compile any circuits the suite defines itself with
   `~proof_cache:Transaction_snark_test_suite.proof_cache`.
 
-The runner swaps each suite's proofs into the cache around each of its tests.
+Each runner swaps each suite's proofs into the cache around each of its tests.
 A suite without a cache always generates its proofs, even when `ERROR_ON_PROOF`
 is set.
 
 To regenerate the caches, run `./scripts/regenerate-proof-cache.sh dev`. When
-`PROOF_CACHE_OUT` names a directory, the runner writes each suite's updated cache
+`PROOF_CACHE_OUT` names a directory, the runners write each suite's updated cache
 to `PROOF_CACHE_OUT/<name>.json`, and the script moves them into place.
 
 The witnesses of a cached suite's tests, and so its cached proofs, must not
