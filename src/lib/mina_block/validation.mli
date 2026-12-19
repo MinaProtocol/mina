@@ -33,8 +33,7 @@ val block : _ with_block -> Block.t
 
 val header : _ with_header -> Header.t
 
-(** The header of a block. Its validation doesn't cover any contents, so
-    [with_body] can't attach an unchecked body to it as a checked one. *)
+(** The header of a block. Its validation doesn't cover any contents. *)
 val to_header :
      ('a, 'b, 'c, 'd, 'e, 'f, 'g, _) with_block
   -> ( 'a
@@ -412,37 +411,6 @@ val check_protocol_state :
 val body_matches_reference :
   header:Header.t -> Staged_ledger_diff.Body.Stable.Latest.t -> bool
 
-(** Check everything about a block that depends only on the block itself:
-    - its header commits to its body;
-    - its timestamp is in range;
-    - its staged ledger diff describes a list of transactions;
-    - its commands are well-formed, except that a fee under the minimum is
-      allowed. The minimum fee is each node's own policy for the commands that
-      it relays.
-*)
-val validate_block_contents :
-     precomputed_values:Precomputed_values.t
-  -> ( 'a
-     , 'b
-     , 'c
-     , 'd
-     , 'e
-     , 'f
-     , 'g
-     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
-     with_block
-  -> ( ( 'a
-       , 'b
-       , 'c
-       , 'd
-       , 'e
-       , 'f
-       , 'g
-       , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
-       with_block
-     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
-     Result.t
-
 (** The contents of a block that passed the checks of [check_contents]. They
     don't need a valid header, so they can be made before verifying its proof. *)
 type checked_contents
@@ -648,25 +616,4 @@ val skip_protocol_versions_validation :
      , 'f
      , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
      , 'h )
-     with_block
-
-val with_body :
-     ( 'a
-     , 'b
-     , 'c
-     , 'd
-     , 'e
-     , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f
-     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
-     with_header
-  -> Staged_ledger_diff.Body.t
-  -> ( 'a
-     , 'b
-     , 'c
-     , 'd
-     , 'e
-     , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f
-     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
      with_block

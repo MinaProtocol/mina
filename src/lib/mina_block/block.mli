@@ -51,11 +51,6 @@ val transactions :
   -> t
   -> Transaction.t With_status.t list
 
-val transactions_or_error :
-     constraint_constants:Genesis_constants.Constraint_constants.t
-  -> t
-  -> Transaction.t With_status.t list Core_kernel.Or_error.t
-
 val account_ids_accessed :
      constraint_constants:Genesis_constants.Constraint_constants.t
   -> t

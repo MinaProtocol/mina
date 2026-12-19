@@ -619,23 +619,6 @@ let body_matches_reference ~header body =
 
 (* The minimum fee is each node's own policy for the commands that it relays,
    so it doesn't make a block invalid. *)
-let check_commands_well_formed ~genesis_constants body =
-  let errors =
-    Staged_ledger_diff.Body.staged_ledger_diff body
-    |> Staged_ledger_diff.commands
-    |> List.concat_map ~f:(fun { With_status.data = command; _ } ->
-           User_command.check_well_formedness ~genesis_constants command
-           |> Result.error |> Option.value ~default:[] )
-    |> List.filter ~f:(function
-         | User_command.Well_formedness_error.Insufficient_fee ->
-             false
-         | _ ->
-             true )
-  in
-  if List.is_empty errors then Ok () else Error errors
-
-(* The minimum fee is each node's own policy for the commands that it relays,
-   so it doesn't make a block invalid. *)
 let check_transactions_well_formed ~genesis_constants transactions =
   let errors =
     List.concat_map transactions ~f:(fun { With_status.data; _ } ->
@@ -664,34 +647,6 @@ let check_timestamp header =
   | None ->
       Or_error.errorf "Timestamp %s is out of range"
         (Block_time.to_string_exn timestamp)
-
-let validate_block_contents
-    ~precomputed_values:
-      { Precomputed_values.constraint_constants; genesis_constants; _ }
-    (t, validation) =
-  let open Result.Let_syntax in
-  let block = With_hash.data t in
-  let header = Block.header block in
-  let body = Block.body block in
-  let%bind () =
-    Result.ok_if_true
-      (body_matches_reference ~header
-         (Staged_ledger_diff.Body.read_all_proofs_from_disk body) )
-      ~error:`Invalid_body_reference
-  in
-  let%map () =
-    Result.map_error ~f:(fun error -> `Invalid_block_contents error)
-    @@ let%bind.Or_error () = check_timestamp header in
-       let%bind.Or_error (_ : Mina_transaction.Transaction.t With_status.t list)
-           =
-         Block.transactions_or_error ~constraint_constants block
-       in
-       check_commands_well_formed ~genesis_constants body
-       |> Result.map_error ~f:(fun errors ->
-              Error.create "Ill-formed commands" errors
-                [%sexp_of: User_command.Well_formedness_error.t list] )
-  in
-  (t, Unsafe.set_valid_block_contents validation)
 
 type checked_contents =
   { header : Header.t; body : Staged_ledger_diff.Body.t Lazy.t }
@@ -934,10 +889,6 @@ let validate_protocol_versions (t, validation) =
 let skip_protocol_versions_validation `This_block_has_valid_protocol_versions
     (t, validation) =
   (t, Unsafe.set_valid_protocol_versions validation)
-
-let with_body (header_with_hash, validation) body =
-  ( With_hash.map ~f:(fun header -> Block.create ~header ~body) header_with_hash
-  , validation )
 
 let validate_genesis_protocol_state_block ~genesis_state_hash (b, v) =
   let%map.Result _, v =

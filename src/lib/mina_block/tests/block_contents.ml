@@ -84,10 +84,7 @@ let command ~txn_version =
 
 let current = Mina_numbers.Txn_version.current
 
-let validate block =
-  Mina_block.wrap_with_hash block
-  |> Mina_block.Validation.wrap
-  |> Mina_block.Validation.validate_block_contents ~precomputed_values
+let validate = Mina_block.Validation.check_contents ~precomputed_values
 
 let accepts block () =
   match validate block with
@@ -120,7 +117,7 @@ let rejects_body_reference block () =
 
 (* What bootstrap does with a root and best tip from a peer, once their headers
    have passed verification. *)
-let verify_peer_blocks ~root ~best_tip =
+let verify_peer_blocks ~verify ~root ~best_tip =
   let header =
     Mina_block.genesis_header ~precomputed_values
     |> Mina_block.Validation.reset_frontier_dependencies_validation
@@ -128,8 +125,7 @@ let verify_peer_blocks ~root ~best_tip =
   in
   Async.Thread_safe.block_on_async_exn (fun () ->
       Mina_block.verify_on_header ~precomputed_values
-        ~verify:(fun _ ->
-          Async.Deferred.Or_error.return (`Root header, `Best_tip header) )
+        ~verify:(fun _ -> verify header)
         { Proof_carrying_data.data = best_tip; proof = ([], root) } )
 
 let with_another_body =
@@ -140,12 +136,17 @@ let with_another_body =
 
 let accepts_peer_blocks () =
   let `Root _, `Best_tip _ =
-    Or_error.ok_exn (verify_peer_blocks ~root:genesis ~best_tip:genesis)
+    Or_error.ok_exn
+      (verify_peer_blocks ~root:genesis ~best_tip:genesis ~verify:(fun header ->
+           Async.Deferred.Or_error.return (`Root header, `Best_tip header) ) )
   in
   ()
 
 let rejects_peer_blocks ~root ~best_tip () =
-  match verify_peer_blocks ~root ~best_tip with
+  match
+    verify_peer_blocks ~root ~best_tip ~verify:(fun _ ->
+        failwith "the headers were verified before the contents" )
+  with
   | Ok _ ->
       failwith "the blocks were accepted"
   | Error error ->

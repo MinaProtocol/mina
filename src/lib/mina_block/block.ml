@@ -102,14 +102,12 @@ let timestamp block =
   block |> header |> Header.protocol_state |> Protocol_state.blockchain_state
   |> Blockchain_state.timestamp
 
-let transactions_or_error ~constraint_constants block =
+let transactions ~constraint_constants block =
   transactions_impl
     ~get_transactions:Staged_ledger.Pre_diff_info.get_transactions
     ~constraint_constants block.header
     (Staged_ledger_diff.Body.staged_ledger_diff block.body)
-
-let transactions ~constraint_constants block =
-  transactions_or_error ~constraint_constants block |> Or_error.ok_exn
+  |> Or_error.ok_exn
 
 let account_ids_accessed ~constraint_constants t =
   let transactions = transactions ~constraint_constants t in
