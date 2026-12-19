@@ -606,7 +606,7 @@ let build_debian
             }
 
 let docker_step
-    : DockerService -> PackagingSpec.Type -> List DockerImage.ReleaseSpec.Type
+    : DockerService -> PackagingSpec.Type -> List DockerImage.Step.Type
     =     \(entry : DockerService)
       ->  \(spec : PackagingSpec.Type)
       ->  let network = entry.network
@@ -697,151 +697,170 @@ let docker_step
           in  merge
                 { DaemonAutoHardfork =
                         \(args : { network : Network.Type })
-                    ->  [ DockerImage.ReleaseSpec::{
-                          , deps =
-                              withDocker
-                                (Docker.Type.Daemon { network = network })
-                          , service =
-                              Docker.Type.DaemonAutoHardfork
-                                { network = network }
-                          , network = network
-                          , base_image = baseImage
-                          , deb_codename = spec.debVersion
-                          , deb_profile = profile
-                          , build_flags = spec.buildFlags
-                          , deb_legacy_version = spec.deb_legacy_version
-                          , size = size
+                    ->  [ DockerImage.Step::{
+                          , image = DockerImage.ReleaseSpec::{
+                            , deps =
+                                withDocker
+                                  (Docker.Type.Daemon { network = network })
+                            , service =
+                                Docker.Type.DaemonAutoHardfork
+                                  { network = network }
+                            , network = network
+                            , base_image = baseImage
+                            , deb_codename = spec.debVersion
+                            , deb_profile = profile
+                            , build_flags = spec.buildFlags
+                            , deb_legacy_version = spec.deb_legacy_version
+                            , size = size
+                            }
                           }
                         ]
                 , DaemonLegacyHardfork =
                         \(args : { network : Network.Type })
-                    ->  [ DockerImage.ReleaseSpec::{
-                          , deps =
-                              withDocker
-                                ( Docker.Type.DaemonLegacyHardfork
-                                    { network = network }
-                                )
-                          , service =
-                              Docker.Type.DaemonLegacyHardfork
-                                { network = network }
-                          , network = network
-                          , base_image = baseImage
-                          , deb_codename = spec.debVersion
-                          , deb_profile = profile
-                          , build_flags = spec.buildFlags
-                          , deb_legacy_version = spec.deb_legacy_version
-                          , arch = spec.arch
-                          , size = size
+                    ->  [ DockerImage.Step::{
+                          , image = DockerImage.ReleaseSpec::{
+                            , deps =
+                                withDocker
+                                  ( Docker.Type.DaemonLegacyHardfork
+                                      { network = network }
+                                  )
+                            , service =
+                                Docker.Type.DaemonLegacyHardfork
+                                  { network = network }
+                            , network = network
+                            , base_image = baseImage
+                            , deb_codename = spec.debVersion
+                            , deb_profile = profile
+                            , build_flags = spec.buildFlags
+                            , deb_legacy_version = spec.deb_legacy_version
+                            , arch = spec.arch
+                            , size = size
+                            }
                           }
                         ]
                 , DaemonGeneric =
-                  [ DockerImage.ReleaseSpec::{
-                    , deps = deps
-                    , service = Docker.Type.DaemonGeneric
-                    , network = genericNetwork
-                    , base_image = baseImage
-                    , deb_codename = spec.debVersion
-                    , deb_profile = profile
-                    , build_flags = spec.buildFlags
-                    , deb_legacy_version = spec.deb_legacy_version
-                    , generic = True
-                    , verify = True
-                    , arch = spec.arch
-                    , size = size
+                  [ DockerImage.Step::{
+                    , image = DockerImage.ReleaseSpec::{
+                      , deps = deps
+                      , service = Docker.Type.DaemonGeneric
+                      , network = genericNetwork
+                      , base_image = baseImage
+                      , deb_codename = spec.debVersion
+                      , deb_profile = profile
+                      , build_flags = spec.buildFlags
+                      , deb_legacy_version = spec.deb_legacy_version
+                      , generic = True
+                      , verify = True
+                      , arch = spec.arch
+                      , size = size
+                      }
                     }
                   ]
                 , DaemonProfiled =
-                    \(args : { profile : Profiles.Type }) -> [ daemonProfiled ]
+                        \(args : { profile : Profiles.Type })
+                    ->  [ DockerImage.Step::{ image = daemonProfiled } ]
                 , Daemon =
                         \(args : { network : Network.Type })
-                    ->  [ DockerImage.ReleaseSpec::{
-                          , deps =
-                                dependsOnGeneric
-                              # [ { name = selfName spec
-                                  , key = DockerImage.stepKey daemonProfiled
-                                  }
-                                ]
-                          , service = Docker.Type.Daemon { network = network }
-                          , base_cache_dir = Some ownBuildCacheDir
-                          , network = network
-                          , deb_codename = spec.debVersion
-                          , deb_profile = profile
-                          , build_flags = spec.buildFlags
-                          , deb_install_mode =
-                              DockerImage.DebianInstallMode.DownloadOnly
-                          , arch = spec.arch
-                          , size = size
+                    ->  [ DockerImage.Step::{
+                          , image = DockerImage.ReleaseSpec::{
+                            , deps =
+                                  dependsOnGeneric
+                                # [ { name = selfName spec
+                                    , key = DockerImage.stepKey daemonProfiled
+                                    }
+                                  ]
+                            , service = Docker.Type.Daemon { network = network }
+                            , base_cache_dir = Some ownBuildCacheDir
+                            , network = network
+                            , deb_codename = spec.debVersion
+                            , deb_profile = profile
+                            , build_flags = spec.buildFlags
+                            , deb_install_mode =
+                                DockerImage.DebianInstallMode.DownloadOnly
+                            , arch = spec.arch
+                            , size = size
+                            }
                           }
                         ]
                 , DelegationVerifier =
-                  [ DockerImage.ReleaseSpec::{
-                    , deps = deps
-                    , service = Docker.Type.DelegationVerifier
-                    , network = network
-                    , deb_codename = spec.debVersion
-                    , deb_profile = profile
-                    , build_flags = spec.buildFlags
-                    , deb_legacy_version = spec.deb_legacy_version
-                    , arch = spec.arch
-                    , if_ = spec.if_
-                    , size = size
+                  [ DockerImage.Step::{
+                    , image = DockerImage.ReleaseSpec::{
+                      , deps = deps
+                      , service = Docker.Type.DelegationVerifier
+                      , network = network
+                      , deb_codename = spec.debVersion
+                      , deb_profile = profile
+                      , build_flags = spec.buildFlags
+                      , deb_legacy_version = spec.deb_legacy_version
+                      , arch = spec.arch
+                      , if_ = spec.if_
+                      , size = size
+                      }
                     }
                   ]
                 , Archive =
                         \(args : { network : Network.Type })
-                    ->  [ DockerImage.ReleaseSpec::{
-                          , deps = deps
-                          , service = Docker.Type.Archive { network = network }
-                          , network = network
-                          , base_image = baseImage
-                          , deb_codename = spec.debVersion
-                          , deb_profile = profile
-                          , build_flags = spec.buildFlags
-                          , deb_legacy_version = spec.deb_legacy_version
-                          , verify = True
-                          , arch = spec.arch
-                          , if_ = spec.if_
-                          , size = size
+                    ->  [ DockerImage.Step::{
+                          , image = DockerImage.ReleaseSpec::{
+                            , deps = deps
+                            , service =
+                                Docker.Type.Archive { network = network }
+                            , network = network
+                            , base_image = baseImage
+                            , deb_codename = spec.debVersion
+                            , deb_profile = profile
+                            , build_flags = spec.buildFlags
+                            , deb_legacy_version = spec.deb_legacy_version
+                            , verify = True
+                            , arch = spec.arch
+                            , if_ = spec.if_
+                            , size = size
+                            }
                           }
                         ]
                 , RosettaGeneric =
-                  [ DockerImage.ReleaseSpec::{
-                    , deps = deps
-                    , service = Docker.Type.RosettaGeneric
-                    , network = network
-                    , deb_codename = spec.debVersion
-                    , deb_profile = profile
-                    , build_flags = spec.buildFlags
-                    , deb_legacy_version = spec.deb_legacy_version
-                    , generic = True
-                    , verify = True
-                    , arch = spec.arch
-                    , if_ = spec.if_
-                    , size = size
+                  [ DockerImage.Step::{
+                    , image = DockerImage.ReleaseSpec::{
+                      , deps = deps
+                      , service = Docker.Type.RosettaGeneric
+                      , network = network
+                      , deb_codename = spec.debVersion
+                      , deb_profile = profile
+                      , build_flags = spec.buildFlags
+                      , deb_legacy_version = spec.deb_legacy_version
+                      , generic = True
+                      , verify = True
+                      , arch = spec.arch
+                      , if_ = spec.if_
+                      , size = size
+                      }
                     }
                   ]
                 , Rosetta =
                         \(args : { network : Network.Type })
-                    ->  [ DockerImage.ReleaseSpec::{
-                          , deps = withDocker Docker.Type.RosettaGeneric
-                          , service = Docker.Type.Rosetta { network = network }
-                          , base_cache_dir = Some ownBuildCacheDir
-                          , network = network
-                          , deb_profile = profile
-                          , build_flags = spec.buildFlags
-                          , image_name = Some
-                              ( Docker.dockerName
-                                  (Docker.Type.Rosetta { network = network })
-                              )
-                          , deb_codename = spec.debVersion
-                          , deb_install_mode =
-                              DockerImage.DebianInstallMode.DownloadOnly
-                          , arch = spec.arch
-                          , size = size
+                    ->  [ DockerImage.Step::{
+                          , image = DockerImage.ReleaseSpec::{
+                            , deps = withDocker Docker.Type.RosettaGeneric
+                            , service =
+                                Docker.Type.Rosetta { network = network }
+                            , base_cache_dir = Some ownBuildCacheDir
+                            , network = network
+                            , deb_profile = profile
+                            , build_flags = spec.buildFlags
+                            , image_name = Some
+                                ( Docker.dockerName
+                                    (Docker.Type.Rosetta { network = network })
+                                )
+                            , deb_codename = spec.debVersion
+                            , deb_install_mode =
+                                DockerImage.DebianInstallMode.DownloadOnly
+                            , arch = spec.arch
+                            , size = size
+                            }
                           }
                         ]
-                , Toolchain = [] : List DockerImage.ReleaseSpec.Type
-                , Base = [] : List DockerImage.ReleaseSpec.Type
+                , Toolchain = [] : List DockerImage.Step.Type
+                , Base = [] : List DockerImage.Step.Type
                 }
                 entry.service
 
@@ -858,26 +877,33 @@ let docker_commands
           let flattened_docker_steps =
                 List/concatMap
                   DockerService
-                  DockerImage.ReleaseSpec.Type
+                  DockerImage.Step.Type
                   (\(e : DockerService) -> docker_step e spec)
                   services
 
+          let withPackagingOptions =
+                    \(s : DockerImage.ReleaseSpec.Type)
+                ->      s
+                    //  { deb_release = DebianChannel.effective spec.channel
+                        , docker_repo = DockerRepo.effective spec.docker_repo
+                        , docker_publish =
+                            DockerPublish.effective DockerPublish.Type.Disabled
+                        , build_cache_dir = Some ownBuildCacheDir
+                        }
+
           in  List/map
-                DockerImage.ReleaseSpec.Type
+                DockerImage.Step.Type
                 Command.Type
-                (     \(s : DockerImage.ReleaseSpec.Type)
-                  ->  DockerImage.generateStep
-                        (     s
-                          //  { deb_release =
-                                  DebianChannel.effective spec.channel
-                              , docker_repo =
-                                  DockerRepo.effective spec.docker_repo
-                              , docker_publish =
-                                  DockerPublish.effective
-                                    DockerPublish.Type.Disabled
-                              , build_cache_dir = Some ownBuildCacheDir
-                              }
-                        )
+                (     \(step : DockerImage.Step.Type)
+                  ->  DockerImage.generateStepOf
+                        { build_first =
+                            List/map
+                              DockerImage.ReleaseSpec.Type
+                              DockerImage.ReleaseSpec.Type
+                              withPackagingOptions
+                              step.build_first
+                        , image = withPackagingOptions step.image
+                        }
                 )
                 flattened_docker_steps
 
