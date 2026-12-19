@@ -2096,21 +2096,6 @@ module Make_str (A : Wire_types.Concrete) = struct
         in
         with_label __LOC__ (fun () ->
             Boolean.Assert.is_true (Boolean.not overflow) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (* A zkApp command is never a coinbase, so the state recorded as
-                 of the latest coinbase passes through untouched. *)
-              (Tick.Checked.all_unit
-                 [ Frozen_ledger_hash.assert_equal
-                     statement.source.ledger_after_coinbase
-                     statement.target.ledger_after_coinbase
-                 ; Amount.Checked.assert_equal
-                     statement.source.total_supply_after_coinbase
-                     statement.target.total_supply_after_coinbase
-                 ; Mina_numbers.Length.Checked.Assert.equal
-                     statement.source.blockchain_snarked_up_to_height
-                     statement.target.blockchain_snarked_up_to_height
-                 ] ) ) ;
         let target : Mina_state.Registers.Checked.t =
           { statement.target with
             first_pass_ledger = fst global.first_pass_ledger
@@ -2122,6 +2107,13 @@ module Make_str (A : Wire_types.Concrete) = struct
                  the excess it ends with is the target register's. *)
               Amount.Signed.Checked.to_fee global.fee_excess
           ; total_currency
+          ; (* A zkApp command is never a coinbase, so the state recorded as of
+               the latest coinbase passes through untouched. *)
+            ledger_after_coinbase = statement.source.ledger_after_coinbase
+          ; total_supply_after_coinbase =
+              statement.source.total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              statement.source.blockchain_snarked_up_to_height
           }
         in
         ( { statement with target }
