@@ -330,7 +330,8 @@ module type Full = sig
         -> Zkapp_command_segment.Spec.t
         -> constraint_constants:Genesis_constants.Constraint_constants.t
         -> Statement.With_sok.var
-        -> Zkapp_statement.Checked.t option
+        -> Statement.With_sok.var
+           * Zkapp_statement.Checked.t option
            * [> `Must_verify of Tick.Boolean.var ]
     end
   end

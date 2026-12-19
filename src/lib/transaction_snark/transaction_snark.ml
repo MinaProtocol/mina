@@ -2139,7 +2139,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                      statement.source.blockchain_snarked_up_to_height
                      statement.target.blockchain_snarked_up_to_height
                  ] ) ) ;
-        (Stdlib.( ! ) zkapp_input, `Must_verify (Stdlib.( ! ) must_verify))
+        ( statement
+        , Stdlib.( ! ) zkapp_input
+        , `Must_verify (Stdlib.( ! ) must_verify) )
 
       (* Horrible hack :( *)
       let witness : Witness.t option ref = ref None
@@ -2175,10 +2177,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[ side_loaded 0 ]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input, `Must_verify must_verify =
+                  let stmt, zkapp_input, `Must_verify must_verify =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   let proof =
                     Run.exists (Typ.prover_value ()) ~request:(fun () ->
@@ -2200,10 +2202,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input_opt, _ =
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
@@ -2217,10 +2219,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input_opt, _ =
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
@@ -3932,37 +3934,37 @@ module Make_str (A : Wire_types.Concrete) = struct
       ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed_opt_signed in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-opt_signed circuit. *)
   let zkapp_opt_signed_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-proved circuit. *)
   let zkapp_proved_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Proved in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   let constraint_system_digests ~signature_kind ~constraint_constants () =
     let digest = Tick.R1CS_constraint_system.digest in
