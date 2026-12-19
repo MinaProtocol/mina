@@ -163,6 +163,7 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
   let feature_flags = expand_feature_flags (module B) feature_flags in
   let witness = Vector.to_array e.w in
   let coefficients = Vector.to_array e.coefficients in
+  let sigmas = Vector.to_array e.s in
   let var (col, row) =
     let get_eval =
       match (row : Kimchi_types.curr_or_next) with Curr -> fst | Next -> snd
@@ -220,8 +221,10 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
         get_eval (Opt.value_exn e.foreign_field_mul_lookup_selector)
     | LookupRuntimeSelector ->
         get_eval (Opt.value_exn e.runtime_lookup_table_selector)
-    | Z | Permutation _ ->
-        failwith "The permutation columns do not appear in the constant term"
+    | Z ->
+        get_eval e.z
+    | Permutation i ->
+        get_eval sigmas.(i)
   in
   let open F in
   let square x = x * x in
