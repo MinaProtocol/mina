@@ -17,6 +17,7 @@ let () =
     ; Verification_key_permission_tests.Verification_key_permission.suite ()
     ; Voting_for_tests.Voting_for.suite ()
     ; Zkapp_deploy_tests.Zkapp_deploy.suite ()
+    ; Zkapp_failure_tests.Zkapp_failure.suite ()
     ; Zkapp_payments_tests.Zkapp_payments.suite ()
     ; Account_update_precondition_tests.Zkapp_preconditions.suite ()
     ; Zkapp_tokens_tests.Zkapp_tokens.suite ()
