@@ -242,6 +242,15 @@ module Make_str (A : Wire_types.Concrete) = struct
           respond (Provide statement)
       | _ ->
           handler r
+
+    let check_proved ~(expected : Statement.With_sok.t)
+        (proved : Statement.With_sok.t) =
+      if Statement.With_sok.equal expected proved then Ok ()
+      else
+        Or_error.errorf
+          !"Transaction snark proved the statement %{sexp: \
+            Statement.With_sok.t}, but expected %{sexp: Statement.With_sok.t}"
+          proved expected
   end
 
   module Base = struct
@@ -4474,14 +4483,16 @@ module Make_str (A : Wire_types.Concrete) = struct
                   () )
       in
       let open Async in
-      let%map statement, (), proof = res in
+      let%map proved, (), proof = res in
       Base.Zkapp_command_snark.witness := None ;
-      { Proof_carrying_data.proof; data = statement }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.proof; data = proved }
 
     let of_transaction_union ~statement ~init_stack transaction state_body
         global_slot handler =
       let open Async in
-      let%map statement, (), proof =
+      let%map proved, (), proof =
         base
           ~handler:
             ( Statement_request.handle ~statement
@@ -4489,7 +4500,9 @@ module Make_str (A : Wire_types.Concrete) = struct
                  global_slot init_stack )
           ()
       in
-      { Proof_carrying_data.data = statement; proof }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.data = proved; proof }
 
     let of_non_zkapp_command_transaction ~statement ~init_stack
         transaction_in_block handler =
@@ -4544,14 +4557,15 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let s = { s with sok_digest } in
       let open Async in
-      let%map s, (), proof =
+      let%map proved, (), proof =
         merge
           ~handler:
             ( Statement_request.handle ~statement:s
             @@ Merge.handle (t12, t23) (x12.proof, x23.proof) )
           ()
       in
-      Ok { Proof_carrying_data.data = s; proof }
+      Or_error.map (Statement_request.check_proved ~expected:s proved)
+        ~f:(fun () -> { Proof_carrying_data.data = proved; proof })
 
     let constraint_system_digests =
       lazy (constraint_system_digests ~signature_kind ~constraint_constants ())
