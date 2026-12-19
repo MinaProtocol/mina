@@ -78,9 +78,12 @@ func testOpenStreamDo(t *testing.T, appA *app, appBHost host.Host, appBPort uint
 
 	checkPeerInfo(t, actual, appBHost, appBPort)
 
-	require.Equal(t, appA.counter, respStreamId)
+	appA.counterMutex.Lock()
+	counter := appA.counter
+	appA.counterMutex.Unlock()
+	require.Equal(t, counter, respStreamId)
 
-	_, has := appA._streams[respStreamId]
+	_, has := appA.getStream(respStreamId)
 	require.True(t, has)
 
 	return respStreamId
@@ -114,7 +117,7 @@ func testCloseStreamDo(t *testing.T, app *app, streamId uint64, rpcSeqno uint64)
 	_, err = respSuccess.CloseStream()
 	require.NoError(t, err)
 
-	_, has := app._streams[streamId]
+	_, has := app.getStream(streamId)
 	require.False(t, has)
 }
 
@@ -180,7 +183,7 @@ func testResetStreamDo(t *testing.T, app *app, streamId uint64, rpcSeqno uint64)
 	_, err = respSuccess.ResetStream()
 	require.NoError(t, err)
 
-	_, has := app._streams[streamId]
+	_, has := app.getStream(streamId)
 	require.False(t, has)
 }
 
@@ -224,7 +227,7 @@ func testSendStreamDo(t *testing.T, app *app, streamId uint64, msgBytes []byte, 
 	_, err = respSuccess.SendStream()
 	require.NoError(t, err)
 
-	_, has := app._streams[streamId]
+	_, has := app.getStream(streamId)
 	require.True(t, has)
 }
 
