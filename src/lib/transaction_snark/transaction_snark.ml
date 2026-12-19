@@ -3231,23 +3231,18 @@ module Make_str (A : Wire_types.Concrete) = struct
           (fun () ->
             Fee_excess.combine_checked statement.source.fee_excess fee_excess )
       in
+      (*Every fee payment of a block precedes its coinbase, and the coinbase
+        pays out whatever they left over, so a coinbase leaves no unsettled
+        fees behind it. This is what ties the remainder a coinbase claims to
+        the excess the block actually accumulated.*)
       let%bind () =
-        Checked.all_unit
-          [ [%with_label_ "valid connecting ledgers"] (fun () ->
-                Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
-                  statement.connecting_ledger_right )
-            (*Every fee payment of a block precedes its coinbase, and the coinbase
-              pays out whatever they left over, so a coinbase leaves no unsettled
-              fees behind it. This is what ties the remainder a coinbase claims to
-              the excess the block actually accumulated.*)
-          ; [%with_label_ "a coinbase settles the fee excess"] (fun () ->
-                let open Tick.Checked.Let_syntax in
-                let%bind excess_is_zero =
-                  Fee_excess.equal_checked fee_excess
-                    (Fee_excess.var_of_t Fee_excess.zero)
-                in
-                Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
-          ]
+        [%with_label_ "a coinbase settles the fee excess"] (fun () ->
+            let open Tick.Checked.Let_syntax in
+            let%bind excess_is_zero =
+              Fee_excess.equal_checked fee_excess
+                (Fee_excess.var_of_t Fee_excess.zero)
+            in
+            Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
       in
       let%map pending_coinbase_stack =
         compute_coinbase_stack ~current_global_slot:global_slot
@@ -3276,7 +3271,10 @@ module Make_str (A : Wire_types.Concrete) = struct
         ; blockchain_snarked_up_to_height
         }
       in
-      { statement with target }
+      { statement with
+        target
+      ; connecting_ledger_right = statement.connecting_ledger_left
+      }
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
