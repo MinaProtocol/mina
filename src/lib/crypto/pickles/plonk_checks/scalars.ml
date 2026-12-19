@@ -80,6 +80,7 @@ let interpret (type a) (env : a Env.t)
       ; beta
       ; gamma
       ; joint_combiner
+      ; zk_polynomial
       ; vanishes_on_zero_knowledge_and_previous_rows
       ; unnormalized_lagrange_basis
       ; if_feature
@@ -139,6 +140,8 @@ let interpret (type a) (env : a Env.t)
           push (cell (var (col, row)))
       | VanishesOnZeroKnowledgeAndPreviousRows ->
           push vanishes_on_zero_knowledge_and_previous_rows
+      | PermutationVanishingPolynomial ->
+          push zk_polynomial
       | UnnormalizedLagrangeBasis (zk_rows, offset) ->
           push (unnormalized_lagrange_basis (zk_rows, offset))
       | Pow n ->
