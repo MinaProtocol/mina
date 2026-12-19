@@ -709,18 +709,6 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
             (Blockchain_state.body_reference blockchain_state)
         else Deferred.Result.fail `Invalid_body_reference
   in
-  let%bind.Deferred.Result () =
-    match skip_staged_ledger_verification with
-    | Some `All ->
-        Deferred.Result.return ()
-    | _ ->
-        check_commands_well_formed
-          ~genesis_constants:
-            precomputed_values.Precomputed_values.genesis_constants body
-        |> Result.map_error ~f:(fun errors ->
-               `Invalid_staged_ledger_diff [ `Ill_formed_commands errors ] )
-        |> Deferred.return
-  in
   let parent_body_hash =
     Protocol_state.(Body.hash @@ body parent_protocol_state)
   in

@@ -166,13 +166,7 @@ let build_or_raise ?skip_staged_ledger_verification ?transaction_pool_proxy
                 | `Incorrect_target_snarked_ledger_hash ->
                     "snarked ledger hash"
                 | `Incorrect_protocol_state e ->
-                    "protocol state (" ^ Error.to_string_hum e ^ ")"
-                | `Ill_formed_commands errors ->
-                    "commands ("
-                    ^ String.concat ~sep:", "
-                        (List.map errors
-                           ~f:User_command.Well_formedness_error.to_string )
-                    ^ ")" ) )
+                    "protocol state (" ^ Error.to_string_hum e ^ ")" ) )
           in
           let message = "invalid staged ledger diff: incorrect " ^ reasons in
           let%map () =
