@@ -17,6 +17,7 @@ source ~/.profile
 export MINA_LIBP2P_PASS="naughty blue worm"
 export NO_JS_BUILD=1 # skip some JS targets which have extra implicit dependencies
 export LAGRANGE_CACHE_DIR="/tmp/lagrange-cache"
+export RAYON_NUM_THREADS=4
 
 # Allow core dumps.
 #
