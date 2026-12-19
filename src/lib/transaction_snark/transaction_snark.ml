@@ -1847,8 +1847,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       end
 
       let check_protocol_state ~pending_coinbase_stack_init
-          ~pending_coinbase_stack_before ~pending_coinbase_stack_after
-          ~block_global_slot state_body =
+          ~pending_coinbase_stack_before ~block_global_slot state_body =
         [%with_label_ "Compute pending coinbase stack"] (fun () ->
             let%bind state_body_hash =
               Mina_state.Protocol_state.Body.hash_checked state_body
@@ -1859,11 +1858,6 @@ module Make_str (A : Wire_types.Concrete) = struct
                 global_slot pending_coinbase_stack_init
             in
             [%with_label_ "Check pending coinbase stack"] (fun () ->
-                let%bind correct_coinbase_target_stack =
-                  Pending_coinbase.Stack.equal_var
-                    computed_pending_coinbase_stack_after
-                    pending_coinbase_stack_after
-                in
                 let%bind valid_init_state =
                   (* Stack update is performed once per scan state tree and the
                      following is true only for the first transaction per block per
@@ -1880,8 +1874,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                   in
                   Boolean.(equal_source ||| equal_source_with_state)
                 in
-                Boolean.Assert.all
-                  [ correct_coinbase_target_stack; valid_init_state ] ) )
+                let%map () = Boolean.Assert.is_true valid_init_state in
+                computed_pending_coinbase_stack_after ) )
 
       let main ~signature_kind ?(witness : Witness.t option) (spec : Spec.t)
           ~constraint_constants (statement : Statement.With_sok.var) =
@@ -1901,13 +1895,18 @@ module Make_str (A : Wire_types.Concrete) = struct
               !witness.init_stack )
         in
         let module V = Prover_value in
-        run_checked
-          (check_protocol_state ~pending_coinbase_stack_init
-             ~pending_coinbase_stack_before:
-               statement.source.pending_coinbase_stack
-             ~pending_coinbase_stack_after:
-               statement.target.pending_coinbase_stack ~block_global_slot
-             state_body ) ;
+        let pending_coinbase_stack =
+          run_checked
+            (check_protocol_state ~pending_coinbase_stack_init
+               ~pending_coinbase_stack_before:
+                 statement.source.pending_coinbase_stack ~block_global_slot
+               state_body )
+        in
+        with_label __LOC__ (fun () ->
+            Boolean.Assert.is_true
+              (run_checked
+                 (Pending_coinbase.Stack.equal_var pending_coinbase_stack
+                    statement.target.pending_coinbase_stack ) ) ) ;
         let init :
             Global_state.t
             * _ Mina_transaction_logic.Zkapp_command_logic.Local_state.t =
