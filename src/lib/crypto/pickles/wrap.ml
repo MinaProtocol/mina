@@ -17,6 +17,8 @@ module Type1 =
     (Shifted_value.Type1)
     (struct
       let constant_term = Plonk_checks.Scalars.Tick.constant_term
+
+      let permutation_scalar = Plonk_checks.Scalars.Tick.permutation_scalar
     end)
 
 let tick_rounds = Nat.to_int Tick.Rounds.n

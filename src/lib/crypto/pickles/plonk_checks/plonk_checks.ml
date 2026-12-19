@@ -415,22 +415,8 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
          ; joint_combiner
          ; feature_flags = actual_feature_flags
          } :
-          _ Minimal.t )
-        (e : (_ * _, _) Plonk_types.Evals.In_circuit.t)
-          (*((e0, e1) : _ Plonk_types.Evals.In_circuit.t Double.t) *) ->
-      let open Plonk_types.Evals.In_circuit in
-      let e1 field = snd (field e) in
-      let zkp = env.zk_polynomial in
-      let alpha_pow = env.alpha_pow in
-      let w0 = Vector.map e.w ~f:fst in
-      let perm =
-        let w0 = Vector.to_array w0 in
-        with_label __LOC__ (fun () ->
-            Vector.foldi e.s
-              ~init:(e1 z * beta * alpha_pow perm_alpha0 * zkp)
-              ~f:(fun i acc (s, _) -> acc * (gamma + (beta * s) + w0.(i)))
-            |> negate )
-      in
+          _ Minimal.t ) (_ : (_ * _, _) Plonk_types.Evals.In_circuit.t) ->
+      let perm = with_label __LOC__ (fun () -> Sc.permutation_scalar env) in
       In_circuit.map_fields
         ~f:(Shifted_value.of_field (module F) ~shift)
         { alpha

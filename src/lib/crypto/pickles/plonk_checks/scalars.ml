@@ -1,5 +1,5 @@
-(* The constant term of the kimchi linearization, evaluated by interpreting the
-   RPN tokens of [Kimchi_bindings.Protocol.Linearization]. The tokens are in
+(* The terms of the kimchi linearization, evaluated by interpreting the RPN
+   tokens of [Kimchi_bindings.Protocol.Linearization]. The tokens are in
    the order that OCaml evaluates the equivalent infix code, so the [Env]
    primitives are called in the same order as that code would call them. *)
 
@@ -61,6 +61,8 @@ end
 
 module type S = sig
   val constant_term : 'a Env.t -> 'a
+
+  val permutation_scalar : 'a Env.t -> 'a
 end
 
 let interpret (type a) (env : a Env.t)
@@ -213,22 +215,33 @@ let tock_feature_flags : Kimchi_types.feature_flags option =
         }
     }
 
-let tick_constant_term_tokens =
+let constant_term_and_permutation_scalar (constant_term, index_terms) =
+  match index_terms with
+  | [| ("Permutation(6)", permutation_scalar) |] ->
+      (constant_term, permutation_scalar)
+  | _ ->
+      failwith "Scalars: expected Permutation(6) to be the only index term"
+
+let tick_tokens =
   lazy
-    (fst
+    (constant_term_and_permutation_scalar
        (Kimchi_bindings.Protocol.Linearization.fp_linearization_tokens
           tick_feature_flags ) )
 
-let tock_constant_term_tokens =
+let tock_tokens =
   lazy
-    (fst
+    (constant_term_and_permutation_scalar
        (Kimchi_bindings.Protocol.Linearization.fq_linearization_tokens
           tock_feature_flags ) )
 
 module Tick : S = struct
-  let constant_term env = interpret env (Lazy.force tick_constant_term_tokens)
+  let constant_term env = interpret env (fst (Lazy.force tick_tokens))
+
+  let permutation_scalar env = interpret env (snd (Lazy.force tick_tokens))
 end
 
 module Tock : S = struct
-  let constant_term env = interpret env (Lazy.force tock_constant_term_tokens)
+  let constant_term env = interpret env (fst (Lazy.force tock_tokens))
+
+  let permutation_scalar env = interpret env (snd (Lazy.force tock_tokens))
 end
