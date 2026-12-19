@@ -214,42 +214,21 @@ end
 (**View of a job for json output*)
 module Job_view = struct
   module Extra = struct
-    [%%versioned
-    module Stable = struct
-      module V1 = struct
-        type t =
-          { seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
-        [@@deriving sexp]
-
-        let to_latest = Fn.id
-      end
-    end]
+    type t = { seq_no : Sequence_number.t; status : Job_status.t }
+    [@@deriving sexp]
   end
 
   module Node = struct
-    [%%versioned
-    module Stable = struct
-      module V1 = struct
-        type 'a t =
-          | BEmpty
-          | BFull of ('a * Extra.Stable.V1.t)
-          | MEmpty
-          | MPart of 'a
-          | MFull of ('a * 'a * Extra.Stable.V1.t)
-        [@@deriving sexp]
-      end
-    end]
+    type 'a t =
+      | BEmpty
+      | BFull of ('a * Extra.t)
+      | MEmpty
+      | MPart of 'a
+      | MFull of ('a * 'a * Extra.t)
+    [@@deriving sexp]
   end
 
-  [%%versioned
-  module Stable = struct
-    module V1 = struct
-      type 'a t = { position : int; value : 'a Node.Stable.V1.t }
-      [@@deriving sexp]
-    end
-  end]
+  type 'a t = { position : int; value : 'a Node.t } [@@deriving sexp]
 end
 
 module Hash = struct

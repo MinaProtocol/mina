@@ -183,40 +183,21 @@ end
 
 module Job_view : sig
   module Extra : sig
-    [%%versioned:
-    module Stable : sig
-      module V1 : sig
-        type t =
-          { seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
-        [@@deriving sexp]
-      end
-    end]
+    type t = { seq_no : Sequence_number.t; status : Job_status.t }
+    [@@deriving sexp]
   end
 
   module Node : sig
-    [%%versioned:
-    module Stable : sig
-      module V1 : sig
-        type 'a t =
-          | BEmpty
-          | BFull of ('a * Extra.Stable.V1.t)
-          | MEmpty
-          | MPart of 'a
-          | MFull of ('a * 'a * Extra.Stable.V1.t)
-        [@@deriving sexp]
-      end
-    end]
+    type 'a t =
+      | BEmpty
+      | BFull of ('a * Extra.t)
+      | MEmpty
+      | MPart of 'a
+      | MFull of ('a * 'a * Extra.t)
+    [@@deriving sexp]
   end
 
-  [%%versioned:
-  module Stable : sig
-    module V1 : sig
-      type 'a t = { position : int; value : 'a Node.Stable.V1.t }
-      [@@deriving sexp]
-    end
-  end]
+  type 'a t = { position : int; value : 'a Node.t } [@@deriving sexp]
 end
 
 module State : sig
