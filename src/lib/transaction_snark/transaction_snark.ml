@@ -227,6 +227,32 @@ module Make_str (A : Wire_types.Concrete) = struct
                 (Kimchi_backend_common.Scalar_challenge.create x)
               : Field.t * Field.t ))
 
+  module Statement_request = struct
+    type _ Snarky_backendless.Request.t +=
+      | Statement : Statement.With_sok.t Snarky_backendless.Request.t
+
+    let witness () =
+      Run.exists Statement.With_sok.typ ~request:(fun () -> Statement)
+
+    (** Answer requests for [statement], deferring all others to [handler]. *)
+    let handle ~(statement : Statement.With_sok.t) handler
+        (Snarky_backendless.Request.With { request; respond } as r) =
+      match request with
+      | Statement ->
+          respond (Provide statement)
+      | _ ->
+          handler r
+
+    let check_proved ~(expected : Statement.With_sok.t)
+        (proved : Statement.With_sok.t) =
+      if Statement.With_sok.equal expected proved then Ok ()
+      else
+        Or_error.errorf
+          !"Transaction snark proved the statement %{sexp: \
+            Statement.With_sok.t}, but expected %{sexp: Statement.With_sok.t}"
+          proved expected
+  end
+
   module Base = struct
     module User_command_failure = struct
       (** The various ways that a user command may fail. These should be computed
@@ -2125,10 +2151,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           , b
           , c
           , d
+          , unit
+          , unit
           , Statement.With_sok.var
           , Statement.With_sok.t
-          , unit
-          , unit
           , unit
           , unit )
           Pickles.Inductive_rule.t =
@@ -2149,7 +2175,8 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "proved"
             ; prevs = M.[ side_loaded 0 ]
             ; main =
-                (fun { public_input = stmt } ->
+                (fun { public_input = () } ->
+                  let stmt = Statement_request.witness () in
                   let zkapp_input, `Must_verify must_verify =
                     main ~signature_kind ?witness:!witness s
                       ~constraint_constants stmt
@@ -2164,7 +2191,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                         ; proof_must_verify = Run.Boolean.( &&& ) b must_verify
                         }
                       ]
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -2173,14 +2200,15 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "opt_signed-opt_signed"
             ; prevs = M.[]
             ; main =
-                (fun { public_input = stmt } ->
+                (fun { public_input = () } ->
+                  let stmt = Statement_request.witness () in
                   let zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
                       ~constraint_constants stmt
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -2189,14 +2217,15 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "opt_signed"
             ; prevs = M.[]
             ; main =
-                (fun { public_input = stmt } ->
+                (fun { public_input = () } ->
+                  let stmt = Statement_request.witness () in
                   let zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
                       ~constraint_constants stmt
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3278,10 +3307,11 @@ module Make_str (A : Wire_types.Concrete) = struct
       { identifier = "transaction"
       ; prevs = []
       ; main =
-          (fun { public_input = x } ->
+          (fun { public_input = () } ->
+            let x = Statement_request.witness () in
             Run.run_checked (main ~signature_kind ~constraint_constants x) ;
             { previous_proof_statements = []
-            ; public_output = ()
+            ; public_output = x
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3479,7 +3509,8 @@ module Make_str (A : Wire_types.Concrete) = struct
       { identifier = "merge"
       ; prevs = [ self; self ]
       ; main =
-          (fun { public_input = x } ->
+          (fun { public_input = () } ->
+            let x = Statement_request.witness () in
             let s1, s2 = Run.run_checked (main x) in
             let p1, p2 =
               Run.exists
@@ -3490,7 +3521,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 [ { public_input = s1; proof = p1; proof_must_verify = b }
                 ; { public_input = s2; proof = p2; proof_must_verify = b }
                 ]
-            ; public_output = ()
+            ; public_output = x
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3509,7 +3540,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   let system ~signature_kind ~proof_level ~constraint_constants =
     Pickles.compile () ~cache:Cache_dir.cache ?proof_cache:!proof_cache
       ~override_wrap_domain:Pickles_base.Proofs_verified.N1
-      ~public_input:(Input Statement.With_sok.typ) ~auxiliary_typ:Typ.unit
+      ~public_input:(Output Statement.With_sok.typ) ~auxiliary_typ:Typ.unit
       ~max_proofs_verified:(module Nat.N2)
       ~name:"transaction-snark"
       ~choices:(fun ~self ->
@@ -4427,12 +4458,17 @@ module Make_str (A : Wire_types.Concrete) = struct
     let of_zkapp_command_segment_exn ~(statement : Proof.statement) ~witness
         ~(spec : Zkapp_command_segment.Basic.t) : t Async.Deferred.t =
       Base.Zkapp_command_snark.witness := Some witness ;
+      let unhandled _ = Snarky_backendless.Request.unhandled in
       let res =
         match spec with
         | Opt_signed ->
-            opt_signed statement
+            opt_signed
+              ~handler:(Statement_request.handle ~statement unhandled)
+              ()
         | Opt_signed_opt_signed ->
-            opt_signed_opt_signed statement
+            opt_signed_opt_signed
+              ~handler:(Statement_request.handle ~statement unhandled)
+              ()
         | Proved -> (
             match snapp_proof_data ~witness with
             | None ->
@@ -4441,26 +4477,32 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Pickles.Side_loaded.in_prover (Base.side_loaded 0) v.data ;
                 proved
                   ~handler:
-                    ( Base.Zkapp_command_snark.handle_zkapp_proof
+                    ( Statement_request.handle ~statement
+                    @@ Base.Zkapp_command_snark.handle_zkapp_proof
                     @@ Proof_cache_tag.read_proof_from_disk p )
-                  statement )
+                  () )
       in
       let open Async in
-      let%map (), (), proof = res in
+      let%map proved, (), proof = res in
       Base.Zkapp_command_snark.witness := None ;
-      { Proof_carrying_data.proof; data = statement }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.proof; data = proved }
 
     let of_transaction_union ~statement ~init_stack transaction state_body
         global_slot handler =
       let open Async in
-      let%map (), (), proof =
+      let%map proved, (), proof =
         base
           ~handler:
-            (Base.transaction_union_handler handler transaction state_body
-               global_slot init_stack )
-          statement
+            ( Statement_request.handle ~statement
+            @@ Base.transaction_union_handler handler transaction state_body
+                 global_slot init_stack )
+          ()
       in
-      { Proof_carrying_data.data = statement; proof }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.data = proved; proof }
 
     let of_non_zkapp_command_transaction ~statement ~init_stack
         transaction_in_block handler =
@@ -4515,10 +4557,15 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let s = { s with sok_digest } in
       let open Async in
-      let%map (), (), proof =
-        merge ~handler:(Merge.handle (t12, t23) (x12.proof, x23.proof)) s
+      let%map proved, (), proof =
+        merge
+          ~handler:
+            ( Statement_request.handle ~statement:s
+            @@ Merge.handle (t12, t23) (x12.proof, x23.proof) )
+          ()
       in
-      Ok { Proof_carrying_data.data = s; proof }
+      Or_error.map (Statement_request.check_proved ~expected:s proved)
+        ~f:(fun () -> { Proof_carrying_data.data = proved; proof })
 
     let constraint_system_digests =
       lazy (constraint_system_digests ~signature_kind ~constraint_constants ())
