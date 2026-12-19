@@ -288,51 +288,45 @@ let validate ~signature_kind ~proof_cache_db ~logger ~trust_system ~verifier
               Interruptible.lift Deferred.unit
                 (Mina_net2.Validation_callback.await_timeout valid_cb)
             in
-            let validate_body_reference verified_header =
-              let matches =
-                match b_or_h with
-                | `Block b_env ->
-                    let block = Envelope.Incoming.data b_env in
-                    Validation.body_matches_reference
-                      ~header:(Mina_block.Stable.Latest.header block)
-                      (Mina_block.Stable.Latest.body block)
-                | `Header _ ->
-                    true
-              in
-              if matches then Ok verified_header
-              else Error `Invalid_body_reference
-            in
-            let validate_contents verified_header =
+            (* Check the contents, giving a function that attaches them to the
+               verified header. *)
+            let check_contents () =
               match b_or_h with
               | `Block b_env ->
-                  let%map.Result block =
-                    Envelope.Incoming.data b_env
-                    |> Mina_block.Stable.Latest.body
-                    |> Staged_ledger_diff.Body.write_all_proofs_to_disk
-                         ~signature_kind ~proof_cache_db
-                    |> Validation.with_body verified_header
-                    |> Validation.validate_block_contents ~precomputed_values
+                  let%map.Result contents =
+                    Validation.check_stable_contents ~precomputed_values
+                      ~signature_kind ~proof_cache_db
+                      (Envelope.Incoming.data b_env)
                   in
-                  `Block (Envelope.Incoming.map ~f:(Fn.const block) b_env)
+                  fun header ->
+                    let block = Validation.with_contents contents header in
+                    `Block (Envelope.Incoming.map ~f:(Fn.const block) b_env)
               | `Header h_env ->
                   Ok
-                    (`Header
-                      (Envelope.Incoming.map ~f:(Fn.const verified_header) h_env)
+                    (fun header ->
+                      `Header (Envelope.Incoming.map ~f:(Fn.const header) h_env)
                       )
             in
             match%bind
               let open Interruptible.Result.Let_syntax in
-              Validation.(
-                wrap_header header_hashed
+              let%bind header =
+                Validation.wrap_header header_hashed
                 |> defer
-                     (validate_time_received ~precomputed_values ~time_received)
-                >>= defer (validate_genesis_protocol_state ~genesis_state_hash)
-                >>= Fn.compose Interruptible.uninterruptible
-                      (validate_single_proof ~verifier ~genesis_state_hash)
-                >>= defer validate_delta_block_chain
-                >>= defer validate_protocol_versions
-                >>= defer validate_body_reference
-                >>= defer validate_contents)
+                     (Validation.validate_time_received ~precomputed_values
+                        ~time_received )
+                >>= defer
+                      (Validation.validate_genesis_protocol_state
+                         ~genesis_state_hash )
+              in
+              let%bind attach_contents = defer check_contents () in
+              let%map verified_header =
+                Interruptible.uninterruptible
+                  (Validation.validate_single_proof ~verifier
+                     ~genesis_state_hash header )
+                >>= defer Validation.validate_delta_block_chain
+                >>= defer Validation.validate_protocol_versions
+              in
+              attach_contents verified_header
             with
             | Ok validated ->
                 [%log internal] "Initial_validation_done" ;
