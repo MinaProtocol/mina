@@ -13,8 +13,8 @@ open Pipe_lib
 
 (*Note:  Prefixing some of the general purpose functions that could be used in the future with an "_" to not cause "unused function" error*)
 
-(**Sequence number for jobs in the scan state that corresponds to the order in
-which they were added*)
+(**The sequence numbers that jobs had in V1 of the scan state, which
+corresponded to the order in which they were added. Nothing reads them.*)
 module Sequence_number = struct
   [%%versioned
   module Stable = struct
@@ -721,7 +721,6 @@ module T = struct
               Tree.Stable.V1.t
               Mina_stdlib.Nonempty_list.Stable.V1.t
           ; acc : ('merge * 'base list) option
-          ; curr_job_seq_no : int
           ; max_base_jobs : int
           ; delay : int
           }
@@ -755,8 +754,6 @@ module T = struct
               (*use non empty list*)
         ; acc : ('merge * 'base list) option
               (*last emitted proof and the corresponding transactions*)
-        ; curr_job_seq_no : int
-              (*Sequence number for the jobs added every block*)
         ; max_base_jobs : int (*transaction_capacity_log_2*)
         ; delay : int
         }
@@ -814,7 +811,7 @@ module T = struct
           end)
 
       let to_latest
-          ({ trees; acc; curr_job_seq_no; max_base_jobs; delay } :
+          ({ trees; acc; curr_job_seq_no = _; max_base_jobs; delay } :
             ('merge, 'base) t ) : ('merge, 'base) V2.t =
         { trees =
             Mina_stdlib.Nonempty_list.map trees
@@ -822,7 +819,6 @@ module T = struct
                 (Tree.map ~f_merge:Merge.Stable.V1.to_latest
                    ~f_base:Base.Stable.V1.to_latest )
         ; acc
-        ; curr_job_seq_no
         ; max_base_jobs
         ; delay
         }
@@ -832,20 +828,16 @@ module T = struct
   type ('merge, 'base) t =
     { trees : ('merge Merge.t, 'base Base.t) Tree.t Mina_stdlib.Nonempty_list.t
     ; acc : ('merge * 'base list) option
-    ; curr_job_seq_no : int
     ; max_base_jobs : int
     ; delay : int
     }
   [@@deriving sexp]
 
-  let to_stable { trees; acc; curr_job_seq_no; max_base_jobs; delay } :
-      _ Stable.Latest.t =
-    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
+  let to_stable { trees; acc; max_base_jobs; delay } : _ Stable.Latest.t =
+    { trees; acc; max_base_jobs; delay }
 
-  let of_stable
-      ({ trees; acc; curr_job_seq_no; max_base_jobs; delay } : _ Stable.Latest.t)
-      =
-    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
+  let of_stable ({ trees; acc; max_base_jobs; delay } : _ Stable.Latest.t) =
+    { trees; acc; max_base_jobs; delay }
 
   let create_tree ~depth =
     let rec go :
@@ -869,7 +861,6 @@ module T = struct
     let first_tree : (merge Merge.t, base Base.t) Tree.t = create_tree ~depth in
     { trees = Mina_stdlib.Nonempty_list.singleton first_tree
     ; acc = None
-    ; curr_job_seq_no = 0
     ; max_base_jobs
     ; delay
     }
@@ -892,7 +883,7 @@ module State = struct
     }
 
   let hash t f_merge f_base =
-    let { trees; acc; curr_job_seq_no = _; max_base_jobs = _; delay = _ } = t in
+    let { trees; acc; max_base_jobs = _; delay = _ } = t in
     let trees = leaner_trees trees in
     let h = ref (Digestif.SHA256.init ()) in
     let add_string s = h := Digestif.SHA256.feed_string !h s in
@@ -1225,11 +1216,6 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
     in
     ()
 
-let incr_sequence_no : type a b. (a, b) t -> (unit, a, b) State_or_error.t =
- fun state ->
-  let open State_or_error in
-  put { state with curr_job_seq_no = state.curr_job_seq_no + 1 }
-
 let metrics t =
   Mina_stdlib.Nonempty_list.to_list t.trees
   |> List.rev_map ~f:(fun tree ->
@@ -1269,8 +1255,6 @@ let update_helper :
            data_count required got )
   in
   let delay = t.delay + 1 in
-  (*Increment the sequence number*)
-  let%bind () = incr_sequence_no t in
   let latest_tree = Mina_stdlib.Nonempty_list.head t.trees in
   let available_space = Tree.available_space latest_tree in
   (* Possible that new base jobs is added to a new tree within an update i.e.,
@@ -1338,8 +1322,6 @@ let jobs_for_slots t ~slots = work_for_next_update t ~data_count:slots
 let free_space t = t.max_base_jobs
 
 let last_emitted_value t = t.acc
-
-let current_job_sequence_number t = t.curr_job_seq_no
 
 let partition_if_overflowing : ('merge, 'base) t -> Space_partition.t =
  fun t ->

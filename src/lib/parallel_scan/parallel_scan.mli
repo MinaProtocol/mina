@@ -255,8 +255,7 @@ module State : sig
     type t = Digestif.SHA256.t
   end
 
-  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. It
-      also doesn't cover the sequence numbers, which are only informational. *)
+  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
 
@@ -320,9 +319,6 @@ val last_emitted_value : ('merge, 'base) State.t -> ('merge * 'base list) option
  * x = number of slots till the end of the current tree and y = max_slots - x
  * (starts from the begining of the next tree)  *)
 val partition_if_overflowing : ('merge, 'base) State.t -> Space_partition.t
-
-(** Get the current job sequence number *)
-val current_job_sequence_number : ('merge, 'base) State.t -> int
 
 (**Each list corresponds to the jobs on one of the trees*)
 val view_jobs_with_position :
