@@ -227,12 +227,65 @@ module Make_str (A : Wire_types.Concrete) = struct
                 (Kimchi_backend_common.Scalar_challenge.create x)
               : Field.t * Field.t ))
 
+  (** The parts of a statement that a transaction or zkApp segment circuit
+      takes from the prover. It computes the rest from them. *)
+  module Statement_inputs = struct
+    type ('registers, 'ledger_hash, 'sok_digest) poly =
+      { source : 'registers
+      ; connecting_ledger : 'ledger_hash
+      ; sok_digest : 'sok_digest
+      }
+    [@@deriving hlist]
+
+    type t =
+      ( Mina_state.Registers.Value.t
+      , Frozen_ledger_hash.t
+      , Sok_message.Digest.t )
+      poly
+
+    type var =
+      ( Mina_state.Registers.Checked.t
+      , Frozen_ledger_hash.var
+      , Sok_message.Digest.Checked.t )
+      poly
+
+    let registers_typ :
+        (Mina_state.Registers.Checked.t, Mina_state.Registers.Value.t) Typ.t =
+      Mina_state.Registers.typ
+        [ Frozen_ledger_hash.typ
+        ; Frozen_ledger_hash.typ
+        ; Pending_coinbase.Stack.typ
+        ; Local_state.typ
+        ; Fee_excess.typ
+        ; Currency.Amount.typ
+        ; Frozen_ledger_hash.typ
+        ; Currency.Amount.typ
+        ; Mina_numbers.Length.typ
+        ]
+
+    let typ : (var, t) Typ.t =
+      Typ.of_hlistable
+        [ registers_typ; Frozen_ledger_hash.typ; Sok_message.Digest.typ ]
+        ~var_to_hlist:poly_to_hlist ~var_of_hlist:poly_of_hlist
+        ~value_to_hlist:poly_to_hlist ~value_of_hlist:poly_of_hlist
+
+    let of_statement (statement : Statement.With_sok.t) : t =
+      { source = statement.source
+      ; connecting_ledger = statement.connecting_ledger_left
+      ; sok_digest = statement.sok_digest
+      }
+  end
+
   module Statement_request = struct
     type _ Snarky_backendless.Request.t +=
       | Statement : Statement.With_sok.t Snarky_backendless.Request.t
+      | Statement_inputs : Statement_inputs.t Snarky_backendless.Request.t
 
     let witness () =
       Run.exists Statement.With_sok.typ ~request:(fun () -> Statement)
+
+    let witness_inputs () =
+      Run.exists Statement_inputs.typ ~request:(fun () -> Statement_inputs)
 
     (** Answer requests for [statement], deferring all others to [handler]. *)
     let handle ~(statement : Statement.With_sok.t) handler
@@ -240,6 +293,8 @@ module Make_str (A : Wire_types.Concrete) = struct
       match request with
       | Statement ->
           respond (Provide statement)
+      | Statement_inputs ->
+          respond (Provide (Statement_inputs.of_statement statement))
       | _ ->
           handler r
 
@@ -3151,7 +3206,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           pc: Pending_coinbase_stack_state.t
     *)
     let%snarkydef_ main ~signature_kind ~constraint_constants
-        (statement : Statement.With_sok.var) =
+        (statement : Statement_inputs.var) =
       let%bind () = dummy_constraints () in
       let%bind t =
         with_label __LOC__ (fun () ->
@@ -3271,10 +3326,13 @@ module Make_str (A : Wire_types.Concrete) = struct
         ; blockchain_snarked_up_to_height
         }
       in
-      { statement with
-        target
-      ; connecting_ledger_right = statement.connecting_ledger_left
-      }
+      ( { source = statement.source
+        ; target
+        ; connecting_ledger_left = statement.connecting_ledger
+        ; connecting_ledger_right = statement.connecting_ledger
+        ; sok_digest = statement.sok_digest
+        }
+        : Statement.With_sok.var )
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
@@ -3285,7 +3343,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             let statement =
               Run.run_checked
                 (main ~signature_kind ~constraint_constants
-                   (Statement_request.witness ()) )
+                   (Statement_request.witness_inputs ()) )
             in
             { previous_proof_statements = []
             ; public_output = statement
@@ -3649,8 +3707,10 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Checked.map
                   ~f:(As_prover.read Statement.With_sok.typ)
                   (let open Checked in
-                  exists Statement.With_sok.typ
-                    ~compute:(As_prover.return statement)
+                  exists Statement_inputs.typ
+                    ~compute:
+                      (As_prover.return
+                         (Statement_inputs.of_statement statement) )
                   >>= Base.main ~signature_kind ~constraint_constants) )
               handler ) )
     in
@@ -3806,8 +3866,9 @@ module Make_str (A : Wire_types.Concrete) = struct
         (fun () -> Base.main ~signature_kind ~constraint_constants x)
         handler
     in
-    generate_auxiliary_input ~input_typ:Statement.With_sok.typ
-      ~return_typ:Statement.With_sok.typ main statement
+    generate_auxiliary_input ~input_typ:Statement_inputs.typ
+      ~return_typ:Statement.With_sok.typ main
+      (Statement_inputs.of_statement statement)
 
   let generate_transaction_witness ~signature_kind ?preeval
       ~constraint_constants ~sok_message ~source_first_pass_ledger
@@ -3853,7 +3914,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   (** Return the constraint system for the transaction-base circuit. *)
   let base_constraint_system ~signature_kind ~constraint_constants =
     Base.(
-      Tick.constraint_system ~input_typ:Statement.With_sok.typ
+      Tick.constraint_system ~input_typ:Statement_inputs.typ
         ~return_typ:Statement.With_sok.typ
         (main ~signature_kind ~constraint_constants))
 
