@@ -2229,10 +2229,10 @@ module Make_str (A : Wire_types.Concrete) = struct
       Amount.Checked.if_ accumulate_burned_tokens ~then_:amt
         ~else_:acc_burned_tokens
 
-    let%snarkydef_ check_coinbase_stack ~current_global_slot
+    let%snarkydef_ compute_coinbase_stack ~current_global_slot
         ~pending_coinbase_stack_init ~pending_coinbase_stack_before
-        ~pending_coinbase_after ~(block : Pending_coinbase.Block_commitment.var)
-        ~state_body ({ payload; fee_remainder; _ } : Transaction_union.var) =
+        ~(block : Pending_coinbase.Block_commitment.var) ~state_body
+        ({ payload; fee_remainder; _ } : Transaction_union.var) =
       let is_coinbase =
         Transaction_union.Tag.Unpacked.is_coinbase payload.body.tag
       in
@@ -2292,10 +2292,6 @@ module Make_str (A : Wire_types.Concrete) = struct
               ~else_:pending_coinbase_stack_with_state
           in
           [%with_label_ "Check coinbase stack"] (fun () ->
-              let%bind correct_coinbase_target_stack =
-                Pending_coinbase.Stack.equal_var
-                  computed_pending_coinbase_stack_after pending_coinbase_after
-              in
               let%bind valid_init_state =
                 let%bind equal_source =
                   Pending_coinbase.Stack.equal_var pending_coinbase_stack_init
@@ -2308,9 +2304,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                 in
                 Boolean.(equal_source ||| equal_source_with_state)
               in
-              [%with_label_ "target stack and valid init state"] (fun () ->
-                  Boolean.Assert.all
-                    [ correct_coinbase_target_stack; valid_init_state ] ) ) )
+              let%map () =
+                [%with_label_ "valid init state"] (fun () ->
+                    Boolean.Assert.is_true valid_init_state )
+              in
+              computed_pending_coinbase_stack_after ) )
 
     let%snarkydef_ apply_tagged_transaction ~signature_kind
         ~(constraint_constants : Genesis_constants.Constraint_constants.t)
@@ -3270,21 +3268,26 @@ module Make_str (A : Wire_types.Concrete) = struct
                   ] )
           ]
       in
-      check_coinbase_stack ~current_global_slot:global_slot
-        ~pending_coinbase_stack_init:pending_coinbase_init
-        ~pending_coinbase_stack_before:statement.source.pending_coinbase_stack
-        ~pending_coinbase_after:statement.target.pending_coinbase_stack
-          (*What the block claims about itself is what its own registers say
-              at this coinbase, so recording them here is what ties the claim
-              to the transactions the block contains.*)
-        ~block:
-          { height = statement.target.blockchain_snarked_up_to_height
-          ; staged_ledger_hash =
-              Frozen_ledger_hash.var_to_hash_packed
-                statement.target.ledger_after_coinbase
-          ; total_supply = statement.target.total_supply_after_coinbase
-          }
-        ~state_body t
+      let%bind pending_coinbase_stack =
+        compute_coinbase_stack ~current_global_slot:global_slot
+          ~pending_coinbase_stack_init:pending_coinbase_init
+          ~pending_coinbase_stack_before:statement.source.pending_coinbase_stack
+            (*What the block claims about itself is what its own registers say
+                at this coinbase, so recording them here is what ties the claim
+                to the transactions the block contains.*)
+          ~block:
+            { height = statement.target.blockchain_snarked_up_to_height
+            ; staged_ledger_hash =
+                Frozen_ledger_hash.var_to_hash_packed
+                  statement.target.ledger_after_coinbase
+            ; total_supply = statement.target.total_supply_after_coinbase
+            }
+          ~state_body t
+      in
+      [%with_label_ "Check target coinbase stack"] (fun () ->
+          Pending_coinbase.Stack.equal_var pending_coinbase_stack
+            statement.target.pending_coinbase_stack
+          >>= Boolean.Assert.is_true )
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
