@@ -1470,6 +1470,13 @@ let partition_if_overflowing : ('merge, 'base) t -> Space_partition.t =
       else None )
   }
 
+let validate t ~max_base_jobs ~delay =
+  if t.max_base_jobs = max_base_jobs && t.delay = delay then Ok ()
+  else
+    Or_error.errorf
+      "Scan state has max_base_jobs %d and delay %d, but expected %d and %d"
+      t.max_base_jobs t.delay max_base_jobs delay
+
 let next_on_new_tree t =
   let curr_tree_space = free_space_on_current_tree t in
   curr_tree_space = t.max_base_jobs

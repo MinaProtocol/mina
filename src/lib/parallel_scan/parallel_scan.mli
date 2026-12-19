@@ -295,6 +295,10 @@ val view_jobs_with_position :
   -> ('base -> 'c)
   -> 'c Job_view.t list list
 
+(** Check that a state has the given constants. *)
+val validate :
+  ('merge, 'base) State.t -> max_base_jobs:int -> delay:int -> unit Or_error.t
+
 (** Returns true only if the next 'd that could be enqueued is
 on a new tree*)
 val next_on_new_tree : ('merge, 'base) State.t -> bool
