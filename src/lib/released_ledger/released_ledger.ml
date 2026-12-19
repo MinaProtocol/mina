@@ -41,6 +41,20 @@ module Db = Merkle_ledger.Database.Make (struct
   module Token_id = Token_id
   module Account_id = Account_id
 
+  module Hashed_account_id = struct
+    include Account_id
+
+    module Public_key_hash = struct
+      include Key
+
+      let of_public_key = Fn.id
+    end
+
+    let of_account_id = Fn.id
+
+    let public_key_hash = public_key
+  end
+
   module Balance = struct
     include Currency.Balance
 

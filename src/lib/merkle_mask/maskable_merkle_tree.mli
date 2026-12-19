@@ -12,6 +12,7 @@ module type Inputs_intf = sig
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type parent := Base.t
        and type maps_t := Mask_maps.t
 
@@ -31,6 +32,7 @@ module Make (I : Inputs_intf) :
      and type token_id_set := I.Token_id.Set.t
      and type account_id := I.Account_id.t
      and type account_id_set := I.Account_id.Set.t
+     and type hashed_account_id := I.Hashed_account_id.t
      and type unattached_mask := I.Mask.t
      and type attached_mask := I.Mask.Attached.t
      and type accumulated_t := I.Mask.accumulated_t

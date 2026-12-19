@@ -63,8 +63,8 @@ module Stable = struct
           (Token_id.Stable.V2.t, Account_id.Stable.V2.t) Map.Stable.V1.t
       ; hashes : (Address.Stable.V1.t, Ledger_hash.Stable.V1.t) Map.Stable.V1.t
       ; locations :
-          (Account_id.Stable.V2.t, Location.Stable.V1.t) Map.Stable.V1.t
-      ; non_existent_accounts : Account_id.Stable.V2.t ArrayN.Stable.V1.t
+          (Hashed_account_id.Stable.V1.t, Location.Stable.V1.t) Map.Stable.V1.t
+      ; non_existent_accounts : Hashed_account_id.Stable.V1.t ArrayN.Stable.V1.t
       }
 
     let to_latest = Fn.id
@@ -93,8 +93,8 @@ module F (Location : Merkle_ledger.Location_intf.S) = struct
     { accounts : Account.t Location.Map.t
     ; token_owners : Account_id.t Token_id.Map.t
     ; hashes : Ledger_hash.t Location.Addr.Map.t
-    ; locations : Location.t Account_id.Map.t
-    ; non_existent_accounts : Account_id.Set.t
+    ; locations : Location.t Hashed_account_id.Map.t
+    ; non_existent_accounts : Hashed_account_id.Set.t
     }
 
   let location_of_stable ~ledger_depth x =
@@ -135,10 +135,10 @@ module F (Location : Merkle_ledger.Location_intf.S) = struct
     ; locations =
         Map.of_stable ~f_key
           ~f_value:(location_of_stable ~ledger_depth)
-          ~comparator:(module Account_id)
+          ~comparator:(module Hashed_account_id)
           stable.locations
     ; non_existent_accounts =
-        Account_id.Set.of_array stable.non_existent_accounts
+        Hashed_account_id.Set.of_array stable.non_existent_accounts
     }
 
   let to_stable ~ledger_depth (t : t) : Stable.Latest.t =
@@ -155,6 +155,7 @@ module F (Location : Merkle_ledger.Location_intf.S) = struct
         Map.to_stable ~f_key
           ~f_value:(location_to_stable ~ledger_depth)
           t.locations
-    ; non_existent_accounts = Account_id.Set.to_array t.non_existent_accounts
+    ; non_existent_accounts =
+        Hashed_account_id.Set.to_array t.non_existent_accounts
     }
 end

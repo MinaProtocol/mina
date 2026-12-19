@@ -94,6 +94,8 @@ let empty = of_untouched_account Account.empty
 let identifier ({ public_key; token_id; _ } : t) =
   Account_id.create public_key token_id
 
+let hashed_identifier = identifier
+
 let token ({ token_id; _ } : t) = token_id
 
 let balance ({ balance; _ } : t) = balance
