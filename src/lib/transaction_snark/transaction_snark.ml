@@ -278,12 +278,12 @@ module Make_str (A : Wire_types.Concrete) = struct
 
   module Statement_request = struct
     type _ Snarky_backendless.Request.t +=
-      | Statement : Statement.With_sok.t Snarky_backendless.Request.t
+      | Sok_digest : Sok_message.Digest.t Snarky_backendless.Request.t
       | Statement_inputs : Statement_inputs.t Snarky_backendless.Request.t
       | Target_stack_frame : Stack_frame.Digest.t Snarky_backendless.Request.t
 
-    let witness () =
-      Run.exists Statement.With_sok.typ ~request:(fun () -> Statement)
+    let witness_sok_digest () =
+      Run.exists Sok_message.Digest.typ ~request:(fun () -> Sok_digest)
 
     let witness_inputs () =
       Run.exists Statement_inputs.typ ~request:(fun () -> Statement_inputs)
@@ -292,8 +292,8 @@ module Make_str (A : Wire_types.Concrete) = struct
     let handle ~(statement : Statement.With_sok.t) handler
         (Snarky_backendless.Request.With { request; respond } as r) =
       match request with
-      | Statement ->
-          respond (Provide statement)
+      | Sok_digest ->
+          respond (Provide statement.sok_digest)
       | Statement_inputs ->
           respond (Provide (Statement_inputs.of_statement statement))
       | Target_stack_frame ->
@@ -3425,7 +3425,7 @@ module Make_str (A : Wire_types.Concrete) = struct
        verify_transition tock_vk _ s1 s2 pending_coinbase_stack12.source, pending_coinbase_stack12.target is true
        verify_transition tock_vk _ s2 s3 pending_coinbase_stack23.source, pending_coinbase_stack23.target is true
     *)
-    let%snarkydef_ main (s : Statement.With_sok.var) =
+    let%snarkydef_ main (sok_digest : Sok_message.Digest.Checked.t) =
       let%bind s1, s2 =
         exists
           Typ.(Statement.With_sok.typ * Statement.With_sok.typ)
@@ -3482,12 +3482,13 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Boolean.Assert.is_true valid_ledger )
           ]
       in
-      ( { s with
-          source = s1.source
-        ; target = s2.target
-        ; connecting_ledger_left = s1.connecting_ledger_left
-        ; connecting_ledger_right = s2.connecting_ledger_right
-        }
+      ( ( { source = s1.source
+          ; target = s2.target
+          ; connecting_ledger_left = s1.connecting_ledger_left
+          ; connecting_ledger_right = s2.connecting_ledger_right
+          ; sok_digest
+          }
+          : Statement.With_sok.var )
       , s1
       , s2 )
 
@@ -3505,7 +3506,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; main =
           (fun { public_input = () } ->
             let statement, s1, s2 =
-              Run.run_checked (main (Statement_request.witness ()))
+              Run.run_checked (main (Statement_request.witness_sok_digest ()))
             in
             let p1, p2 =
               Run.exists
@@ -3916,7 +3917,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   (** Return the constraint system for the transaction-merge circuit. *)
   let merge_constraint_system () =
     Merge.(
-      Tick.constraint_system ~input_typ:Statement.With_sok.typ
+      Tick.constraint_system ~input_typ:Sok_message.Digest.typ
         ~return_typ:Statement.With_sok.typ (fun x ->
           let open Tick in
           Checked.map ~f:(fun (statement, _, _) -> statement) @@ main x ))
