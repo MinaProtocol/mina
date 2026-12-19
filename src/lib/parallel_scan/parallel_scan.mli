@@ -247,7 +247,8 @@ module State : sig
     type t = Digestif.SHA256.t
   end
 
-  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. *)
+  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. It
+      also doesn't cover the sequence numbers, which are only informational. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
 
