@@ -114,8 +114,6 @@ module type Account_id = sig
   include Comparable.S with type t := t
 end
 
-(** The keys under which a database stores its lookup indices, as the payloads
-    of generic locations. *)
 module type LOOKUP_KEY_IDS = sig
   module Key : sig
     type t [@@deriving sexp]
@@ -139,6 +137,8 @@ module type LOOKUP_KEY_IDS = sig
   end
 end
 
+(** The keys under which a database stores its lookup indices, as the payloads
+    of generic locations. *)
 module type LOOKUP_KEYS = sig
   type key
 

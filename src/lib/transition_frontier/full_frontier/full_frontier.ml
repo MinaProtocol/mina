@@ -750,16 +750,8 @@ module Metrics = struct
     r -. Mina_metrics.time_offset_sec
 
   let has_coinbase b =
-    let d1, d2 =
-      ( Breadcrumb.block b |> Mina_block.body
-      |> Mina_block.Body.staged_ledger_diff )
-        .diff
-    in
-    match (d1.coinbase, d2) with
-    | Zero, None | Zero, Some { coinbase = Zero; _ } ->
-        false
-    | Zero, Some { coinbase = One _; _ } | One _, _ | Two _, _ ->
-        true
+    Breadcrumb.block b |> Mina_block.body |> Mina_block.Body.staged_ledger_diff
+    |> Staged_ledger_diff.is_empty |> not
 
   let intprop f b = Unsigned.UInt32.to_int (f (Breadcrumb.consensus_state b))
 

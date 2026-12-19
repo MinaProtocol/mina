@@ -8,6 +8,10 @@ val current : t
     {!current}, which moves with each upgrade. *)
 val mesa : t
 
+(** The transaction version of the Starlight upgrade. This is frozen, like
+    {!mesa}. *)
+val starlight : t
+
 val equal_to_current : t -> bool
 
 val older_than_current : t -> bool
