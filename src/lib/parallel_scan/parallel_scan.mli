@@ -69,6 +69,11 @@ module Base : sig
   module Record : sig
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type 'base t = { job : 'base; status : Job_status.Stable.V1.t }
+        [@@deriving sexp]
+      end
+
       module V1 : sig
         type 'base t =
           { job : 'base
@@ -76,6 +81,8 @@ module Base : sig
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        val to_latest : 'base t -> 'base V2.t
       end
     end]
   end
@@ -83,9 +90,16 @@ module Base : sig
   module Job : sig
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type 'base t = Empty | Full of 'base Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 : sig
         type 'base t = Empty | Full of 'base Record.Stable.V1.t
         [@@deriving sexp]
+
+        val to_latest : 'base t -> 'base V2.t
       end
     end]
   end
@@ -93,7 +107,7 @@ module Base : sig
   [%%versioned:
   module Stable : sig
     module V2 : sig
-      type 'base t = 'base Job.Stable.V1.t [@@deriving sexp]
+      type 'base t = 'base Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 : sig
@@ -110,6 +124,12 @@ module Merge : sig
   module Record : sig
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type 'merge t =
+          { left : 'merge; right : 'merge; status : Job_status.Stable.V1.t }
+        [@@deriving sexp]
+      end
+
       module V1 : sig
         type 'merge t =
           { left : 'merge
@@ -118,6 +138,8 @@ module Merge : sig
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        val to_latest : 'merge t -> 'merge V2.t
       end
     end]
   end
@@ -125,12 +147,22 @@ module Merge : sig
   module Job : sig
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type 'merge t =
+          | Empty
+          | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
+          | Full of 'merge Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 : sig
         type 'merge t =
           | Empty
           | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
           | Full of 'merge Record.Stable.V1.t
         [@@deriving sexp]
+
+        val to_latest : 'merge t -> 'merge V2.t
       end
     end]
   end
@@ -138,7 +170,7 @@ module Merge : sig
   [%%versioned:
   module Stable : sig
     module V2 : sig
-      type 'merge t = 'merge Job.Stable.V1.t [@@deriving sexp]
+      type 'merge t = 'merge Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 : sig
@@ -182,41 +214,17 @@ module Tree_metrics : sig
 end
 
 module Job_view : sig
-  module Extra : sig
-    [%%versioned:
-    module Stable : sig
-      module V1 : sig
-        type t =
-          { seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
-        [@@deriving sexp]
-      end
-    end]
-  end
-
   module Node : sig
-    [%%versioned:
-    module Stable : sig
-      module V1 : sig
-        type 'a t =
-          | BEmpty
-          | BFull of ('a * Extra.Stable.V1.t)
-          | MEmpty
-          | MPart of 'a
-          | MFull of ('a * 'a * Extra.Stable.V1.t)
-        [@@deriving sexp]
-      end
-    end]
+    type 'a t =
+      | BEmpty
+      | BFull of ('a * Job_status.t)
+      | MEmpty
+      | MPart of 'a
+      | MFull of ('a * 'a * Job_status.t)
+    [@@deriving sexp]
   end
 
-  [%%versioned:
-  module Stable : sig
-    module V1 : sig
-      type 'a t = { position : int; value : 'a Node.Stable.V1.t }
-      [@@deriving sexp]
-    end
-  end]
+  type 'a t = { position : int; value : 'a Node.t } [@@deriving sexp]
 end
 
 module State : sig
@@ -247,8 +255,7 @@ module State : sig
     type t = Digestif.SHA256.t
   end
 
-  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. It
-      also doesn't cover the sequence numbers, which are only informational. *)
+  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
 
@@ -312,9 +319,6 @@ val last_emitted_value : ('merge, 'base) State.t -> ('merge * 'base list) option
  * x = number of slots till the end of the current tree and y = max_slots - x
  * (starts from the begining of the next tree)  *)
 val partition_if_overflowing : ('merge, 'base) State.t -> Space_partition.t
-
-(** Get the current job sequence number *)
-val current_job_sequence_number : ('merge, 'base) State.t -> int
 
 (**Each list corresponds to the jobs on one of the trees*)
 val view_jobs_with_position :

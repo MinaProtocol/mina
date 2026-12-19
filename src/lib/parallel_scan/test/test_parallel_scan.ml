@@ -19,10 +19,6 @@ let%test_module "state operations" =
       let s = empty ~max_base_jobs:32 ~delay:0 in
       [%test_eq: int] (free_space s) 32
 
-    let%test_unit "empty state sequence number is zero" =
-      let s = empty ~max_base_jobs:8 ~delay:1 in
-      [%test_eq: int] (current_job_sequence_number s) 0
-
     let%test_unit "empty state has no pending data" =
       let s = empty ~max_base_jobs:8 ~delay:1 in
       let pending = pending_data s in
@@ -47,15 +43,6 @@ let%test_module "state operations" =
       let s = empty ~max_base_jobs:8 ~delay:1 in
       let p = partition_if_overflowing s in
       assert (Int.( > ) (fst p.first) 0)
-
-    (* --- sequence number increases --- *)
-    let%test_unit "sequence number increases after update" =
-      let s = empty ~max_base_jobs:4 ~delay:0 in
-      let data = [ 1; 2; 3; 4 ] in
-      let jobs = List.concat (jobs_for_slots s ~slots:(List.length data)) in
-      let completed = List.map jobs ~f:job_done in
-      let _, s' = Or_error.ok_exn (update ~data ~completed_jobs:completed s) in
-      assert (current_job_sequence_number s' > current_job_sequence_number s)
 
     (* --- validate --- *)
     let full_state ~max_base_jobs ~delay ~blocks =
