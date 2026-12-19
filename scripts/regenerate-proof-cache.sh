@@ -7,8 +7,8 @@ export MINA_PROFILE=$1
 
 set -e
 
-# The transaction snark test suites run in a single runner, and are named after
-# their directories.
+# The transaction snark test suites are divided between the runners main*.exe,
+# and are named after their directories.
 TESTS=src/lib/transaction_snark/test
 RUNNER=$TESTS/runner
 
@@ -21,10 +21,15 @@ for CACHE in "$TESTS"/*/proof_cache.json; do
 done
 
 OUT=$(mktemp -d)
-dune build "$RUNNER/main.exe"
+dune build "$RUNNER"/main{1,2,3}.exe
 # Generate the caches by running the tests; each suite with a cache writes it
 # to $OUT/<suite>.json.
-(cd "_build/default/$RUNNER" && PROOF_CACHE_OUT=$OUT ./main.exe)
+(
+  cd "_build/default/$RUNNER"
+  for MAIN in ./main{1,2,3}.exe; do
+    PROOF_CACHE_OUT=$OUT "$MAIN"
+  done
+)
 
 for CACHE in "$OUT"/*.json; do
   SUITE=$(basename "$CACHE" .json)
