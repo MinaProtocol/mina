@@ -3472,7 +3472,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Boolean.Assert.is_true valid_ledger )
           ]
       in
-      (s1, s2)
+      (s, s1, s2)
 
     let rule ~proof_level self : _ Pickles.Inductive_rule.t =
       let prev_must_verify =
@@ -3487,8 +3487,9 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; prevs = [ self; self ]
       ; main =
           (fun { public_input = () } ->
-            let x = Statement_request.witness () in
-            let s1, s2 = Run.run_checked (main x) in
+            let statement, s1, s2 =
+              Run.run_checked (main (Statement_request.witness ()))
+            in
             let p1, p2 =
               Run.exists
                 Typ.(prover_value () * prover_value ())
@@ -3498,7 +3499,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 [ { public_input = s1; proof = p1; proof_must_verify = b }
                 ; { public_input = s2; proof = p2; proof_must_verify = b }
                 ]
-            ; public_output = x
+            ; public_output = statement
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3896,9 +3897,9 @@ module Make_str (A : Wire_types.Concrete) = struct
   let merge_constraint_system () =
     Merge.(
       Tick.constraint_system ~input_typ:Statement.With_sok.typ
-        ~return_typ:Tick.Typ.unit (fun x ->
+        ~return_typ:Statement.With_sok.typ (fun x ->
           let open Tick in
-          Checked.map ~f:ignore @@ main x ))
+          Checked.map ~f:(fun (statement, _, _) -> statement) @@ main x ))
 
   (** Return the constraint system for the transaction-base circuit. *)
   let base_constraint_system ~signature_kind ~constraint_constants =
