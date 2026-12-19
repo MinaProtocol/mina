@@ -1847,8 +1847,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       end
 
       let check_protocol_state ~pending_coinbase_stack_init
-          ~pending_coinbase_stack_before ~pending_coinbase_stack_after
-          ~block_global_slot state_body =
+          ~pending_coinbase_stack_before ~block_global_slot state_body =
         [%with_label_ "Compute pending coinbase stack"] (fun () ->
             let%bind state_body_hash =
               Mina_state.Protocol_state.Body.hash_checked state_body
@@ -1859,11 +1858,6 @@ module Make_str (A : Wire_types.Concrete) = struct
                 global_slot pending_coinbase_stack_init
             in
             [%with_label_ "Check pending coinbase stack"] (fun () ->
-                let%bind correct_coinbase_target_stack =
-                  Pending_coinbase.Stack.equal_var
-                    computed_pending_coinbase_stack_after
-                    pending_coinbase_stack_after
-                in
                 let%bind valid_init_state =
                   (* Stack update is performed once per scan state tree and the
                      following is true only for the first transaction per block per
@@ -1880,8 +1874,8 @@ module Make_str (A : Wire_types.Concrete) = struct
                   in
                   Boolean.(equal_source ||| equal_source_with_state)
                 in
-                Boolean.Assert.all
-                  [ correct_coinbase_target_stack; valid_init_state ] ) )
+                let%map () = Boolean.Assert.is_true valid_init_state in
+                computed_pending_coinbase_stack_after ) )
 
       let main ~signature_kind ?(witness : Witness.t option) (spec : Spec.t)
           ~constraint_constants (statement : Statement.With_sok.var) =
@@ -1901,13 +1895,13 @@ module Make_str (A : Wire_types.Concrete) = struct
               !witness.init_stack )
         in
         let module V = Prover_value in
-        run_checked
-          (check_protocol_state ~pending_coinbase_stack_init
-             ~pending_coinbase_stack_before:
-               statement.source.pending_coinbase_stack
-             ~pending_coinbase_stack_after:
-               statement.target.pending_coinbase_stack ~block_global_slot
-             state_body ) ;
+        let pending_coinbase_stack =
+          run_checked
+            (check_protocol_state ~pending_coinbase_stack_init
+               ~pending_coinbase_stack_before:
+                 statement.source.pending_coinbase_stack ~block_global_slot
+               state_body )
+        in
         let init :
             Global_state.t
             * _ Mina_transaction_logic.Zkapp_command_logic.Local_state.t =
@@ -2084,63 +2078,44 @@ module Make_str (A : Wire_types.Concrete) = struct
             ~then_:(Inputs.Stack_frame.hash local.stack_frame)
             ~else_:statement.target.local_state.stack_frame
         in
+        let total_currency, `Overflow overflow =
+          run_checked
+            (Amount.Checked.add_signed_flagged statement.source.total_currency
+               global.supply_increase )
+        in
         with_label __LOC__ (fun () ->
-            Local_state.Checked.assert_equal statement.target.local_state
+            Boolean.Assert.is_true (Boolean.not overflow) ) ;
+        let target : Mina_state.Registers.Checked.t =
+          { first_pass_ledger = fst global.first_pass_ledger
+          ; second_pass_ledger = fst global.second_pass_ledger
+          ; pending_coinbase_stack
+          ; local_state =
               { local with
                 stack_frame = local_state_ledger
               ; call_stack = local.call_stack.hash
               ; ledger = fst local.ledger
-              } ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.first_pass_ledger)
-                 statement.target.first_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.second_pass_ledger)
-                 statement.target.second_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
-                 statement.connecting_ledger_right ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (let open Tick.Checked.Let_syntax in
-              let%bind target_total_currency, `Overflow overflow =
-                Amount.Checked.add_signed_flagged
-                  statement.source.total_currency global.supply_increase
-              in
-              let%bind () =
-                Tick.Checked.return
-                  (Boolean.Assert.is_true (Boolean.not overflow))
-              in
-              Amount.Checked.assert_equal target_total_currency
-                statement.target.total_currency) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
+              }
+          ; fee_excess =
               (* The global state starts from the source register's excess (see
                  [init] above) and accumulates this segment's fees into it, so
                  the excess it ends with is the target register's. *)
-              (Fee_excess.assert_equal_checked statement.target.fee_excess
-                 (Amount.Signed.Checked.to_fee global.fee_excess) ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (* A zkApp command is never a coinbase, so the state recorded as
-                 of the latest coinbase passes through untouched. *)
-              (Tick.Checked.all_unit
-                 [ Frozen_ledger_hash.assert_equal
-                     statement.source.ledger_after_coinbase
-                     statement.target.ledger_after_coinbase
-                 ; Amount.Checked.assert_equal
-                     statement.source.total_supply_after_coinbase
-                     statement.target.total_supply_after_coinbase
-                 ; Mina_numbers.Length.Checked.Assert.equal
-                     statement.source.blockchain_snarked_up_to_height
-                     statement.target.blockchain_snarked_up_to_height
-                 ] ) ) ;
-        (Stdlib.( ! ) zkapp_input, `Must_verify (Stdlib.( ! ) must_verify))
+              Amount.Signed.Checked.to_fee global.fee_excess
+          ; total_currency
+          ; (* A zkApp command is never a coinbase, so the state recorded as of
+               the latest coinbase passes through untouched. *)
+            ledger_after_coinbase = statement.source.ledger_after_coinbase
+          ; total_supply_after_coinbase =
+              statement.source.total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              statement.source.blockchain_snarked_up_to_height
+          }
+        in
+        ( { statement with
+            target
+          ; connecting_ledger_right = statement.connecting_ledger_left
+          }
+        , Stdlib.( ! ) zkapp_input
+        , `Must_verify (Stdlib.( ! ) must_verify) )
 
       (* Horrible hack :( *)
       let witness : Witness.t option ref = ref None
@@ -2176,10 +2151,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[ side_loaded 0 ]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input, `Must_verify must_verify =
+                  let stmt, zkapp_input, `Must_verify must_verify =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   let proof =
                     Run.exists (Typ.prover_value ()) ~request:(fun () ->
@@ -2201,10 +2176,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input_opt, _ =
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
@@ -2218,10 +2193,10 @@ module Make_str (A : Wire_types.Concrete) = struct
             ; prevs = M.[]
             ; main =
                 (fun { public_input = () } ->
-                  let stmt = Statement_request.witness () in
-                  let zkapp_input_opt, _ =
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
@@ -3933,37 +3908,37 @@ module Make_str (A : Wire_types.Concrete) = struct
       ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed_opt_signed in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-opt_signed circuit. *)
   let zkapp_opt_signed_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-proved circuit. *)
   let zkapp_proved_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Proved in
     Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   let constraint_system_digests ~signature_kind ~constraint_constants () =
     let digest = Tick.R1CS_constraint_system.digest in
