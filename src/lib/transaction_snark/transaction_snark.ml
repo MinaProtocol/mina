@@ -3259,7 +3259,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
           ]
       in
-      let%bind pending_coinbase_stack =
+      let%map pending_coinbase_stack =
         compute_coinbase_stack ~current_global_slot:global_slot
           ~pending_coinbase_stack_init:pending_coinbase_init
           ~pending_coinbase_stack_before:statement.source.pending_coinbase_stack
@@ -3274,16 +3274,11 @@ module Make_str (A : Wire_types.Concrete) = struct
             }
           ~state_body t
       in
-      let%map () =
-        [%with_label_ "Check target coinbase stack"] (fun () ->
-            Pending_coinbase.Stack.equal_var pending_coinbase_stack
-              statement.target.pending_coinbase_stack
-            >>= Boolean.Assert.is_true )
-      in
       let target : Mina_state.Registers.Checked.t =
         { statement.target with
           first_pass_ledger = fee_payment_root_after
         ; second_pass_ledger = statement.source.second_pass_ledger
+        ; pending_coinbase_stack
         ; total_currency
         ; ledger_after_coinbase
         ; total_supply_after_coinbase
