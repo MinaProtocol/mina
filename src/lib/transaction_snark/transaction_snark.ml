@@ -2089,19 +2089,13 @@ module Make_str (A : Wire_types.Concrete) = struct
             run_checked
               (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                  statement.connecting_ledger_right ) ) ;
+        let total_currency, `Overflow overflow =
+          run_checked
+            (Amount.Checked.add_signed_flagged statement.source.total_currency
+               global.supply_increase )
+        in
         with_label __LOC__ (fun () ->
-            run_checked
-              (let open Tick.Checked.Let_syntax in
-              let%bind target_total_currency, `Overflow overflow =
-                Amount.Checked.add_signed_flagged
-                  statement.source.total_currency global.supply_increase
-              in
-              let%bind () =
-                Tick.Checked.return
-                  (Boolean.Assert.is_true (Boolean.not overflow))
-              in
-              Amount.Checked.assert_equal target_total_currency
-                statement.target.total_currency) ) ;
+            Boolean.Assert.is_true (Boolean.not overflow) ) ;
         with_label __LOC__ (fun () ->
             run_checked
               (* The global state starts from the source register's excess (see
@@ -2129,6 +2123,7 @@ module Make_str (A : Wire_types.Concrete) = struct
             first_pass_ledger = fst global.first_pass_ledger
           ; second_pass_ledger = fst global.second_pass_ledger
           ; pending_coinbase_stack
+          ; total_currency
           }
         in
         ( { statement with target }
