@@ -3410,17 +3410,18 @@ module Make_str (A : Wire_types.Concrete) = struct
                       s1.Statement.Poly.target.blockchain_snarked_up_to_height
                       s2.Statement.Poly.source.blockchain_snarked_up_to_height
                   ] )
-          ; [%with_label_ "equal connecting ledger left"] (fun () ->
-                Frozen_ledger_hash.assert_equal s1.connecting_ledger_left
-                  s.connecting_ledger_left )
-          ; [%with_label_ "equal connecting ledger right"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.connecting_ledger_right
-                  s.connecting_ledger_right )
           ; [%with_label_ "Ledger transitions are correct"] (fun () ->
                 Boolean.Assert.is_true valid_ledger )
           ]
       in
-      ({ s with source = s1.source; target = s2.target }, s1, s2)
+      ( { s with
+          source = s1.source
+        ; target = s2.target
+        ; connecting_ledger_left = s1.connecting_ledger_left
+        ; connecting_ledger_right = s2.connecting_ledger_right
+        }
+      , s1
+      , s2 )
 
     let rule ~proof_level self : _ Pickles.Inductive_rule.t =
       let prev_must_verify =
