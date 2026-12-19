@@ -402,6 +402,37 @@ val check_protocol_state :
 val body_matches_reference :
   header:Header.t -> Staged_ledger_diff.Body.Stable.Latest.t -> bool
 
+(** Check everything about a block that depends only on the block itself:
+    - its header commits to its body;
+    - its timestamp is in range;
+    - its staged ledger diff describes a list of transactions;
+    - its commands are well-formed, except that a fee under the minimum is
+      allowed. The minimum fee is each node's own policy for the commands that
+      it relays.
+*)
+val validate_block_contents :
+     precomputed_values:Precomputed_values.t
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+     with_block
+  -> ( ( 'a
+       , 'b
+       , 'c
+       , 'd
+       , 'e
+       , 'f
+       , 'g
+       , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
+       with_block
+     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
+     Result.t
+
 val validate_staged_ledger_diff :
      ?skip_staged_ledger_verification:[ `All | `Proofs ]
   -> logger:Logger.t

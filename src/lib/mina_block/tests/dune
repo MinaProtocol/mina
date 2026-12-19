@@ -35,13 +35,19 @@
   alcotest
   async
   berkeley_types
+  block_time
   core_kernel
   disk_cache.lmdb
   mina_base
   mina_block
+  mina_net2
+  mina_numbers
+  mina_signature_kind
   mina_state
   mina_transaction
+  precomputed_values
   staged_ledger_diff
+  with_hash
   yojson)
  (deps
   mainnet-520000-3NKuyY4iqW7mXThknMwwNiKst67uo6txzhWFJj3S9fk1jot8M7Qn.json

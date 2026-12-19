@@ -289,6 +289,42 @@ module Unsafe = struct
         , staged_ledger_diff
         , (`Protocol_versions, Mina_stdlib.Truth.True ())
         , block_contents )
+
+  let set_valid_block_contents :
+         ( 'time_received
+         , 'genesis_state
+         , 'proof
+         , 'delta_block_chain
+         , 'frontier_dependencies
+         , 'staged_ledger_diff
+         , 'protocol_versions
+         , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+         t
+      -> ( 'time_received
+         , 'genesis_state
+         , 'proof
+         , 'delta_block_chain
+         , 'frontier_dependencies
+         , 'staged_ledger_diff
+         , 'protocol_versions
+         , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
+         t = function
+    | ( time_received
+      , genesis_state
+      , proof
+      , delta_block_chain
+      , frontier_dependencies
+      , staged_ledger_diff
+      , protocol_versions
+      , (`Block_contents, Mina_stdlib.Truth.False) ) ->
+        ( time_received
+        , genesis_state
+        , proof
+        , delta_block_chain
+        , frontier_dependencies
+        , staged_ledger_diff
+        , protocol_versions
+        , (`Block_contents, Mina_stdlib.Truth.True ()) )
 end
 
 let validate_time_received ~(precomputed_values : Precomputed_values.t)
@@ -597,6 +633,46 @@ let check_commands_well_formed ~genesis_constants body =
              true )
   in
   if List.is_empty errors then Ok () else Error errors
+
+let check_timestamp header =
+  let timestamp =
+    Header.protocol_state header
+    |> Protocol_state.blockchain_state |> Blockchain_state.timestamp
+  in
+  match Block_time.to_time_opt timestamp with
+  | Some (_ : Time.t) ->
+      Ok ()
+  | None ->
+      Or_error.errorf "Timestamp %s is out of range"
+        (Block_time.to_string_exn timestamp)
+
+let validate_block_contents
+    ~precomputed_values:
+      { Precomputed_values.constraint_constants; genesis_constants; _ }
+    (t, validation) =
+  let open Result.Let_syntax in
+  let block = With_hash.data t in
+  let header = Block.header block in
+  let body = Block.body block in
+  let%bind () =
+    Result.ok_if_true
+      (body_matches_reference ~header
+         (Staged_ledger_diff.Body.read_all_proofs_from_disk body) )
+      ~error:`Invalid_body_reference
+  in
+  let%map () =
+    Result.map_error ~f:(fun error -> `Invalid_block_contents error)
+    @@ let%bind.Or_error () = check_timestamp header in
+       let%bind.Or_error (_ : Mina_transaction.Transaction.t With_status.t list)
+           =
+         Block.transactions_or_error ~constraint_constants block
+       in
+       check_commands_well_formed ~genesis_constants body
+       |> Result.map_error ~f:(fun errors ->
+              Error.create "Ill-formed commands" errors
+                [%sexp_of: User_command.Well_formedness_error.t list] )
+  in
+  (t, Unsafe.set_valid_block_contents validation)
 
 let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
     ~get_completed_work ~precomputed_values ~verifier ~parent_staged_ledger

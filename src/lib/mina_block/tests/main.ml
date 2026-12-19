@@ -215,6 +215,7 @@ let () =
         ; test_case "command hashes match the archive's" `Quick
             v3_command_hashes_match_archive
         ] )
+    ; ("block contents validation", Block_contents.tests)
     ; ( "field element represented by decimal"
       , [ test_case "block is deserializable" `Quick
             field_element_decimal_deserialization
