@@ -3183,6 +3183,20 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Local_state.Checked.assert_equal statement.source.local_state
                   statement.target.local_state ) )
       in
+      let%bind total_currency =
+        [%with_label_ "total currency accumulates into the target register"]
+          (fun () ->
+            let open Tick.Checked.Let_syntax in
+            let%bind total_currency, `Overflow overflow =
+              Currency.Amount.Checked.add_signed_flagged
+                statement.source.total_currency supply_increase
+            in
+            let%map () =
+              [%with_label_ "Total currency is in range"] (fun () ->
+                  Boolean.Assert.is_true (Boolean.not overflow) )
+            in
+            total_currency )
+      in
       let%bind () =
         Checked.all_unit
           [ [%with_label_ "equal fee payment roots"] (fun () ->
@@ -3195,19 +3209,6 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; [%with_label_ "valid connecting ledgers"] (fun () ->
                 Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                   statement.connecting_ledger_right )
-          ; [%with_label_ "total currency accumulates into the target register"]
-              (fun () ->
-                let open Tick.Checked.Let_syntax in
-                let%bind target_total_currency, `Overflow overflow =
-                  Currency.Amount.Checked.add_signed_flagged
-                    statement.source.total_currency supply_increase
-                in
-                let%bind () =
-                  [%with_label_ "Total currency is in range"] (fun () ->
-                      Boolean.Assert.is_true (Boolean.not overflow) )
-                in
-                Currency.Amount.Checked.assert_equal target_total_currency
-                  statement.target.total_currency )
           ; [%with_label_ "fee excess accumulates into the target register"]
               (fun () ->
                 let open Tick.Checked.Let_syntax in
@@ -3239,8 +3240,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     ~else_:statement.source.ledger_after_coinbase
                 in
                 let%bind total_supply_after_coinbase =
-                  Currency.Amount.Checked.if_ is_coinbase
-                    ~then_:statement.target.total_currency
+                  Currency.Amount.Checked.if_ is_coinbase ~then_:total_currency
                     ~else_:statement.source.total_supply_after_coinbase
                 in
                 let%bind blockchain_snarked_up_to_height =
@@ -3290,7 +3290,10 @@ module Make_str (A : Wire_types.Concrete) = struct
               statement.target.pending_coinbase_stack
             >>= Boolean.Assert.is_true )
       in
-      statement
+      let target : Mina_state.Registers.Checked.t =
+        { statement.target with total_currency }
+      in
+      { statement with target }
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
