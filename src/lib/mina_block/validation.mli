@@ -443,6 +443,59 @@ val validate_block_contents :
      , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
      Result.t
 
+(** The contents of a block that passed the checks of [check_contents]. They
+    don't need a valid header, so they can be made before verifying its proof. *)
+type checked_contents
+
+(** Check everything about a block that depends only on the block itself:
+    - its header commits to its body;
+    - its timestamp is in range;
+    - its staged ledger diff describes a list of transactions;
+    - its commands are well-formed, except that a fee under the minimum is
+      allowed. The minimum fee is each node's own policy for the commands that
+      it relays.
+*)
+val check_contents :
+     precomputed_values:Precomputed_values.t
+  -> Block.t
+  -> ( checked_contents
+     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
+     Result.t
+
+(** [check_contents] for a block whose proofs aren't in the proof cache. They
+    are only written to it once the contents are attached to a header. *)
+val check_stable_contents :
+     precomputed_values:Precomputed_values.t
+  -> signature_kind:Mina_signature_kind.t
+  -> proof_cache_db:Proof_cache_tag.cache_db
+  -> Block.Stable.Latest.t
+  -> ( checked_contents
+     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
+     Result.t
+
+(** Attach checked contents to the header that they were checked with. Raises if
+    they were checked with a different one. *)
+val with_contents :
+     checked_contents
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+     with_header
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
+     with_block
+
 val block_contents_error_to_error :
   [< `Invalid_body_reference | `Invalid_block_contents of Error.t ] -> Error.t
 

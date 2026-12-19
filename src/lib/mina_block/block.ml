@@ -30,12 +30,14 @@ module Stable = struct
 
     let to_latest = Fn.id
 
-    let transactions ~constraint_constants block =
+    let transactions_or_error ~constraint_constants block =
       transactions_impl
         ~get_transactions:Staged_ledger.Pre_diff_info.get_transactions_stable
         ~constraint_constants block.header
         (Staged_ledger_diff.Body.Stable.Latest.staged_ledger_diff block.body)
-      |> Or_error.ok_exn
+
+    let transactions ~constraint_constants block =
+      transactions_or_error ~constraint_constants block |> Or_error.ok_exn
 
     module Creatable = struct
       let id = "block"

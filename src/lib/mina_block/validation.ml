@@ -634,6 +634,25 @@ let check_commands_well_formed ~genesis_constants body =
   in
   if List.is_empty errors then Ok () else Error errors
 
+(* The minimum fee is each node's own policy for the commands that it relays,
+   so it doesn't make a block invalid. *)
+let check_transactions_well_formed ~genesis_constants transactions =
+  let errors =
+    List.concat_map transactions ~f:(fun { With_status.data; _ } ->
+        Mina_transaction.Transaction.check_well_formedness ~genesis_constants
+          data
+        |> Result.error |> Option.value ~default:[] )
+    |> List.filter ~f:(function
+         | User_command.Well_formedness_error.Insufficient_fee ->
+             false
+         | _ ->
+             true )
+  in
+  if List.is_empty errors then Ok ()
+  else
+    Or_error.error "Ill-formed commands" errors
+      [%sexp_of: User_command.Well_formedness_error.t list]
+
 let check_timestamp header =
   let timestamp =
     Header.protocol_state header
@@ -673,6 +692,55 @@ let validate_block_contents
                 [%sexp_of: User_command.Well_formedness_error.t list] )
   in
   (t, Unsafe.set_valid_block_contents validation)
+
+type checked_contents =
+  { header : Header.t; body : Staged_ledger_diff.Body.t Lazy.t }
+
+let check_contents_impl
+    ~precomputed_values:
+      { Precomputed_values.constraint_constants; genesis_constants; _ } block =
+  let open Result.Let_syntax in
+  let header = Block.Stable.Latest.header block in
+  let%bind () =
+    Result.ok_if_true
+      (body_matches_reference ~header (Block.Stable.Latest.body block))
+      ~error:`Invalid_body_reference
+  in
+  Result.map_error ~f:(fun error -> `Invalid_block_contents error)
+  @@ let%bind.Or_error () = check_timestamp header in
+     let%bind.Or_error transactions =
+       Block.Stable.Latest.transactions_or_error ~constraint_constants block
+     in
+     check_transactions_well_formed ~genesis_constants transactions
+
+let check_contents ~precomputed_values block =
+  let%map.Result () =
+    check_contents_impl ~precomputed_values
+      (Block.read_all_proofs_from_disk block)
+  in
+  { header = Block.header block; body = Lazy.from_val (Block.body block) }
+
+let check_stable_contents ~precomputed_values ~signature_kind ~proof_cache_db
+    block =
+  let%map.Result () = check_contents_impl ~precomputed_values block in
+  { header = Block.Stable.Latest.header block
+  ; body =
+      lazy
+        (Staged_ledger_diff.Body.write_all_proofs_to_disk ~signature_kind
+           ~proof_cache_db
+           (Block.Stable.Latest.body block) )
+  }
+
+let with_contents { header; body } (header_with_hash, validation) =
+  if
+    not
+      (Protocol_state.Value.equal
+         (Header.protocol_state header)
+         (Header.protocol_state (With_hash.data header_with_hash)) )
+  then failwith "with_contents: the contents were checked for another header" ;
+  ( With_hash.map header_with_hash ~f:(fun header ->
+        Block.create ~header ~body:(Lazy.force body) )
+  , Unsafe.set_valid_block_contents validation )
 
 let block_contents_error_to_error = function
   | `Invalid_body_reference ->
