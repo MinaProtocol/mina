@@ -14,7 +14,7 @@ module Migrated = struct
     let token Mina_base.Account.Unstable.{ token_id; _ } = token_id
 
     let identifier ({ public_key; token_id; _ } : t) =
-      Account_id.create public_key token_id
+      Account_id.create public_key.curve_point token_id
   end
 
   module Hash = struct

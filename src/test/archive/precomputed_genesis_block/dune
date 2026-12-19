@@ -1,0 +1,27 @@
+(executable
+ (name precomputed_genesis_block)
+ (libraries
+  ;; opam libraries
+  core
+  core_kernel
+  core_unix.command_unix
+  async
+  async_kernel
+  async_unix
+  async.async_command
+  yojson
+  ;; local libraries
+  genesis_constants
+  genesis_ledger_helper
+  logger
+  mina_base
+  mina_block
+  mina_ledger
+  mina_runtime_config
+  mina_state
+  precomputed_values
+  staged_ledger)
+ (preprocess
+  (pps mina_ppx))
+ (instrumentation
+  (backend bisect_ppx)))

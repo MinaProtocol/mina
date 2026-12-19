@@ -1,0 +1,32 @@
+(library
+ (name test_blockchain_step_staged_ledger)
+ (inline_tests
+  (flags -verbose -show-counts))
+ (libraries
+  async
+  blockchain_snark
+  coda_genesis_ledger
+  consensus
+  core
+  currency
+  genesis_constants
+  integers
+  interruptible
+  ledger_proof
+  logger
+  mina_base
+  mina_ledger
+  mina_numbers
+  mina_signature_kind
+  mina_state
+  one_or_two
+  signature_lib
+  staged_ledger
+  staged_ledger_diff
+  transaction_snark
+  transaction_snark_work
+  verifier)
+ (preprocess
+  (pps mina_ppx))
+ (instrumentation
+  (backend bisect_ppx)))

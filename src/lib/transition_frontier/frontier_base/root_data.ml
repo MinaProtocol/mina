@@ -6,13 +6,26 @@ module Common = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
+    module V4 = struct
+      type t =
+        { scan_state : Staged_ledger.Scan_state.Stable.V4.t
+        ; pending_coinbase : Pending_coinbase.Stable.V3.t
+        }
+
+      let to_latest = Fn.id
+    end
+
     module V3 = struct
       type t =
         { scan_state : Staged_ledger.Scan_state.Stable.V3.t
         ; pending_coinbase : Pending_coinbase.Stable.V2.t
         }
 
-      let to_latest = Fn.id
+      let to_latest ({ scan_state; pending_coinbase } : t) : Latest.t =
+        { scan_state = Staged_ledger.Scan_state.Stable.V3.to_latest scan_state
+        ; pending_coinbase =
+            Pending_coinbase.Stable.V2.to_latest pending_coinbase
+        }
     end
   end]
 
@@ -25,7 +38,7 @@ module Common = struct
     `Assoc
       [ ("scan_state", `String "<opaque>")
       ; ( "pending_coinbase"
-        , Pending_coinbase.Stable.V2.to_yojson pending_coinbase )
+        , Pending_coinbase.Stable.V3.to_yojson pending_coinbase )
       ]
 
   let create ~scan_state ~pending_coinbase = { scan_state; pending_coinbase }
@@ -41,7 +54,7 @@ module Common = struct
 
   let bin_writer_stable : t Bin_prot.Type_class.writer =
     let scan_state = Staged_ledger.Scan_state.bin_writer_stable in
-    let pending_coinbase = Pending_coinbase.Stable.V2.bin_writer_t in
+    let pending_coinbase = Pending_coinbase.Stable.V3.bin_writer_t in
     { size =
         (fun t ->
           scan_state.size t.scan_state
@@ -87,6 +100,26 @@ module Limited = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
+    module V5 = struct
+      type t =
+        { transition : Mina_block.Validated.Stable.V4.t
+        ; protocol_states :
+            Mina_state.Protocol_state.Value.Stable.V4.t
+            Mina_base.State_hash.With_state_hashes.Stable.V1.t
+            list
+        ; common : Common.Stable.V4.t
+        }
+      [@@deriving fields]
+
+      let to_latest = Fn.id
+
+      let hashes t = Mina_block.Validated.Stable.Latest.hashes t.transition
+
+      let create ~transition ~scan_state ~pending_coinbase ~protocol_states =
+        let common = { Common.Stable.V4.scan_state; pending_coinbase } in
+        { transition; common; protocol_states }
+    end
+
     module V4 = struct
       type t =
         { transition : Mina_block.Validated.Stable.V3.t
@@ -98,13 +131,15 @@ module Limited = struct
         }
       [@@deriving fields]
 
-      let to_latest = Fn.id
-
-      let hashes t = Mina_block.Validated.Stable.Latest.hashes t.transition
-
-      let create ~transition ~scan_state ~pending_coinbase ~protocol_states =
-        let common = { Common.Stable.V3.scan_state; pending_coinbase } in
-        { transition; common; protocol_states }
+      let to_latest ({ transition; protocol_states; common } : t) : Latest.t =
+        { transition = Mina_block.Validated.Stable.V3.to_latest transition
+        ; protocol_states =
+            List.map protocol_states
+              ~f:
+                (With_hash.map
+                   ~f:Mina_state.Protocol_state.Value.Stable.V3.to_latest )
+        ; common = Common.Stable.V3.to_latest common
+        }
     end
   end]
 
@@ -141,8 +176,8 @@ module Minimal = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
-    module V3 = struct
-      type t = { hash : State_hash.Stable.V1.t; common : Common.Stable.V3.t }
+    module V4 = struct
+      type t = { hash : State_hash.Stable.V1.t; common : Common.Stable.V4.t }
       [@@deriving fields]
 
       let of_limited ~common hash = { hash; common }
@@ -154,6 +189,18 @@ module Minimal = struct
       let scan_state t = t.common.Common.Stable.Latest.scan_state
 
       let pending_coinbase t = t.common.Common.Stable.Latest.pending_coinbase
+    end
+
+    module V3 = struct
+      type t = { hash : State_hash.Stable.V1.t; common : Common.Stable.V3.t }
+      [@@deriving fields]
+
+      let of_limited ~common hash = { hash; common }
+
+      let to_latest ({ hash; common } : t) : Latest.t =
+        { hash; common = Common.Stable.V3.to_latest common }
+
+      let common t = t.common
     end
   end]
 
