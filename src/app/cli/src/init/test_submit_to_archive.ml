@@ -360,23 +360,25 @@ let build_breadcrumb ~transactions ~context ~precomputed_values ~verifier
      with validation. *)
   let transition =
     let open Result.Let_syntax in
-    V.wrap_header
-      { With_hash.hash = Protocol_state.hashes protocol_state; data = header }
-    |> V.skip_delta_block_chain_validation
-         `This_block_was_not_received_via_gossip
-    |> V.skip_time_received_validation `This_block_was_not_received_via_gossip
-    |> Fn.flip V.with_body body
-    |> V.skip_protocol_versions_validation
-         `This_block_has_valid_protocol_versions
-    |> V.validate_genesis_protocol_state_block
-         ~genesis_state_hash:
-           (Protocol_state.genesis_state_hash
-              ~state_hash:(Some previous_state_hash) previous_protocol_state )
-    >>| V.skip_proof_validation `This_block_was_generated_internally
-    >>= V.validate_frontier_dependencies ~to_header:Mina_block.header ~context
-          ~root_consensus_state:(Block.consensus_state_with_hashes previous)
-          ~is_block_in_frontier:(State_hash.equal previous_state_hash)
-    >>= V.validate_block_contents ~precomputed_values
+    (let%bind contents =
+       V.check_contents ~precomputed_values (Mina_block.create ~header ~body)
+     in
+     V.wrap_header
+       { With_hash.hash = Protocol_state.hashes protocol_state; data = header }
+     |> V.skip_delta_block_chain_validation
+          `This_block_was_not_received_via_gossip
+     |> V.skip_time_received_validation `This_block_was_not_received_via_gossip
+     |> V.with_contents contents
+     |> V.skip_protocol_versions_validation
+          `This_block_has_valid_protocol_versions
+     |> V.validate_genesis_protocol_state_block
+          ~genesis_state_hash:
+            (Protocol_state.genesis_state_hash
+               ~state_hash:(Some previous_state_hash) previous_protocol_state )
+     >>| V.skip_proof_validation `This_block_was_generated_internally
+     >>= V.validate_frontier_dependencies ~to_header:Mina_block.header ~context
+           ~root_consensus_state:(Block.consensus_state_with_hashes previous)
+           ~is_block_in_frontier:(State_hash.equal previous_state_hash) )
     |> Result.map_error
          ~f:(const (Error.of_string "failed to validate just created block"))
     |> Or_error.ok_exn

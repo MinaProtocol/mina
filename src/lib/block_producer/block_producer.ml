@@ -906,13 +906,20 @@ let validate_produced_block ~context:(module Context : CONTEXT) ~frontier
   let module Breadcrumb = Transition_frontier.Breadcrumb in
   let open Context in
   let open Result.Let_syntax in
+  let%bind contents =
+    Validation.check_contents ~precomputed_values
+      (Mina_block.create ~header ~body)
+    |> Result.map_error ~f:(fun error ->
+           `Invalid_block_contents
+             (Validation.block_contents_error_to_error error) )
+  in
   Validation.wrap_header
     { With_hash.hash = protocol_state_hashes; data = header }
   |> Validation.skip_delta_block_chain_validation
        `This_block_was_not_received_via_gossip
   |> Validation.skip_time_received_validation
        `This_block_was_not_received_via_gossip
-  |> Fn.flip Validation.with_body body
+  |> Validation.with_contents contents
   |> Validation.skip_protocol_versions_validation
        `This_block_has_valid_protocol_versions
   |> Validation.validate_genesis_protocol_state_block
@@ -927,11 +934,6 @@ let validate_produced_block ~context:(module Context : CONTEXT) ~frontier
           |> Breadcrumb.consensus_state_with_hashes )
         ~is_block_in_frontier:
           (Fn.compose Option.is_some (Transition_frontier.find frontier))
-  >>= fun transition ->
-  Validation.validate_block_contents ~precomputed_values transition
-  |> Result.map_error ~f:(fun error ->
-         `Invalid_block_contents
-           (Validation.block_contents_error_to_error error) )
 
 let wait_for_frontier_inclusion ~transition_registry ~time_controller state_hash
     =
