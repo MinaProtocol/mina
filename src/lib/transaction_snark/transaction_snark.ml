@@ -3199,14 +3199,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let%bind () =
         Checked.all_unit
-          [ [%with_label_ "equal fee payment roots"] (fun () ->
-                Frozen_ledger_hash.assert_equal fee_payment_root_after
-                  statement.target.first_pass_ledger )
-          ; [%with_label_ "Second pass ledger doesn't change"] (fun () ->
-                Frozen_ledger_hash.assert_equal
-                  statement.source.second_pass_ledger
-                  statement.target.second_pass_ledger )
-          ; [%with_label_ "valid connecting ledgers"] (fun () ->
+          [ [%with_label_ "valid connecting ledgers"] (fun () ->
                 Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                   statement.connecting_ledger_right )
           ; [%with_label_ "fee excess accumulates into the target register"]
@@ -3236,7 +3229,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 let open Tick.Checked.Let_syntax in
                 let%bind ledger_after_coinbase =
                   Frozen_ledger_hash.if_ is_coinbase
-                    ~then_:statement.target.second_pass_ledger
+                    ~then_:statement.source.second_pass_ledger
                     ~else_:statement.source.ledger_after_coinbase
                 in
                 let%bind total_supply_after_coinbase =
@@ -3291,7 +3284,11 @@ module Make_str (A : Wire_types.Concrete) = struct
             >>= Boolean.Assert.is_true )
       in
       let target : Mina_state.Registers.Checked.t =
-        { statement.target with total_currency }
+        { statement.target with
+          first_pass_ledger = fee_payment_root_after
+        ; second_pass_ledger = statement.source.second_pass_ledger
+        ; total_currency
+        }
       in
       { statement with target }
 
