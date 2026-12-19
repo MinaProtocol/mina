@@ -14,6 +14,7 @@ include struct
     | Transition : Snark_transition.Value.t t
     | Txn_snark : Transaction_snark.Statement.With_sok.t t
     | Txn_snark_proof : Nat.N2.n Pickles.Proof.t t
+    | New_state : Protocol_state.Value.t t
 end
 
 module Witness = struct
@@ -61,9 +62,13 @@ let wrap_handler h w =
       (* TODO: Clean up the handler composition interface. *)
       fun r -> blockchain_handler h w r
 
-let with_handler k w ?handler =
-  let h = wrap_handler handler w in
-  k ?handler:(Some h)
+let new_state_handler (new_state : Protocol_state.Value.t) on_unhandled
+    (Snarky_backendless.Request.With { request; respond } as r) =
+  match request with
+  | New_state ->
+      respond (Provide new_state)
+  | _ ->
+      on_unhandled r
 
 module Impl = Pickles.Impls.Step
 
@@ -512,14 +517,15 @@ let rule ~proof_level ~constraint_constants transaction_snark self :
   { identifier = "step"
   ; prevs = [ self; transaction_snark ]
   ; main =
-      (fun { public_input = x } ->
+      (fun { public_input = () } ->
+        let x = Run.exists Statement.typ ~request:(fun () -> New_state) in
         let b1, b2 =
           Run.run_checked
             (step ~proof_level ~constraint_constants ~logger:(Logger.create ())
                x )
         in
         { previous_proof_statements = [ b1; b2 ]
-        ; public_output = ()
+        ; public_output = x
         ; auxiliary_output = ()
         } )
   ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -579,7 +585,7 @@ end) : S = struct
 
   let tag, cache_handle, p, Pickles.Provers.[ step ] =
     Pickles.compile () ~cache:Cache_dir.cache
-      ~public_input:(Input Statement.typ)
+      ~public_input:(Output Statement.typ)
       ~override_wrap_domain:Pickles_base.Proofs_verified.N1
       ~auxiliary_typ:Typ.unit
       ~max_proofs_verified:(module Nat.N2)
@@ -587,7 +593,12 @@ end) : S = struct
       ~choices:(fun ~self ->
         [ rule ~proof_level ~constraint_constants T.tag self ] )
 
-  let step = with_handler step
+  let step w ?handler new_state =
+    let open Async in
+    let%map (_ : Protocol_state.Value.t), (), proof =
+      step ~handler:(new_state_handler new_state (wrap_handler handler w)) ()
+    in
+    ((), (), proof)
 
   let constraint_system_digests =
     lazy (constraint_system_digests ~proof_level ~constraint_constants ())
