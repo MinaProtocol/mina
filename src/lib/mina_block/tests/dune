@@ -46,6 +46,7 @@
   mina_state
   mina_transaction
   precomputed_values
+  proof_carrying_data
   staged_ledger_diff
   with_hash
   yojson)

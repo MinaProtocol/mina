@@ -33,9 +33,19 @@ val block : _ with_block -> Block.t
 
 val header : _ with_header -> Header.t
 
+(** The header of a block. Its validation doesn't cover any contents, so
+    [with_body] can't attach an unchecked body to it as a checked one. *)
 val to_header :
-     ('a, 'b, 'c, 'd, 'e, 'f, 'g, 'h) with_block
-  -> ('a, 'b, 'c, 'd, 'e, 'f, 'g, 'h) with_header
+     ('a, 'b, 'c, 'd, 'e, 'f, 'g, _) with_block
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+     with_header
 
 val wrap : Block.with_hash -> fully_invalid_with_block
 
@@ -433,6 +443,9 @@ val validate_block_contents :
      , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
      Result.t
 
+val block_contents_error_to_error :
+  [< `Invalid_body_reference | `Invalid_block_contents of Error.t ] -> Error.t
+
 val validate_staged_ledger_diff :
      ?skip_staged_ledger_verification:[ `All | `Proofs ]
   -> logger:Logger.t
@@ -594,7 +607,7 @@ val with_body :
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
      , 'f
-     , 'h )
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
      with_header
   -> Staged_ledger_diff.Body.t
   -> ( 'a
@@ -604,5 +617,5 @@ val with_body :
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
      , 'f
-     , 'h )
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
      with_block

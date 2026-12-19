@@ -121,9 +121,11 @@ let process_transition ~context:(module Context : CONTEXT) ~trust_system
     match block_or_header with
     | `Block cached_env ->
         let env = Cached.peek cached_env in
-        let block, v = Envelope.Incoming.data env in
-        ( Mina_block.header @@ With_hash.data block
-        , State_hash.With_state_hashes.state_hash block
+        let h, v =
+          Mina_block.Validation.to_header (Envelope.Incoming.data env)
+        in
+        ( With_hash.data h
+        , State_hash.With_state_hashes.state_hash h
         , Some (Envelope.Incoming.received_at env)
         , Envelope.Incoming.sender env
         , v )
@@ -760,15 +762,17 @@ let%test_module "Transition_handler.Processor tests" =
           let[@warning "-8"] (first :: second :: _) = chain in
           (* The first block's header, carrying the second block's body. *)
           let forged =
-            let header_validated =
-              Envelope.Incoming.map
-                (downcast_breadcrumb first)
-                ~f:Mina_block.Validation.to_header
-            in
-            Envelope.Incoming.map header_validated ~f:(fun header ->
-                Mina_block.Validation.with_body header
-                  (Mina_block.body
-                     (Transition_frontier.Breadcrumb.block second) ) )
+            Envelope.Incoming.map
+              (downcast_breadcrumb first)
+              ~f:
+                (Tuple2.map_fst
+                   ~f:
+                     (With_hash.map ~f:(fun block ->
+                          Mina_block.create ~header:(Mina_block.header block)
+                            ~body:
+                              (Mina_block.body
+                                 (Transition_frontier.Breadcrumb.block second) ) )
+                     ) )
           in
           let answers =
             Thread_safe.block_on_async_exn (fun () ->

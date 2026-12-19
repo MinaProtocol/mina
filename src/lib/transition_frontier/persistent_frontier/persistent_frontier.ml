@@ -181,12 +181,6 @@ module Instance = struct
          ($current_root --> $target_root)" ;
       Error `Bootstrap_required )
 
-  let validate genesis_state_hash (b, v) =
-    Validation.validate_genesis_protocol_state ~genesis_state_hash
-      (With_hash.map ~f:Mina_block.header b, v)
-    |> Result.map
-         ~f:(Fn.flip Validation.with_body (Mina_block.body @@ With_hash.data b))
-
   let downgrade_transition transition genesis_state_hash :
       ( Mina_block.almost_valid_block
       , [ `Invalid_genesis_protocol_state ] )
@@ -195,7 +189,7 @@ module Instance = struct
     transition |> Mina_block.Validated.remember
     |> Validation.reset_staged_ledger_diff_validation
     |> Validation.reset_genesis_protocol_state_validation
-    |> validate genesis_state_hash
+    |> Validation.validate_genesis_protocol_state_block ~genesis_state_hash
 
   let apply_diff ~logger ~frontier ~extensions ~ignore_consensus_local_state
       ~root_ledger diff =

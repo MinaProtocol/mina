@@ -132,7 +132,8 @@ let write_graph (_ : t) =
   ()
 
 (** Validates block without time received validation *)
-let validate_block_skipping_time_received ~genesis_state_hash (b, v) =
+let validate_block_skipping_time_received ~precomputed_values
+    ~genesis_state_hash (b, v) =
   let open Mina_block.Validation in
   let open Result.Let_syntax in
   let h = (With_hash.map ~f:Mina_block.header b, v) in
@@ -141,6 +142,7 @@ let validate_block_skipping_time_received ~genesis_state_hash (b, v) =
   |> validate_genesis_protocol_state ~genesis_state_hash
   >>= validate_protocol_versions >>= validate_delta_block_chain
   >>| Fn.flip with_body (Mina_block.body @@ With_hash.data b)
+  >>= validate_block_contents ~precomputed_values
 
 let validate_proofs_block ~verifier ~genesis_state_hash blocks =
   let open Mina_block.Validation in
@@ -162,8 +164,8 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
   let transition_with_hash = Envelope.Incoming.data enveloped_transition in
   let cached_initially_validated_transition_result =
     let%bind.Result initially_validated_transition =
-      validate_block_skipping_time_received ~genesis_state_hash
-        transition_with_hash
+      validate_block_skipping_time_received ~precomputed_values
+        ~genesis_state_hash transition_with_hash
     in
     let enveloped_initially_validated_transition =
       Envelope.Incoming.map enveloped_transition
@@ -252,6 +254,20 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
           , Some ("invalid delta transition chain witness", []) )
       in
       Error (Error.of_string "invalid delta transition chain witness")
+  | Error ((`Invalid_body_reference | `Invalid_block_contents _) as error) ->
+      let error = Mina_block.Validation.block_contents_error_to_error error in
+      [%log warn]
+        ~metadata:
+          [ ("state_hash", state_hash)
+          ; ("error", Error_json.error_to_yojson error)
+          ]
+        "initial_validate: $error" ;
+      let%map () =
+        Trust_system.record_envelope_sender trust_system logger sender
+          ( Trust_system.Actions.Gossiped_invalid_transition
+          , Some ("$error", [ ("error", Error_json.error_to_yojson error) ]) )
+      in
+      Error error
   | Error `Invalid_protocol_version ->
       [%log warn]
         ~metadata:[ ("state_hash", state_hash) ]

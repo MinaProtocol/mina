@@ -40,8 +40,7 @@ let block_or_header_to_header_hashed b_or_h =
 let block_or_header_to_header_hashed_with_validation b_or_h =
   match b_or_h with
   | `Block b ->
-      let b', v = Envelope.Incoming.data b in
-      (With_hash.map ~f:Mina_block.header b', v)
+      Mina_block.Validation.to_header (Envelope.Incoming.data b)
   | `Header h ->
       Envelope.Incoming.data h
 
@@ -397,7 +396,7 @@ let download_best_tip ~context:(module Context : CONTEXT) ~notify_online
                         ))
                 in
                 None
-            | Ok (`Root _, `Best_tip candidate_best_tip) ->
+            | Ok (`Root _, `Best_tip candidate_best_tip) -> (
                 [%log debug]
                   ~metadata:[ ("peer", Network_peer.Peer.to_yojson peer) ]
                   "Successfully verified best tip from $peer" ;
@@ -406,16 +405,38 @@ let download_best_tip ~context:(module Context : CONTEXT) ~notify_online
                   |> Staged_ledger_diff.Body.write_all_proofs_to_disk
                        ~signature_kind ~proof_cache_db
                 in
-                return
-                  (Some
-                     (Envelope.Incoming.wrap_peer
-                        ~data:
-                          { peer_best_tip with
-                            data =
-                              Mina_block.Validation.with_body candidate_best_tip
-                                body
-                          }
-                        ~sender:peer ) ) ) )
+                match
+                  Mina_block.Validation.with_body candidate_best_tip body
+                  |> Mina_block.Validation.validate_block_contents
+                       ~precomputed_values
+                with
+                | Error e ->
+                    let error =
+                      Error_json.error_to_yojson
+                        (Mina_block.Validation.block_contents_error_to_error e)
+                    in
+                    [%log warn]
+                      ~metadata:
+                        [ ("peer", Network_peer.Peer.to_yojson peer)
+                        ; ("error", error)
+                        ]
+                      "Peer sent us an invalid best tip: $error" ;
+                    let%map () =
+                      Trust_system.(
+                        record trust_system logger peer
+                          Actions.
+                            ( Violated_protocol
+                            , Some
+                                ( "Peer sent us an invalid best tip: $error"
+                                , [ ("error", error) ] ) ))
+                    in
+                    None
+                | Ok best_tip ->
+                    return
+                      (Some
+                         (Envelope.Incoming.wrap_peer
+                            ~data:{ peer_best_tip with data = best_tip }
+                            ~sender:peer ) ) ) ) )
   in
   [%log debug]
     ~metadata:

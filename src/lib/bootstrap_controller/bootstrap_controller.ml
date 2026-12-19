@@ -179,7 +179,7 @@ let on_transition ({ context = (module Context); _ } as t) ~sender
                          ~proof_cache_db ) )
         in
         match%bind
-          Mina_block.verify_on_header
+          Mina_block.verify_on_header ~precomputed_values
             ~verify:
               (Sync_handler.Root.verify
                  ~context:(module Context)

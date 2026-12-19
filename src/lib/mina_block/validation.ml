@@ -674,6 +674,12 @@ let validate_block_contents
   in
   (t, Unsafe.set_valid_block_contents validation)
 
+let block_contents_error_to_error = function
+  | `Invalid_body_reference ->
+      Error.of_string "invalid body reference"
+  | `Invalid_block_contents error ->
+      Error.tag error ~tag:"invalid block contents"
+
 let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
     ~get_completed_work ~precomputed_values ~verifier ~parent_staged_ledger
     ~parent_protocol_state ?transaction_pool_proxy (t, validation) =
@@ -894,10 +900,30 @@ let with_body (header_with_hash, validation) body =
   , validation )
 
 let validate_genesis_protocol_state_block ~genesis_state_hash (b, v) =
-  validate_genesis_protocol_state ~genesis_state_hash
-    (With_hash.map ~f:Block.header b, v)
-  |> Result.map ~f:(Fn.flip with_body (Block.body @@ With_hash.data b))
+  let%map.Result _, v =
+    validate_genesis_protocol_state ~genesis_state_hash
+      (With_hash.map ~f:Block.header b, v)
+  in
+  (b, v)
 
 let wrap_header t : fully_invalid_with_header = (t, fully_invalid)
 
-let to_header (b, v) = (With_hash.map ~f:Block.header b, v)
+let to_header
+    ( b
+    , ( time_received
+      , genesis_state
+      , proof
+      , delta_block_chain
+      , frontier_dependencies
+      , staged_ledger_diff
+      , protocol_versions
+      , _ ) ) =
+  ( With_hash.map ~f:Block.header b
+  , ( time_received
+    , genesis_state
+    , proof
+    , delta_block_chain
+    , frontier_dependencies
+    , staged_ledger_diff
+    , protocol_versions
+    , (`Block_contents, Mina_stdlib.Truth.False) ) )

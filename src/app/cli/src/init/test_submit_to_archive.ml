@@ -376,6 +376,7 @@ let build_breadcrumb ~transactions ~context ~precomputed_values ~verifier
     >>= V.validate_frontier_dependencies ~to_header:Mina_block.header ~context
           ~root_consensus_state:(Block.consensus_state_with_hashes previous)
           ~is_block_in_frontier:(State_hash.equal previous_state_hash)
+    >>= V.validate_block_contents ~precomputed_values
     |> Result.map_error
          ~f:(const (Error.of_string "failed to validate just created block"))
     |> Or_error.ok_exn

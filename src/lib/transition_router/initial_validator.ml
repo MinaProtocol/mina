@@ -12,6 +12,7 @@ type validation_error =
   | `Invalid_proof of Error.t
   | `Invalid_delta_block_chain_proof
   | `Invalid_body_reference
+  | `Invalid_block_contents of Error.t
   | `Verifier_error of Error.t
   | `Mismatched_protocol_version
   | `Invalid_protocol_version ]
@@ -59,6 +60,10 @@ let handle_validation_error ~logger ~rejected_blocks_logger ~time_received
         [ ("reason", `String "invalid delta transition chain proof") ]
     | `Invalid_body_reference ->
         [ ("reason", `String "invalid body reference") ]
+    | `Invalid_block_contents err ->
+        [ ("reason", `String "invalid block contents")
+        ; ("error", Error_json.error_to_yojson err)
+        ]
     | `Verifier_error err ->
         [ ("reason", `String "verifier error")
         ; ("error", Error_json.error_to_yojson err)
@@ -111,6 +116,8 @@ let handle_validation_error ~logger ~rejected_blocks_logger ~time_received
   | `Invalid_body_reference ->
       Queue.enqueue Transition_frontier.rejected_blocks
         (state_hash, sender, time_received, `Invalid_body_reference) ;
+      punish Gossiped_invalid_transition None
+  | `Invalid_block_contents _ ->
       punish Gossiped_invalid_transition None
   | `Invalid_time_received `Too_early ->
       Mina_metrics.(Counter.inc_one Rejected_blocks.received_early) ;
@@ -295,6 +302,24 @@ let validate ~signature_kind ~proof_cache_db ~logger ~trust_system ~verifier
               if matches then Ok verified_header
               else Error `Invalid_body_reference
             in
+            let validate_contents verified_header =
+              match b_or_h with
+              | `Block b_env ->
+                  let%map.Result block =
+                    Envelope.Incoming.data b_env
+                    |> Mina_block.Stable.Latest.body
+                    |> Staged_ledger_diff.Body.write_all_proofs_to_disk
+                         ~signature_kind ~proof_cache_db
+                    |> Validation.with_body verified_header
+                    |> Validation.validate_block_contents ~precomputed_values
+                  in
+                  `Block (Envelope.Incoming.map ~f:(Fn.const block) b_env)
+              | `Header h_env ->
+                  Ok
+                    (`Header
+                      (Envelope.Incoming.map ~f:(Fn.const verified_header) h_env)
+                      )
+            in
             match%bind
               let open Interruptible.Result.Let_syntax in
               Validation.(
@@ -306,37 +331,18 @@ let validate ~signature_kind ~proof_cache_db ~logger ~trust_system ~verifier
                       (validate_single_proof ~verifier ~genesis_state_hash)
                 >>= defer validate_delta_block_chain
                 >>= defer validate_protocol_versions
-                >>= defer validate_body_reference)
+                >>= defer validate_body_reference
+                >>= defer validate_contents)
             with
-            | Ok verified_header ->
+            | Ok validated ->
                 [%log internal] "Initial_validation_done" ;
-                let body b =
-                  Mina_block.Stable.Latest.body b
-                  |> Staged_ledger_diff.Body.write_all_proofs_to_disk
-                       ~signature_kind ~proof_cache_db
-                in
-                let b_or_h' =
-                  match b_or_h with
-                  | `Block b_env ->
-                      `Block
-                        (Envelope.Incoming.map
-                           ~f:
-                             (Fn.compose
-                                (Mina_block.Validation.with_body verified_header)
-                                body )
-                           b_env )
-                  | `Header h_env ->
-                      `Header
-                        (Envelope.Incoming.map ~f:(Fn.const verified_header)
-                           h_env )
-                in
                 Mina_metrics.Transition_frontier.update_max_blocklength_observed
                   blockchain_length ;
                 Queue.enqueue Transition_frontier.validated_blocks
                   ( State_hash.With_state_hashes.state_hash header_hashed
                   , sender
                   , time_received ) ;
-                return (Ok (b_or_h', `Valid_cb valid_cb))
+                return (Ok (validated, `Valid_cb valid_cb))
             | Error error ->
                 Mina_net2.Validation_callback.fire_if_not_already_fired valid_cb
                   `Reject ;

@@ -49,7 +49,7 @@ let remember (b, delta_block_chain_proof) =
     , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
     , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
     , (`Protocol_versions, Mina_stdlib.Truth.True ())
-    , (`Block_contents, Mina_stdlib.Truth.False) ) )
+    , (`Block_contents, Mina_stdlib.Truth.True ()) ) )
 
 let delta_block_chain_proof (_, d) = d
 

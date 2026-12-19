@@ -709,6 +709,16 @@ let handle_block_production_errors ~logger ~rejected_blocks_logger
         ~metadata:([ time_metadata; state_metadata ] @ metadata)
         msg ;
       return ()
+  | Error (`Invalid_block_contents e) ->
+      let msg : (_, unit, string, unit) format4 =
+        "Produced transition is invalid: $error"
+      in
+      let metadata = [ ("error", Error_json.error_to_yojson e) ] in
+      [%log error] ~metadata msg ;
+      [%log' debug rejected_blocks_logger]
+        ~metadata:([ time_metadata; state_metadata ] @ metadata)
+        msg ;
+      return ()
   | Error (`Invalid_staged_ledger_hash e) ->
       exn_breadcrumb (Error.tag ~tag:"Invalid staged ledger hash" e)
   | Error (`Invalid_staged_ledger_diff (e, staged_ledger_diff)) ->
@@ -894,6 +904,7 @@ let validate_produced_block ~context:(module Context : CONTEXT) ~frontier
     ~previous_protocol_state ~previous_state_hash ~protocol_state_hashes ~header
     ~body =
   let module Breadcrumb = Transition_frontier.Breadcrumb in
+  let open Context in
   let open Result.Let_syntax in
   Validation.wrap_header
     { With_hash.hash = protocol_state_hashes; data = header }
@@ -916,6 +927,11 @@ let validate_produced_block ~context:(module Context : CONTEXT) ~frontier
           |> Breadcrumb.consensus_state_with_hashes )
         ~is_block_in_frontier:
           (Fn.compose Option.is_some (Transition_frontier.find frontier))
+  >>= fun transition ->
+  Validation.validate_block_contents ~precomputed_values transition
+  |> Result.map_error ~f:(fun error ->
+         `Invalid_block_contents
+           (Validation.block_contents_error_to_error error) )
 
 let wait_for_frontier_inclusion ~transition_registry ~time_controller state_hash
     =

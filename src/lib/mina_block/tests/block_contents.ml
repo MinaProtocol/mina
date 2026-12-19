@@ -118,6 +118,41 @@ let rejects_body_reference block () =
   | Error (`Invalid_block_contents error) ->
       Error.raise error
 
+(* What bootstrap does with a root and best tip from a peer, once their headers
+   have passed verification. *)
+let verify_peer_blocks ~root ~best_tip =
+  let header =
+    Mina_block.genesis_header ~precomputed_values
+    |> Mina_block.Validation.reset_frontier_dependencies_validation
+    |> Mina_block.Validation.reset_staged_ledger_diff_validation
+  in
+  Async.Thread_safe.block_on_async_exn (fun () ->
+      Mina_block.verify_on_header ~precomputed_values
+        ~verify:(fun _ ->
+          Async.Deferred.Or_error.return (`Root header, `Best_tip header) )
+        { Proof_carrying_data.data = best_tip; proof = ([], root) } )
+
+let with_another_body =
+  Mina_block.create
+    ~header:(Mina_block.header genesis)
+    ~body:
+      (Staged_ledger_diff.Body.create (diff [ command ~txn_version:current ]))
+
+let accepts_peer_blocks () =
+  let `Root _, `Best_tip _ =
+    Or_error.ok_exn (verify_peer_blocks ~root:genesis ~best_tip:genesis)
+  in
+  ()
+
+let rejects_peer_blocks ~root ~best_tip () =
+  match verify_peer_blocks ~root ~best_tip with
+  | Ok _ ->
+      failwith "the blocks were accepted"
+  | Error error ->
+      Alcotest.(check string)
+        "error" "invalid body reference"
+        (Error.to_string_hum error)
+
 let first_invalid_timestamp =
   Block_time.of_uint64 (Unsigned.UInt64.of_string "9223372036854775808")
 
@@ -142,10 +177,10 @@ let tests =
       (rejects_contents ~substring:"statuses"
          (block (diff ~internal_command_statuses:[ Applied ] [])) )
   ; test_case "rejects a body that its header doesn't commit to" `Quick
-      (rejects_body_reference
-         (Mina_block.create
-            ~header:(Mina_block.header genesis)
-            ~body:
-              (Staged_ledger_diff.Body.create
-                 (diff [ command ~txn_version:current ]) ) ) )
+      (rejects_body_reference with_another_body)
+  ; test_case "bootstrap accepts a root and best tip" `Quick accepts_peer_blocks
+  ; test_case "bootstrap rejects a root with another body" `Quick
+      (rejects_peer_blocks ~root:with_another_body ~best_tip:genesis)
+  ; test_case "bootstrap rejects a best tip with another body" `Quick
+      (rejects_peer_blocks ~root:genesis ~best_tip:with_another_body)
   ]

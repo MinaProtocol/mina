@@ -60,7 +60,7 @@ type initial_valid =
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
   , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
-  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type almost_valid =
@@ -72,7 +72,7 @@ type almost_valid =
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
   , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
-  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type fully_valid =
@@ -84,7 +84,7 @@ type fully_valid =
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
   , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
-  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type ( 'time_received
@@ -128,7 +128,7 @@ type initial_valid_with_block =
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
   , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
-  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   with_block
 
 type almost_valid_with_block =
@@ -140,7 +140,7 @@ type almost_valid_with_block =
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
   , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
-  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   with_block
 
 type ( 'time_received
