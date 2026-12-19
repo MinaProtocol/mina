@@ -3177,12 +3177,6 @@ module Make_str (A : Wire_types.Concrete) = struct
       let is_coinbase =
         Transaction_union.Tag.Unpacked.is_coinbase t.payload.body.tag
       in
-      let%bind () =
-        [%with_label_ "local state check"] (fun () ->
-            make_checked (fun () ->
-                Local_state.Checked.assert_equal statement.source.local_state
-                  statement.target.local_state ) )
-      in
       let%bind total_currency =
         [%with_label_ "total currency accumulates into the target register"]
           (fun () ->
@@ -3271,10 +3265,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           ~state_body t
       in
       let target : Mina_state.Registers.Checked.t =
-        { statement.target with
-          first_pass_ledger = fee_payment_root_after
+        { first_pass_ledger = fee_payment_root_after
         ; second_pass_ledger = statement.source.second_pass_ledger
         ; pending_coinbase_stack
+        ; local_state = statement.source.local_state
         ; fee_excess
         ; total_currency
         ; ledger_after_coinbase
