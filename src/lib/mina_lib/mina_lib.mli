@@ -242,6 +242,14 @@ val get_snarked_ledger_full :
 val get_snarked_ledger :
   t -> State_hash.t option -> Account.t list Deferred.Or_error.t
 
+(** [with_snarked_ledger t state_hash ~f] runs [f] on the snarked ledger as of
+    the block [state_hash]. It reads the frontier's own copy of that snarked
+    ledger when the frontier holds it, and otherwise builds one by replaying
+    the scan state, which it unregisters once [f] returns. [f] must not keep
+    the ledger. *)
+val with_snarked_ledger :
+  t -> State_hash.t -> f:(Mina_ledger.Ledger.t -> 'a) -> 'a Deferred.Or_error.t
+
 val wallets : t -> Secrets.Wallets.t
 
 val subscriptions : t -> Mina_subscriptions.t

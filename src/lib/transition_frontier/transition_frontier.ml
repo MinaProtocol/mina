@@ -610,6 +610,8 @@ include struct
 
   let find_ledger_below_root = proxy1 find_ledger_below_root
 
+  let find_snarked_ledger = proxy1 find_snarked_ledger
+
   (* why can't this one be proxied? *)
   let path_map ?max_length { full_frontier; _ } breadcrumb ~f =
     path_map ?max_length full_frontier breadcrumb ~f

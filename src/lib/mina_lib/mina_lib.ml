@@ -775,6 +775,32 @@ let get_snarked_ledger_full t state_hash_opt =
       Deferred.Or_error.error_string
         "get_snarked_ledger: state hash not found in transition frontier"
 
+let with_snarked_ledger t state_hash ~f =
+  let open Deferred.Or_error.Let_syntax in
+  let%bind frontier =
+    t.components.transition_frontier |> peek_frontier |> Deferred.return
+  in
+  let held =
+    let%bind.Option breadcrumb = Transition_frontier.find frontier state_hash in
+    let snarked_ledger_hash =
+      Transition_frontier.Breadcrumb.block breadcrumb
+      |> Mina_block.header |> Header.protocol_state
+      |> Mina_state.Protocol_state.blockchain_state
+      |> Mina_state.Blockchain_state.snarked_ledger_hash
+      |> Frozen_ledger_hash.to_ledger_hash
+    in
+    Transition_frontier.find_snarked_ledger frontier snarked_ledger_hash
+  in
+  match held with
+  | Some ledger ->
+      return (f ledger)
+  | None ->
+      let%map ledger = get_snarked_ledger_full t (Some state_hash) in
+      Exn.protect
+        ~f:(fun () -> f ledger)
+        ~finally:(fun () ->
+          ignore @@ Ledger.unregister_mask_exn ~loc:__LOC__ ledger )
+
 let get_snarked_ledger t state_hash_opt =
   let open Deferred.Or_error.Let_syntax in
   let%bind ledger = get_snarked_ledger_full t state_hash_opt in

@@ -120,8 +120,10 @@ module For_tests : sig
 
   val temp_root_dir : string Lazy.t
 
+  (** [max_length] defaults to [max_length]. *)
   val create_frontier :
-       epoch_ledger_backing_type:Mina_ledger.Root.Config.backing_type
+       ?max_length:int
+    -> epoch_ledger_backing_type:Mina_ledger.Root.Config.backing_type
     -> unit
     -> t Async_kernel.Deferred.t
 
