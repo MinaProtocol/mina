@@ -181,6 +181,7 @@ let%snarkydef_ step ~(logger : Logger.t)
     ~(proof_level : Genesis_constants.Proof_level.t)
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) new_state
     : _ Tick.Checked.t =
+  let new_state_output = new_state in
   let new_state_ref = Data_as_hash.prover_value new_state in
   let expected_state_hash =
     State_hash.var_of_hash_packed (Data_as_hash.hash new_state)
@@ -490,7 +491,8 @@ let%snarkydef_ step ~(logger : Logger.t)
   let%map txn_snark_proof =
     exists (Typ.prover_value ()) ~request:(As_prover.return Txn_snark_proof)
   in
-  ( { Pickles.Inductive_rule.Previous_proof_statement.public_input =
+  ( new_state_output
+  , { Pickles.Inductive_rule.Previous_proof_statement.public_input =
         previous_blockchain_proof_input
     ; proof = previous_blockchain_proof
     ; proof_must_verify = prev_must_verify
@@ -536,13 +538,13 @@ let rule ~proof_level ~constraint_constants transaction_snark self :
   ; main =
       (fun { public_input = () } ->
         let x = Run.exists Statement.typ ~request:(fun () -> New_state) in
-        let b1, b2 =
+        let new_state, b1, b2 =
           Run.run_checked
             (step ~proof_level ~constraint_constants ~logger:(Logger.create ())
                x )
         in
         { previous_proof_statements = [ b1; b2 ]
-        ; public_output = x
+        ; public_output = new_state
         ; auxiliary_output = ()
         } )
   ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -578,12 +580,12 @@ let verify ts ~key = Pickles.verify (module Nat.N2) (module Statement) key ts
 let step_constraint_system ~proof_level ~constraint_constants =
   let main x =
     let open Tick in
-    let%map _ =
+    let%map new_state, _, _ =
       step ~proof_level ~constraint_constants ~logger:(Logger.create ()) x
     in
-    ()
+    new_state
   in
-  Tick.constraint_system ~input_typ:Statement.typ ~return_typ:Tick.Typ.unit main
+  Tick.constraint_system ~input_typ:Statement.typ ~return_typ:Statement.typ main
 
 let constraint_system_digests ~proof_level ~constraint_constants () =
   let digest = Tick.R1CS_constraint_system.digest in
