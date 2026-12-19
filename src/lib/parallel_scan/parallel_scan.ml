@@ -1164,6 +1164,18 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
              !"Data count (%d) exceeded available space (%d)"
              (List.length data) available_space )
     in
+    let%bind () =
+      let outstanding_jobs = work_for_tree state ~data_tree:`Current in
+      let outstanding = (List.length outstanding_jobs + 1) / 2 in
+      let remaining_space = available_space - List.length data in
+      check
+        (outstanding > remaining_space)
+        ~message:
+          (sprintf
+             !"Insufficient jobs: %d outstanding for the current tree exceeds \
+               the remaining space (%d)"
+             outstanding remaining_space )
+    in
     let%bind tree, _ =
       match
         Tree.update base_jobs

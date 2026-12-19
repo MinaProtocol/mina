@@ -3300,6 +3300,95 @@ let%test_module "staged ledger tests" =
           in
           Staged_ledger_diff.forget { diff } )
 
+    let%test_unit "Blocks leaving more work than space on a tree are rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      let global_slot = Mina_numbers.Global_slot_since_genesis.of_int 1 in
+      let current_state, current_state_view =
+        dummy_state_and_view ~global_slot ()
+      in
+      let state_and_body_hash =
+        let hashes = Mina_state.Protocol_state.hashes current_state in
+        (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+      in
+      let free_work = stmt_to_work_zero_fee ~prover:snark_worker_pk in
+      Quickcheck.test (gen_at_capacity_fixed_blocks ~signature_kind 5) ~trials:1
+        ~f:(fun (ledger_init_state, cmds, _iters) ->
+          async_with_ledgers ledger_init_state
+            (fun ~snarked_ledger:_ sl _test_mask ->
+              let cmds = ref cmds in
+              let drop_included diff =
+                cmds :=
+                  List.drop !cmds
+                    (List.length (Staged_ledger_diff.commands diff))
+              in
+              let produce stmt_to_work =
+                let%map _, diff =
+                  create_and_apply ~global_slot
+                    ~protocol_state_view:current_state_view ~state_and_body_hash
+                    ~signature_kind sl (Sequence.of_list !cmds) stmt_to_work
+                in
+                drop_included diff ; diff
+              in
+              let apply_block ~commands ~works =
+                let diff =
+                  compute_statuses ~ledger:(Sl.ledger !sl)
+                    ~coinbase_amount:constraint_constants.coinbase_amount
+                    ~global_slot
+                    (Some
+                       { completed_works =
+                           List.take
+                             (Sl.Scan_state.work_statements_for_new_diff
+                                (Sl.scan_state !sl) )
+                             works
+                           |> List.filter_map ~f:free_work
+                       ; commands = List.take !cmds commands
+                       ; coinbase = None
+                       ; internal_command_statuses = []
+                       } )
+                in
+                let%map result =
+                  Sl.apply ~snarked_up_to_height:Mina_numbers.Length.zero
+                    ~constraint_constants ~global_slot !sl diff ~logger
+                    ~verifier ~get_completed_work:(Fn.const None)
+                    ~current_state_view ~state_and_body_hash ~coinbase_receiver
+                    ~supercharge_coinbase:false ~zkapp_cmd_limit_hardcap
+                    ~signature_kind
+                in
+                Result.map result ~f:(fun (_, `Staged_ledger sl', _, _, _) ->
+                    (diff, sl') )
+              in
+              let assert_partition expected =
+                [%test_eq: (int * int) * (int * int) option]
+                  (let { Sl.Scan_state.Space_partition.first; second } =
+                     Sl.Scan_state.partition_if_overflowing (Sl.scan_state !sl)
+                   in
+                   (first, second) )
+                  expected
+              in
+              let%bind () =
+                Deferred.List.iter [ (); (); () ] ~f:(fun () ->
+                    Deferred.ignore_m (produce free_work) )
+              in
+              assert_partition ((8, 4), None) ;
+              let%bind () =
+                match%map apply_block ~commands:5 ~works:2 with
+                | Ok (diff, sl') ->
+                    drop_included diff ;
+                    sl := sl'
+                | Error e ->
+                    Error.raise (Sl.Staged_ledger_error.to_error e)
+              in
+              assert_partition ((2, 2), Some (6, 4)) ;
+              let%bind () =
+                match%map apply_block ~commands:0 ~works:0 with
+                | Ok _ ->
+                    failwith "Expected the block to be rejected"
+                | Error _ ->
+                    ()
+              in
+              let%map diff = produce stmt_to_work_random_prover in
+              assert (coinbase_count diff > 0) ) )
+
     let%test_unit "A diff can leave fees for its coinbase in the next tree" =
       let signature_kind = Mina_signature_kind.Testnet in
       let create_diff_spanning_partitions ~ledger ~coinbase_amount ~global_slot
