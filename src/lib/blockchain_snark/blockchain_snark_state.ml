@@ -62,6 +62,8 @@ let wrap_handler h w =
       (* TODO: Clean up the handler composition interface. *)
       fun r -> blockchain_handler h w r
 
+(** Answer the request for the new state with [new_state], deferring all others
+    to [on_unhandled]. *)
 let new_state_handler (new_state : Protocol_state.Value.t) on_unhandled
     (Snarky_backendless.Request.With { request; respond } as r) =
   match request with
@@ -180,9 +182,11 @@ let txn_statement_ledger_hashes_equal
 *)
 let%snarkydef_ step ~(logger : Logger.t)
     ~(proof_level : Genesis_constants.Proof_level.t)
-    ~(constraint_constants : Genesis_constants.Constraint_constants.t) new_state
-    : _ Tick.Checked.t =
-  let new_state_ref = Data_as_hash.prover_value new_state in
+    ~(constraint_constants : Genesis_constants.Constraint_constants.t) () :
+    _ Tick.Checked.t =
+  let%bind new_state_ref =
+    exists (Typ.prover_value ()) ~request:(As_prover.return New_state)
+  in
   let%bind transition =
     with_label __LOC__ (fun () ->
         exists Snark_transition.typ ~request:(As_prover.return Transition) )
@@ -515,16 +519,15 @@ type tag =
   , Nat.N1.n )
   Pickles.Tag.t
 
-let check w ?handler ~proof_level ~constraint_constants new_state_hash :
+let check w ?handler ~proof_level ~constraint_constants new_state :
     unit Or_error.t =
   let open Tick in
   check
-    (Fn.flip handle (wrap_handler handler w) (fun () ->
-         let%bind curr =
-           exists Statement.typ ~compute:(As_prover.return new_state_hash)
-         in
-         step ~proof_level ~constraint_constants ~logger:(Logger.create ()) curr )
-    )
+    (Fn.flip handle
+       (new_state_handler new_state (wrap_handler handler w))
+       (fun () ->
+         step ~proof_level ~constraint_constants ~logger:(Logger.create ()) ()
+         ) )
 
 let rule ~proof_level ~constraint_constants transaction_snark self :
     _ Pickles.Inductive_rule.t =
@@ -532,11 +535,10 @@ let rule ~proof_level ~constraint_constants transaction_snark self :
   ; prevs = [ self; transaction_snark ]
   ; main =
       (fun { public_input = () } ->
-        let x = Run.exists Statement.typ ~request:(fun () -> New_state) in
         let new_state, b1, b2 =
           Run.run_checked
             (step ~proof_level ~constraint_constants ~logger:(Logger.create ())
-               x )
+               () )
         in
         { previous_proof_statements = [ b1; b2 ]
         ; public_output = new_state
@@ -573,14 +575,14 @@ let verify ts ~key = Pickles.verify (module Nat.N2) (module Statement) key ts
 
 (** Return the constraint system for the blockchain-step circuit. *)
 let step_constraint_system ~proof_level ~constraint_constants =
-  let main x =
+  let main () =
     let open Tick in
     let%map new_state, _, _ =
-      step ~proof_level ~constraint_constants ~logger:(Logger.create ()) x
+      step ~proof_level ~constraint_constants ~logger:(Logger.create ()) ()
     in
     new_state
   in
-  Tick.constraint_system ~input_typ:Statement.typ ~return_typ:Statement.typ main
+  Tick.constraint_system ~input_typ:Tick.Typ.unit ~return_typ:Statement.typ main
 
 let constraint_system_digests ~proof_level ~constraint_constants () =
   let digest = Tick.R1CS_constraint_system.digest in
