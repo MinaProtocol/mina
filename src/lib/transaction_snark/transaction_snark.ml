@@ -1902,11 +1902,6 @@ module Make_str (A : Wire_types.Concrete) = struct
                  statement.source.pending_coinbase_stack ~block_global_slot
                state_body )
         in
-        with_label __LOC__ (fun () ->
-            Boolean.Assert.is_true
-              (run_checked
-                 (Pending_coinbase.Stack.equal_var pending_coinbase_stack
-                    statement.target.pending_coinbase_stack ) ) ) ;
         let init :
             Global_state.t
             * _ Mina_transaction_logic.Zkapp_command_logic.Local_state.t =
@@ -2139,7 +2134,10 @@ module Make_str (A : Wire_types.Concrete) = struct
                      statement.source.blockchain_snarked_up_to_height
                      statement.target.blockchain_snarked_up_to_height
                  ] ) ) ;
-        ( statement
+        let target : Mina_state.Registers.Checked.t =
+          { statement.target with pending_coinbase_stack }
+        in
+        ( { statement with target }
         , Stdlib.( ! ) zkapp_input
         , `Must_verify (Stdlib.( ! ) must_verify) )
 
