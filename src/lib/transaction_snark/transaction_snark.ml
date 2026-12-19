@@ -2087,16 +2087,6 @@ module Make_str (A : Wire_types.Concrete) = struct
               } ) ;
         with_label __LOC__ (fun () ->
             run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.first_pass_ledger)
-                 statement.target.first_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.second_pass_ledger)
-                 statement.target.second_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
               (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                  statement.connecting_ledger_right ) ) ;
         with_label __LOC__ (fun () ->
@@ -2135,7 +2125,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                      statement.target.blockchain_snarked_up_to_height
                  ] ) ) ;
         let target : Mina_state.Registers.Checked.t =
-          { statement.target with pending_coinbase_stack }
+          { statement.target with
+            first_pass_ledger = fst global.first_pass_ledger
+          ; second_pass_ledger = fst global.second_pass_ledger
+          ; pending_coinbase_stack
+          }
         in
         ( { statement with target }
         , Stdlib.( ! ) zkapp_input
