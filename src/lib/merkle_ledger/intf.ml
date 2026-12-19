@@ -114,6 +114,29 @@ module type Account_id = sig
   include Comparable.S with type t := t
 end
 
+(** The keys under which a database stores its lookup indices, as the payloads
+    of generic locations. *)
+module type LOOKUP_KEYS = sig
+  type key
+
+  type token_id
+
+  type account_id
+
+  (** The value a database stores to record that its lookup keys are these,
+      or [None] if a database records nothing. *)
+  val format : string option
+
+  (** The key of the location of the account with this id. *)
+  val account_location : account_id -> Bigstring.t
+
+  (** The key of the owner of this token. *)
+  val token_owner : token_id -> Bigstring.t
+
+  (** The key of the set of tokens held by this public key. *)
+  val tokens : key -> Bigstring.t
+end
+
 module type Balance = sig
   type t [@@deriving equal]
 
@@ -276,6 +299,12 @@ module Inputs = struct
     module Location_binable : Hashable.S_binable with type t := Location.t
 
     module Kvdb : Key_value_database with type config := string
+
+    module Lookup_keys :
+      LOOKUP_KEYS
+        with type key := Key.t
+         and type token_id := Token_id.t
+         and type account_id := Account_id.t
   end
 end
 
