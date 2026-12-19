@@ -70,6 +70,15 @@ let new_state_handler (new_state : Protocol_state.Value.t) on_unhandled
   | _ ->
       on_unhandled r
 
+let check_proved ~(expected : Protocol_state.Value.t) (proved : State_hash.t) =
+  let expected = (Protocol_state.hashes expected).state_hash in
+  if State_hash.equal expected proved then Ok ()
+  else
+    Or_error.errorf
+      !"Blockchain snark proved the state with hash %{sexp: State_hash.t}, but \
+        expected %{sexp: State_hash.t}"
+      proved expected
+
 module Impl = Pickles.Impls.Step
 
 let non_pc_registers_equal_var t1 t2 =
@@ -172,7 +181,8 @@ let%snarkydef_ step ~(logger : Logger.t)
     ~(proof_level : Genesis_constants.Proof_level.t)
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) new_state
     : _ Tick.Checked.t =
-  let new_state_hash =
+  let new_state_ref = Data_as_hash.prover_value new_state in
+  let expected_state_hash =
     State_hash.var_of_hash_packed (Data_as_hash.hash new_state)
   in
   let%bind transition =
@@ -338,7 +348,7 @@ let%snarkydef_ step ~(logger : Logger.t)
         in
         Boolean.Assert.any [ Boolean.not no_update; unchanged ] )
   in
-  let%bind new_state =
+  let%bind new_state, new_state_hash =
     let { Snark_transition.Blockchain_state_inputs.Poly
           .non_snark_staged_ledger_hash
         ; staged_ledger_ledger_hash
@@ -374,19 +384,26 @@ let%snarkydef_ step ~(logger : Logger.t)
           ~compute:
             As_prover.(
               map
-                (read (Typ.prover_value ())
-                   (Data_as_hash.prover_value new_state) )
+                (read (Typ.prover_value ()) new_state_ref)
                 ~f:Protocol_state.previous_state_hash)
       in
       State_hash.if_ is_base_case ~then_:base_case_previous_state_hash
         ~else_:t.previous_state_hash
     in
     let t = { t with previous_state_hash } in
-    let%map () =
-      let%bind h, _ = Protocol_state.hash_checked t in
-      with_label __LOC__ (fun () -> State_hash.assert_equal h new_state_hash)
-    in
-    t
+    let%map hash, _ = Protocol_state.hash_checked t in
+    (t, hash)
+  in
+  let%bind () =
+    as_prover
+      As_prover.(
+        let%map expected = read (Typ.prover_value ()) new_state_ref
+        and proved = read State_hash.typ new_state_hash in
+        Or_error.ok_exn (check_proved ~expected proved))
+  in
+  let%bind () =
+    with_label __LOC__ (fun () ->
+        State_hash.assert_equal new_state_hash expected_state_hash )
   in
   let%bind txn_snark_must_verify, success =
     let current_ledger_statement =
@@ -501,15 +518,6 @@ type tag =
   , Nat.N1.n )
   Pickles.Tag.t
 
-let check_proved ~(expected : Protocol_state.Value.t) (proved : State_hash.t) =
-  let expected = (Protocol_state.hashes expected).state_hash in
-  if State_hash.equal expected proved then Ok ()
-  else
-    Or_error.errorf
-      !"Blockchain snark proved the state with hash %{sexp: State_hash.t}, but \
-        expected %{sexp: State_hash.t}"
-      proved expected
-
 let check w ?handler ~proof_level ~constraint_constants new_state_hash :
     unit Or_error.t =
   let open Tick in
@@ -604,12 +612,9 @@ end) : S = struct
 
   let step w ?handler new_state =
     let open Async in
-    let%map proved, (), proof =
+    let%map (_ : Protocol_state.Value.t), (), proof =
       step ~handler:(new_state_handler new_state (wrap_handler handler w)) ()
     in
-    Or_error.ok_exn
-      (check_proved ~expected:new_state
-         (Protocol_state.hashes proved).state_hash ) ;
     ((), (), proof)
 
   let constraint_system_digests =
