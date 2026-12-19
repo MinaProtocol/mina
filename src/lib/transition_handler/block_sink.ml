@@ -569,7 +569,7 @@ let%test_module "gossiped block with a command that may be ill-formed" =
     let%test_unit "an ill-formed command gets the block rejected, and not \
                    passed on" =
       [%test_eq: result]
-        (push_block (block_with_payment ~fee:Currency.Fee.zero))
+        (push_block (block_with_payment ~fee:Currency.Fee.one))
         (false, Some `Reject)
 
     let%test_unit "a block of well-formed commands is passed on unanswered" =
