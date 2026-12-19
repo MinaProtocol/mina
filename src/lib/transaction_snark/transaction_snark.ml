@@ -2098,13 +2098,6 @@ module Make_str (A : Wire_types.Concrete) = struct
             Boolean.Assert.is_true (Boolean.not overflow) ) ;
         with_label __LOC__ (fun () ->
             run_checked
-              (* The global state starts from the source register's excess (see
-                 [init] above) and accumulates this segment's fees into it, so
-                 the excess it ends with is the target register's. *)
-              (Fee_excess.assert_equal_checked statement.target.fee_excess
-                 (Amount.Signed.Checked.to_fee global.fee_excess) ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
               (* A zkApp command is never a coinbase, so the state recorded as
                  of the latest coinbase passes through untouched. *)
               (Tick.Checked.all_unit
@@ -2123,6 +2116,11 @@ module Make_str (A : Wire_types.Concrete) = struct
             first_pass_ledger = fst global.first_pass_ledger
           ; second_pass_ledger = fst global.second_pass_ledger
           ; pending_coinbase_stack
+          ; fee_excess =
+              (* The global state starts from the source register's excess (see
+                 [init] above) and accumulates this segment's fees into it, so
+                 the excess it ends with is the target register's. *)
+              Amount.Signed.Checked.to_fee global.fee_excess
           ; total_currency
           }
         in
