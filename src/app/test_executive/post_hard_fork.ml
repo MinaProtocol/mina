@@ -305,14 +305,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       }
     in
     let wait_for_zkapp zkapp_command =
-      let with_timeout =
-        let soft_slots = 4 in
-        let soft_timeout = Network_time_span.Slots soft_slots in
-        let hard_timeout = Network_time_span.Slots (soft_slots * 2) in
-        Wait_condition.with_timeouts ~soft_timeout ~hard_timeout
-      in
       let%map () =
-        wait_for t @@ with_timeout
+        wait_for t
         @@ Wait_condition.zkapp_to_be_included_in_frontier ~has_failures:false
              ~zkapp_command ~node_included_in:`Any_node
       in
