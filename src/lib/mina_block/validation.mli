@@ -422,6 +422,9 @@ type checked_contents
     - its commands are well-formed, except that a fee under the minimum is
       allowed. The minimum fee is each node's own policy for the commands that
       it relays.
+
+    The block is untrusted, so an exception in the last three also makes it
+    invalid.
 *)
 val check_contents :
      precomputed_values:Precomputed_values.t

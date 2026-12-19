@@ -662,11 +662,12 @@ let check_contents_impl
       ~error:`Invalid_body_reference
   in
   Result.map_error ~f:(fun error -> `Invalid_block_contents error)
-  @@ let%bind.Or_error () = check_timestamp header in
-     let%bind.Or_error transactions =
-       Block.Stable.Latest.transactions_or_error ~constraint_constants block
-     in
-     check_transactions_well_formed ~genesis_constants transactions
+  @@ Or_error.try_with_join (fun () ->
+         let%bind.Or_error () = check_timestamp header in
+         let%bind.Or_error transactions =
+           Block.Stable.Latest.transactions_or_error ~constraint_constants block
+         in
+         check_transactions_well_formed ~genesis_constants transactions )
 
 let check_contents ~precomputed_values block =
   let%map.Result () =

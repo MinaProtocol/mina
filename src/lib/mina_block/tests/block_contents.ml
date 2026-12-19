@@ -84,7 +84,24 @@ let command ~txn_version =
 
 let current = Mina_numbers.Txn_version.current
 
-let validate = Mina_block.Validation.check_contents ~precomputed_values
+(* Check [block] both with its proofs in the proof cache and without. *)
+let validate block =
+  let module V = Mina_block.Validation in
+  let cached = V.check_contents ~precomputed_values block in
+  let stable =
+    V.check_stable_contents ~precomputed_values
+      ~signature_kind:Mina_signature_kind.Testnet
+      ~proof_cache_db:(Proof_cache_tag.For_tests.create_db ())
+      (Mina_block.read_all_proofs_from_disk block)
+  in
+  let error = function
+    | Ok _ ->
+        None
+    | Error error ->
+        Some (Error.to_string_hum (V.block_contents_error_to_error error))
+  in
+  [%test_eq: string option] (error cached) (error stable) ;
+  cached
 
 let accepts block () =
   match validate block with
@@ -154,10 +171,26 @@ let rejects_peer_blocks ~root ~best_tip () =
         "error" "invalid body reference"
         (Error.to_string_hum error)
 
+let last_valid_timestamp = Block_time.of_int64 Int64.max_value
+
+let rejects_another_header () =
+  let contents =
+    match validate (block ~timestamp:last_valid_timestamp (diff [])) with
+    | Ok contents ->
+        contents
+    | Error error ->
+        Error.raise (Mina_block.Validation.block_contents_error_to_error error)
+  in
+  let header =
+    Mina_block.wrap_with_hash genesis
+    |> Mina_block.Validation.wrap |> Mina_block.Validation.to_header
+  in
+  assert (
+    Exn.does_raise (fun () ->
+        Mina_block.Validation.with_contents contents header ) )
+
 let first_invalid_timestamp =
   Block_time.of_uint64 (Unsigned.UInt64.of_string "9223372036854775808")
-
-let last_valid_timestamp = Block_time.of_int64 Int64.max_value
 
 let tests =
   let open Alcotest in
@@ -179,6 +212,8 @@ let tests =
          (block (diff ~internal_command_statuses:[ Applied ] [])) )
   ; test_case "rejects a body that its header doesn't commit to" `Quick
       (rejects_body_reference with_another_body)
+  ; test_case "contents can't be attached to another header" `Quick
+      rejects_another_header
   ; test_case "bootstrap accepts a root and best tip" `Quick accepts_peer_blocks
   ; test_case "bootstrap rejects a root with another body" `Quick
       (rejects_peer_blocks ~root:with_another_body ~best_tip:genesis)
