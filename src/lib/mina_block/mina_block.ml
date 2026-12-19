@@ -88,16 +88,17 @@ let verify_on_header ~precomputed_values ~verify
     ( { Proof_carrying_data.proof = _, root_unverified
       ; data = best_tip_unverified
       } as pcd ) =
-  let%bind.Async_kernel.Deferred.Or_error ( `Root root_header
-                                          , `Best_tip best_tip_header ) =
+  let open Async_kernel.Deferred.Or_error.Let_syntax in
+  let check_contents block =
+    Validation.check_contents ~precomputed_values block
+    |> Result.map_error ~f:Validation.block_contents_error_to_error
+    |> Async_kernel.Deferred.return
+  in
+  let%bind root_contents = check_contents root_unverified in
+  let%bind best_tip_contents = check_contents best_tip_unverified in
+  let%map `Root root_header, `Best_tip best_tip_header =
     verify (Proof_carrying.to_header_data ~to_header:header pcd)
   in
-  let validate header block =
-    Validation.with_body header (body block)
-    |> Validation.validate_block_contents ~precomputed_values
-    |> Result.map_error ~f:Validation.block_contents_error_to_error
-  in
-  Async_kernel.Deferred.return
-  @@ let%bind.Or_error root = validate root_header root_unverified in
-     let%map.Or_error best_tip = validate best_tip_header best_tip_unverified in
-     (`Root root, `Best_tip best_tip)
+  let root = Validation.with_contents root_contents root_header in
+  let best_tip = Validation.with_contents best_tip_contents best_tip_header in
+  (`Root root, `Best_tip best_tip)
