@@ -85,13 +85,12 @@ Key operations:
 
 ### Database backends
 
-`Ledger.Db` is a RocksDB-backed Merkle ledger. Three flavours exist to handle
+`Ledger.Db` is a RocksDB-backed Merkle ledger. Two flavours exist to handle
 serialisation format differences across protocol versions:
 
 | Module | Account type | Use case |
 |---|---|---|
 | `Db` | `Account.t` | Normal operation |
-| `Unstable_db` | `Account.Unstable.t` | Backward-compatible reads |
 | `Hardfork_db` | `Account.Hardfork.t` | Hardfork migration |
 
 `Any_ledger` provides a dynamic-dispatch wrapper so that code dealing with

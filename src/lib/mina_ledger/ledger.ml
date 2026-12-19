@@ -76,23 +76,6 @@ module Ledger_inner = struct
       end
     end]
 
-    module Unstable = struct
-      type t = Ledger_hash.Stable.V1.t
-      [@@deriving sexp, compare, hash, equal, yojson, bin_io_unversioned]
-
-      include Hashable.Make_binable (Arg)
-
-      let to_base58_check = Ledger_hash.to_base58_check
-
-      let merge = Ledger_hash.merge
-
-      let hash_account =
-        Fn.compose Ledger_hash.of_digest Mina_base.Account.Unstable.digest
-
-      let empty_account =
-        Ledger_hash.of_digest (Lazy.force Account.Unstable.empty_digest)
-    end
-
     module Hardfork = struct
       type t = Ledger_hash.Stable.V1.t
       [@@deriving sexp, compare, hash, equal, yojson, bin_io_unversioned]
@@ -147,12 +130,6 @@ module Ledger_inner = struct
 
     let initialize = Account.initialize
 
-    module Unstable = struct
-      include Mina_base.Account.Unstable
-
-      let token = token_id
-    end
-
     module Hardfork = struct
       include Mina_base.Account.Hardfork
 
@@ -179,6 +156,12 @@ module Ledger_inner = struct
     module Kvdb = Kvdb
     module Location = Location_at_depth
     module Location_binable = Location_binable
+
+    module Lookup_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+      module Key = Key
+      module Token_id = Token_id
+      module Account_id = Account_id
+    end)
   end
 
   module type Account_Db =
@@ -200,13 +183,9 @@ module Ledger_inner = struct
     module Mask_maps = Mask_maps
   end
 
-  module Unstable_inputs = Make_inputs (Account.Unstable) (Hash.Unstable)
   module Hardfork_inputs = Make_inputs (Account.Hardfork) (Hash.Hardfork)
 
   module Db : Account_Db with type account := Account.t = Database.Make (Inputs)
-
-  module Unstable_db : Account_Db with type account := Account.Unstable.t =
-    Database.Make (Unstable_inputs)
 
   module Hardfork_db : Account_Db with type account := Account.Hardfork.t =
     Database.Make (Hardfork_inputs)
