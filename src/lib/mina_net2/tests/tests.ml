@@ -45,7 +45,8 @@ let%test_module "Mina network tests" =
           ~validation_queue_size:150
           ~initial_gating_config:
             { trusted_peers = []; banned_peers = []; isolate = false }
-          ~known_private_ip_nets:[] ~topic_config:[]
+          ~known_private_ip_nets:[ Core.Unix.Cidr.of_string "127.0.0.0/8" ]
+          ~topic_config:[]
         >>| Or_error.ok_exn
       in
       let%bind raw_seed_peers = listening_addrs a >>| Or_error.ok_exn in
@@ -66,7 +67,8 @@ let%test_module "Mina network tests" =
           ~max_connections:50 ~validation_queue_size:150
           ~initial_gating_config:
             { trusted_peers = []; banned_peers = []; isolate = false }
-          ~known_private_ip_nets:[] ~topic_config:[]
+          ~known_private_ip_nets:[ Core.Unix.Cidr.of_string "127.0.0.0/8" ]
+          ~topic_config:[]
         >>| Or_error.ok_exn
       and () =
         configure c ~external_maddr:(List.hd_exn maddrs) ~me:kp_c ~maddrs
@@ -76,7 +78,8 @@ let%test_module "Mina network tests" =
           ~min_connections:20 ~validation_queue_size:150
           ~initial_gating_config:
             { trusted_peers = []; banned_peers = []; isolate = false }
-          ~known_private_ip_nets:[] ~topic_config:[]
+          ~known_private_ip_nets:[ Core.Unix.Cidr.of_string "127.0.0.0/8" ]
+          ~topic_config:[]
         >>| Or_error.ok_exn
       in
       let%bind () = after (Time.Span.of_sec 10.) in

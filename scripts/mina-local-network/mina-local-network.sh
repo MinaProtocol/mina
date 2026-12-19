@@ -16,6 +16,12 @@ MINA_GRAPHQL_CLIENT_EXE=${MINA_GRAPHQL_CLIENT_EXE:-mina-graphql-client}
 
 export MINA_PRIVKEY_PASS='naughty blue worm'
 export MINA_LIBP2P_PASS="${MINA_PRIVKEY_PASS}"
+# Every node here runs on the loopback interface (127.0.0.1), which the libp2p
+# helper now gates like any other private range. Trustlisting loopback feeds the
+# daemon's known_private_ip_nets (mina_cli_entrypoint.ml), re-permitting loopback
+# dials so non-seed nodes can peer with each other. Inherited by hardfork_test
+# and scripts/regenerate-archive.sh, which launch this script.
+export MINA_CLIENT_TRUSTLIST="${MINA_CLIENT_TRUSTLIST:-127.0.0.0/8}"
 SEED_PEER_KEY="CAESQNf7ldToowe604aFXdZ76GqW/XVlDmnXmBT+otorvIekBmBaDWu/6ZwYkZzqfr+3IrEh6FLbHQ3VSmubV9I9Kpc=,CAESIAZgWg1rv+mcGJGc6n6/tyKxIehS2x0N1Uprm1fSPSqX,12D3KooWAFFq2yEQFFzhU5dt64AWqawRuomG9hL8rSmm5vxhAsgr"
 SNARK_COORDINATOR_PEER_KEY="CAESQFjWdR18zKuCssN+Fi33fah9f5QGebOCc9xTITR8cdoyC+bk+nO9hW3wne6Ky2Om+fetaH3917/iEHnt+UQzH4A=,CAESIAvm5PpzvYVt8J3uistjpvn3rWh9/de/4hB57flEMx+A,12D3KooWAcprha9pvfdwz52F4RuBYjr2HenzLRNt4W9zWXugN1Z9"
 

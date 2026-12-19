@@ -53,6 +53,25 @@ func parseCIDR(cidr string) gonet.IPNet {
 	return *ipnet
 }
 
+// allIPCIDRs covers every IPv4 and IPv6 address. A default-deny filter must
+// deny both ranges: a filter seeded with only 0.0.0.0/0 leaves every IPv6
+// address unmatched, which for the trusted-addr filter silently treats every
+// IPv6 peer as trusted, and for the known-private filter lets every IPv6
+// private address through.
+var allIPCIDRs = []string{"0.0.0.0/0", "::/0"}
+
+// NewDenyAllFilters returns an *ma.Filters that denies every IPv4 and IPv6
+// address. Callers layer ActionAccept filters on top for the addresses they
+// want to allow. All default-deny filters in the helper must be built this
+// way so the IPv4 and IPv6 paths behave identically.
+func NewDenyAllFilters() *ma.Filters {
+	filters := ma.NewFilters()
+	for _, cidr := range allIPCIDRs {
+		filters.AddFilter(parseCIDR(cidr), ma.ActionDeny)
+	}
+	return filters
+}
+
 var (
 	logger      = logging.Logger("codanet.Helper")
 	NoDHT       bool // option for testing to completely disable the DHT
@@ -68,6 +87,12 @@ var (
 		"100.64.0.0/10",
 		"198.18.0.0/15",
 		"169.254.0.0/16",
+		"127.0.0.0/8",
+		"0.0.0.0/8", // "this host on this network" (RFC 1122), includes 0.0.0.0
+		"::1/128",   // IPv6 loopback
+		"::/128",    // IPv6 unspecified
+		"fc00::/7",  // IPv6 unique local (ULA), the IPv6 analogue of RFC 1918
+		"fe80::/10", // IPv6 link-local, the analogue of 169.254.0.0/16
 	}
 
 	NodeStatusProtocolID = protocol.ID("/mina/node-status")
@@ -793,8 +818,7 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 	bandwidthCounter := metrics.NewBandwidthCounter()
 
 	// we initialize the known private addr filters to reject all ip addresses initially
-	knownPrivateAddrFilters := ma.NewFilters()
-	knownPrivateAddrFilters.AddFilter(parseCIDR("0.0.0.0/0"), ma.ActionDeny)
+	knownPrivateAddrFilters := NewDenyAllFilters()
 	for _, net := range knownPrivateIpNets {
 		knownPrivateAddrFilters.AddFilter(net, ma.ActionAccept)
 	}
