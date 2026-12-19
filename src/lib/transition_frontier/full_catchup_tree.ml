@@ -25,11 +25,20 @@ end
 
 open Frontier_base
 
+(** A block from a peer whose body matches its header. Its contents may still be
+    invalid, in which case they are from every peer. *)
+module Downloaded_block = struct
+  type t =
+    { header : Mina_block.Header.t
+    ; contents : Mina_block.Validation.checked_contents Or_error.t
+    }
+end
+
 module Downloader_job = struct
   type t =
     ( State_hash.t * Length.t
     , Attempt_history.Attempt.t
-    , Mina_block.t )
+    , Downloaded_block.t )
     Downloader.Job.t
 
   let to_yojson (t : t) : Yojson.Safe.t =
@@ -49,7 +58,7 @@ module Node = struct
       | Finished
       | Failed
       | To_download of Downloader_job.t
-      | To_initial_validate of Mina_block.t Envelope.Incoming.t
+      | To_initial_validate of Downloaded_block.t Envelope.Incoming.t
       | To_verify of
           ( Mina_block.initial_valid_block Envelope.Incoming.t
           , State_hash.t )

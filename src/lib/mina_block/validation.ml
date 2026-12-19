@@ -687,6 +687,9 @@ let check_stable_contents ~precomputed_values ~signature_kind ~proof_cache_db
            (Block.Stable.Latest.body block) )
   }
 
+let write_proofs_to_disk { body; _ } =
+  ignore (Lazy.force body : Staged_ledger_diff.Body.t)
+
 let with_contents { header; body } (header_with_hash, validation) =
   if
     not

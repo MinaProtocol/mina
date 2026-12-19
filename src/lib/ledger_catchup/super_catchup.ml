@@ -132,26 +132,13 @@ let write_graph (_ : t) =
   ()
 
 (** Validates block without time received validation *)
-let validate_block_skipping_time_received ~contents ~genesis_state_hash (b, v) =
+let validate_block_skipping_time_received ~contents ~genesis_state_hash h =
   let open Mina_block.Validation in
   let open Result.Let_syntax in
-  let h = (With_hash.map ~f:Mina_block.header b, v) in
-  Mina_block.Validation.skip_time_received_validation
-    `This_block_was_not_received_via_gossip h
+  skip_time_received_validation `This_block_was_not_received_via_gossip h
   |> validate_genesis_protocol_state ~genesis_state_hash
   >>= validate_protocol_versions >>= validate_delta_block_chain
   >>| with_contents contents
-
-let validate_proofs_block ~verifier ~genesis_state_hash blocks =
-  let open Mina_block.Validation in
-  let open Deferred.Result.Let_syntax in
-  let f ((b, _), (_, v)) = (b, v) in
-  let hs =
-    List.map blocks ~f:(fun (b, v) ->
-        (With_hash.map ~f:Mina_block.header b, v) )
-  in
-  validate_proofs ~verifier ~genesis_state_hash hs
-  >>| List.zip_exn blocks >>| List.map ~f
 
 let verify_transition ~context:(module Context : CONTEXT) ~trust_system
     ~frontier ~block_registry ~slot_tx_end ~slot_chain_end ~contents
@@ -175,14 +162,14 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
       enveloped_initially_validated_transition
   in
   let state_hash =
-    Mina_block.Validation.block_with_hash transition_with_hash
+    Mina_block.Validation.header_with_hash transition_with_hash
     |> State_hash.With_state_hashes.state_hash |> State_hash.to_yojson
   in
   let open Deferred.Let_syntax in
   match cached_initially_validated_transition_result with
   | Ok x ->
       Internal_tracing.with_state_hash
-        ( Mina_block.Validation.block_with_hash transition_with_hash
+        ( Mina_block.Validation.header_with_hash transition_with_hash
         |> State_hash.With_state_hashes.state_hash )
       @@ fun () ->
       [%log internal] "Validate_transition_done" ;
@@ -256,7 +243,7 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
       [%log warn]
         ~metadata:[ ("state_hash", state_hash) ]
         "initial_validate: invalid protocol version" ;
-      let transition = Mina_block.Validation.block transition_with_hash in
+      let header = Mina_block.Validation.header transition_with_hash in
       let%map () =
         Trust_system.record_envelope_sender trust_system logger sender
           ( Trust_system.Actions.Sent_invalid_protocol_version
@@ -264,13 +251,11 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
               ( "Invalid current or proposed protocol version in catchup block"
               , [ ( "current_protocol_version"
                   , `String
-                      ( Mina_block.Header.current_protocol_version
-                          (Mina_block.header transition)
+                      ( Mina_block.Header.current_protocol_version header
                       |> Protocol_version.to_string ) )
                 ; ( "proposed_protocol_version"
                   , `String
-                      ( Mina_block.Header.proposed_protocol_version_opt
-                          (Mina_block.header transition)
+                      ( Mina_block.Header.proposed_protocol_version_opt header
                       |> Option.value_map ~default:"<None>"
                            ~f:Protocol_version.to_string ) )
                 ] ) )
@@ -280,7 +265,7 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
       [%log warn]
         ~metadata:[ ("state_hash", state_hash) ]
         "initial_validate: mismatch protocol version" ;
-      let transition = Mina_block.Validation.block transition_with_hash in
+      let header = Mina_block.Validation.header transition_with_hash in
       let%map () =
         Trust_system.record_envelope_sender trust_system logger sender
           ( Trust_system.Actions.Sent_mismatched_protocol_version
@@ -289,8 +274,7 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
                  daemon protocol version"
               , [ ( "block_current_protocol_version"
                   , `String
-                      ( Mina_block.Header.current_protocol_version
-                          (Mina_block.header transition)
+                      ( Mina_block.Header.current_protocol_version header
                       |> Protocol_version.to_string ) )
                 ; ( "daemon_current_protocol_version"
                   , `String Protocol_version.(to_string current) )
@@ -420,13 +404,13 @@ module Downloader = struct
           match t.failure_reason with `Download -> true | _ -> false
       end)
       (struct
-        type t = Mina_block.t
+        type t = Transition_frontier.Full_catchup_tree.Downloaded_block.t
 
-        let key (t : t) =
-          ( ( Mina_block.header t |> Mina_block.Header.protocol_state
+        let key ({ header; _ } : t) =
+          ( ( Mina_block.Header.protocol_state header
             |> Mina_state.Protocol_state.hashes )
               .state_hash
-          , Mina_block.blockchain_length t )
+          , Mina_block.Header.blockchain_length header )
       end)
       (struct
         type t = (State_hash.t * Length.t) option
@@ -505,7 +489,8 @@ let get_state_hashes = ()
 module Initial_validate_batcher = struct
   open Network_pool.Batcher
 
-  type input = (Mina_block.t, State_hash.t) With_hash.t Envelope.Incoming.t
+  type input =
+    (Mina_block.Header.t, State_hash.t) With_hash.t Envelope.Incoming.t
 
   type nonrec 'a t = (input, input, 'a) t
 
@@ -516,7 +501,7 @@ module Initial_validate_batcher = struct
       ~how_to_add:`Insert ~max_weight_per_call:1000
       ~weight:(fun _ -> 1)
       ~compare_init:(fun e1 e2 ->
-        let len (x : input) = Mina_block.blockchain_length x.data.data in
+        let len (x : input) = Mina_block.Header.blockchain_length x.data.data in
         match Length.compare (len e1) (len e2) with
         | 0 ->
             compare_envelope e1 e2
@@ -534,8 +519,8 @@ module Initial_validate_batcher = struct
                    { State_hash.State_hashes.state_hash
                    ; state_body_hash = None
                    } )
-            |> Mina_block.Validation.wrap )
-        |> validate_proofs_block ~verifier ~genesis_state_hash
+            |> Mina_block.Validation.wrap_header )
+        |> Mina_block.Validation.validate_proofs ~verifier ~genesis_state_hash
         >>| function
         | Ok tvs ->
             Ok (List.map tvs ~f:(fun x -> `Valid x))
@@ -617,28 +602,46 @@ module Verify_work_batcher = struct
   let verify (t : _ t) = verify t
 end
 
+(** Check the contents of a block that a peer sent. [None] if the body isn't the
+    one that the header commits to: another peer may have the right one. *)
+let check_downloaded_block ~precomputed_values ~signature_kind ~proof_cache_db
+    block : Transition_frontier.Full_catchup_tree.Downloaded_block.t option =
+  let module V = Mina_block.Validation in
+  let header = Mina_block.Stable.Latest.header block in
+  match
+    V.check_stable_contents ~precomputed_values ~signature_kind ~proof_cache_db
+      block
+  with
+  | Ok contents ->
+      V.write_proofs_to_disk contents ;
+      Some { header; contents = Ok contents }
+  | Error `Invalid_body_reference ->
+      None
+  | Error (`Invalid_block_contents _ as error) ->
+      Some { header; contents = Error (V.block_contents_error_to_error error) }
+
 let initial_validate ~context:(module Context : CONTEXT) ~trust_system
     ~(batcher : _ Initial_validate_batcher.t) ~frontier ~block_registry
-    transition =
+    ~state_hash
+    ( { Envelope.Incoming.data =
+          { Transition_frontier.Full_catchup_tree.Downloaded_block.header
+          ; contents
+          }
+      ; _
+      } as transition ) =
   let open Context in
   let verification_start_time = Core.Time.now () in
   let open Deferred.Result.Let_syntax in
-  let state_hash =
-    Envelope.Incoming.data transition |> With_hash.hash |> State_hash.to_yojson
-  in
+  let header = { With_hash.data = header; hash = state_hash } in
+  let state_hash = State_hash.to_yojson state_hash in
   [%log debug]
     ~metadata:[ ("state_hash", state_hash) ]
     "initial_validate: start processing $state_hash" ;
   let%bind contents =
-    match
-      Envelope.Incoming.data transition
-      |> With_hash.data
-      |> Mina_block.Validation.check_contents ~precomputed_values
-    with
+    match contents with
     | Ok contents ->
         return contents
     | Error error ->
-        let error = Mina_block.Validation.block_contents_error_to_error error in
         [%log warn]
           ~metadata:
             [ ("state_hash", state_hash)
@@ -656,7 +659,9 @@ let initial_validate ~context:(module Context : CONTEXT) ~trust_system
   in
   let%bind tv =
     let open Deferred.Let_syntax in
-    match%bind Initial_validate_batcher.verify batcher transition with
+    match%bind
+      Initial_validate_batcher.verify batcher { transition with data = header }
+    with
     | Ok (Ok tv) ->
         return (Ok { transition with data = tv })
     | Ok (Error invalid) ->
@@ -915,13 +920,7 @@ let setup_state_machine_runner ~context:(module Context : CONTEXT) ~t ~verifier
                 initial_validate
                   ~context:(module Context)
                   ~trust_system ~batcher:initial_validation_batcher ~frontier
-                  ~block_registry
-                  { external_block with
-                    data =
-                      { With_hash.data = external_block.data
-                      ; hash = state_hash
-                      }
-                  } )
+                  ~block_registry ~state_hash external_block )
           |> Deferred.map ~f:(function
                | Ok x ->
                    Ok x
@@ -1250,34 +1249,31 @@ let create_job_handler ~context:(module Context : CONTEXT) ~trust_system
             ~timeout:(Time.Span.of_sec sec) network peer (List.map hs ~f:fst)
         in
         let%map blocks =
-          Deferred.List.filter blocks ~f:(fun block ->
-              if
-                Mina_block.Validation.body_matches_reference
-                  ~header:(Mina_block.Stable.Latest.header block)
-                  (Mina_block.Stable.Latest.body block)
-              then return true
-              else
-                let state_hash =
-                  ( Mina_block.Stable.Latest.header block
-                  |> Mina_block.Header.protocol_state
-                  |> Mina_state.Protocol_state.hashes )
-                    .state_hash
-                in
-                let%map () =
-                  Trust_system.record trust_system logger peer
-                    ( Trust_system.Actions.Gossiped_invalid_transition
-                    , Some
-                        ( "invalid body reference"
-                        , [ ("state_hash", State_hash.to_yojson state_hash) ] )
-                    )
-                in
-                false )
+          Deferred.List.filter_map blocks ~f:(fun block ->
+              match
+                check_downloaded_block ~precomputed_values ~signature_kind
+                  ~proof_cache_db block
+              with
+              | Some block ->
+                  return (Some block)
+              | None ->
+                  let state_hash =
+                    ( Mina_block.Stable.Latest.header block
+                    |> Mina_block.Header.protocol_state
+                    |> Mina_state.Protocol_state.hashes )
+                      .state_hash
+                  in
+                  let%map () =
+                    Trust_system.record trust_system logger peer
+                      ( Trust_system.Actions.Gossiped_invalid_transition
+                      , Some
+                          ( "invalid body reference"
+                          , [ ("state_hash", State_hash.to_yojson state_hash) ]
+                          ) )
+                  in
+                  None )
         in
-        Ok
-          (List.map blocks
-             ~f:
-               (Mina_block.write_all_proofs_to_disk ~signature_kind
-                  ~proof_cache_db ) ) )
+        Ok blocks )
       ~peers:(fun () -> Mina_networking.peers network)
       ~knowledge_context:
         (Broadcast_pipe.map best_tip_r
@@ -1815,6 +1811,59 @@ let%test_module "Ledger_catchup tests" =
       if not catchup_breadcrumbs_are_best_tip_path then
         failwith
           "catchup breadcrumbs were not equal to the best tip path we expected"
+
+    let%test_unit "A downloaded block is dropped only if its body does not \
+                   match its header" =
+      let check block =
+        check_downloaded_block ~precomputed_values
+          ~signature_kind:Mina_signature_kind.Testnet
+          ~proof_cache_db:(Proof_cache_tag.For_tests.create_db ())
+          (Mina_block.read_all_proofs_from_disk block)
+        |> Option.map
+             ~f:(fun
+                  { Transition_frontier.Full_catchup_tree.Downloaded_block
+                    .contents
+                  ; _
+                  }
+                -> Or_error.is_ok contents )
+      in
+      let genesis =
+        fst (Mina_block.genesis ~precomputed_values) |> With_hash.data
+      in
+      let header = Mina_block.header genesis in
+      let body = Mina_block.body genesis in
+      let with_blockchain_state ~f =
+        let state = Mina_block.Header.protocol_state header in
+        let protocol_state =
+          Mina_state.Protocol_state.(
+            create_value
+              ~previous_state_hash:(previous_state_hash state)
+              ~genesis_state_hash:(genesis_state_hash state)
+              ~blockchain_state:(f (blockchain_state state))
+              ~consensus_state:(consensus_state state)
+              ~constants:(constants state))
+        in
+        let header =
+          Mina_block.Header.create ~protocol_state
+            ~protocol_state_proof:
+              (Mina_block.Header.protocol_state_proof header)
+            ~delta_block_chain_proof:
+              (Mina_block.Header.delta_block_chain_proof header)
+            ()
+        in
+        Mina_block.create ~header ~body
+      in
+      let out_of_range =
+        with_blockchain_state ~f:(fun state ->
+            Mina_state.Blockchain_state.set_timestamp state Block_time.max_value )
+      in
+      let another_body =
+        with_blockchain_state ~f:(fun state ->
+            { state with body_reference = Blake2.digest_string "another" } )
+      in
+      [%test_eq: bool option] (check genesis) (Some true) ;
+      [%test_eq: bool option] (check out_of_range) (Some false) ;
+      [%test_eq: bool option] (check another_body) None
 
     let%test_unit "can catchup to a peer within [k/2,k]" =
       [%log info] "running catchup to peer" ;

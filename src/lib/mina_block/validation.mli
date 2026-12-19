@@ -444,6 +444,10 @@ val check_stable_contents :
      , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
      Result.t
 
+(** Write the proofs in the contents to the proof cache now, rather than when
+    they are attached to a header, so as not to keep them in memory. *)
+val write_proofs_to_disk : checked_contents -> unit
+
 (** Attach checked contents to the header that they were checked with. Raises if
     they were checked with a different one. *)
 val with_contents :
