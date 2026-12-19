@@ -247,6 +247,7 @@ module State : sig
     type t = Digestif.SHA256.t
   end
 
+  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
 
@@ -326,7 +327,9 @@ val view_jobs_with_position :
 val max_trees : ('merge, 'base) State.t -> int
 
 (** Check that a state has the given constants, and that its trees have the
-    depth for [max_base_jobs]. *)
+    depth for [max_base_jobs]. The constants are fixed by the node's
+    configuration and [State.hash] doesn't cover them, so this must be checked
+    for a state that comes from elsewhere. *)
 val validate :
   ('merge, 'base) State.t -> max_base_jobs:int -> delay:int -> unit Or_error.t
 

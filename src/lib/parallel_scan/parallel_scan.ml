@@ -877,7 +877,7 @@ module State = struct
     }
 
   let hash t f_merge f_base =
-    let { trees; acc; max_base_jobs; curr_job_seq_no; delay; _ } = t in
+    let { trees; acc; curr_job_seq_no; max_base_jobs = _; delay = _ } = t in
     let trees = leaner_trees trees in
     let h = ref (Digestif.SHA256.init ()) in
     let add_string s = h := Digestif.SHA256.feed_string !h s in
@@ -918,8 +918,6 @@ module State = struct
     | None ->
         add_string "None" ) ;
     add_string (Int.to_string curr_job_seq_no) ;
-    add_string (Int.to_string max_base_jobs) ;
-    add_string (Int.to_string delay) ;
     Digestif.SHA256.get !h
 
   module Make_foldable (M : Monad.S) = struct
