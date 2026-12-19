@@ -132,8 +132,7 @@ let write_graph (_ : t) =
   ()
 
 (** Validates block without time received validation *)
-let validate_block_skipping_time_received ~precomputed_values
-    ~genesis_state_hash (b, v) =
+let validate_block_skipping_time_received ~contents ~genesis_state_hash (b, v) =
   let open Mina_block.Validation in
   let open Result.Let_syntax in
   let h = (With_hash.map ~f:Mina_block.header b, v) in
@@ -141,13 +140,12 @@ let validate_block_skipping_time_received ~precomputed_values
     `This_block_was_not_received_via_gossip h
   |> validate_genesis_protocol_state ~genesis_state_hash
   >>= validate_protocol_versions >>= validate_delta_block_chain
-  >>| Fn.flip with_body (Mina_block.body @@ With_hash.data b)
-  >>= validate_block_contents ~precomputed_values
+  >>| with_contents contents
 
 let validate_proofs_block ~verifier ~genesis_state_hash blocks =
   let open Mina_block.Validation in
   let open Deferred.Result.Let_syntax in
-  let f ((b, _), h) = with_body h (Mina_block.body @@ With_hash.data b) in
+  let f ((b, _), (_, v)) = (b, v) in
   let hs =
     List.map blocks ~f:(fun (b, v) ->
         (With_hash.map ~f:Mina_block.header b, v) )
@@ -156,16 +154,16 @@ let validate_proofs_block ~verifier ~genesis_state_hash blocks =
   >>| List.zip_exn blocks >>| List.map ~f
 
 let verify_transition ~context:(module Context : CONTEXT) ~trust_system
-    ~frontier ~block_registry ~slot_tx_end ~slot_chain_end enveloped_transition
-    =
+    ~frontier ~block_registry ~slot_tx_end ~slot_chain_end ~contents
+    enveloped_transition =
   let open Context in
   let sender = Envelope.Incoming.sender enveloped_transition in
   let genesis_state_hash = Transition_frontier.genesis_state_hash frontier in
   let transition_with_hash = Envelope.Incoming.data enveloped_transition in
   let cached_initially_validated_transition_result =
     let%bind.Result initially_validated_transition =
-      validate_block_skipping_time_received ~precomputed_values
-        ~genesis_state_hash transition_with_hash
+      validate_block_skipping_time_received ~contents ~genesis_state_hash
+        transition_with_hash
     in
     let enveloped_initially_validated_transition =
       Envelope.Incoming.map enveloped_transition
@@ -254,20 +252,6 @@ let verify_transition ~context:(module Context : CONTEXT) ~trust_system
           , Some ("invalid delta transition chain witness", []) )
       in
       Error (Error.of_string "invalid delta transition chain witness")
-  | Error ((`Invalid_body_reference | `Invalid_block_contents _) as error) ->
-      let error = Mina_block.Validation.block_contents_error_to_error error in
-      [%log warn]
-        ~metadata:
-          [ ("state_hash", state_hash)
-          ; ("error", Error_json.error_to_yojson error)
-          ]
-        "initial_validate: $error" ;
-      let%map () =
-        Trust_system.record_envelope_sender trust_system logger sender
-          ( Trust_system.Actions.Gossiped_invalid_transition
-          , Some ("$error", [ ("error", Error_json.error_to_yojson error) ]) )
-      in
-      Error error
   | Error `Invalid_protocol_version ->
       [%log warn]
         ~metadata:[ ("state_hash", state_hash) ]
@@ -645,6 +629,31 @@ let initial_validate ~context:(module Context : CONTEXT) ~trust_system
   [%log debug]
     ~metadata:[ ("state_hash", state_hash) ]
     "initial_validate: start processing $state_hash" ;
+  let%bind contents =
+    match
+      Envelope.Incoming.data transition
+      |> With_hash.data
+      |> Mina_block.Validation.check_contents ~precomputed_values
+    with
+    | Ok contents ->
+        return contents
+    | Error error ->
+        let error = Mina_block.Validation.block_contents_error_to_error error in
+        [%log warn]
+          ~metadata:
+            [ ("state_hash", state_hash)
+            ; ("error", Error_json.error_to_yojson error)
+            ]
+          "initial_validate: $error" ;
+        let%bind.Deferred () =
+          Trust_system.record_envelope_sender trust_system logger
+            transition.sender
+            ( Trust_system.Actions.Gossiped_invalid_transition
+            , Some ("$error", [ ("error", Error_json.error_to_yojson error) ])
+            )
+        in
+        Deferred.Result.fail (`Error error)
+  in
   let%bind tv =
     let open Deferred.Let_syntax in
     match%bind Initial_validate_batcher.verify batcher transition with
@@ -702,7 +711,8 @@ let initial_validate ~context:(module Context : CONTEXT) ~trust_system
   in
   verify_transition
     ~context:(module Context)
-    ~trust_system ~frontier ~block_registry ~slot_tx_end ~slot_chain_end tv
+    ~trust_system ~frontier ~block_registry ~slot_tx_end ~slot_chain_end
+    ~contents tv
   |> Deferred.map ~f:(Result.map_error ~f:(fun e -> `Error e))
 
 open Frontier_base
