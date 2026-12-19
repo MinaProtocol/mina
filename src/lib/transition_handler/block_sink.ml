@@ -175,25 +175,6 @@ let push sink (b_or_h, `Time_received tm, `Valid_cb cb) =
             [%str_log info] ~metadata (Block_received { state_hash; sender }) ) ;
           Mina_net2.Validation_callback.set_message_type cb `Block ;
           Mina_metrics.(Counter.inc_one Network.Block.received) ;
-          let%bind () =
-            match
-              Network_pool.Rate_limiter.add rate_limiter sender
-                ~now:(Time.now ()) ~score:1
-            with
-            | `Capacity_exceeded ->
-                Internal_tracing.with_state_hash state_hash
-                @@ fun () ->
-                [%log internal] "Failure"
-                  ~metadata:[ ("reason", `String "Capacity_exceeded") ] ;
-                [%log warn]
-                  "$sender has sent many blocks. This is very unusual."
-                  ~metadata:[ ("sender", Envelope.Sender.to_yojson sender) ] ;
-                Mina_net2.Validation_callback.fire_if_not_already_fired cb
-                  `Reject ;
-                Deferred.unit
-            | `Within_capacity ->
-                Writer.write writer (b_or_h, `Time_received tm, `Valid_cb cb)
-          in
           let exists_well_formedness_errors =
             match txs_opt with
             | None ->
@@ -222,8 +203,29 @@ let push sink (b_or_h, `Time_received tm, `Valid_cb cb) =
                             ] ;
                         true )
           in
-          if exists_well_formedness_errors then
-            Mina_net2.Validation_callback.fire_if_not_already_fired cb `Reject ;
+          let%bind () =
+            match
+              Network_pool.Rate_limiter.add rate_limiter sender
+                ~now:(Time.now ()) ~score:1
+            with
+            | `Capacity_exceeded ->
+                Internal_tracing.with_state_hash state_hash
+                @@ fun () ->
+                [%log internal] "Failure"
+                  ~metadata:[ ("reason", `String "Capacity_exceeded") ] ;
+                [%log warn]
+                  "$sender has sent many blocks. This is very unusual."
+                  ~metadata:[ ("sender", Envelope.Sender.to_yojson sender) ] ;
+                Mina_net2.Validation_callback.fire_if_not_already_fired cb
+                  `Reject ;
+                Deferred.unit
+            | `Within_capacity when exists_well_formedness_errors ->
+                Mina_net2.Validation_callback.fire_if_not_already_fired cb
+                  `Reject ;
+                Deferred.unit
+            | `Within_capacity ->
+                Writer.write writer (b_or_h, `Time_received tm, `Valid_cb cb)
+          in
           let lift_consensus_time =
             Fn.compose Unsigned.UInt32.to_int
               Consensus.Data.Consensus_time.to_uint32
@@ -465,4 +467,113 @@ let%test_module "malformed gossiped block is handled gracefully" =
             ( `Block incoming
             , `Time_received (Block_time.now time_controller)
             , `Valid_cb cb ) )
+  end )
+
+let%test_module "gossiped block with a command that may be ill-formed" =
+  ( module struct
+    open Async
+
+    let logger = Logger.null ()
+
+    let precomputed_values = Lazy.force Precomputed_values.for_unit_tests
+
+    let { Genesis_constants.minimum_user_command_fee; _ } =
+      precomputed_values.genesis_constants
+
+    let block_with_payment ~fee =
+      let keypair = Signature_lib.Keypair.create () in
+      let pk = Signature_lib.Public_key.compress keypair.public_key in
+      let payment =
+        Signed_command_payload.create ~fee ~fee_payer_pk:pk
+          ~nonce:Mina_numbers.Account_nonce.zero ~valid_until:None
+          ~memo:Signed_command_memo.empty
+          ~body:(Payment { receiver_pk = pk; amount = Currency.Amount.one })
+        |> Signed_command.sign ~signature_kind:Mina_signature_kind.Testnet
+             keypair
+        |> Signed_command.forget_check
+      in
+      let diff : Staged_ledger_diff.t =
+        { diff =
+            ( { completed_works = []
+              ; commands =
+                  [ { With_status.data = User_command.Signed_command payment
+                    ; status = Applied
+                    }
+                  ]
+              ; coinbase = Staged_ledger_diff.At_most_two.One None
+              ; internal_command_statuses = [ Applied; Applied ]
+              }
+            , None )
+        }
+      in
+      let protocol_state =
+        With_hash.data
+          (Precomputed_values.genesis_state_with_hashes precomputed_values)
+      in
+      let header =
+        Mina_block.Header.create ~protocol_state
+          ~protocol_state_proof:(Lazy.force Proof.blockchain_dummy)
+          ~delta_block_chain_proof:
+            (Protocol_state.previous_state_hash protocol_state, [])
+          ()
+      in
+      Mina_block.read_all_proofs_from_disk
+        (Mina_block.create ~header ~body:(Staged_ledger_diff.Body.create diff))
+
+    (* Push [block], returning whether it was passed on and how its validation
+       callback was answered. *)
+    let push_block block =
+      Thread_safe.block_on_async_exn (fun () ->
+          let { Precomputed_values.consensus_constants
+              ; genesis_constants
+              ; constraint_constants
+              ; _
+              } =
+            precomputed_values
+          in
+          let time_controller = Block_time.Controller.basic ~logger in
+          let reader, sink =
+            create
+              { logger
+              ; slot_duration_ms = consensus_constants.slot_duration_ms
+              ; on_push = (fun () -> Deferred.unit)
+              ; time_controller
+              ; log_gossip_heard = false
+              ; consensus_constants
+              ; genesis_constants
+              ; constraint_constants
+              }
+          in
+          let passed_on = ref false in
+          don't_wait_for
+            (Pipe_lib.Strict_pipe.Reader.iter reader ~f:(fun _ ->
+                 passed_on := true ;
+                 Deferred.unit ) ) ;
+          let cb = Mina_net2.Validation_callback.create_without_expiration () in
+          let answer = ref None in
+          Mina_net2.Validation_callback.set_on_resolve cb (fun outcome ->
+              answer := Some outcome ) ;
+          let%map () =
+            push sink
+              ( `Block
+                  (Envelope.Incoming.wrap ~data:block
+                     ~sender:Envelope.Sender.Local )
+              , `Time_received (Block_time.now time_controller)
+              , `Valid_cb cb )
+          in
+          (!passed_on, !answer) )
+
+    type result = bool * [ `Accept | `Reject | `Ignore | `Expired ] option
+    [@@deriving compare, sexp]
+
+    let%test_unit "an ill-formed command gets the block rejected, and not \
+                   passed on" =
+      [%test_eq: result]
+        (push_block (block_with_payment ~fee:Currency.Fee.zero))
+        (false, Some `Reject)
+
+    let%test_unit "a block of well-formed commands is passed on unanswered" =
+      [%test_eq: result]
+        (push_block (block_with_payment ~fee:minimum_user_command_fee))
+        (true, None)
   end )
