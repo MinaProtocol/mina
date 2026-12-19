@@ -409,7 +409,8 @@ val validate_staged_ledger_diff :
        | `Invalid_staged_ledger_diff of
          [ `Incorrect_target_staged_ledger_hash
          | `Incorrect_target_snarked_ledger_hash
-         | `Incorrect_protocol_state of Error.t ]
+         | `Incorrect_protocol_state of Error.t
+         | `Ill_formed_commands of User_command.Well_formedness_error.t list ]
          list ] )
      Deferred.Result.t
 

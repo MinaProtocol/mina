@@ -548,6 +548,23 @@ let body_matches_reference ~header body =
        ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
        body )
 
+(* The minimum fee is each node's own policy for the commands that it relays,
+   so it doesn't make a block invalid. *)
+let check_commands_well_formed ~genesis_constants body =
+  let errors =
+    Staged_ledger_diff.Body.staged_ledger_diff body
+    |> Staged_ledger_diff.commands
+    |> List.concat_map ~f:(fun { With_status.data = command; _ } ->
+           User_command.check_well_formedness ~genesis_constants command
+           |> Result.error |> Option.value ~default:[] )
+    |> List.filter ~f:(function
+         | User_command.Well_formedness_error.Insufficient_fee ->
+             false
+         | _ ->
+             true )
+  in
+  if List.is_empty errors then Ok () else Error errors
+
 let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
     ~get_completed_work ~precomputed_values ~verifier ~parent_staged_ledger
     ~parent_protocol_state ?transaction_pool_proxy (t, validation) =
@@ -576,6 +593,18 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
           Deferred.Result.return
             (Blockchain_state.body_reference blockchain_state)
         else Deferred.Result.fail `Invalid_body_reference
+  in
+  let%bind.Deferred.Result () =
+    match skip_staged_ledger_verification with
+    | Some `All ->
+        Deferred.Result.return ()
+    | _ ->
+        check_commands_well_formed
+          ~genesis_constants:
+            precomputed_values.Precomputed_values.genesis_constants body
+        |> Result.map_error ~f:(fun errors ->
+               `Invalid_staged_ledger_diff [ `Ill_formed_commands errors ] )
+        |> Deferred.return
   in
   let parent_body_hash =
     Protocol_state.(Body.hash @@ body parent_protocol_state)
