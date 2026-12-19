@@ -3232,20 +3232,16 @@ module Make_str (A : Wire_types.Concrete) = struct
               , total_supply_after_coinbase
               , blockchain_snarked_up_to_height ) )
       in
+      let%bind fee_excess =
+        [%with_label_ "fee excess accumulates into the target register"]
+          (fun () ->
+            Fee_excess.combine_checked statement.source.fee_excess fee_excess )
+      in
       let%bind () =
         Checked.all_unit
           [ [%with_label_ "valid connecting ledgers"] (fun () ->
                 Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                   statement.connecting_ledger_right )
-          ; [%with_label_ "fee excess accumulates into the target register"]
-              (fun () ->
-                let open Tick.Checked.Let_syntax in
-                let%bind target_fee_excess =
-                  Fee_excess.combine_checked statement.source.fee_excess
-                    fee_excess
-                in
-                Fee_excess.assert_equal_checked target_fee_excess
-                  statement.target.fee_excess )
             (*Every fee payment of a block precedes its coinbase, and the coinbase
               pays out whatever they left over, so a coinbase leaves no unsettled
               fees behind it. This is what ties the remainder a coinbase claims to
@@ -3253,7 +3249,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           ; [%with_label_ "a coinbase settles the fee excess"] (fun () ->
                 let open Tick.Checked.Let_syntax in
                 let%bind excess_is_zero =
-                  Fee_excess.equal_checked statement.target.fee_excess
+                  Fee_excess.equal_checked fee_excess
                     (Fee_excess.var_of_t Fee_excess.zero)
                 in
                 Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
@@ -3279,6 +3275,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           first_pass_ledger = fee_payment_root_after
         ; second_pass_ledger = statement.source.second_pass_ledger
         ; pending_coinbase_stack
+        ; fee_excess
         ; total_currency
         ; ledger_after_coinbase
         ; total_supply_after_coinbase
