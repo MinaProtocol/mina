@@ -165,6 +165,7 @@ let txn_statement_ledger_hashes_equal
         work_snark : proof
         ledger_hash : Ledger_hash.t
         timestamp : Time.t
+      Output:
         new_hash : State_hash.t
       Witness:
         transition : Transition.t
@@ -181,11 +182,7 @@ let%snarkydef_ step ~(logger : Logger.t)
     ~(proof_level : Genesis_constants.Proof_level.t)
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) new_state
     : _ Tick.Checked.t =
-  let new_state_output = new_state in
   let new_state_ref = Data_as_hash.prover_value new_state in
-  let expected_state_hash =
-    State_hash.var_of_hash_packed (Data_as_hash.hash new_state)
-  in
   let%bind transition =
     with_label __LOC__ (fun () ->
         exists Snark_transition.typ ~request:(As_prover.return Transition) )
@@ -402,10 +399,6 @@ let%snarkydef_ step ~(logger : Logger.t)
         and proved = read State_hash.typ new_state_hash in
         Or_error.ok_exn (check_proved ~expected proved))
   in
-  let%bind () =
-    with_label __LOC__ (fun () ->
-        State_hash.assert_equal new_state_hash expected_state_hash )
-  in
   let%bind txn_snark_must_verify, success =
     let current_ledger_statement =
       (Protocol_state.blockchain_state new_state).ledger_proof_statement
@@ -491,7 +484,9 @@ let%snarkydef_ step ~(logger : Logger.t)
   let%map txn_snark_proof =
     exists (Typ.prover_value ()) ~request:(As_prover.return Txn_snark_proof)
   in
-  ( new_state_output
+  ( Data_as_hash.make_unsafe
+      (State_hash.var_to_field new_state_hash)
+      new_state_ref
   , { Pickles.Inductive_rule.Previous_proof_statement.public_input =
         previous_blockchain_proof_input
     ; proof = previous_blockchain_proof
