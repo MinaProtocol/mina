@@ -1150,9 +1150,7 @@ struct
        encodes the circuit constraints. *)
     let plonk_checks_passed =
       with_label "plonk_checks_passed" (fun () ->
-          Plonk_checks.checked
-            (module Impl)
-            ~env ~shift:shift1 plonk combined_evals )
+          Plonk_checks.checked (module Impl) ~env ~shift:shift1 plonk )
     in
     (* == Step 14: Combine all checks and return ==
        All checks must pass for the deferred values to be valid. *)

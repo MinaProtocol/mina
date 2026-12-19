@@ -415,7 +415,7 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
          ; joint_combiner
          ; feature_flags = actual_feature_flags
          } :
-          _ Minimal.t ) (_ : (_ * _, _) Plonk_types.Evals.In_circuit.t) ->
+          _ Minimal.t ) ->
       let perm = with_label __LOC__ (fun () -> Sc.permutation_scalar env) in
       In_circuit.map_fields
         ~f:(Shifted_value.of_field (module F) ~shift)
@@ -442,7 +442,7 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
       (module Impl : Snarky_backendless.Snark_intf.Run
         with type field = field
          and type field_var = field_var ) ~shift ~env
-      (plonk : (_, _, _, _ Opt.t, _ Opt.t, _) In_circuit.t) evals =
+      (plonk : (_, _, _, _ Opt.t, _ Opt.t, _) In_circuit.t) =
     let actual =
       derive_plonk ~with_label:Impl.with_label
         (module Impl.Field)
@@ -454,7 +454,6 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
         ; joint_combiner = Opt.to_option_unsafe plonk.joint_combiner
         ; feature_flags = plonk.feature_flags
         }
-        evals
     in
     let open Impl in
     let open In_circuit in

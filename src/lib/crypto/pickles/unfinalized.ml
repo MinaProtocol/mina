@@ -86,7 +86,7 @@ module Constant = struct
          let module Field = struct
            include Tock.Field
          end in
-         Plonk_checks.derive_plonk (module Field) ~env ~shift chals evals
+         Plonk_checks.derive_plonk (module Field) ~env ~shift chals
          |> Composition_types.Step.Proof_state.Deferred_values.Plonk.In_circuit
             .of_wrap
               ~assert_none:(fun x -> assert (Option.is_none (Opt.to_option x)))

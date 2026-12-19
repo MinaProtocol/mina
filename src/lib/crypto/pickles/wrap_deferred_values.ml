@@ -114,7 +114,7 @@ let expand_deferred (type n most_recent_width) ~zk_rows
       end in
       Plonk_checks.Type1.derive_plonk
         (module Field)
-        ~shift:Shifts.tick1 ~env:tick_env tick_plonk_minimal tick_combined_evals
+        ~shift:Shifts.tick1 ~env:tick_env tick_plonk_minimal
     in
     { p with
       zeta = plonk0.zeta
