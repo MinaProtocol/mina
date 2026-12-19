@@ -33,9 +33,10 @@ let update_vk_perm_to_be ~auth : Zkapp_command.t =
   ; memo = Signed_command_memo.empty
   }
 
-let auth_gen =
-  Quickcheck.Generator.of_list
-    [ Permissions.Auth_required.Either; Impossible; None; Proof; Signature ]
+let auths =
+  [ Permissions.Auth_required.Either; Impossible; None; Proof; Signature ]
+
+let auth_gen = Quickcheck.Generator.of_list auths
 
 let update_vk_perm_with_current_version () =
   Quickcheck.test ~trials:10 auth_gen ~f:(fun auth ->
@@ -51,3 +52,15 @@ let update_vk_perm_with_current_version () =
       | Error _ ->
           raise
             (Failure "Well-formedness check was expected to pass, but didn't") )
+
+let update_vk_perm_with_different_version () =
+  let open Mina_numbers.Txn_version in
+  let different_versions =
+    [ of_int (to_int current - 1); succ current; of_int 1000 ]
+  in
+  List.iter (List.cartesian_product auths different_versions) ~f:(fun auth ->
+      [%test_eq: (unit, User_command.Well_formedness_error.t list) Result.t]
+        (User_command.check_well_formedness
+           ~genesis_constants:Genesis_constants.For_unit_tests.t
+           (Zkapp_command (update_vk_perm_to_be ~auth)) )
+        (Ok ()) )

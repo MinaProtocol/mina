@@ -611,8 +611,19 @@ module Accounts = struct
     let of_account (a : Mina_base.Account.t) : t Or_error.t =
       let open Result.Let_syntax in
       let open Signature_lib in
+      let%bind () =
+        if a.is_staking then Ok ()
+        else
+          Or_error.errorf
+            "account %s is not staking, which the runtime config cannot \
+             represent"
+            (Public_key.Compressed.to_base58_check
+               (Mina_base.Account.public_key a) )
+      in
       return
-        { pk = Public_key.Compressed.to_base58_check a.public_key
+        { pk =
+            Public_key.Compressed.to_base58_check
+              (Mina_base.Account.public_key a)
         ; sk = None
         ; balance = a.balance
         ; delegate =
@@ -773,7 +784,9 @@ module Accounts = struct
         | true, _ ->
             Mina_base.State_hash.dummy
       in
-      { public_key = Public_key.Compressed.of_base58_check_exn a.pk
+      { public_key =
+          Mina_base.Hashed_public_key.of_public_key
+            (Public_key.Compressed.of_base58_check_exn a.pk)
       ; token_id =
           Mina_base.Token_id.(Option.value_map ~default ~f:of_string a.token)
       ; token_symbol = Option.value ~default:"" a.token_symbol
@@ -782,6 +795,7 @@ module Accounts = struct
       ; receipt_chain_hash
       ; delegate =
           Option.map ~f:Public_key.Compressed.of_base58_check_exn a.delegate
+      ; is_staking = true
       ; voting_for
       ; timing
       ; permissions

@@ -99,10 +99,46 @@ module Transaction_with_witness = struct
     ; hash : Aux_hash.t
     }
 
+  (** What a job's hash covers. Each block's staged ledger hash covers the
+      hashes of its scan state's jobs, so changing this type's serialization is
+      a hard fork. *)
+  module Hash_input = struct
+    type t =
+      { transaction_with_status :
+          Mina_transaction.Transaction.Stable.V4.t With_status.Stable.V2.t
+      ; state_hash : State_hash.Stable.V1.t * State_body_hash.Stable.V1.t
+      ; statement : Transaction_snark.Statement.Stable.V3.t
+      ; init_stack : Pending_coinbase.Stack_versioned.Stable.V1.t
+      ; first_pass_ledger_witness : Mina_ledger.Sparse_ledger.Stable.V4.t
+      ; second_pass_ledger_witness : Mina_ledger.Sparse_ledger.Stable.V4.t
+      ; block_global_slot : Mina_numbers.Global_slot_since_genesis.Stable.V1.t
+      }
+    [@@deriving bin_io_unversioned]
+
+    let of_stable
+        ({ transaction_with_status
+         ; state_hash
+         ; statement
+         ; init_stack
+         ; first_pass_ledger_witness
+         ; second_pass_ledger_witness
+         ; block_global_slot
+         } :
+          Stable.Latest.t ) : t =
+      { transaction_with_status
+      ; state_hash
+      ; statement
+      ; init_stack
+      ; first_pass_ledger_witness
+      ; second_pass_ledger_witness
+      ; block_global_slot
+      }
+  end
+
   let hash (v : Stable.Latest.t) : Aux_hash.t =
     let h = Digestif.SHA256.init () in
     let h =
-      Binable.to_string (module Stable.Latest) v
+      Bin_prot.Writer.to_string Hash_input.bin_writer_t (Hash_input.of_stable v)
       |> Digestif.SHA256.feed_string h
     in
     Digestif.SHA256.get h |> Aux_hash.of_sha256
@@ -332,7 +368,7 @@ module Stable = struct
       { scan_state :
           ( Ledger_proof.Stable.V3.t
           , Transaction_with_witness.Stable.V4.t )
-          Parallel_scan.State.Stable.V1.t
+          Parallel_scan.State.Stable.V2.t
       ; previous_incomplete_zkapp_updates :
           Transaction_with_witness.Stable.V4.t list
           * [ `Border_block_continued_in_the_next_tree of bool ]
@@ -346,7 +382,8 @@ module Stable = struct
           Ledger_proof_with_hash.hash x )
         ~tx_witness_hash:(fun (x : Transaction_with_witness.Stable.V4.t) ->
           Transaction_with_witness.hash x )
-        (t.scan_state, t.previous_incomplete_zkapp_updates)
+        ( Parallel_scan.State.of_stable t.scan_state
+        , t.previous_incomplete_zkapp_updates )
   end
 
   module V3 = struct
@@ -364,9 +401,11 @@ module Stable = struct
         ({ scan_state; previous_incomplete_zkapp_updates = updates, continued } :
           t ) : Latest.t =
       { scan_state =
-          Parallel_scan.State.map scan_state
-            ~f1:Ledger_proof.Stable.V2.to_latest
-            ~f2:Transaction_with_witness.Stable.V3.to_latest
+          Parallel_scan.State.Stable.V1.to_latest scan_state
+          |> Parallel_scan.State.of_stable
+          |> Parallel_scan.State.map ~f1:Ledger_proof.Stable.V2.to_latest
+               ~f2:Transaction_with_witness.Stable.V3.to_latest
+          |> Parallel_scan.State.to_stable
       ; previous_incomplete_zkapp_updates =
           ( List.map updates ~f:Transaction_with_witness.Stable.V3.to_latest
           , continued )
@@ -747,14 +786,14 @@ struct
     in
     let%bind.Deferred res =
       Fold.fold_chronological_until tree ~init:(None, None)
-        ~f_merge:(fun acc (_weight, job) ->
+        ~f_merge:(fun acc job ->
           let open Container.Continue_or_stop in
           match%map.Deferred fold_step_a acc job with
           | Ok next ->
               Continue next
           | e ->
               Stop e )
-        ~f_base:(fun acc (_weight, job) ->
+        ~f_base:(fun acc job ->
           let open Container.Continue_or_stop in
           match%map.Deferred fold_step_d acc job with
           | Ok next ->
@@ -1718,7 +1757,9 @@ let write_all_proofs_to_disk ~signature_kind ~proof_cache_db
     }
   in
   { scan_state =
-      Parallel_scan.State.map uncached ~f1
+      Parallel_scan.State.map
+        (Parallel_scan.State.of_stable uncached)
+        ~f1
         ~f2:
           (Transaction_with_witness.write_all_proofs_to_disk ~signature_kind
              ~proof_cache_db )
@@ -1741,6 +1782,7 @@ let read_all_proofs_from_disk
   let scan_state =
     Parallel_scan.State.map ~f1
       ~f2:Transaction_with_witness.read_all_proofs_from_disk cached
+    |> Parallel_scan.State.to_stable
   in
   Stable.Latest.
     { scan_state
@@ -1775,16 +1817,17 @@ let bin_writer_stable : t Bin_prot.Type_class.writer =
             (Transaction_with_witness.read_all_proofs_from_disk x) )
     }
   in
-  let scan_state = Parallel_scan.State.Stable.V1.bin_writer_t merge base in
+  let scan_state = Parallel_scan.State.Stable.V2.bin_writer_t merge base in
   let tx_list = Bin_prot.Type_class.bin_writer_list base in
   let border_status = Border_status.bin_writer_t in
   { size =
       (fun { scan_state = s; previous_incomplete_zkapp_updates = txs, border } ->
-        scan_state.size s + tx_list.size txs + border_status.size border )
+        scan_state.size (Parallel_scan.State.to_stable s)
+        + tx_list.size txs + border_status.size border )
   ; write =
       (fun buf ~pos
            { scan_state = s; previous_incomplete_zkapp_updates = txs, border } ->
-        let pos = scan_state.write buf ~pos s in
+        let pos = scan_state.write buf ~pos (Parallel_scan.State.to_stable s) in
         let pos = tx_list.write buf ~pos txs in
         border_status.write buf ~pos border )
   }
