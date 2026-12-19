@@ -692,23 +692,7 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
   let global_slot = Consensus_state.global_slot_since_genesis consensus_state in
   let body = Block.body block in
   let apply_start_time = Core.Time.now () in
-  let%bind.Deferred.Result body_reference =
-    match skip_staged_ledger_verification with
-    | Some `All ->
-        (* Block was already validated before persistence; body reference
-           cannot have changed. Skip the expensive proof deserialization
-           and hashing. *)
-        Deferred.Result.return
-          (Blockchain_state.body_reference blockchain_state)
-    | _ ->
-        if
-          body_matches_reference ~header
-            (Staged_ledger_diff.Body.read_all_proofs_from_disk body)
-        then
-          Deferred.Result.return
-            (Blockchain_state.body_reference blockchain_state)
-        else Deferred.Result.fail `Invalid_body_reference
-  in
+  let body_reference = Blockchain_state.body_reference blockchain_state in
   let parent_body_hash =
     Protocol_state.(Body.hash @@ body parent_protocol_state)
   in

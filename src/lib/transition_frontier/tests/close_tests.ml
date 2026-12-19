@@ -119,8 +119,7 @@ let%test_module "Building on a closed frontier" =
               | Ok _ ->
                   failwith "the build succeeded"
               | Error
-                  ( `Invalid_staged_ledger_diff _
-                  | `Invalid_staged_ledger_hash _
-                  | `Invalid_body_reference ) ->
+                  (`Invalid_staged_ledger_diff _ | `Invalid_staged_ledger_hash _)
+                ->
                   failwith "the build failed without raising" ) )
   end )

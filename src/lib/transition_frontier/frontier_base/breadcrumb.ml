@@ -145,18 +145,6 @@ let build_or_raise ?skip_staged_ledger_verification ?transaction_pool_proxy
                  (Mina_block.Validated.lift fully_valid_block)
                ~staged_ledger:transitioned_staged_ledger ~accounts_created
                ~just_emitted_a_proof ~transition_receipt_time )
-      | Error `Invalid_body_reference ->
-          let message = "invalid body reference" in
-          let%map () =
-            match sender with
-            | None | Some Envelope.Sender.Local ->
-                return ()
-            | Some (Envelope.Sender.Remote peer) ->
-                Trust_system.(
-                  record trust_system logger peer
-                    Actions.(Gossiped_invalid_transition, Some (message, [])))
-          in
-          Error `Invalid_body_reference
       | Error (`Invalid_staged_ledger_diff errors) ->
           let reasons =
             String.concat ~sep:" && "
@@ -566,8 +554,6 @@ module For_tests = struct
           failwithf !"Invalid staged ledger diff: %{sexp:Error.t}" e ()
       | Error (`Invalid_staged_ledger_hash e) ->
           failwithf !"Invalid staged ledger hash: %{sexp:Error.t}" e ()
-      | Error `Invalid_body_reference ->
-          failwith "Invalid body reference"
 
   let gen_non_deferred ?logger ~precomputed_values ~verifier ?trust_system
       ~accounts_with_secret_keys () =
