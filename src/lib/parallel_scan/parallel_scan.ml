@@ -213,18 +213,13 @@ end
 
 (**View of a job for json output*)
 module Job_view = struct
-  module Extra = struct
-    type t = { seq_no : Sequence_number.t; status : Job_status.t }
-    [@@deriving sexp]
-  end
-
   module Node = struct
     type 'a t =
       | BEmpty
-      | BFull of ('a * Extra.t)
+      | BFull of ('a * Job_status.t)
       | MEmpty
       | MPart of 'a
-      | MFull of ('a * 'a * Extra.t)
+      | MFull of ('a * 'a * Job_status.t)
     [@@deriving sexp]
   end
 
@@ -639,8 +634,8 @@ module Tree = struct
             Job_view.Node.MEmpty
         | Part a ->
             MPart (fa a)
-        | Full { left; right; seq_no; status } ->
-            MFull (fa left, fa right, { Job_view.Extra.status; seq_no })
+        | Full { left; right; seq_no = _; status } ->
+            MFull (fa left, fa right, status)
       in
       view :: acc
     in
@@ -649,8 +644,8 @@ module Tree = struct
         match a with
         | Base.Job.Empty ->
             Job_view.Node.BEmpty
-        | Full { seq_no; status; job } ->
-            BFull (fd job, { seq_no; status })
+        | Full { seq_no = _; status; job } ->
+            BFull (fd job, status)
       in
       view :: acc
     in

@@ -182,18 +182,13 @@ module Tree_metrics : sig
 end
 
 module Job_view : sig
-  module Extra : sig
-    type t = { seq_no : Sequence_number.t; status : Job_status.t }
-    [@@deriving sexp]
-  end
-
   module Node : sig
     type 'a t =
       | BEmpty
-      | BFull of ('a * Extra.t)
+      | BFull of ('a * Job_status.t)
       | MEmpty
       | MPart of 'a
-      | MFull of ('a * 'a * Extra.t)
+      | MFull of ('a * 'a * Job_status.t)
     [@@deriving sexp]
   end
 
