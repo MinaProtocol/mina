@@ -16,7 +16,6 @@ let transactions_impl ~get_transactions ~constraint_constants header
   get_transactions ~constraint_constants ~coinbase_receiver
     ~supercharge_coinbase staged_ledger_diff
   |> Result.map_error ~f:Staged_ledger.Pre_diff_info.Error.to_error
-  |> Or_error.ok_exn
 
 [%%versioned
 module Stable = struct
@@ -36,6 +35,7 @@ module Stable = struct
         ~get_transactions:Staged_ledger.Pre_diff_info.get_transactions_stable
         ~constraint_constants block.header
         (Staged_ledger_diff.Body.Stable.Latest.staged_ledger_diff block.body)
+      |> Or_error.ok_exn
 
     module Creatable = struct
       let id = "block"
@@ -100,11 +100,14 @@ let timestamp block =
   block |> header |> Header.protocol_state |> Protocol_state.blockchain_state
   |> Blockchain_state.timestamp
 
-let transactions ~constraint_constants block =
+let transactions_or_error ~constraint_constants block =
   transactions_impl
     ~get_transactions:Staged_ledger.Pre_diff_info.get_transactions
     ~constraint_constants block.header
     (Staged_ledger_diff.Body.staged_ledger_diff block.body)
+
+let transactions ~constraint_constants block =
+  transactions_or_error ~constraint_constants block |> Or_error.ok_exn
 
 let account_ids_accessed ~constraint_constants t =
   let transactions = transactions ~constraint_constants t in
