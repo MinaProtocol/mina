@@ -3284,10 +3284,13 @@ module Make_str (A : Wire_types.Concrete) = struct
             }
           ~state_body t
       in
-      [%with_label_ "Check target coinbase stack"] (fun () ->
-          Pending_coinbase.Stack.equal_var pending_coinbase_stack
-            statement.target.pending_coinbase_stack
-          >>= Boolean.Assert.is_true )
+      let%map () =
+        [%with_label_ "Check target coinbase stack"] (fun () ->
+            Pending_coinbase.Stack.equal_var pending_coinbase_stack
+              statement.target.pending_coinbase_stack
+            >>= Boolean.Assert.is_true )
+      in
+      statement
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
@@ -3295,10 +3298,13 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; prevs = []
       ; main =
           (fun { public_input = () } ->
-            let x = Statement_request.witness () in
-            Run.run_checked (main ~signature_kind ~constraint_constants x) ;
+            let statement =
+              Run.run_checked
+                (main ~signature_kind ~constraint_constants
+                   (Statement_request.witness ()) )
+            in
             { previous_proof_statements = []
-            ; public_output = x
+            ; public_output = statement
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3701,18 +3707,20 @@ module Make_str (A : Wire_types.Concrete) = struct
         ~connecting_ledger_right:target_first_pass_ledger
     in
     let open Tick in
-    ignore
-      ( Or_error.ok_exn
-          (run_and_check
-             (handle
-                (fun () ->
-                  Checked.map ~f:As_prover.return
-                    (let open Checked in
-                    exists Statement.With_sok.typ
-                      ~compute:(As_prover.return statement)
-                    >>= Base.main ~signature_kind ~constraint_constants) )
-                handler ) )
-        : unit )
+    let proved =
+      Or_error.ok_exn
+        (run_and_check
+           (handle
+              (fun () ->
+                Checked.map
+                  ~f:(As_prover.read Statement.With_sok.typ)
+                  (let open Checked in
+                  exists Statement.With_sok.typ
+                    ~compute:(As_prover.return statement)
+                  >>= Base.main ~signature_kind ~constraint_constants) )
+              handler ) )
+    in
+    Or_error.ok_exn (Statement_request.check_proved ~expected:statement proved)
 
   let check_transaction ~signature_kind ?preeval ~constraint_constants
       ~sok_message ~source_first_pass_ledger ~target_first_pass_ledger
@@ -3865,7 +3873,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         handler
     in
     generate_auxiliary_input ~input_typ:Statement.With_sok.typ
-      ~return_typ:Typ.unit main statement
+      ~return_typ:Statement.With_sok.typ main statement
 
   let generate_transaction_witness ~signature_kind ?preeval
       ~constraint_constants ~sok_message ~source_first_pass_ledger
@@ -3912,7 +3920,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   let base_constraint_system ~signature_kind ~constraint_constants =
     Base.(
       Tick.constraint_system ~input_typ:Statement.With_sok.typ
-        ~return_typ:Tick.Typ.unit
+        ~return_typ:Statement.With_sok.typ
         (main ~signature_kind ~constraint_constants))
 
   (** Return the constraint system for the zkapp-opt_signed-opt_signed circuit. *)
