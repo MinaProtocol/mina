@@ -180,8 +180,13 @@ let%test_module "filling the scan state" =
       let s = apply_exn (partially_filled ()) ~slots:0 ~jobs:32 in
       assert (Or_error.is_error (apply s ~slots:48 ~jobs:0))
 
-    let%test_unit "leaving a slot free without its work is accepted" =
-      let s = apply_exn (partially_filled ()) ~slots:31 ~jobs:0 in
+    let%test_unit "leaving more work than space is rejected" =
+      let s = partially_filled () in
+      assert (Or_error.is_error (apply s ~slots:31 ~jobs:0)) ;
+      assert (Or_error.is_error (apply s ~slots:31 ~jobs:60))
+
+    let%test_unit "leaving as much work as space is accepted" =
+      let s = apply_exn (partially_filled ()) ~slots:31 ~jobs:62 in
       assert_still_emits s ~blocks:30
 
     let%test_unit "filling the tree with all of its work is accepted" =
