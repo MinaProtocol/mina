@@ -4573,6 +4573,27 @@ module Make_str (A : Wire_types.Concrete) = struct
   end
 
   module For_tests = struct
+    let check_zkapp_command_segment ~signature_kind ~constraint_constants
+        ~(statement : Statement.With_sok.t) ~witness ~spec =
+      let open Tick in
+      let main () =
+        let%map proved =
+          make_checked (fun () ->
+              let proved, _, _ =
+                Base.Zkapp_command_snark.main ~signature_kind ~witness
+                  (Zkapp_command_segment.Basic.to_single_list spec)
+                  ~constraint_constants
+                  (Statement_request.witness_inputs ())
+              in
+              proved )
+        in
+        As_prover.read Statement.With_sok.typ proved
+      in
+      let unhandled _ = Snarky_backendless.Request.unhandled in
+      run_and_check
+        (handle main (Statement_request.handle ~statement unhandled))
+      |> Or_error.bind ~f:(Statement_request.check_proved ~expected:statement)
+
     module Spec = struct
       type t =
         { fee : Currency.Fee.t

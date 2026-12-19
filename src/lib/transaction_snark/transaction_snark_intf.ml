@@ -343,6 +343,16 @@ module type Full = sig
   end
 
   module For_tests : sig
+    (** Run the circuit for a zkApp segment without proving it, and check that
+        it returns [statement]. The proof of a [Proved] segment isn't checked. *)
+    val check_zkapp_command_segment :
+         signature_kind:Mina_signature_kind.t
+      -> constraint_constants:Genesis_constants.Constraint_constants.t
+      -> statement:Statement.With_sok.t
+      -> witness:Zkapp_command_segment.Witness.t
+      -> spec:Zkapp_command_segment.Basic.t
+      -> unit Or_error.t
+
     module Deploy_snapp_spec : sig
       type t =
         { fee : Currency.Fee.t
