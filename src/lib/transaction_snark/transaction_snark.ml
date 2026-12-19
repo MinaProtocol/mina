@@ -2079,13 +2079,6 @@ module Make_str (A : Wire_types.Concrete) = struct
             ~else_:statement.target.local_state.stack_frame
         in
         with_label __LOC__ (fun () ->
-            Local_state.Checked.assert_equal statement.target.local_state
-              { local with
-                stack_frame = local_state_ledger
-              ; call_stack = local.call_stack.hash
-              ; ledger = fst local.ledger
-              } ) ;
-        with_label __LOC__ (fun () ->
             run_checked
               (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
                  statement.connecting_ledger_right ) ) ;
@@ -2097,10 +2090,15 @@ module Make_str (A : Wire_types.Concrete) = struct
         with_label __LOC__ (fun () ->
             Boolean.Assert.is_true (Boolean.not overflow) ) ;
         let target : Mina_state.Registers.Checked.t =
-          { statement.target with
-            first_pass_ledger = fst global.first_pass_ledger
+          { first_pass_ledger = fst global.first_pass_ledger
           ; second_pass_ledger = fst global.second_pass_ledger
           ; pending_coinbase_stack
+          ; local_state =
+              { local with
+                stack_frame = local_state_ledger
+              ; call_stack = local.call_stack.hash
+              ; ledger = fst local.ledger
+              }
           ; fee_excess =
               (* The global state starts from the source register's excess (see
                  [init] above) and accumulates this segment's fees into it, so
