@@ -62,6 +62,15 @@ module Base = struct
   module Record = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'base t =
+          { job : 'base
+          ; seq_no : Sequence_number.Stable.V1.t
+          ; status : Job_status.Stable.V1.t
+          }
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'base t =
           { job : 'base
@@ -69,6 +78,9 @@ module Base = struct
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        let to_latest ({ job; seq_no; status } : 'base t) : 'base V2.t =
+          { job; seq_no; status }
       end
     end]
 
@@ -78,9 +90,20 @@ module Base = struct
   module Job = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'base t = Empty | Full of 'base Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'base t = Empty | Full of 'base Record.Stable.V1.t
         [@@deriving sexp]
+
+        let to_latest : 'base t -> 'base V2.t = function
+          | Empty ->
+              Empty
+          | Full r ->
+              Full (Record.Stable.V1.to_latest r)
       end
     end]
 
@@ -93,14 +116,15 @@ module Base = struct
   [%%versioned
   module Stable = struct
     module V2 = struct
-      type 'base t = 'base Job.Stable.V1.t [@@deriving sexp]
+      type 'base t = 'base Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 = struct
       type 'base t = Weight.Stable.V1.t * 'base Job.Stable.V1.t
       [@@deriving sexp]
 
-      let to_latest ((_, job) : 'base t) : 'base V2.t = job
+      let to_latest ((_, job) : 'base t) : 'base V2.t =
+        Job.Stable.V1.to_latest job
     end
   end]
 
@@ -112,6 +136,16 @@ module Merge = struct
   module Record = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'merge t =
+          { left : 'merge
+          ; right : 'merge
+          ; seq_no : Sequence_number.Stable.V1.t
+          ; status : Job_status.Stable.V1.t
+          }
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'merge t =
           { left : 'merge
@@ -120,6 +154,10 @@ module Merge = struct
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        let to_latest ({ left; right; seq_no; status } : 'merge t) : 'merge V2.t
+            =
+          { left; right; seq_no; status }
       end
     end]
 
@@ -130,12 +168,28 @@ module Merge = struct
   module Job = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'merge t =
+          | Empty
+          | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
+          | Full of 'merge Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'merge t =
           | Empty
           | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
           | Full of 'merge Record.Stable.V1.t
         [@@deriving sexp]
+
+        let to_latest : 'merge t -> 'merge V2.t = function
+          | Empty ->
+              Empty
+          | Part x ->
+              Part x
+          | Full r ->
+              Full (Record.Stable.V1.to_latest r)
       end
     end]
 
@@ -160,7 +214,7 @@ module Merge = struct
   [%%versioned
   module Stable = struct
     module V2 = struct
-      type 'merge t = 'merge Job.Stable.V1.t [@@deriving sexp]
+      type 'merge t = 'merge Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 = struct
@@ -168,7 +222,8 @@ module Merge = struct
         (Weight.Stable.V1.t * Weight.Stable.V1.t) * 'merge Job.Stable.V1.t
       [@@deriving sexp]
 
-      let to_latest ((_, job) : 'merge t) : 'merge V2.t = job
+      let to_latest ((_, job) : 'merge t) : 'merge V2.t =
+        Job.Stable.V1.to_latest job
     end
   end]
 
@@ -765,7 +820,11 @@ module T = struct
                     ~f:
                       (Tree.map
                          ~f_merge:(fun (weights, job) ->
-                           (weights, drop_completed job) )
+                           match job with
+                           | Merge.Job.Stable.V1.Full { status = Done; _ } ->
+                               (weights, Merge.Job.Stable.V1.Empty)
+                           | _ ->
+                               (weights, job) )
                          ~f_base:Fn.id )
               }
 
