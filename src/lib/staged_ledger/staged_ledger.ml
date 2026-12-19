@@ -4475,13 +4475,14 @@ let%test_module "staged ledger tests" =
             , state_hashes.state_body_hash |> Option.value_exn )
           in
           let%bind _ =
-            create_and_apply_with_state_body_hash ~winner:delegator.public_key
-              ~coinbase_receiver:coinbase_receiver.public_key sl
-              ~current_state_view
+            create_and_apply_with_state_body_hash
+              ~winner:(Account.public_key delegator)
+              ~coinbase_receiver:(Account.public_key coinbase_receiver)
+              sl ~current_state_view
               ~global_slot:
                 (Mina_numbers.Global_slot_since_genesis.of_int block_count)
               ~state_and_body_hash ~signature_kind Sequence.empty
-              (stmt_to_work_zero_fee ~prover:self.public_key)
+              (stmt_to_work_zero_fee ~prover:(Account.public_key self))
           in
           check_receiver_account !sl block_count ;
           return () )
@@ -5198,7 +5199,7 @@ let%test_module "staged ledger tests" =
         ?(update = Account_update.Update.noop) ~(account : Account.t)
         ~(authorization : Account_update.Authorization_kind.t) () =
       Zkapp_command_builder.mk_node
-        { public_key = account.public_key
+        { public_key = Account.public_key account
         ; token_id = account.token_id
         ; update
         ; balance_change = Amount.Signed.zero
@@ -5237,7 +5238,9 @@ let%test_module "staged ledger tests" =
           let%bind.Async.Deferred vk_b = vk_b in
           let keymap =
             Public_key.Compressed.Map.of_alist_exn
-              [ (a.public_key, privkey_a); (b.public_key, privkey_b) ]
+              [ (Account.public_key a, privkey_a)
+              ; (Account.public_key b, privkey_b)
+              ]
           in
           lift_deferred_zkapp_commands
             [ (* command from A that sets a new verification key *)
@@ -5248,7 +5251,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 0)
                     [ mk_basic_node ~account:a ~authorization:Signature
                         ~update:
@@ -5266,7 +5269,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 1)
                     [ mk_basic_node ~account:b ~authorization:Signature
                         ~update:
@@ -5284,7 +5287,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 2)
                     [ mk_basic_node ~account:a ~authorization:(Proof vk_a.hash)
                         ()
@@ -5307,7 +5310,8 @@ let%test_module "staged ledger tests" =
           in
           let%bind.Async.Deferred vk_b = vk_b in
           let keymap =
-            Public_key.Compressed.Map.of_alist_exn [ (a.public_key, privkey_a) ]
+            Public_key.Compressed.Map.of_alist_exn
+              [ (Account.public_key a, privkey_a) ]
           in
           lift_deferred_zkapp_commands
             [ (* successful command from A that sets verification key *)
@@ -5318,7 +5322,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 0)
                     [ mk_basic_node ~account:a ~authorization:Signature
                         ~update:
@@ -5337,7 +5341,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 1)
                     [ mk_basic_node ~account:a ~authorization:Signature
                         ~preconditions:
@@ -5361,7 +5365,7 @@ let%test_module "staged ledger tests" =
                       (Fee.to_nanomina_int
                          Genesis_constants.For_unit_tests.t
                            .minimum_user_command_fee )
-                    ~fee_payer_pk:a.public_key
+                    ~fee_payer_pk:(Account.public_key a)
                     ~fee_payer_nonce:(Unsigned.UInt32.of_int 2)
                     [ mk_basic_node ~account:a ~authorization:(Proof vk_a.hash)
                         ()

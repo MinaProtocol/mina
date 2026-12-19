@@ -205,6 +205,7 @@ module Mina_base = struct
   include Assert_equal0V1 (O.Account_id.Digest.Stable) (W.Account_id.Digest)
   include Assert_equal0V2 (O.Account_id.Stable) (W.Account_id)
   include Assert_equal0V2 (O.Token_id.Stable) (W.Token_id)
+  include Assert_equal0V1 (O.Public_key_hash.Stable) (W.Public_key_hash)
   include Assert_equal1V2 (O.Zkapp_state.V.Stable) (W.Zkapp_state.V)
   include
     Assert_equal1V1

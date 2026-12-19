@@ -1318,8 +1318,8 @@ let update_helper :
       && num_completed_jobs < required_jobs_for_current_tree )
       ~message:
         (sprintf
-           !"Insufficient jobs (Data count %d): Required- %d got- %d"
-           data_count required_jobs_for_current_tree num_completed_jobs )
+           !"Data (%d) fills the current tree with %d of its %d jobs"
+           data_count num_completed_jobs required_jobs_for_current_tree )
   in
   let jobs1, jobs2 =
     List.split_n completed_jobs required_jobs_for_current_tree

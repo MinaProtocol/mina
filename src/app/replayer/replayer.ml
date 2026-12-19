@@ -1427,7 +1427,7 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
           in
           List.iter accounts_accessed ~f:(fun (index, account) ->
               let account_id =
-                Account_id.create account.public_key account.token_id
+                Account_id.create (Account.public_key account) account.token_id
               in
               let index_in_ledger =
                 Ledger.index_of_account_exn ledger account_id

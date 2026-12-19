@@ -195,7 +195,7 @@ module Accounts = struct
         failwithf
           "account %s is not staking, which the runtime config cannot represent"
           (Signature_lib.Public_key.Compressed.to_base58_check
-             account.public_key )
+             (Account.public_key account) )
           () ;
       let timing =
         match account.timing with
@@ -293,7 +293,8 @@ module Accounts = struct
             } )
       in
       { pk =
-          Signature_lib.Public_key.Compressed.to_base58_check account.public_key
+          Signature_lib.Public_key.Compressed.to_base58_check
+            (Account.public_key account)
       ; sk = Option.map ~f:Signature_lib.Private_key.to_base58_check sk
       ; balance = account.balance
       ; delegate =
@@ -684,7 +685,9 @@ let%test_module "Runtime config" =
       in
       (* test field-by-field, to track down any errors *)
       assert (
-        Public_key.Compressed.equal account.public_key test_account.public_key ) ;
+        Public_key.Compressed.equal
+          (Account.public_key account)
+          (Account.public_key test_account) ) ;
       assert (Token_id.equal account.token_id test_account.token_id) ;
       assert (
         Account.Token_symbol.equal account.token_symbol

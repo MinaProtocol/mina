@@ -29,6 +29,8 @@ let () =
         ( "accounts"
         , [ test_case "Test fine-tuning of the account generation." `Quick
               fine_tuning_of_the_account_generation
+          ; test_case "Checked account hash agrees with unchecked." `Quick
+              checked_hash_agrees_with_unchecked
           ; test_case "Cliff amount is immediately released at cliff time."
               `Quick cliff_amount_is_immediately_released_at_cliff_time
           ; test_case
@@ -152,6 +154,18 @@ let () =
           ; test_case "Checked-unchecked equivalenece in zkApp command" `Quick
               checked_unchecked_equivalence_zkapp_command
           ; test_case "JSON roundtrip" `Quick json_roundtrip
+          ] )
+    ; Public_key_hash_test.
+        ( "public key hashes"
+        , [ test_case "Base58Check round trips" `Quick base58_check_round_trips
+          ; test_case "JSON round trips" `Quick json_round_trips
+          ; test_case "Base58Check is stable" `Quick base58_check_stable
+          ; test_case "A public key does not decode as a hash" `Quick
+              public_key_is_rejected
+          ; test_case "Hash of a public key is stable" `Quick
+              of_public_key_stable
+          ; test_case "Checked hash agrees with unchecked" `Quick
+              checked_agrees_with_unchecked
           ] )
     ; Signature_test.
         ( "signatures"

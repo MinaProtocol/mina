@@ -1501,7 +1501,7 @@ module AccountObj = struct
       let%bind is_staking = is_staking in
       let%bind voting_for = voting_for in
       let%map permissions = permissions in
-      { Account.public_key
+      { Account.public_key = Hashed_public_key.of_public_key public_key
       ; token_id
       ; token_symbol
       ; nonce
@@ -1529,7 +1529,7 @@ module AccountObj = struct
         ; permissions
         ; zkapp
         } =
-      { Account.Poly.public_key
+      { Account.Poly.public_key = public_key.curve_point
       ; token_id
       ; token_symbol = Some token_symbol
       ; nonce = Some nonce

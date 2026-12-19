@@ -100,7 +100,7 @@ end = struct
 
   let gen = Mina_base.Account.key_gen
 
-  let empty : t = Mina_base.Account.empty.public_key
+  let empty : t = Mina_base.Account.empty.public_key.curve_point
 
   let gen_keys num_keys =
     Quickcheck.random_value (Quickcheck.Generator.list_with_length num_keys gen)
@@ -202,7 +202,7 @@ end = struct
   let token Mina_base.Account.{ token_id; _ } = token_id
 
   let identifier ({ public_key; token_id; _ } : t) =
-    Account_id.create public_key token_id
+    Account_id.create public_key.curve_point token_id
 end
 
 module Hash_arg = struct
