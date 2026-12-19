@@ -79,6 +79,28 @@ let%test_module "state operations" =
       assert (Or_error.is_error (validate s ~max_base_jobs:16 ~delay:2)) ;
       assert (Or_error.is_error (validate s ~max_base_jobs:8 ~delay:1))
 
+    let%test_unit "validate rejects trees with the wrong depth" =
+      let s = full_state ~max_base_jobs:8 ~delay:2 ~blocks:11 in
+      let with_max_base_jobs max_base_jobs =
+        match [%sexp_of: (int, int) State.t] s with
+        | List fields ->
+            List.map fields ~f:(function
+              | Sexp.List [ Atom "max_base_jobs"; _ ] ->
+                  [%sexp "max_base_jobs", (max_base_jobs : int)]
+              | field ->
+                  field )
+            |> fun fields -> [%of_sexp: (int, int) State.t] (List fields)
+        | Atom _ ->
+            assert false
+      in
+      assert (Or_error.is_ok (validate s ~max_base_jobs:8 ~delay:2)) ;
+      List.iter [ 4; 16 ] ~f:(fun max_base_jobs ->
+          assert (
+            Or_error.is_error
+              (validate
+                 (with_max_base_jobs max_base_jobs)
+                 ~max_base_jobs ~delay:2 ) ) )
+
     (* --- State.map --- *)
     let%test_unit "State.map preserves structure" =
       let s = empty ~max_base_jobs:4 ~delay:1 in
