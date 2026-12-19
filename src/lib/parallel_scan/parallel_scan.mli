@@ -70,11 +70,7 @@ module Base : sig
     [%%versioned:
     module Stable : sig
       module V2 : sig
-        type 'base t =
-          { job : 'base
-          ; seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
+        type 'base t = { job : 'base; status : Job_status.Stable.V1.t }
         [@@deriving sexp]
       end
 
@@ -130,11 +126,7 @@ module Merge : sig
     module Stable : sig
       module V2 : sig
         type 'merge t =
-          { left : 'merge
-          ; right : 'merge
-          ; seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
+          { left : 'merge; right : 'merge; status : Job_status.Stable.V1.t }
         [@@deriving sexp]
       end
 
