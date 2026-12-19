@@ -2078,10 +2078,6 @@ module Make_str (A : Wire_types.Concrete) = struct
             ~then_:(Inputs.Stack_frame.hash local.stack_frame)
             ~else_:statement.target.local_state.stack_frame
         in
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
-                 statement.connecting_ledger_right ) ) ;
         let total_currency, `Overflow overflow =
           run_checked
             (Amount.Checked.add_signed_flagged statement.source.total_currency
@@ -2114,7 +2110,10 @@ module Make_str (A : Wire_types.Concrete) = struct
               statement.source.blockchain_snarked_up_to_height
           }
         in
-        ( { statement with target }
+        ( { statement with
+            target
+          ; connecting_ledger_right = statement.connecting_ledger_left
+          }
         , Stdlib.( ! ) zkapp_input
         , `Must_verify (Stdlib.( ! ) must_verify) )
 
