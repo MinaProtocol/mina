@@ -73,7 +73,6 @@ let mk_scan_state_base_node
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) :
     Transaction_snark_scan_state.Transaction_with_witness.t Parallel_scan.Base.t
     =
-  let weight : Parallel_scan.Weight.t = { base = 42; merge = 99 } in
   let job :
       Transaction_snark_scan_state.Transaction_with_witness.t
       Parallel_scan.Base.Job.t =
@@ -139,7 +138,7 @@ let mk_scan_state_base_node
     in
     Full record
   in
-  (weight, job)
+  job
 
 let scan_state_base_node_coinbase =
   let varying : Mina_transaction_logic.Transaction_applied.Varying.t =
@@ -230,8 +229,6 @@ let scan_state_base_node_zkapp ~constraint_constants ~zkapp_command =
 let scan_state_merge_node ~proof_cache_db :
     Transaction_snark_scan_state.Ledger_proof_with_hash.t Parallel_scan.Merge.t
     =
-  let weight1 : Parallel_scan.Weight.t = { base = 42; merge = 99 } in
-  let weight2 : Parallel_scan.Weight.t = { base = 88; merge = 77 } in
   let job :
       Transaction_snark_scan_state.Ledger_proof_with_hash.t
       Parallel_scan.Merge.Job.t =
@@ -270,7 +267,7 @@ let scan_state_merge_node ~proof_cache_db :
     in
     Full { left; right; seq_no = 1; status = Todo }
   in
-  ((weight1, weight2), job)
+  job
 
 let protocol_state =
   (* size is fixed *)
@@ -471,8 +468,7 @@ let staged_ledger_diff =
     Yojson.Safe.from_string
       {json|
   {
-      "diff": [
-        {
+      "diff": {
           "completed_works": [],
           "commands": [
             {
@@ -672,18 +668,13 @@ let staged_ledger_diff =
               ]
             }
           ],
-          "coinbase": [
-            "One",
-            null
-          ],
+          "coinbase": null,
           "internal_command_statuses": [
             [
               "Applied"
             ]
           ]
-        },
-        null
-      ]
+        }
     }
       |json}
   in

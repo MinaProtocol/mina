@@ -18,6 +18,8 @@ let current = of_int @@ Protocol_version.(transaction current)
 
 let mesa = of_int 4
 
+let starlight = of_int 5
+
 let equal_to_current t = t = current
 
 let older_than_current t = t < current
