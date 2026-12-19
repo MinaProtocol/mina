@@ -501,6 +501,15 @@ type tag =
   , Nat.N1.n )
   Pickles.Tag.t
 
+let check_proved ~(expected : Protocol_state.Value.t) (proved : State_hash.t) =
+  let expected = (Protocol_state.hashes expected).state_hash in
+  if State_hash.equal expected proved then Ok ()
+  else
+    Or_error.errorf
+      !"Blockchain snark proved the state with hash %{sexp: State_hash.t}, but \
+        expected %{sexp: State_hash.t}"
+      proved expected
+
 let check w ?handler ~proof_level ~constraint_constants new_state_hash :
     unit Or_error.t =
   let open Tick in
@@ -595,9 +604,12 @@ end) : S = struct
 
   let step w ?handler new_state =
     let open Async in
-    let%map (_ : Protocol_state.Value.t), (), proof =
+    let%map proved, (), proof =
       step ~handler:(new_state_handler new_state (wrap_handler handler w)) ()
     in
+    Or_error.ok_exn
+      (check_proved ~expected:new_state
+         (Protocol_state.hashes proved).state_hash ) ;
     ((), (), proof)
 
   let constraint_system_digests =
