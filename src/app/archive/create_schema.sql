@@ -95,6 +95,7 @@ CREATE TABLE internal_commands
 , receiver_id   int                   NOT NULL REFERENCES public_keys(id)
 , fee           text                  NOT NULL
 , hash          text                  NOT NULL
+, fee_remainder text
 , UNIQUE (hash,command_type)
 );
 

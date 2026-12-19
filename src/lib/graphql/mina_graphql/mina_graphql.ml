@@ -1710,7 +1710,8 @@ module Mutations = struct
                 ~metadata:[ ("num_accounts", `Int num_accounts) ] ;
               let poll_span =
                 Time.Span.of_ms
-                  ( Float.of_int constraint_constants.block_window_duration_ms
+                  ( Float.of_int
+                      genesis_constants.protocol.block_window_duration_ms
                   /. 3.0 )
               in
               don't_wait_for
@@ -2371,7 +2372,8 @@ module Queries = struct
                        Types.AccountObj.Partial_account.of_full_account
                          ~breadcrumb account
                      in
-                     Types.AccountObj.lift mina account.public_key
+                     Types.AccountObj.lift mina
+                       (Account.public_key account)
                        partial_account
                      :: acct_objs ) )
         | None ->

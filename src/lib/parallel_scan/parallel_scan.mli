@@ -54,7 +54,7 @@ module Job_status : sig
   val to_string : t -> string
 end
 
-(**number of jobs that can be added to this tree. This number corresponding to a specific level of the tree. New jobs received is distributed across the tree based on this number. *)
+(**The weights that nodes had in V1 of the scan state, which nothing reads.*)
 module Weight : sig
   [%%versioned:
   module Stable : sig
@@ -92,9 +92,15 @@ module Base : sig
 
   [%%versioned:
   module Stable : sig
+    module V2 : sig
+      type 'base t = 'base Job.Stable.V1.t [@@deriving sexp]
+    end
+
     module V1 : sig
       type 'base t = Weight.Stable.V1.t * 'base Job.Stable.V1.t
       [@@deriving sexp]
+
+      val to_latest : 'base t -> 'base V2.t
     end
   end]
 end
@@ -131,10 +137,16 @@ module Merge : sig
 
   [%%versioned:
   module Stable : sig
+    module V2 : sig
+      type 'merge t = 'merge Job.Stable.V1.t [@@deriving sexp]
+    end
+
     module V1 : sig
       type 'merge t =
         (Weight.Stable.V1.t * Weight.Stable.V1.t) * 'merge Job.Stable.V1.t
       [@@deriving sexp]
+
+      val to_latest : 'merge t -> 'merge V2.t
     end
   end]
 end
@@ -210,10 +222,24 @@ end
 module State : sig
   [%%versioned:
   module Stable : sig
-    module V1 : sig
+    [@@@no_toplevel_latest_type]
+
+    module V2 : sig
       type nonrec ('merge, 'base) t [@@deriving sexp]
     end
+
+    module V1 : sig
+      type nonrec ('merge, 'base) t [@@deriving sexp]
+
+      val to_latest : ('merge, 'base) t -> ('merge, 'base) V2.t
+    end
   end]
+
+  type ('merge, 'base) t [@@deriving sexp]
+
+  val to_stable : ('merge, 'base) t -> ('merge, 'base) Stable.Latest.t
+
+  val of_stable : ('merge, 'base) Stable.Latest.t -> ('merge, 'base) t
 
   val map : ('a1, 'a2) t -> f1:('a1 -> 'b1) -> f2:('a2 -> 'b2) -> ('b1, 'b2) t
 
@@ -294,6 +320,10 @@ val view_jobs_with_position :
   -> ('merge -> 'c)
   -> ('base -> 'c)
   -> 'c Job_view.t list list
+
+(** The most trees the scan state can hold at once. A proof is only emitted
+    when it holds exactly this many. *)
+val max_trees : ('merge, 'base) State.t -> int
 
 (** Returns true only if the next 'd that could be enqueued is
 on a new tree*)

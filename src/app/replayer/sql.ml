@@ -341,6 +341,7 @@ module Internal_command = struct
     { typ : string
     ; receiver_id : int
     ; fee : int64
+    ; fee_remainder : int64 option
     ; block_id : int
     ; block_height : int64
     ; global_slot_since_genesis : int64
@@ -351,7 +352,8 @@ module Internal_command = struct
 
   let typ =
     Mina_caqti.Type_spec.custom_type ~to_hlist ~of_hlist
-      Caqti_type.[ string; int; int64; int; int64; int64; int; int ]
+      Caqti_type.
+        [ string; int; int64; option int64; int; int64; int64; int; int ]
 
   (* the transaction global slot since genesis is taken from the internal command's current block, mirroring
      the call to Staged_ledger.apply in Block_producer
@@ -360,7 +362,7 @@ module Internal_command = struct
     Mina_caqti.collect_req
       Caqti_type.(t2 int64 int)
       typ
-      {sql| SELECT command_type,receiver_id,fee,
+      {sql| SELECT command_type,receiver_id,fee,fee_remainder,
                    b.id,b.height,b.global_slot_since_genesis,
                    sequence_no,secondary_sequence_no
 
