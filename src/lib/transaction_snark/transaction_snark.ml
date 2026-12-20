@@ -3378,10 +3378,6 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let%bind () =
         make_checked (fun () ->
-            Local_state.Checked.assert_equal s.source.local_state
-              s1.source.local_state ;
-            Local_state.Checked.assert_equal s.target.local_state
-              s2.target.local_state ;
             Local_state.Checked.assert_equal_ignoring_ledger
               s1.target.local_state s2.source.local_state )
       in
@@ -3396,23 +3392,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Fee_excess.assert_equal_checked
                   s1.Statement.Poly.target.fee_excess
                   s2.Statement.Poly.source.fee_excess )
-          ; [%with_label_ "equal source fee excess"] (fun () ->
-                Fee_excess.assert_equal_checked s.source.fee_excess
-                  s1.source.fee_excess )
-          ; [%with_label_ "equal target fee excess"] (fun () ->
-                Fee_excess.assert_equal_checked s.target.fee_excess
-                  s2.target.fee_excess )
           ; [%with_label_ "total currency connects at the merge point"]
               (fun () ->
                 Amount.Checked.assert_equal
                   s1.Statement.Poly.target.total_currency
                   s2.Statement.Poly.source.total_currency )
-          ; [%with_label_ "equal source total currency"] (fun () ->
-                Amount.Checked.assert_equal s.source.total_currency
-                  s1.source.total_currency )
-          ; [%with_label_ "equal target total currency"] (fun () ->
-                Amount.Checked.assert_equal s.target.total_currency
-                  s2.target.total_currency )
           ; [%with_label_ "post-coinbase state connects at the merge point"]
               (fun () ->
                 Tick.Checked.all_unit
@@ -3426,53 +3410,18 @@ module Make_str (A : Wire_types.Concrete) = struct
                       s1.Statement.Poly.target.blockchain_snarked_up_to_height
                       s2.Statement.Poly.source.blockchain_snarked_up_to_height
                   ] )
-          ; [%with_label_ "equal source post-coinbase state"] (fun () ->
-                Tick.Checked.all_unit
-                  [ Frozen_ledger_hash.assert_equal
-                      s.source.ledger_after_coinbase
-                      s1.source.ledger_after_coinbase
-                  ; Amount.Checked.assert_equal
-                      s.source.total_supply_after_coinbase
-                      s1.source.total_supply_after_coinbase
-                  ; Mina_numbers.Length.Checked.Assert.equal
-                      s.source.blockchain_snarked_up_to_height
-                      s1.source.blockchain_snarked_up_to_height
-                  ] )
-          ; [%with_label_ "equal target post-coinbase state"] (fun () ->
-                Tick.Checked.all_unit
-                  [ Frozen_ledger_hash.assert_equal
-                      s.target.ledger_after_coinbase
-                      s2.target.ledger_after_coinbase
-                  ; Amount.Checked.assert_equal
-                      s.target.total_supply_after_coinbase
-                      s2.target.total_supply_after_coinbase
-                  ; Mina_numbers.Length.Checked.Assert.equal
-                      s.target.blockchain_snarked_up_to_height
-                      s2.target.blockchain_snarked_up_to_height
-                  ] )
-          ; [%with_label_ "equal source fee payment ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s.source.first_pass_ledger
-                  s1.source.first_pass_ledger )
-          ; [%with_label_ "equal target fee payment ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.target.first_pass_ledger
-                  s.target.first_pass_ledger )
-          ; [%with_label_ "equal source parties ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s.source.second_pass_ledger
-                  s1.source.second_pass_ledger )
-          ; [%with_label_ "equal target parties ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.target.second_pass_ledger
-                  s.target.second_pass_ledger )
-          ; [%with_label_ "equal connecting ledger left"] (fun () ->
-                Frozen_ledger_hash.assert_equal s1.connecting_ledger_left
-                  s.connecting_ledger_left )
-          ; [%with_label_ "equal connecting ledger right"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.connecting_ledger_right
-                  s.connecting_ledger_right )
           ; [%with_label_ "Ledger transitions are correct"] (fun () ->
                 Boolean.Assert.is_true valid_ledger )
           ]
       in
-      (s1, s2)
+      ( { s with
+          source = s1.source
+        ; target = s2.target
+        ; connecting_ledger_left = s1.connecting_ledger_left
+        ; connecting_ledger_right = s2.connecting_ledger_right
+        }
+      , s1
+      , s2 )
 
     let rule ~proof_level self : _ Pickles.Inductive_rule.t =
       let prev_must_verify =
@@ -3487,8 +3436,9 @@ module Make_str (A : Wire_types.Concrete) = struct
       ; prevs = [ self; self ]
       ; main =
           (fun { public_input = () } ->
-            let x = Statement_request.witness () in
-            let s1, s2 = Run.run_checked (main x) in
+            let statement, s1, s2 =
+              Run.run_checked (main (Statement_request.witness ()))
+            in
             let p1, p2 =
               Run.exists
                 Typ.(prover_value () * prover_value ())
@@ -3498,7 +3448,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 [ { public_input = s1; proof = p1; proof_must_verify = b }
                 ; { public_input = s2; proof = p2; proof_must_verify = b }
                 ]
-            ; public_output = x
+            ; public_output = statement
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3896,9 +3846,9 @@ module Make_str (A : Wire_types.Concrete) = struct
   let merge_constraint_system () =
     Merge.(
       Tick.constraint_system ~input_typ:Statement.With_sok.typ
-        ~return_typ:Tick.Typ.unit (fun x ->
+        ~return_typ:Statement.With_sok.typ (fun x ->
           let open Tick in
-          Checked.map ~f:ignore @@ main x ))
+          Checked.map ~f:(fun (statement, _, _) -> statement) @@ main x ))
 
   (** Return the constraint system for the transaction-base circuit. *)
   let base_constraint_system ~signature_kind ~constraint_constants =
