@@ -1766,8 +1766,7 @@ struct
             ~env ~shift:shift2
             (Composition_types.Step.Proof_state.Deferred_values.Plonk.In_circuit
              .to_wrap ~opt_none:Pickles_types.Opt.nothing ~false_:Boolean.false_
-               plonk )
-            combined_evals )
+               plonk ) )
     in
     (* == Step 11: Combine all checks and return == *)
     print_bool "xi_correct" xi_correct ;

@@ -38,7 +38,7 @@ module T = struct
 
   let create ~logger frontier =
     let best_tip_diff_logger =
-      Logger.create ~id:Logger.Logger_id.best_tip_diff ()
+      Logger.change_id logger ~id:Logger.Logger_id.best_tip_diff
     in
     ( { logger; best_tip_diff_logger }
     , { new_commands = breadcrumb_commands (Full_frontier.root frontier)
