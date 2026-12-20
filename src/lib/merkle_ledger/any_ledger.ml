@@ -22,6 +22,7 @@ module Make_base (Inputs : Intf.Inputs.Intf) :
      and type account_id := Inputs.Account_id.t
      and type hash := Inputs.Hash.t
      and type account_id_set := Inputs.Account_id.Set.t
+     and type hashed_account_id := Inputs.Hashed_account_id.t
      and type account := Inputs.Account.t = struct
   open Inputs
   module Location = Location
@@ -35,6 +36,7 @@ module Make_base (Inputs : Intf.Inputs.Intf) :
        and type token_id_set := Inputs.Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type root_hash := Hash.t
        and type account := Account.t
@@ -109,6 +111,12 @@ module Make_base (Inputs : Intf.Inputs.Intf) :
 
     let location_of_account_batch (T ((module Base), t)) =
       Base.location_of_account_batch t
+
+    let location_of_hashed_account (T ((module Base), t)) =
+      Base.location_of_hashed_account t
+
+    let location_of_hashed_account_batch (T ((module Base), t)) =
+      Base.location_of_hashed_account_batch t
 
     let fold_until (T ((module Base), t)) = Base.fold_until t
 

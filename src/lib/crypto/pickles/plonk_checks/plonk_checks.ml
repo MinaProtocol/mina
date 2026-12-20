@@ -165,9 +165,9 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
   let coefficients = Vector.to_array e.coefficients in
   let var (col, row) =
     let get_eval =
-      match (row : Scalars.curr_or_next) with Curr -> fst | Next -> snd
+      match (row : Kimchi_types.curr_or_next) with Curr -> fst | Next -> snd
     in
-    match[@warning "-4"] (col : Scalars.Column.t) with
+    match[@warning "-4"] (col : Kimchi_types.column) with
     | Witness i ->
         get_eval witness.(i)
     | Index Poseidon ->
@@ -220,6 +220,8 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
         get_eval (Opt.value_exn e.foreign_field_mul_lookup_selector)
     | LookupRuntimeSelector ->
         get_eval (Opt.value_exn e.runtime_lookup_table_selector)
+    | Z | Permutation _ ->
+        failwith "The permutation columns do not appear in the constant term"
   in
   let open F in
   let square x = x * x in

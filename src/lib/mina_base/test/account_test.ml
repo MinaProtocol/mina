@@ -296,3 +296,18 @@ let token_symbol_of_bits_to_bits_roundtrip () =
   let open Account.Token_symbol in
   Quickcheck.test ~trials:30 ~seed:(`Deterministic "") gen ~f:(fun x ->
       assert (String.equal (of_bits (to_bits x)) x) )
+
+let checked_hash_agrees_with_unchecked () =
+  let check =
+    Snark_params.Tick.Test.test_equal ~equal:Snark_params.Tick.Field.equal
+      ~sexp_of_t:Snark_params.Tick.Field.sexp_of_t Account.typ
+      Snark_params.Tick.Field.typ Account.Checked.digest Account.digest
+  in
+  check Account.empty ;
+  Quickcheck.test ~trials:20 Account.gen ~f:check
+
+let hashed_identifier_agrees_with_identifier () =
+  Quickcheck.test ~trials:50 Account.gen ~f:(fun account ->
+      [%test_eq: Hashed_account_id.t]
+        (Account.hashed_identifier account)
+        (Hashed_account_id.of_account_id (Account.identifier account)) )

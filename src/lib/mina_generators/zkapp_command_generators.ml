@@ -796,7 +796,7 @@ let gen_account_update_body_components (type a b c d) ?global_slot
               "gen_account_update_body: provided account has no zkapp field" ;
           return acct
   in
-  let public_key = account.public_key in
+  let public_key = Account.public_key account in
   let token_id = account.token_id in
   let%bind balance_change =
     match required_balance_change with
@@ -1709,7 +1709,9 @@ let gen_max_cost_zkapp_command_from ?memo ?fee_range ?pk ?(n_updates : int = 15)
                  | _ ->
                      None )
         in
-        let zkapp_pks = List.map zkapp_accounts ~f:(fun a -> a.public_key) in
+        let zkapp_pks =
+          List.map zkapp_accounts ~f:(fun a -> Account.public_key a)
+        in
         Quickcheck.Generator.(of_list zkapp_pks |> list_with_length n_updates)
   in
   let[@warning "-8"] (head :: tail) =
@@ -1977,18 +1979,18 @@ let%test_module _ =
           Account_id.Table.set account_state_tbl
             ~key:(Account.identifier zkapp_account)
             ~data:(zkapp_account, `Ordinary_participant) ;
-          (zkapp_account.public_key, sk)
+          (Account.public_key zkapp_account, sk)
         in
         let keymap =
-          (fee_payer_account.public_key, fee_payer_sk)
+          (Account.public_key fee_payer_account, fee_payer_sk)
           :: List.init 3 ~f:gen_account
           |> Public_key.Compressed.Map.of_alist_exn
         in
         let n_updates = 15 in
         let max_cost_cmd_gen =
           gen_max_cost_zkapp_command_from ~n_updates
-            ~fee_payer_pk:fee_payer_account.public_key ~account_state_tbl ~vk
-            ~genesis_constants ()
+            ~fee_payer_pk:(Account.public_key fee_payer_account)
+            ~account_state_tbl ~vk ~genesis_constants ()
         in
         gen_and_test_tx ~n_expected_updates:n_updates ~keymap max_cost_cmd_gen)
 
@@ -2019,12 +2021,12 @@ let%test_module _ =
           Account_id.Table.set account_state_tbl
             ~key:(Account.identifier zkapp_account)
             ~data:(zkapp_account, `Ordinary_participant) ;
-          (zkapp_account.public_key, sk)
+          (Account.public_key zkapp_account, sk)
         in
         let zkapp_accounts = List.init 3 ~f:gen_account in
         let focal_pk = fst (List.hd_exn zkapp_accounts) in
         let keymap =
-          (fee_payer_account.public_key, fee_payer_sk) :: zkapp_accounts
+          (Account.public_key fee_payer_account, fee_payer_sk) :: zkapp_accounts
           |> Public_key.Compressed.Map.of_alist_exn
         in
         let n_updates = 5 in
@@ -2032,7 +2034,8 @@ let%test_module _ =
           gen_max_cost_zkapp_command_from ~n_updates ~memo:"max-cost-test"
             ~fee_range:
               Currency.Fee.(of_mina_string_exn "1.0", of_mina_string_exn "1.0")
-            ~pk:focal_pk ~fee_payer_pk:fee_payer_account.public_key
+            ~pk:focal_pk
+            ~fee_payer_pk:(Account.public_key fee_payer_account)
             ~account_state_tbl ~vk ~genesis_constants ()
         in
         let random = Splittable_random.State.create Random.State.default in

@@ -301,6 +301,7 @@ module type Full = sig
            , 'f
            , 'g
            , 'h
+           , 'l
            , 'i
            , ( Tick.Boolean.var
              , Mina_numbers.Global_slot_since_genesis.Checked.var
@@ -329,7 +330,8 @@ module type Full = sig
         -> Zkapp_command_segment.Spec.t
         -> constraint_constants:Genesis_constants.Constraint_constants.t
         -> Statement.With_sok.var
-        -> Zkapp_statement.Checked.t option
+        -> Statement.With_sok.var
+           * Zkapp_statement.Checked.t option
            * [> `Must_verify of Tick.Boolean.var ]
     end
   end

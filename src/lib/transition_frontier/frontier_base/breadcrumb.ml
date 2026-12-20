@@ -486,7 +486,8 @@ module For_tests = struct
       let total_currency =
         match ledger_proof_opt with
         | Some proof ->
-            (Ledger_proof.Cached.statement proof).target.total_currency
+            (Ledger_proof.Cached.statement proof).target
+              .total_supply_after_coinbase
         | None ->
             Consensus.Data.Consensus_state.total_currency
               (Protocol_state.consensus_state previous_protocol_state)

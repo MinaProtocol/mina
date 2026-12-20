@@ -29,8 +29,10 @@
   mina_base.import
   mina_numbers
   mina_stdlib
+  mina_stdlib_unix
   ppx_version.runtime
   result
+  rocksdb
   sexplib0
   signature_lib)
  (instrumentation

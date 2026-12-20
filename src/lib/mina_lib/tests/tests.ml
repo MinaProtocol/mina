@@ -470,7 +470,11 @@ let%test_module "Epoch ledger sync tests" =
         in
         let casted = Root_ledger.as_unmasked root_ledger in
         List.iter starting_accounts ~f:(fun (acct : Account.t) ->
-            let acct_id = Account_id.create acct.public_key Token_id.default in
+            let acct_id =
+              Account_id.create
+                (Mina_base.Account.public_key acct)
+                Token_id.default
+            in
             match
               Mina_ledger.Ledger.Any_ledger.M.get_or_create_account casted
                 acct_id acct
@@ -588,7 +592,11 @@ let%test_module "Epoch ledger sync tests" =
       let ledger = make_empty_ledger ~backing_type (module Context) in
       let ledger_inner = Lazy.force @@ Genesis_ledger.Packed.t ledger in
       List.iter accounts ~f:(fun acct ->
-          let acct_id = Account_id.create acct.public_key Token_id.default in
+          let acct_id =
+            Account_id.create
+              (Mina_base.Account.public_key acct)
+              Token_id.default
+          in
           match
             Mina_ledger.Ledger.get_or_create_account ledger_inner acct_id acct
           with
@@ -604,7 +612,11 @@ let%test_module "Epoch ledger sync tests" =
       let root_ledger = make_empty_root_ledger ~backing_type (module Context) in
       let casted = Root_ledger.as_unmasked root_ledger in
       List.iter accounts ~f:(fun acct ->
-          let acct_id = Account_id.create acct.public_key Token_id.default in
+          let acct_id =
+            Account_id.create
+              (Mina_base.Account.public_key acct)
+              Token_id.default
+          in
           match
             Mina_ledger.Ledger.Any_ledger.M.get_or_create_account casted acct_id
               acct
