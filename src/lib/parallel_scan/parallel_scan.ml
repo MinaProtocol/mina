@@ -262,6 +262,18 @@ module Tree = struct
     end
   end]
 
+  (** Whether every node is labelled with its depth and the leaves are at
+      [depth]. *)
+  let has_depth ~depth tree =
+    let rec go : type merge_t base_t. int -> (merge_t, base_t) t -> bool =
+     fun level -> function
+      | Leaf _ ->
+          level = depth
+      | Node { depth = label; value = _; sub_tree } ->
+          label = level && level < depth && go (level + 1) sub_tree
+    in
+    go 0 tree
+
   (*Eg: Tree depth = 3
 
     Node M
@@ -1469,6 +1481,20 @@ let partition_if_overflowing : ('merge, 'base) t -> Space_partition.t =
         Some (slots, min work_count_new_tree (2 * slots))
       else None )
   }
+
+let validate t ~max_base_jobs ~delay =
+  let depth = Int.ceil_log2 max_base_jobs in
+  if not (t.max_base_jobs = max_base_jobs && t.delay = delay) then
+    Or_error.errorf
+      "Scan state has max_base_jobs %d and delay %d, but expected %d and %d"
+      t.max_base_jobs t.delay max_base_jobs delay
+  else if
+    not
+      (List.for_all
+         (Mina_stdlib.Nonempty_list.to_list t.trees)
+         ~f:(Tree.has_depth ~depth) )
+  then Or_error.errorf "Scan state has a tree whose depth is not %d" depth
+  else Ok ()
 
 let next_on_new_tree t =
   let curr_tree_space = free_space_on_current_tree t in

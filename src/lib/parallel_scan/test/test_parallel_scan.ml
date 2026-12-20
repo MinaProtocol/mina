@@ -57,6 +57,50 @@ let%test_module "state operations" =
       let _, s' = Or_error.ok_exn (update ~data ~completed_jobs:completed s) in
       assert (current_job_sequence_number s' > current_job_sequence_number s)
 
+    (* --- validate --- *)
+    let full_state ~max_base_jobs ~delay ~blocks =
+      Fn.apply_n_times ~n:blocks
+        (fun s ->
+          let completed_jobs =
+            List.map (List.concat (jobs_for_next_update s)) ~f:job_done
+          in
+          let data = List.init max_base_jobs ~f:Fn.id in
+          snd (Or_error.ok_exn (update ~data ~completed_jobs s)) )
+        (empty ~max_base_jobs ~delay)
+
+    let%test_unit "validate accepts states with the same constants" =
+      List.iter [ 0; 1; 11; 40 ] ~f:(fun blocks ->
+          full_state ~max_base_jobs:8 ~delay:2 ~blocks
+          |> validate ~max_base_jobs:8 ~delay:2
+          |> Or_error.ok_exn )
+
+    let%test_unit "validate rejects states with other constants" =
+      let s = full_state ~max_base_jobs:8 ~delay:2 ~blocks:11 in
+      assert (Or_error.is_error (validate s ~max_base_jobs:16 ~delay:2)) ;
+      assert (Or_error.is_error (validate s ~max_base_jobs:8 ~delay:1))
+
+    let%test_unit "validate rejects trees with the wrong depth" =
+      let s = full_state ~max_base_jobs:8 ~delay:2 ~blocks:11 in
+      let with_max_base_jobs max_base_jobs =
+        match [%sexp_of: (int, int) State.t] s with
+        | List fields ->
+            List.map fields ~f:(function
+              | Sexp.List [ Atom "max_base_jobs"; _ ] ->
+                  [%sexp "max_base_jobs", (max_base_jobs : int)]
+              | field ->
+                  field )
+            |> fun fields -> [%of_sexp: (int, int) State.t] (List fields)
+        | Atom _ ->
+            assert false
+      in
+      assert (Or_error.is_ok (validate s ~max_base_jobs:8 ~delay:2)) ;
+      List.iter [ 4; 16 ] ~f:(fun max_base_jobs ->
+          assert (
+            Or_error.is_error
+              (validate
+                 (with_max_base_jobs max_base_jobs)
+                 ~max_base_jobs ~delay:2 ) ) )
+
     (* --- State.map --- *)
     let%test_unit "State.map preserves structure" =
       let s = empty ~max_base_jobs:4 ~delay:1 in
