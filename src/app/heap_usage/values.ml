@@ -133,9 +133,7 @@ let mk_scan_state_base_node
         ~second_pass_ledger_witness:ledger_witness
         ~block_global_slot:Mina_numbers.Global_slot_since_genesis.zero
     in
-    let record : _ Parallel_scan.Base.Record.t =
-      { job; seq_no = 1; status = Todo }
-    in
+    let record : _ Parallel_scan.Base.Record.t = { job; status = Todo } in
     Full record
   in
   job
@@ -265,7 +263,7 @@ let scan_state_merge_node ~proof_cache_db :
       Transaction_snark_scan_state.Ledger_proof_with_hash.create
         (Ledger_proof.Cached.write_proof_to_disk ~proof_cache_db ledger_proof)
     in
-    Full { left; right; seq_no = 1; status = Todo }
+    Full { left; right; status = Todo }
   in
   job
 
@@ -468,8 +466,7 @@ let staged_ledger_diff =
     Yojson.Safe.from_string
       {json|
   {
-      "diff": [
-        {
+      "diff": {
           "completed_works": [],
           "commands": [
             {
@@ -669,18 +666,13 @@ let staged_ledger_diff =
               ]
             }
           ],
-          "coinbase": [
-            "One",
-            null
-          ],
+          "coinbase": null,
           "internal_command_statuses": [
             [
               "Applied"
             ]
           ]
-        },
-        null
-      ]
+        }
     }
       |json}
   in

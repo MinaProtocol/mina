@@ -68,7 +68,7 @@ module Types = struct
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , unit
-        , Mina_state_local_state.V1.t
+        , Mina_state_local_state.V2.t
         , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end
@@ -81,7 +81,7 @@ module Types = struct
           , Mina_base.Pending_coinbase.Stack_versioned.V1.t
           , Mina_base.Fee_excess.V2.t
           , Mina_base.Sok_message.Digest.V1.t
-          , Mina_state_local_state.V1.t
+          , Mina_state_local_state.V2.t
           , Mina_numbers.Length.V1.t )
           Poly.V3.t
       end
@@ -156,7 +156,7 @@ module type Concrete = sig
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t
       , Mina_base.Fee_excess.V2.t
       , unit
-      , Mina_state_local_state.V1.t
+      , Mina_state_local_state.V2.t
       , Mina_numbers.Length.V1.t )
       Poly.V3.t
   end
@@ -169,7 +169,7 @@ module type Concrete = sig
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , Mina_base.Sok_message.Digest.V1.t
-        , Mina_state_local_state.V1.t
+        , Mina_state_local_state.V2.t
         , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end
@@ -243,7 +243,7 @@ module M = struct
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t
       , Mina_base.Fee_excess.V2.t
       , unit
-      , Mina_state_local_state.V1.t
+      , Mina_state_local_state.V2.t
       , Mina_numbers.Length.V1.t )
       Poly.V3.t
   end
@@ -256,7 +256,7 @@ module M = struct
         , Mina_base.Pending_coinbase.Stack_versioned.V1.t
         , Mina_base.Fee_excess.V2.t
         , Mina_base.Sok_message.Digest.V1.t
-        , Mina_state_local_state.V1.t
+        , Mina_state_local_state.V2.t
         , Mina_numbers.Length.V1.t )
         Poly.V3.t
     end

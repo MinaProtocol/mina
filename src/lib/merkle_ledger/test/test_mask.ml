@@ -21,8 +21,8 @@ module type Test_intf = sig
     Merkle_mask.Mask_maps_intf.S
       with type account := Account.t
        and type account_id := Account_id.t
-       and type 'a account_id_map := 'a Account_id.Map.t
-       and type account_id_set := Account_id.Set.t
+       and type 'a hashed_account_id_map := 'a Hashed_account_id.Map.t
+       and type hashed_account_id_set := Hashed_account_id.Set.t
        and type 'a address_map := 'a Location.Addr.Map.t
        and type hash := Hash.t
        and type location := Location.t
@@ -41,6 +41,7 @@ module type Test_intf = sig
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
 
   module Mask :
     Merkle_mask.Masking_merkle_tree_intf.S
@@ -55,6 +56,7 @@ module type Test_intf = sig
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type maps_t := Mask_maps.t
 
   module Maskable :
@@ -72,6 +74,7 @@ module type Test_intf = sig
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type maps_t := Mask_maps.t
 
   val with_instances : (Base.t -> Mask.t -> 'a) -> 'a
@@ -380,6 +383,42 @@ module Make (Test : Test_intf) = struct
               Mask.Attached.For_testing.address_in_mask attached_mask
                 (Mask.Addr.root ())
               && Hash.equal mask_merkle_root maskable_merkle_root ) ) )
+
+  let () =
+    add_test "mask looks up accounts by public key and by its hash" (fun () ->
+        Test.with_instances (fun maskable mask ->
+            let mask = Maskable.register_mask maskable mask in
+            let in_parent, in_mask =
+              Quickcheck.random_value
+                (Quickcheck.Generator.both Account.gen Account.gen)
+            in
+            let check account expected =
+              let id = Account.identifier account in
+              let hashed_id = Account.hashed_identifier account in
+              [%test_eq: Test.Location.t option]
+                (Mask.Attached.location_of_account mask id)
+                expected ;
+              [%test_eq: Test.Location.t option]
+                (Mask.Attached.location_of_hashed_account mask hashed_id)
+                expected ;
+              [%test_eq: (Hashed_account_id.t * Test.Location.t option) list]
+                (Mask.Attached.location_of_hashed_account_batch mask
+                   [ hashed_id ] )
+                [ (hashed_id, expected) ]
+            in
+            let parent_location =
+              parent_create_new_account_exn maskable in_parent
+            in
+            check in_parent (Some parent_location) ;
+            Mask.Attached.unsafe_preload_accounts_from_parent mask
+              (List.map [ in_parent; in_mask ] ~f:Account.identifier) ;
+            check in_parent (Some parent_location) ;
+            check in_mask None ;
+            let mask_location = create_new_account_exn mask in_mask in
+            check in_mask (Some mask_location) ;
+            Mask.Attached.commit mask ;
+            check in_parent (Some parent_location) ;
+            check in_mask (Some mask_location) ) )
 
   let () =
     if Test.depth <= 8 then
@@ -751,6 +790,7 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
     module Hash = Hash
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
   end)
 
   module Inputs = struct
@@ -758,6 +798,14 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
     module Location = Location
     module Location_binable = Location_binable
     module Kvdb = In_memory_kvdb
+
+    module Lookup_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
+      module Key = Key
+      module Token_id = Token_id
+      module Account_id = Account_id
+      module Hashed_account_id = Hashed_account_id
+    end)
+
     module Mask_maps = Mask_maps
   end
 
@@ -773,7 +821,8 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
        and type token_id := Token_id.t
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
-       and type account_id_set := Account_id.Set.t =
+       and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t =
     Database.Make (Inputs)
 
   module Any_base = Merkle_ledger.Any_ledger.Make_base (Inputs)
@@ -791,6 +840,7 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type parent := Base.t
        and type maps_t := Inputs.Mask_maps.t =
@@ -810,6 +860,7 @@ module Make_maskable_and_mask_with_depth (Depth : Depth_S) = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type root_hash := Hash.t
        and type hash := Hash.t
        and type unattached_mask := Mask.t

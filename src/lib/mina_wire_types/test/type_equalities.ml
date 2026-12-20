@@ -205,6 +205,7 @@ module Mina_base = struct
   include Assert_equal0V1 (O.Account_id.Digest.Stable) (W.Account_id.Digest)
   include Assert_equal0V2 (O.Account_id.Stable) (W.Account_id)
   include Assert_equal0V2 (O.Token_id.Stable) (W.Token_id)
+  include Assert_equal0V1 (O.Public_key_hash.Stable) (W.Public_key_hash)
   include Assert_equal1V2 (O.Zkapp_state.V.Stable) (W.Zkapp_state.V)
   include
     Assert_equal1V1
@@ -345,6 +346,7 @@ module Mina_state = struct
   module W = WT.Mina_state
   include Assert_equal6V2 (O.Registers.Stable) (W.Registers)
   include Assert_equal0V1 (O.Local_state.Stable) (W.Local_state)
+  include Assert_equal0V2 (O.Local_state.Stable) (W.Local_state)
   include
     Assert_equal0V3 (O.Blockchain_state.Value.Stable) (W.Blockchain_state.Value)
   include Assert_equal0 (O.Blockchain_state.Value) (W.Blockchain_state.Value.V3)
@@ -375,6 +377,10 @@ module Mina_transaction_logic = struct
       (W.Zkapp_command_logic.Local_state)
   include
     Assert_equal0V1
+      (O.Zkapp_command_logic.Local_state.Value.Stable)
+      (W.Zkapp_command_logic.Local_state.Value)
+  include
+    Assert_equal0V2
       (O.Zkapp_command_logic.Local_state.Value.Stable)
       (W.Zkapp_command_logic.Local_state.Value)
 end

@@ -24,7 +24,9 @@ module Root_test = struct
       list_with_length num Mina_base.Account.gen
       |> generate ~size:quickcheck_size ~random)
     |> List.fold ~init:LocMap.empty ~f:(fun acc acct ->
-           let acct_id = Account_id.create acct.public_key Token_id.default in
+           let acct_id =
+             Account_id.create (Account.public_key acct) Token_id.default
+           in
            match L.Any_ledger.M.get_or_create_account unmasked acct_id acct with
            | Ok (_, loc) -> (
                match LocMap.add ~key:loc ~data:acct acc with

@@ -74,7 +74,7 @@ let digest account =
 (** Restores what the latest account no longer holds with the values every
     account without a history of its own has in the release. *)
 let of_untouched_account (account : Account.t) : t =
-  { public_key = account.public_key
+  { public_key = Account.public_key account
   ; token_id = account.token_id
   ; token_symbol = account.token_symbol
   ; balance = account.balance
@@ -93,6 +93,8 @@ let empty = of_untouched_account Account.empty
 
 let identifier ({ public_key; token_id; _ } : t) =
   Account_id.create public_key token_id
+
+let hashed_identifier = identifier
 
 let token ({ token_id; _ } : t) = token_id
 

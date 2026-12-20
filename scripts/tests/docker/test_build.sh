@@ -817,6 +817,7 @@ test_stage_files_exist() {
         dockerfiles/stages/daemon/3-prefork-genesis \
         dockerfiles/stages/daemon/4-auto-hardfork \
         dockerfiles/stages/archive/2-mina-archive \
+        dockerfiles/stages/rosetta/mina-rosetta-slim \
         dockerfiles/stages/rosetta/1-base-deps \
         dockerfiles/stages/rosetta/2-mina-rosetta \
         dockerfiles/toolchain/1-build-deps \

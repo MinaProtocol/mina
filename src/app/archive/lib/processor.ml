@@ -1344,7 +1344,9 @@ module Timing_info = struct
     fun (module Conn : CONNECTION) (acc : Account.t) ->
       let open Deferred.Result.Let_syntax in
       let%bind account_identifier_id =
-        let account_id = Account_id.create acc.public_key acc.token_id in
+        let account_id =
+          Account_id.create (Account.public_key acc) acc.token_id
+        in
         Account_identifiers.find (module Conn) account_id
       in
       Conn.find query account_identifier_id
@@ -2981,7 +2983,9 @@ module Accounts_accessed = struct
     fun (module Conn : CONNECTION) block_id
         (ledger_index, (account : Account.t)) ->
       let open Deferred.Result.Let_syntax in
-      let account_id = Account_id.create account.public_key account.token_id in
+      let account_id =
+        Account_id.create (Account.public_key account) account.token_id
+      in
       let%bind account_identifier_id =
         Account_identifiers.add_if_doesn't_exist (module Conn) account_id
       in
