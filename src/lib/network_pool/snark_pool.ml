@@ -38,7 +38,7 @@ module type S = sig
     Intf.Network_pool_base_intf
       with type resource_pool := Resource_pool.t
        and type resource_pool_diff :=
-        Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V2.t
+        Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V3.t
        and type resource_pool_diff_verified := Resource_pool.Diff.Cached.t
        and type transition_frontier := transition_frontier
        and type config := Resource_pool.Config.t
@@ -427,7 +427,7 @@ struct
                 ( ( "receive_permission"
                   , Mina_base.Permissions.Auth_required.to_yojson
                       (Option.value_map account_opt
-                         ~default:Mina_base.Permissions.user_default
+                         ~default:Mina_base.Permissions.Account.user_default
                          ~f:(fun (a : Mina_base.Account.t) -> a.permissions) )
                         .receive )
                 :: metadata ) ;
@@ -562,8 +562,20 @@ module Diff_versioned = struct
   module Stable = struct
     [@@@no_toplevel_latest_type]
 
+    module V3 = struct
+      type t = Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V3.t =
+        | Add_solved_work of
+            Transaction_snark_work.Statement.Stable.V3.t
+            * Ledger_proof.Stable.V3.t One_or_two.Stable.V1.t
+              Priced_proof.Stable.V1.t
+        | Empty
+      [@@deriving equal]
+
+      let to_latest = Fn.id
+    end
+
     module V2 = struct
-      type t = Mina_wire_types.Network_pool.Snark_pool.Diff_versioned.V2.t =
+      type t =
         | Add_solved_work of
             Transaction_snark_work.Statement.Stable.V2.t
             * Ledger_proof.Stable.V2.t One_or_two.Stable.V1.t
@@ -571,7 +583,17 @@ module Diff_versioned = struct
         | Empty
       [@@deriving equal]
 
-      let to_latest = Fn.id
+      let to_latest : t -> Latest.t = function
+        | Add_solved_work (statements, priced_proof) ->
+            Add_solved_work
+              ( Transaction_snark_work.Statement.Stable.V2.to_latest statements
+              , { priced_proof with
+                  proof =
+                    One_or_two.Stable.V1.to_latest
+                      Ledger_proof.Stable.V2.to_latest priced_proof.proof
+                } )
+        | Empty ->
+            Empty
     end
   end]
 
@@ -843,7 +865,7 @@ let%test_module "random set test" =
         let sort = List.sort ~compare in
         if
           not
-          @@ [%equal: Diff_versioned.Stable.V2.t list] (sort got)
+          @@ [%equal: Diff_versioned.Stable.V3.t list] (sort got)
                (sort expected)
         then failwith "diffs don't match"
       in

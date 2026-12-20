@@ -41,6 +41,7 @@ module type Account_Db =
      and type token_id := Token_id.t
      and type token_id_set := Token_id.Set.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type account_id := Account_id.t
 
 module type DB = Account_Db with type account := Account.t
@@ -48,6 +49,7 @@ module type DB = Account_Db with type account := Account.t
 module Make_inputs
     (Account : Merkle_ledger.Intf.Account
                  with type account_id := Account_id.t
+                  and type hashed_account_id := Hashed_account_id.t
                   and type token_id := Token_id.t
                   and type balance := Balance.t)
     (Hash : Merkle_ledger.Intf.Hash with type account := Account.t) =
@@ -58,10 +60,11 @@ struct
   module Location_binable = Location_binable
   module Kvdb = In_memory_kvdb
 
-  module Lookup_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+  module Lookup_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
     module Key = Key
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
   end)
 end
 
@@ -131,6 +134,23 @@ module Make (Test : Test_intf) = struct
                   Account.equal acct acct'
               | _, _ ->
                   false ) ) )
+
+  let () =
+    add_test "look up an account by the hash of its public key" (fun () ->
+        Test.with_instance (fun mdb ->
+            let account, absent =
+              Quickcheck.random_value
+                (Quickcheck.Generator.both Account.gen Account.gen)
+            in
+            let location = create_new_account_exn mdb account in
+            let id = Account.hashed_identifier account in
+            let absent_id = Account.hashed_identifier absent in
+            [%test_eq: MT.Location.t option]
+              (MT.location_of_hashed_account mdb id)
+              (Some location) ;
+            [%test_eq: (Hashed_account_id.t * MT.Location.t option) list]
+              (MT.location_of_hashed_account_batch mdb [ absent_id; id ])
+              [ (absent_id, None); (id, Some location) ] ) )
 
   let dedup_accounts accounts =
     List.dedup_and_sort accounts ~compare:(fun account1 account2 ->

@@ -44,7 +44,11 @@ let suite () =
       let merkle_root t = Frozen_ledger_hash.of_ledger_hash @@ merkle_root t
     end
 
-    let of_user_command' (sok_digest : Sok_message.Digest.t) ledger
+    let of_user_command' ?(source_fee_excess = Fee_excess.zero)
+        ?(source_total_currency = Currency.Amount.zero)
+        ?source_ledger_after_coinbase ?source_blockchain_snarked_up_to_height
+        ?(source_total_supply_after_coinbase = Currency.Amount.zero)
+        (sok_digest : Sok_message.Digest.t) ledger
         (user_command : Signed_command.With_valid_signature.t) init_stack
         pending_coinbase_stack_state state_body handler =
       let module T = (val Lazy.force U.snark_module) in
@@ -64,6 +68,33 @@ let suite () =
         }
       in
       let user_command_supply_increase = Currency.Amount.Signed.zero in
+      (*These fixtures only build signed-command statements, never coinbases,
+        so the post-coinbase state passes straight through. Its default is the
+        ledger the protocol state body names, which is the one a block's
+        transactions run on.*)
+      (*A carried register: it only moves at a coinbase, so a caller chaining
+        statements passes the value the previous one ended with.*)
+      let source_blockchain_snarked_up_to_height =
+        Option.value source_blockchain_snarked_up_to_height
+          ~default:(Mina_state.Protocol_state.Body.blockchain_length state_body)
+      in
+      let source_ledger_after_coinbase =
+        Option.value source_ledger_after_coinbase
+          ~default:
+            (Frozen_ledger_hash.of_ledger_hash
+               (Mina_state.Blockchain_state.staged_ledger_ledger_hash
+                  (Mina_state.Protocol_state.Body.blockchain_state state_body) ) )
+      in
+      let target_total_currency =
+        match
+          Currency.Amount.add_signed_flagged source_total_currency
+            user_command_supply_increase
+        with
+        | total, `Overflow false ->
+            total
+        | _, `Overflow true ->
+            failwith "total currency out of range"
+      in
       Async.Thread_safe.block_on_async_exn (fun () ->
           let statement =
             let txn =
@@ -75,9 +106,20 @@ let suite () =
               ~source_first_pass_ledger:source ~target_first_pass_ledger:target
               ~source_second_pass_ledger:target
               ~target_second_pass_ledger:target ~connecting_ledger_left:target
-              ~connecting_ledger_right:target ~sok_digest
-              ~fee_excess:(Or_error.ok_exn (Transaction.fee_excess txn))
-              ~supply_increase:user_command_supply_increase
+              ~connecting_ledger_right:target ~sok_digest ~source_fee_excess
+              ~target_fee_excess:
+                (Or_error.ok_exn
+                   (Fee_excess.combine source_fee_excess
+                      (Or_error.ok_exn (Transaction.fee_excess txn)) ) )
+              ~source_total_currency ~target_total_currency
+              ~source_ledger_after_coinbase
+              ~target_ledger_after_coinbase:source_ledger_after_coinbase
+              ~source_total_supply_after_coinbase
+              ~target_total_supply_after_coinbase:
+                source_total_supply_after_coinbase
+              ~source_blockchain_snarked_up_to_height
+              ~target_blockchain_snarked_up_to_height:
+                source_blockchain_snarked_up_to_height
               ~pending_coinbase_stack_state
           in
           T.of_user_command ~init_stack ~statement user_command_in_block handler )
@@ -106,6 +148,7 @@ let suite () =
             (Some
                (Coinbase.Fee_transfer.create ~receiver_pk:other
                   ~fee:U.constraint_constants.account_creation_fee ) )
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       let transaction = Mina_transaction.Transaction.Coinbase cb in
@@ -114,10 +157,6 @@ let suite () =
           Pending_coinbase.Stack.(
             push_state state_body_hash global_slot pending_coinbase_init)
         else pending_coinbase_init
-      in
-      let pending_coinbase_stack_target =
-        U.pending_coinbase_stack_target transaction U.genesis_state_body_hash
-          Mina_numbers.Global_slot_since_genesis.zero pending_coinbase_init
       in
       let txn_in_block =
         { Transaction_protocol_state.Poly.transaction
@@ -161,9 +200,7 @@ let suite () =
             ~target_first_pass_ledger:
               (Sparse_ledger.merkle_root sparse_ledger_after)
             ~init_stack:pending_coinbase_init
-            ~pending_coinbase_stack_state:
-              { source = source_stack; target = pending_coinbase_stack_target }
-            ~supply_increase )
+            ~pending_coinbase_stack_source:source_stack ~supply_increase )
 
     let () =
       test "coinbase with new state body hash"
@@ -215,7 +252,7 @@ let suite () =
               in
               let sok_message =
                 Sok_message.create ~fee:Fee.zero
-                  ~prover:wallets.(1).account.public_key
+                  ~prover:(Account.public_key wallets.(1).account)
               in
               let pending_coinbase_stack = Pending_coinbase.Stack.empty in
               let pending_coinbase_stack_target =
@@ -240,7 +277,9 @@ let suite () =
                 ~constraint_constants ~sok_message
                 ~source_first_pass_ledger:(Ledger.merkle_root ledger)
                 ~target_first_pass_ledger ~init_stack:pending_coinbase_stack
-                ~pending_coinbase_stack_state
+                ~pending_coinbase_stack_source:
+                  pending_coinbase_stack_state
+                    .Transaction_snark.Pending_coinbase_stack_state.source
                 ~supply_increase:user_command_supply_increase
                 { transaction = t1
                 ; block_data = state_body
@@ -330,7 +369,8 @@ let suite () =
                       Or_error.ok_exn @@ Fee_transfer.of_singles
                       @@ One_or_two.map receiver ~f:(fun receiver ->
                              Fee_transfer.Single.create
-                               ~receiver_pk:receiver.account.public_key
+                               ~receiver_pk:
+                                 (Account.public_key receiver.account)
                                ~fee:(Currency.Fee.of_nanomina_int_exn fee)
                                ~fee_token:receiver.account.token_id )
                     in
@@ -368,7 +408,7 @@ let suite () =
                 let fts =
                   List.map (List.init ft_count ~f:Fn.id) ~f:(fun _ ->
                       Coinbase.Fee_transfer.create
-                        ~receiver_pk:other.account.public_key
+                        ~receiver_pk:(Account.public_key other.account)
                         ~fee:constraint_constants.account_creation_fee )
                 in
                 List.fold ~init:(fts, []) (List.init coinbase_count ~f:Fn.id)
@@ -376,8 +416,9 @@ let suite () =
                     let cb =
                       Coinbase.create
                         ~amount:(Currency.Amount.of_nanomina_int_exn reward)
-                        ~receiver:receiver.account.public_key
+                        ~receiver:(Account.public_key receiver.account)
                         ~fee_transfer:(List.hd fts)
+                        ~fee_remainder:Currency.Fee.zero
                       |> Or_error.ok_exn
                     in
                     (Option.value ~default:[] (List.tl fts), cb :: cbs) )
@@ -447,7 +488,7 @@ let suite () =
               in
               let sok_digest =
                 Sok_message.create ~fee:Fee.zero
-                  ~prover:wallets.(0).account.public_key
+                  ~prover:(Account.public_key wallets.(0).account)
                 |> Sok_message.digest
               in
               let sparse_ledger =
@@ -541,8 +582,16 @@ let suite () =
                 (Ledger.merkle_root ledger)
                 (Sparse_ledger.merkle_root sparse_ledger) ;
               let proof23 =
-                of_user_command' sok_digest ledger t2
-                  pending_coinbase_stack_state2.init_stack
+                let stmt12 = Transaction_snark.statement proof12 in
+                of_user_command' ~source_fee_excess:stmt12.target.fee_excess
+                  ~source_total_currency:stmt12.target.total_currency
+                  ~source_ledger_after_coinbase:
+                    stmt12.target.ledger_after_coinbase
+                  ~source_blockchain_snarked_up_to_height:
+                    stmt12.target.blockchain_snarked_up_to_height
+                  ~source_total_supply_after_coinbase:
+                    stmt12.target.total_supply_after_coinbase sok_digest ledger
+                  t2 pending_coinbase_stack_state2.init_stack
                   pending_coinbase_stack_state2.pc state_body2
                   (unstage @@ Sparse_ledger.handler sparse_ledger)
               in
@@ -611,7 +660,8 @@ let suite () =
             ~genesis_epoch_data:
               (Consensus.Genesis_data.Epoch.to_hashed
                  Consensus.Genesis_data.Epoch.for_unit_tests )
-            ~constraint_constants ~consensus_constants ~genesis_body_reference
+            ~constraint_constants ~fork:U.genesis_constants.fork
+            ~consensus_constants ~genesis_body_reference
           |> Mina_state.Protocol_state.body
         in
         let state_body_hash0 =
@@ -641,7 +691,8 @@ let suite () =
             ~genesis_epoch_data:
               (Consensus.Genesis_data.Epoch.to_hashed
                  Consensus.Genesis_data.Epoch.for_unit_tests )
-            ~constraint_constants ~consensus_constants ~genesis_body_reference
+            ~constraint_constants ~fork:U.genesis_constants.fork
+            ~consensus_constants ~genesis_body_reference
           |> Mina_state.Protocol_state.body
         in
         let state_body_hash0 =
@@ -721,9 +772,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -758,9 +809,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -807,9 +858,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -846,9 +897,9 @@ let suite () =
               Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                   let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                   let signer = wallets.(0).private_key in
-                  let fee_payer_pk = wallets.(0).account.public_key in
+                  let fee_payer_pk = (Account.public_key wallets.(0).account) in
                   let source_pk = fee_payer_pk in
-                  let receiver_pk = wallets.(1).account.public_key in
+                  let receiver_pk = (Account.public_key wallets.(1).account) in
                   let fee_token = Token_id.default in
                   let token_id = Quickcheck.random_value Token_id.gen_non_default in
                   let accounts =
@@ -884,9 +935,9 @@ let suite () =
             Ledger.with_ledger ~depth:ledger_depth ~f:(fun ledger ->
                 let wallets = Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ()) in
                 let signer = wallets.(0).private_key in
-                let fee_payer_pk = wallets.(0).account.public_key in
-                let source_pk = wallets.(1).account.public_key in
-                let receiver_pk = wallets.(2).account.public_key in
+                let fee_payer_pk = (Account.public_key wallets.(0).account) in
+                let source_pk = (Account.public_key wallets.(1).account) in
+                let receiver_pk = (Account.public_key wallets.(2).account) in
                 let fee_token = Token_id.default in
                 let accounts =
                   [| create_account fee_payer_pk fee_token 20_000_000_000 |]
@@ -919,9 +970,9 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
               let source_pk = fee_payer_pk in
-              let receiver_pk = wallets.(1).account.public_key in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let fee_token = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk fee_token 20_000_000_000 |]
@@ -956,8 +1007,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:3 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(2).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(2).account in
               let fee_token = Token_id.default in
               let token_id = Token_id.default in
               let accounts =
@@ -991,8 +1042,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(0).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(0).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 50_000_000_000 |]
@@ -1022,8 +1073,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(1).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 5_000_000_000 |]
@@ -1046,8 +1097,8 @@ let suite () =
                 Quickcheck.random_value (U.Wallet.random_wallets ~n:2 ())
               in
               let signer = wallets.(0).private_key in
-              let fee_payer_pk = wallets.(0).account.public_key in
-              let receiver_pk = wallets.(1).account.public_key in
+              let fee_payer_pk = Account.public_key wallets.(0).account in
+              let receiver_pk = Account.public_key wallets.(1).account in
               let token_id = Token_id.default in
               let accounts =
                 [| create_account fee_payer_pk token_id 5_000_000_000 |]
@@ -1185,10 +1236,12 @@ let suite () =
             ( Coinbase.create
                 ~amount:(Currency.Amount.of_mina_int_exn 10)
                 ~receiver:receivers.(1) ~fee_transfer:(Some ft)
+                ~fee_remainder:Currency.Fee.zero
               |> Or_error.ok_exn
             , Coinbase.create
                 ~amount:(Currency.Amount.of_mina_int_exn 10)
                 ~receiver:receivers.(1) ~fee_transfer:None
+                ~fee_remainder:Currency.Fee.zero
               |> Or_error.ok_exn )
           in
           let transactions : Mina_transaction.Transaction.Valid.t list =
@@ -1283,7 +1336,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         send = Permissions.Auth_required.Signature
                       ; receive = Permissions.Auth_required.None
                       }
@@ -1305,7 +1358,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         send = Permissions.Auth_required.None
                       ; receive = Permissions.Auth_required.None
                       }
@@ -1327,7 +1380,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         send = Permissions.Auth_required.Proof
                       ; receive = Permissions.Auth_required.None
                       }
@@ -1352,7 +1405,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         send = Permissions.Auth_required.Signature
                       ; receive = Permissions.Auth_required.Signature
                       }
@@ -1377,7 +1430,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         send = Permissions.Auth_required.Signature
                       ; receive = Permissions.Auth_required.Proof
                       }
@@ -1402,7 +1455,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         access = Permissions.Auth_required.Proof
                       }
                   in
@@ -1426,7 +1479,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         increment_nonce = Permissions.Auth_required.Proof
                       }
                   in
@@ -1497,7 +1550,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         set_delegate = Permissions.Auth_required.Signature
                       }
                   in
@@ -1518,7 +1571,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         set_delegate = Permissions.Auth_required.None
                       }
                   in
@@ -1539,7 +1592,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         set_delegate = Permissions.Auth_required.Proof
                       }
                   in
@@ -1563,7 +1616,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.Proof
                       }
                   in
@@ -1586,6 +1639,7 @@ let suite () =
       let coinbase1 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:spec.receiver ~fee in
         Coinbase.create ~amount ~receiver:snapp_pk ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union ?expected_failure ledger
@@ -1594,6 +1648,7 @@ let suite () =
       let coinbase2 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:snapp_pk ~fee in
         Coinbase.create ~amount ~receiver:spec.receiver ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union ?expected_failure ledger
@@ -1607,6 +1662,7 @@ let suite () =
       let coinbase3 =
         let ft = Coinbase.Fee_transfer.create ~receiver_pk:snapp_pk ~fee in
         Coinbase.create ~amount ~receiver:snapp_pk2 ~fee_transfer:(Some ft)
+          ~fee_remainder:Currency.Fee.zero
         |> Or_error.ok_exn
       in
       U.test_transaction_union
@@ -1628,7 +1684,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.None
                       }
                   in
@@ -1649,7 +1705,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.Proof
                       }
                   in
@@ -1673,7 +1729,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.Signature
                       }
                   in
@@ -1763,7 +1819,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.None
                       }
                   in
@@ -1784,7 +1840,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.Proof
                       }
                   in
@@ -1808,7 +1864,7 @@ let suite () =
                   let spec = List.hd_exn specs in
                   let permissions =
                     Some
-                      { Permissions.user_default with
+                      { Permissions.Account.user_default with
                         receive = Permissions.Auth_required.Signature
                       }
                   in

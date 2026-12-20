@@ -2,8 +2,8 @@ module Make : functor (I : Mask_maps_intf.Inputs_intf) ->
   Mask_maps_intf.S
     with type account := I.Account.t
      and type account_id := I.Account_id.t
-     and type 'a account_id_map := 'a I.Account_id.Map.t
-     and type account_id_set := I.Account_id.Set.t
+     and type 'a hashed_account_id_map := 'a I.Hashed_account_id.Map.t
+     and type hashed_account_id_set := I.Hashed_account_id.Set.t
      and type 'a address_map := 'a I.Location.Addr.Map.t
      and type hash := I.Hash.t
      and type location := I.Location.t

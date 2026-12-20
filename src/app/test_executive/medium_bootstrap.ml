@@ -19,7 +19,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
   let config ~constants =
     let open Test_config in
     let block_window_duration_ms =
-      Option.value_exn proof_config_default.block_window_duration_ms
+      (default ~constants).block_window_duration_ms
     in
     { (default ~constants) with
       (* Enough that node-c, restarting on its own data, can still catch up
@@ -109,7 +109,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       section_hard "network is fully connected after one node was restarted"
         (assert_peers_stay_completely_connected ~logger
            ~block_window_duration_ms:
-             (Network.constraint_constants network).block_window_duration_ms
+             (Network.genesis_constants network).protocol
+               .block_window_duration_ms
            (Core.String.Map.data all_mina_nodes) )
     in
     let%bind () =
@@ -140,6 +141,6 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     section_hard "network is fully connected after one node was restarted"
       (assert_peers_stay_completely_connected ~logger
          ~block_window_duration_ms:
-           (Network.constraint_constants network).block_window_duration_ms
+           (Network.genesis_constants network).protocol.block_window_duration_ms
          (Core.String.Map.data all_mina_nodes) )
 end

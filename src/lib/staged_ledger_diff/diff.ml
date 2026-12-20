@@ -138,6 +138,38 @@ module Pre_diff_one = struct
     }
 end
 
+module Contents = struct
+  [%%versioned
+  module Stable = struct
+    [@@@no_toplevel_latest_type]
+
+    module V1 = struct
+      type ('work, 'command) t =
+        { completed_works : 'work list
+        ; commands : 'command list
+        ; coinbase : Ft.Stable.V1.t option
+        ; internal_command_statuses : Transaction_status.Stable.V2.t list
+        }
+      [@@deriving equal, compare, sexp, yojson]
+    end
+  end]
+
+  type ('work, 'command) t = ('work, 'command) Stable.Latest.t =
+    { completed_works : 'work list
+    ; commands : 'command list
+    ; coinbase : Ft.t option
+    ; internal_command_statuses : Transaction_status.t list
+    }
+  [@@deriving equal, compare, sexp, yojson]
+
+  let map t ~f1 ~f2 =
+    { completed_works = List.map t.completed_works ~f:f1
+    ; commands = List.map t.commands ~f:f2
+    ; coinbase = t.coinbase
+    ; internal_command_statuses = t.internal_command_statuses
+    }
+end
+
 module Pre_diff_with_at_most_two_coinbase = struct
   [%%versioned
   module Stable = struct
@@ -153,23 +185,6 @@ module Pre_diff_with_at_most_two_coinbase = struct
       let to_latest = Fn.id
     end
   end]
-
-  type t =
-    (Transaction_snark_work.t, User_command.t With_status.t) Pre_diff_two.t
-
-  let write_all_proofs_to_disk ~signature_kind ~proof_cache_db :
-      Stable.Latest.t -> t =
-    Pre_diff_two.map
-      ~f1:(Transaction_snark_work.write_all_proofs_to_disk ~proof_cache_db)
-      ~f2:
-        (With_status.map
-           ~f:
-             (User_command.write_all_proofs_to_disk ~signature_kind
-                ~proof_cache_db ) )
-
-  let read_all_proofs_from_disk : t -> Stable.Latest.t =
-    Pre_diff_two.map ~f1:Transaction_snark_work.read_all_proofs_from_disk
-      ~f2:(With_status.map ~f:User_command.read_all_proofs_from_disk)
 end
 
 module Pre_diff_with_at_most_one_coinbase = struct
@@ -187,23 +202,6 @@ module Pre_diff_with_at_most_one_coinbase = struct
       let to_latest = Fn.id
     end
   end]
-
-  type t =
-    (Transaction_snark_work.t, User_command.t With_status.t) Pre_diff_one.t
-
-  let write_all_proofs_to_disk ~signature_kind ~proof_cache_db :
-      Stable.Latest.t -> t =
-    Pre_diff_one.map
-      ~f1:(Transaction_snark_work.write_all_proofs_to_disk ~proof_cache_db)
-      ~f2:
-        (With_status.map
-           ~f:
-             (User_command.write_all_proofs_to_disk ~signature_kind
-                ~proof_cache_db ) )
-
-  let read_all_proofs_from_disk : t -> Stable.Latest.t =
-    Pre_diff_one.map ~f1:Transaction_snark_work.read_all_proofs_from_disk
-      ~f2:(With_status.map ~f:User_command.read_all_proofs_from_disk)
 end
 
 module Diff = struct
@@ -215,25 +213,28 @@ module Diff = struct
         constraint_constants.supercharged_coinbase_factor
     else Some constraint_constants.coinbase_amount
 
-  let coinbase
-      ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-      ~supercharge_coinbase (first_pre_diff, second_pre_diff_opt) =
-    let coinbase_amount =
-      coinbase_amount ~constraint_constants ~supercharge_coinbase
-    in
-    match
-      ( first_pre_diff.Pre_diff_two.coinbase
-      , Option.value_map second_pre_diff_opt ~default:At_most_one.Zero
-          ~f:(fun d -> d.Pre_diff_one.coinbase) )
-    with
-    | At_most_two.Zero, At_most_one.Zero ->
+  let coinbase ~constraint_constants ~supercharge_coinbase = function
+    | None ->
         Some Currency.Amount.zero
-    | _ ->
-        coinbase_amount
+    | Some (_ : _ Contents.t) ->
+        coinbase_amount ~constraint_constants ~supercharge_coinbase
 
   [%%versioned
   module Stable = struct
     [@@@no_toplevel_latest_type]
+
+    module V4 = struct
+      type t =
+        ( Transaction_snark_work.Stable.V3.t
+        , User_command.Stable.V3.t With_status.Stable.V2.t )
+        Contents.Stable.V1.t
+        option
+      [@@deriving equal, sexp, yojson]
+
+      let to_latest = Fn.id
+
+      let coinbase = coinbase
+    end
 
     module V3 = struct
       type t =
@@ -241,45 +242,75 @@ module Diff = struct
         * Pre_diff_with_at_most_one_coinbase.Stable.V3.t option
       [@@deriving equal, sexp, yojson]
 
-      let to_latest = Fn.id
+      (* The transactions of a V3 diff follow the rules of the version that made
+         it, which a later diff can't describe. *)
+      let to_latest : t -> Latest.t = function
+        | ( { completed_works = []
+            ; commands = []
+            ; coinbase = Zero
+            ; internal_command_statuses = []
+            }
+          , None ) ->
+            None
+        | _ ->
+            failwith "Only an empty V3 staged ledger diff has a later version"
 
-      let coinbase = coinbase
+      let coinbase ~constraint_constants ~supercharge_coinbase
+          ((first_pre_diff, second_pre_diff_opt) : t) =
+        match
+          ( first_pre_diff.coinbase
+          , Option.value_map second_pre_diff_opt ~default:At_most_one.Zero
+              ~f:(fun d -> d.coinbase) )
+        with
+        | At_most_two.Zero, At_most_one.Zero ->
+            Some Currency.Amount.zero
+        | _ ->
+            coinbase_amount ~constraint_constants ~supercharge_coinbase
     end
   end]
 
   type t =
-    Pre_diff_with_at_most_two_coinbase.t
-    * Pre_diff_with_at_most_one_coinbase.t option
+    (Transaction_snark_work.t, User_command.t With_status.t) Contents.t option
 
-  let write_all_proofs_to_disk ~signature_kind ~proof_cache_db
-      (( pre_diff_with_at_most_two_coinbase
-       , pre_diff_with_at_most_one_coinbase_opt ) :
-        Stable.Latest.t ) : t =
-    ( Pre_diff_with_at_most_two_coinbase.write_all_proofs_to_disk
-        ~signature_kind ~proof_cache_db pre_diff_with_at_most_two_coinbase
-    , Option.map pre_diff_with_at_most_one_coinbase_opt
-        ~f:
-          (Pre_diff_with_at_most_one_coinbase.write_all_proofs_to_disk
-             ~signature_kind ~proof_cache_db ) )
+  let write_all_proofs_to_disk ~signature_kind ~proof_cache_db :
+      Stable.Latest.t -> t =
+    Option.map
+      ~f:
+        (Contents.map
+           ~f1:(Transaction_snark_work.write_all_proofs_to_disk ~proof_cache_db)
+           ~f2:
+             (With_status.map
+                ~f:
+                  (User_command.write_all_proofs_to_disk ~signature_kind
+                     ~proof_cache_db ) ) )
 
-  let read_all_proofs_from_disk
-      (( pre_diff_with_at_most_two_coinbase
-       , pre_diff_with_at_most_one_coinbase_opt ) :
-        t ) : Stable.Latest.t =
-    ( Pre_diff_with_at_most_two_coinbase.read_all_proofs_from_disk
-        pre_diff_with_at_most_two_coinbase
-    , Option.map pre_diff_with_at_most_one_coinbase_opt
-        ~f:Pre_diff_with_at_most_one_coinbase.read_all_proofs_from_disk )
+  let read_all_proofs_from_disk : t -> Stable.Latest.t =
+    Option.map
+      ~f:
+        (Contents.map ~f1:Transaction_snark_work.read_all_proofs_from_disk
+           ~f2:(With_status.map ~f:User_command.read_all_proofs_from_disk) )
 end
 
 [%%versioned
 module Stable = struct
   [@@@no_toplevel_latest_type]
 
+  module V4 = struct
+    type t = { diff : Diff.Stable.V4.t } [@@deriving equal, sexp, yojson]
+
+    let to_latest = Fn.id
+
+    let empty_diff : t = { diff = None }
+
+    let completed_works (t : t) =
+      Option.value_map t.diff ~default:[] ~f:(fun d -> d.completed_works)
+  end
+
   module V3 = struct
     type t = { diff : Diff.Stable.V3.t } [@@deriving equal, sexp, yojson]
 
-    let to_latest = Fn.id
+    let to_latest ({ diff } : t) : Latest.t =
+      { diff = Diff.Stable.V3.to_latest diff }
 
     let empty_diff : t =
       { diff =
@@ -290,11 +321,6 @@ module Stable = struct
             }
           , None )
       }
-
-    let completed_works (t : t) =
-      (fst t.diff).completed_works
-      @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d ->
-            d.completed_works )
   end
 end]
 
@@ -310,72 +336,28 @@ let read_all_proofs_from_disk t =
   { Stable.Latest.diff = Diff.read_all_proofs_from_disk t.diff }
 
 module With_valid_signatures_and_proofs = struct
-  type pre_diff_with_at_most_two_coinbase =
-    ( Transaction_snark_work.Checked.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_two.t
-
-  type pre_diff_with_at_most_one_coinbase =
-    ( Transaction_snark_work.Checked.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_one.t
-
   type diff =
-    pre_diff_with_at_most_two_coinbase
-    * pre_diff_with_at_most_one_coinbase option
+    ( Transaction_snark_work.Checked.t
+    , User_command.Valid.t With_status.t )
+    Contents.t
+    option
 
   type t = { diff : diff }
 
-  let empty_diff : t =
-    { diff =
-        ( { completed_works = []
-          ; commands = []
-          ; coinbase = At_most_two.Zero
-          ; internal_command_statuses = []
-          }
-        , None )
-    }
+  let empty_diff : t = { diff = None }
 
-  let commands t =
-    (fst t.diff).commands
-    @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d -> d.commands)
+  let commands t = Option.value_map t.diff ~default:[] ~f:(fun d -> d.commands)
 end
 
-let forget_cw cw_list = List.map ~f:Transaction_snark_work.forget cw_list
-
 module With_valid_signatures = struct
-  type pre_diff_with_at_most_two_coinbase =
-    ( Transaction_snark_work.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_two.t
-
-  type pre_diff_with_at_most_one_coinbase =
-    ( Transaction_snark_work.t
-    , User_command.Valid.t With_status.t )
-    Pre_diff_one.t
-
   type diff =
-    pre_diff_with_at_most_two_coinbase
-    * pre_diff_with_at_most_one_coinbase option
+    (Transaction_snark_work.t, User_command.Valid.t With_status.t) Contents.t
+    option
 
   type t = { diff : diff }
 
-  let coinbase
-      ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-      ~supercharge_coinbase (t : t) =
-    let first_pre_diff, second_pre_diff_opt = t.diff in
-    let coinbase_amount =
-      Diff.coinbase_amount ~constraint_constants ~supercharge_coinbase
-    in
-    match
-      ( first_pre_diff.coinbase
-      , Option.value_map second_pre_diff_opt ~default:At_most_one.Zero
-          ~f:(fun d -> d.coinbase) )
-    with
-    | At_most_two.Zero, At_most_one.Zero ->
-        Some Currency.Amount.zero
-    | _ ->
-        coinbase_amount
+  let coinbase ~constraint_constants ~supercharge_coinbase (t : t) =
+    Diff.coinbase ~constraint_constants ~supercharge_coinbase t.diff
 end
 
 let validate_commands (t : t)
@@ -383,98 +365,41 @@ let validate_commands (t : t)
           User_command.t With_status.t list
        -> (User_command.Valid.t list, 'e) Result.t Async.Deferred.Or_error.t ) :
     (With_valid_signatures.t, 'e) Result.t Async.Deferred.Or_error.t =
-  let map t ~f = Async.Deferred.Or_error.map t ~f:(Result.map ~f) in
-  let validate cs =
-    map (check cs)
-      ~f:
-        (List.map2_exn cs ~f:(fun c data ->
-             { With_status.data; status = c.status } ) )
-  in
-  let d1, d2 = t.diff in
-  map
-    (validate
-       (d1.commands @ Option.value_map d2 ~default:[] ~f:(fun d2 -> d2.commands)) )
-    ~f:(fun commands_all ->
-      let commands1, commands2 =
-        List.split_n commands_all (List.length d1.commands)
-      in
-      let p1 : With_valid_signatures.pre_diff_with_at_most_two_coinbase =
-        { completed_works = d1.completed_works
-        ; commands = commands1
-        ; coinbase = d1.coinbase
-        ; internal_command_statuses = d1.internal_command_statuses
-        }
-      in
-      let p2 =
-        Option.value_map ~default:None d2 ~f:(fun d2 ->
-            Some
-              { Pre_diff_one.completed_works = d2.completed_works
-              ; commands = commands2
-              ; coinbase = d2.coinbase
-              ; internal_command_statuses = d2.internal_command_statuses
-              } )
-      in
-      ({ diff = (p1, p2) } : With_valid_signatures.t) )
+  match t.diff with
+  | None ->
+      Async.Deferred.Or_error.return
+        (Ok ({ diff = None } : With_valid_signatures.t))
+  | Some d ->
+      Async.Deferred.Or_error.map (check d.commands)
+        ~f:
+          (Result.map ~f:(fun valid_commands ->
+               let commands =
+                 List.map2_exn d.commands valid_commands ~f:(fun c data ->
+                     { With_status.data; status = c.status } )
+               in
+               ({ diff = Some { d with commands } } : With_valid_signatures.t) )
+          )
 
 let forget_proof_checks (d : With_valid_signatures_and_proofs.t) :
     With_valid_signatures.t =
-  let d1 = fst d.diff in
-  let p1 : With_valid_signatures.pre_diff_with_at_most_two_coinbase =
-    { completed_works = forget_cw d1.completed_works
-    ; commands = d1.commands
-    ; coinbase = d1.coinbase
-    ; internal_command_statuses = d1.internal_command_statuses
-    }
-  in
-  let p2 =
-    Option.map (snd d.diff)
-      ~f:(fun d2 : With_valid_signatures.pre_diff_with_at_most_one_coinbase ->
-        { completed_works = forget_cw d2.completed_works
-        ; commands = d2.commands
-        ; coinbase = d2.coinbase
-        ; internal_command_statuses = d2.internal_command_statuses
-        } )
-  in
-  { diff = (p1, p2) }
-
-let forget_pre_diff_with_at_most_two
-    (pre_diff :
-      With_valid_signatures_and_proofs.pre_diff_with_at_most_two_coinbase ) :
-    Pre_diff_with_at_most_two_coinbase.t =
-  { completed_works = forget_cw pre_diff.completed_works
-  ; commands =
-      List.map
-        ~f:(With_status.map ~f:User_command.forget_check)
-        pre_diff.commands
-  ; coinbase = pre_diff.coinbase
-  ; internal_command_statuses = pre_diff.internal_command_statuses
-  }
-
-let forget_pre_diff_with_at_most_one
-    (pre_diff :
-      With_valid_signatures_and_proofs.pre_diff_with_at_most_one_coinbase ) =
-  { Pre_diff_one.completed_works = forget_cw pre_diff.completed_works
-  ; commands =
-      List.map
-        ~f:(With_status.map ~f:User_command.forget_check)
-        pre_diff.commands
-  ; coinbase = pre_diff.coinbase
-  ; internal_command_statuses = pre_diff.internal_command_statuses
-  }
-
-let forget (t : With_valid_signatures_and_proofs.t) =
   { diff =
-      ( forget_pre_diff_with_at_most_two (fst t.diff)
-      , Option.map (snd t.diff) ~f:forget_pre_diff_with_at_most_one )
+      Option.map d.diff
+        ~f:(Contents.map ~f1:Transaction_snark_work.forget ~f2:Fn.id)
+  }
+
+let forget (t : With_valid_signatures_and_proofs.t) : t =
+  { diff =
+      Option.map t.diff
+        ~f:
+          (Contents.map ~f1:Transaction_snark_work.forget
+             ~f2:(With_status.map ~f:User_command.forget_check) )
   }
 
 let commands (t : t) =
-  (fst t.diff).commands
-  @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d -> d.commands)
+  Option.value_map t.diff ~default:[] ~f:(fun d -> d.commands)
 
 let completed_works (t : t) =
-  (fst t.diff).completed_works
-  @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d -> d.completed_works)
+  Option.value_map t.diff ~default:[] ~f:(fun d -> d.completed_works)
 
 let net_return
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
@@ -499,25 +424,6 @@ let net_return
   in
   Amount.(of_fee total_reward - of_fee completed_works_fees)
 
-let empty_diff : t =
-  { diff =
-      ( { completed_works = []
-        ; commands = []
-        ; coinbase = At_most_two.Zero
-        ; internal_command_statuses = []
-        }
-      , None )
-  }
+let empty_diff : t = { diff = None }
 
-let is_empty = function
-  | { diff =
-        ( { completed_works = []
-          ; commands = []
-          ; coinbase = At_most_two.Zero
-          ; internal_command_statuses = []
-          }
-        , None )
-    } ->
-      true
-  | _ ->
-      false
+let is_empty (t : t) = Option.is_none t.diff

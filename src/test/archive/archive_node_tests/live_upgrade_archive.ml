@@ -52,16 +52,21 @@ let test_case (test_data : t) =
   let%bind () =
     Daemon.archive_blocks_from_files daemon.executor
       ~archive_address:test_data.archive.config.server_port ~format:`Precomputed
-      ~sleep:5 precomputed_blocks
+      ~sleep:5
+      ( Network_data.genesis_block_path test_data.network_data
+      :: precomputed_blocks )
   in
   [%log info] "Loaded all precomputed blocks" ;
 
   let%bind () = Ivar.read upgrade_script_finished in
 
+  let%bind () =
+    Archive_precomputed_blocks_test.assert_archived_blocks ~archive_uri
+      ~expected:(List.length precomputed_blocks)
+  in
+
   let%map () =
-    assert_replayer_run_against_last_block
-      ~replayer_input_file_path:
-        (Network_data.replayer_input_file_path test_data.network_data)
+    assert_replayer_run_against_last_block ~network_data:test_data.network_data
       archive_uri temp_dir
   in
 

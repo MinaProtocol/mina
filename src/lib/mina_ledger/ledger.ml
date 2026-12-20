@@ -106,17 +106,21 @@ module Ledger_inner = struct
 
       val identifier : t -> Account_id.t
 
+      val hashed_identifier : t -> Hashed_account_id.t
+
       val token : t -> Token_id.t
     end
 
     [%%versioned
     module Stable = struct
       module V3 = struct
-        type t = Account.Stable.V3.t [@@deriving equal, compare, sexp]
+        type t = Account.Stable.V4.t [@@deriving equal, compare, sexp]
 
         let to_latest = Fn.id
 
         let identifier = Account.identifier
+
+        let hashed_identifier = Account.hashed_identifier
 
         let balance Account.{ balance; _ } = balance
 
@@ -144,6 +148,7 @@ module Ledger_inner = struct
     module Key = Public_key.Compressed
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
 
     module Balance = struct
       include Currency.Balance
@@ -157,10 +162,11 @@ module Ledger_inner = struct
     module Location = Location_at_depth
     module Location_binable = Location_binable
 
-    module Lookup_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+    module Lookup_keys = Merkle_ledger.Lookup_keys.Public_key_hash (struct
       module Key = Key
       module Token_id = Token_id
       module Account_id = Account_id
+      module Hashed_account_id = Hashed_account_id
     end)
   end
 
@@ -174,6 +180,7 @@ module Ledger_inner = struct
        and type token_id := Token_id.t
        and type token_id_set := Token_id.Set.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type account_id := Account_id.t
 
   module Mask_maps = Mask_maps.F (Location_at_depth)
@@ -201,6 +208,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t =
     Merkle_ledger.Any_ledger.Make_base (Inputs)
 
@@ -214,6 +222,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type location := Location_at_depth.t
        and type parent := Any_ledger.M.t
@@ -250,6 +259,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type location := Location_at_depth.t
        and type parent := Any_ledger.M.t
@@ -270,6 +280,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type hash := Hash.t
        and type root_hash := Hash.t
        and type unattached_mask := Mask.t
@@ -315,6 +326,7 @@ module Ledger_inner = struct
        and type token_id_set := Token_id.Set.t
        and type account_id := Account_id.t
        and type account_id_set := Account_id.Set.t
+       and type hashed_account_id := Hashed_account_id.t
        and type converted_account := Account.Hardfork.t
        and type primary_ledger = Db.t
        and type converting_ledger = Hardfork_db.t =
@@ -508,6 +520,7 @@ module Ledger_inner = struct
          and type token_id_set := Token_id.Set.t
          and type account_id := Account_id.t
          and type account_id_set := Account_id.Set.t
+         and type hashed_account_id := Hashed_account_id.t
          and type converted_account := Account.Hardfork.t
          and type primary_ledger = Db.t
          and type converting_ledger = Hardfork_db.t =
@@ -847,7 +860,11 @@ let%test_unit "tokens test" =
        allows use of Proof authorization in `create_token` zkApp, below
     *)
     iteri ledger ~f:(fun _n acct ->
-        if Public_key.Compressed.equal acct.public_key token_funder_pk then
+        if
+          Public_key.Compressed.equal
+            (Mina_base.Account.public_key acct)
+            token_funder_pk
+        then
           let acct_id = Account_id.create token_funder_pk Token_id.default in
           let loc = Option.value_exn @@ location_of_account ledger acct_id in
           let acct_with_zkapp =
@@ -1129,4 +1146,6 @@ let%test_unit "user_command application on converting ledger" =
               let account = L.get_at_index_exn l index in
               assert (
                 Mina_base.Account.Key.(
-                  equal account.public_key account_converted.public_key) ) ) ) )
+                  equal
+                    (Mina_base.Account.public_key account)
+                    account_converted.public_key.curve_point) ) ) ) )
