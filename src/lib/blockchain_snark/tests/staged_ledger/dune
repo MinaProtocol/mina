@@ -4,6 +4,7 @@
   (flags -verbose -show-counts))
  (libraries
   async
+  block_producer
   blockchain_snark
   coda_genesis_ledger
   consensus

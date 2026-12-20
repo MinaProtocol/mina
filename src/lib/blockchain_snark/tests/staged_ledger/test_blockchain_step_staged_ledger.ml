@@ -192,14 +192,19 @@ let produce ?staged_ledger_hash ~prev_state ~staged_ledger ~staged_total_supply
   let genesis_ledger_hash =
     Blockchain_state.genesis_ledger_hash prev_blockchain_state
   in
-  let ledger_proof_statement, total_currency =
-    match txn_snark with
-    | Some s ->
-        ({ s with sok_digest = () }, s.target.total_currency)
-    | None ->
-        ( Blockchain_state.ledger_proof_statement prev_blockchain_state
-        , Consensus.Data.Consensus_state.total_currency
-            (Protocol_state.consensus_state prev_state) )
+  let ledger_proof_opt =
+    Option.map txn_snark ~f:(fun s ->
+        Ledger_proof.For_tests.Cached.mk_dummy_proof
+          ~statement:{ s with sok_digest = () } ~fee:Currency.Fee.zero
+          ~prover:producer_pk )
+  in
+  let ledger_proof_statement =
+    Block_producer.next_ledger_proof_statement
+      ~previous_protocol_state:prev_state ledger_proof_opt
+  in
+  let total_currency =
+    Block_producer.total_currency_of_ledger_proof
+      ~previous_protocol_state:prev_state ledger_proof_opt
   in
   let blockchain_state =
     Blockchain_state.create_value
