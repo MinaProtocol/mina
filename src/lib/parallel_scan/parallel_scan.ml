@@ -877,7 +877,7 @@ module State = struct
     }
 
   let hash t f_merge f_base =
-    let { trees; acc; curr_job_seq_no; max_base_jobs = _; delay = _ } = t in
+    let { trees; acc; curr_job_seq_no = _; max_base_jobs = _; delay = _ } = t in
     let trees = leaner_trees trees in
     let h = ref (Digestif.SHA256.init ()) in
     let add_string s = h := Digestif.SHA256.feed_string !h s in
@@ -890,9 +890,8 @@ module State = struct
           let f_merge = function
             | Merge.Job.Empty ->
                 add_string "Empty"
-            | Merge.Job.Full { left; right; status; seq_no } ->
+            | Merge.Job.Full { left; right; status; seq_no = _ } ->
                 add_string "Full" ;
-                add_string @@ Int.to_string seq_no ;
                 add_string @@ Job_status.to_string status ;
                 add_string (f_merge left) ;
                 add_string (f_merge right)
@@ -903,9 +902,8 @@ module State = struct
           let f_base = function
             | Base.Job.Empty ->
                 add_string "Empty"
-            | Base.Job.Full { job; status; seq_no } ->
+            | Base.Job.Full { job; status; seq_no = _ } ->
                 add_string "Full" ;
-                add_string @@ Int.to_string seq_no ;
                 add_string @@ Job_status.to_string status ;
                 add_string (f_base job)
           in
@@ -917,7 +915,6 @@ module State = struct
         List.iter d_lst ~f:(fun d -> add_string (f_base d))
     | None ->
         add_string "None" ) ;
-    add_string (Int.to_string curr_job_seq_no) ;
     Digestif.SHA256.get !h
 
   module Make_foldable (M : Monad.S) = struct
