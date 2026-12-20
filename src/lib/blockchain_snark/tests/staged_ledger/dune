@@ -16,6 +16,7 @@
   ledger_proof
   logger
   mina_base
+  mina_block
   mina_ledger
   mina_numbers
   mina_signature_kind

@@ -273,6 +273,23 @@ let check_step ~prev_state ~prev_staged_ledger
     ~proof_level:Genesis_constants.Proof_level.Check ~constraint_constants
     next_state
 
+let check_protocol_state ~prev_state ~staged_ledger ~staged_total_supply
+    ~(txn_snark : Transaction_snark.Statement.With_sok.t option)
+    (next_state, _, _, _) =
+  Mina_block.Validation.check_protocol_state ~logger ~constraint_constants
+    ~parent_protocol_state:prev_state
+    ~parent_state_hash:(Protocol_state.hashes prev_state).state_hash
+    ~ledger_proof_statement:
+      (Option.map txn_snark ~f:(fun s -> { s with sok_digest = () }))
+    ~staged_ledger_hash:(Sl.hash staged_ledger) ~staged_total_supply
+    ~pending_coinbase_stack_index:
+      (Pending_coinbase.current_index
+         (Sl.pending_coinbase_collection staged_ledger) )
+    ~body_reference:
+      (Blockchain_state.body_reference
+         (Protocol_state.blockchain_state next_state) )
+    next_state
+
 let disconnected_statements (s : Transaction_snark.Statement.With_sok.t) =
   let one = Currency.Amount.of_nanomina_int_exn 1 in
   let add a = Option.value_exn (Currency.Amount.add a one) in
@@ -439,6 +456,15 @@ let test_chain () =
               ()
           | Error e ->
               failwithf "the block at slot %d was rejected: %s" slot
+                (Error.to_string_hum e) () ) ;
+          ( match
+              check_protocol_state ~prev_state ~staged_ledger:next_staged_ledger
+                ~staged_total_supply ~txn_snark honest
+            with
+          | Ok () ->
+              ()
+          | Error e ->
+              failwithf "validation rejected the block at slot %d: %s" slot
                 (Error.to_string_hum e) () ) ;
           Option.iter txn_snark ~f:(fun s ->
               List.iter (disconnected_statements s) ~f:(fun (name, s) ->
