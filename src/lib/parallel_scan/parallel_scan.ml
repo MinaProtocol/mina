@@ -957,17 +957,21 @@ module State = struct
   let hash t f_merge f_base =
     let { trees; acc; max_base_jobs = _; delay = _ } = t in
     let digest strings = Digestif.SHA256.digestv_string strings in
+    let nested_digest strings =
+      Digestif.SHA256.to_raw_string (digest strings)
+    in
+    let hash_base_jobs jobs = nested_digest (List.map jobs ~f:f_base) in
     let hash_tree tree =
-      Int.to_string (Tree.progress tree)
-      :: List.map (Tree.base_jobs tree) ~f:f_base
-      @ List.map (Tree.unmerged_proofs tree) ~f:f_merge
-      |> digest |> Digestif.SHA256.to_raw_string
+      nested_digest
+        ( Int.to_string (Tree.progress tree)
+        :: hash_base_jobs (Tree.base_jobs tree)
+        :: List.map (Tree.unmerged_proofs tree) ~f:f_merge )
     in
     let trees = Mina_stdlib.Nonempty_list.to_list trees in
     let acc =
       match acc with
       | Some (proof, base_jobs) ->
-          f_merge proof :: List.map base_jobs ~f:f_base
+          [ f_merge proof; hash_base_jobs base_jobs ]
       | None ->
           [ "None" ]
     in

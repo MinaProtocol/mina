@@ -257,7 +257,9 @@ module State : sig
 
   (** Hashes the number of trees, a hash of each tree, and the last emitted
       value. A tree's hash covers how many of its jobs have been added and
-      completed, its base jobs, and its proofs that are still to be merged.
+      completed, a hash of its base jobs, and its proofs that are still to
+      be merged. The last emitted value's base jobs are hashed in the same way,
+      so their hash is the one from the tree that they were on.
 
       The hash doesn't cover [max_base_jobs] and [delay], and only determines
       the status of each job if the jobs on each tree are in order. See
