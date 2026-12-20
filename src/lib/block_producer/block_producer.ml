@@ -1207,11 +1207,6 @@ let produce ~genesis_breadcrumb ~context:(module Context : CONTEXT) ~prover
               let%bind breadcrumb =
                 build_breadcrumb_for_produced_block ~logger ~time_controller
                   ~precomputed_values ~verifier ~trust_system
-                  ~transaction_pool_proxy:
-                    { find_by_hash =
-                        Network_pool.Transaction_pool.Resource_pool.find_by_hash
-                          transaction_resource_pool
-                    }
                   ~label:"Build breadcrumb on produced block" ~parent:crumb
                   ~transition ~transition_receipt_time
                   ~staged_ledger_diff:

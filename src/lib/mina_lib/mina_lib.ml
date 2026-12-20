@@ -2221,16 +2221,6 @@ let create ~commit_id ?wallets (config : Config.t) =
             Broadcast_pipe.Reader.peek most_recent_valid_block_reader
           in
 
-          let transaction_resource_pool =
-            Network_pool.Transaction_pool.resource_pool transaction_pool
-          in
-          let transaction_pool_proxy : Staged_ledger.transaction_pool_proxy =
-            { find_by_hash =
-                Network_pool.Transaction_pool.Resource_pool.find_by_hash
-                  transaction_resource_pool
-            }
-          in
-
           let bootstrap_status = Bootstrap_status.create () in
           let ( valid_transitions
               , initialization_finish_signal
@@ -2250,8 +2240,8 @@ let create ~commit_id ?wallets (config : Config.t) =
               ~most_recent_valid_block_writer
               ~get_completed_work:
                 (Network_pool.Snark_pool.get_completed_work snark_pool)
-              ~notify_online ~transaction_pool_proxy
-              ~ledger_backing:config.ledger_backing ~bootstrap_status ()
+              ~notify_online ~ledger_backing:config.ledger_backing
+              ~bootstrap_status ()
           in
           Exit_handlers.register_async_shutdown_handler ~logger:config.logger
             ~description:"Close transition frontier, if exists"
