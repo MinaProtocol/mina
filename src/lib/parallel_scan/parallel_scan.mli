@@ -255,7 +255,9 @@ module State : sig
     type t = Digestif.SHA256.t
   end
 
-  (** The hash doesn't cover [max_base_jobs] and [delay]. See [validate]. *)
+  (** Hashes the number of trees, a hash of each tree, and the last emitted
+      value. The hash doesn't cover [max_base_jobs] and [delay]. See
+      [validate]. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
 

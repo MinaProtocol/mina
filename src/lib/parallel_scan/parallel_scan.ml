@@ -955,44 +955,29 @@ module State = struct
 
   let hash t f_merge f_base =
     let { trees; acc; max_base_jobs = _; delay = _ } = t in
-    let trees = leaner_trees trees in
-    let h = ref (Digestif.SHA256.init ()) in
-    let add_string s = h := Digestif.SHA256.feed_string !h s in
-    let () =
-      let tree_hash tree f_merge f_base =
-        List.iter (Tree.to_hashable_jobs tree) ~f:(fun job ->
-            match job with Job.Merge a -> f_merge a | Base d -> f_base d )
-      in
-      Mina_stdlib.Nonempty_list.iter trees ~f:(fun tree ->
-          let f_merge = function
-            | Merge.Job.Empty ->
-                add_string "Empty"
-            | Merge.Job.Full { left; right; status } ->
-                add_string "Full" ;
-                add_string @@ Job_status.to_string status ;
-                add_string (f_merge left) ;
-                add_string (f_merge right)
-            | Merge.Job.Part j ->
-                add_string "Part" ;
-                add_string (f_merge j)
-          in
-          let f_base = function
-            | Base.Job.Empty ->
-                add_string "Empty"
-            | Base.Job.Full { job; status } ->
-                add_string "Full" ;
-                add_string @@ Job_status.to_string status ;
-                add_string (f_base job)
-          in
-          tree_hash tree f_merge f_base )
+    let digest strings = Digestif.SHA256.digestv_string strings in
+    let hash_tree tree =
+      List.concat_map (Tree.to_hashable_jobs tree) ~f:(function
+        | Job.Merge Merge.Job.Empty | Base Base.Job.Empty ->
+            [ "Empty" ]
+        | Merge (Full { left; right; status }) ->
+            [ "Full"; Job_status.to_string status; f_merge left; f_merge right ]
+        | Merge (Part proof) ->
+            [ "Part"; f_merge proof ]
+        | Base (Full { job; status }) ->
+            [ "Full"; Job_status.to_string status; f_base job ] )
+      |> digest |> Digestif.SHA256.to_raw_string
     in
-    ( match acc with
-    | Some (a, d_lst) ->
-        add_string (f_merge a) ;
-        List.iter d_lst ~f:(fun d -> add_string (f_base d))
-    | None ->
-        add_string "None" ) ;
-    Digestif.SHA256.get !h
+    let trees = Mina_stdlib.Nonempty_list.to_list (leaner_trees trees) in
+    let acc =
+      match acc with
+      | Some (proof, base_jobs) ->
+          f_merge proof :: List.map base_jobs ~f:f_base
+      | None ->
+          [ "None" ]
+    in
+    digest
+      ((Int.to_string (List.length trees) :: List.map trees ~f:hash_tree) @ acc)
 
   module Make_foldable (M : Monad.S) = struct
     module Tree_foldable = Tree.Make_foldable (M)
