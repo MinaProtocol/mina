@@ -575,18 +575,19 @@ module Tree = struct
       tree
     |> List.rev
 
-  let to_hashable_jobs :
-      ('merge_t, 'base_t) t -> ('merge_job, 'base_job) Job.t list =
+  (** The proofs that are still to be merged, from left to right. *)
+  let unmerged_proofs : ('merge_job Merge.Job.t, 'base_t) t -> 'merge_job list =
    fun tree ->
-    fold ~init:[]
-      ~f_merge:(fun acc a ->
-        match a with
-        | Merge.Job.Full { status = Job_status.Done; _ } ->
+    fold tree ~init:[]
+      ~f_merge:(fun acc job ->
+        match job with
+        | Merge.Job.Empty | Full { status = Job_status.Done; _ } ->
             acc
-        | _ ->
-            Job.Merge a :: acc )
-      ~f_base:(fun acc d -> Job.Base d :: acc)
-      tree
+        | Part proof ->
+            proof :: acc
+        | Full { left; right; status = Todo } ->
+            right :: left :: acc )
+      ~f_base:(fun acc _ -> acc)
     |> List.rev
 
   let jobs_records : ('merge_t, 'base_t) t -> ('merge_job, 'base_job) Job.t list
@@ -957,18 +958,12 @@ module State = struct
     let { trees; acc; max_base_jobs = _; delay = _ } = t in
     let digest strings = Digestif.SHA256.digestv_string strings in
     let hash_tree tree =
-      List.concat_map (Tree.to_hashable_jobs tree) ~f:(function
-        | Job.Merge Merge.Job.Empty | Base Base.Job.Empty ->
-            [ "Empty" ]
-        | Merge (Full { left; right; status }) ->
-            [ "Full"; Job_status.to_string status; f_merge left; f_merge right ]
-        | Merge (Part proof) ->
-            [ "Part"; f_merge proof ]
-        | Base (Full { job; status }) ->
-            [ "Full"; Job_status.to_string status; f_base job ] )
+      Int.to_string (Tree.progress tree)
+      :: List.map (Tree.base_jobs tree) ~f:f_base
+      @ List.map (Tree.unmerged_proofs tree) ~f:f_merge
       |> digest |> Digestif.SHA256.to_raw_string
     in
-    let trees = Mina_stdlib.Nonempty_list.to_list (leaner_trees trees) in
+    let trees = Mina_stdlib.Nonempty_list.to_list trees in
     let acc =
       match acc with
       | Some (proof, base_jobs) ->

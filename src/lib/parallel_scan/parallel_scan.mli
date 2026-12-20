@@ -256,7 +256,11 @@ module State : sig
   end
 
   (** Hashes the number of trees, a hash of each tree, and the last emitted
-      value. The hash doesn't cover [max_base_jobs] and [delay]. See
+      value. A tree's hash covers how many of its jobs have been added and
+      completed, its base jobs, and its proofs that are still to be merged.
+
+      The hash doesn't cover [max_base_jobs] and [delay], and only determines
+      the status of each job if the jobs on each tree are in order. See
       [validate]. *)
   val hash :
     ('merge, 'base) t -> ('merge -> string) -> ('base -> string) -> Hash.t
@@ -335,9 +339,8 @@ val max_trees : ('merge, 'base) State.t -> int
 
 (** Check that a state has the given constants, that its trees have the depth
     for [max_base_jobs], and that the jobs on each tree have been added and
-    completed in order. The constants are fixed by the node's configuration and
-    [State.hash] doesn't cover them, so this must be checked for a state that
-    comes from elsewhere. *)
+    completed in order. [State.hash] relies on these, so this must be checked
+    for a state that comes from elsewhere. *)
 val validate :
   ('merge, 'base) State.t -> max_base_jobs:int -> delay:int -> unit Or_error.t
 
