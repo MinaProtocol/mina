@@ -55,6 +55,13 @@ module Scan_state : sig
   val empty :
     constraint_constants:Genesis_constants.Constraint_constants.t -> unit -> t
 
+  (** Check a scan state received from a peer against the network's
+      constants. See [Transaction_snark_scan_state.validate]. *)
+  val validate :
+       constraint_constants:Genesis_constants.Constraint_constants.t
+    -> Stable.Latest.t
+    -> unit Or_error.t
+
   (** Statements of the required snark work *)
   val snark_job_list_json : t -> string
 

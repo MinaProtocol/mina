@@ -101,6 +101,13 @@ end
 val empty :
   constraint_constants:Genesis_constants.Constraint_constants.t -> unit -> t
 
+(** Check a scan state received from a peer against the network's
+    constants. See [Parallel_scan.validate]. *)
+val validate :
+     constraint_constants:Genesis_constants.Constraint_constants.t
+  -> Stable.Latest.t
+  -> unit Or_error.t
+
 val fill_work_and_enqueue_transactions :
      t
   -> logger:Logger.t
