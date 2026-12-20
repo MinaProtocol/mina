@@ -88,6 +88,114 @@ let%test_module "state operations" =
                  (with_max_base_jobs max_base_jobs)
                  ~max_base_jobs ~delay:2 ) ) )
 
+    (** Calls [f] with each state in a run of updates. Each update adds a random
+        amount of data, and completes a random number of the jobs that it may. *)
+    let iter_random_states ~max_base_jobs ~delay ~f =
+      let random = Random.State.make [| max_base_jobs; delay |] in
+      let state = ref (empty ~max_base_jobs ~delay) in
+      for _ = 1 to 300 do
+        let data =
+          List.init (Random.State.int random (max_base_jobs + 1)) ~f:Fn.id
+        in
+        let required =
+          List.concat (jobs_for_slots !state ~slots:(List.length data))
+        in
+        let { Space_partition.first = space, jobs_on_current_tree; _ } =
+          partition_if_overflowing !state
+        in
+        let jobs =
+          if List.length data < space then
+            let count =
+              Random.State.int_incl random
+                (min jobs_on_current_tree (List.length required))
+                jobs_on_current_tree
+            in
+            List.take (List.concat (jobs_for_next_update !state)) count
+          else required
+        in
+        let completed_jobs = List.map jobs ~f:job_done in
+        let _, state' = Or_error.ok_exn (update !state ~data ~completed_jobs) in
+        f state' ;
+        state := state'
+      done
+
+    (** Serialization drops the completed merge jobs. *)
+    let serialize_and_deserialize s =
+      let open State.Stable.Latest in
+      let s = State.to_stable s in
+      let buf =
+        Bin_prot.Common.create_buf (bin_size_t Int.bin_size_t Int.bin_size_t s)
+      in
+      ignore (bin_write_t Int.bin_write_t Int.bin_write_t buf ~pos:0 s : int) ;
+      State.of_stable
+        (bin_read_t Int.bin_read_t Int.bin_read_t buf ~pos_ref:(ref 0))
+
+    let%test_unit "validate accepts every state that updates produce" =
+      List.iter
+        [ (2, 0); (4, 1); (8, 2); (16, 3) ]
+        ~f:(fun (max_base_jobs, delay) ->
+          iter_random_states ~max_base_jobs ~delay ~f:(fun s ->
+              List.iter
+                [ s; serialize_and_deserialize s ]
+                ~f:(fun s -> Or_error.ok_exn (validate s ~max_base_jobs ~delay)) )
+          )
+
+    (** Every way to change one part of [sexp] with [change]. *)
+    let rec change_one sexp ~change =
+      let changed_below =
+        match sexp with
+        | Sexp.Atom _ ->
+            []
+        | List l ->
+            List.concat_mapi l ~f:(fun i part ->
+                List.map (change_one part ~change) ~f:(fun part' ->
+                    Sexp.List
+                      (List.mapi l ~f:(fun j part ->
+                           if i = j then part' else part ) ) ) )
+      in
+      Option.to_list (change sexp) @ changed_below
+
+    let assert_changes_rejected s ~max_base_jobs ~delay ~change =
+      let changed = change_one ([%sexp_of: (int, int) State.t] s) ~change in
+      List.iter changed ~f:(fun sexp ->
+          let s = [%of_sexp: (int, int) State.t] sexp in
+          assert (Or_error.is_error (validate s ~max_base_jobs ~delay)) ) ;
+      List.length changed
+
+    let%test_unit "validate rejects a change to any job's status" =
+      let max_base_jobs = 4 and delay = 1 in
+      let checked = ref 0 in
+      iter_random_states ~max_base_jobs ~delay ~f:(fun s ->
+          List.iter
+            [ s; serialize_and_deserialize s ]
+            ~f:(fun s ->
+              checked :=
+                !checked
+                + assert_changes_rejected s ~max_base_jobs ~delay
+                    ~change:(function
+                    | Sexp.Atom "Todo" ->
+                        Some (Sexp.Atom "Done")
+                    | Atom "Done" ->
+                        Some (Atom "Todo")
+                    | _ ->
+                        None ) ) ) ;
+      assert (!checked > 0)
+
+    let%test_unit "validate rejects a state that is missing a proof" =
+      let max_base_jobs = 4 and delay = 1 in
+      let checked = ref 0 in
+      iter_random_states ~max_base_jobs ~delay ~f:(fun s ->
+          checked :=
+            !checked
+            + assert_changes_rejected (serialize_and_deserialize s)
+                ~max_base_jobs ~delay ~change:(function
+                | Sexp.List [ Atom "Part"; _ ]
+                | List [ Atom "Full"; List (List [ Atom "left"; _ ] :: _) ] ->
+                    Some (Sexp.Atom "Empty")
+                | _ ->
+                    None ) ) ;
+      assert (!checked > 0)
+
     (* --- State.map --- *)
     let%test_unit "State.map preserves structure" =
       let s = empty ~max_base_jobs:4 ~delay:1 in

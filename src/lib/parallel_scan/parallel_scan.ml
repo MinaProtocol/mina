@@ -575,18 +575,19 @@ module Tree = struct
       tree
     |> List.rev
 
-  let to_hashable_jobs :
-      ('merge_t, 'base_t) t -> ('merge_job, 'base_job) Job.t list =
+  (** The proofs that are still to be merged, from left to right. *)
+  let unmerged_proofs : ('merge_job Merge.Job.t, 'base_t) t -> 'merge_job list =
    fun tree ->
-    fold ~init:[]
-      ~f_merge:(fun acc a ->
-        match a with
-        | Merge.Job.Full { status = Job_status.Done; _ } ->
+    fold tree ~init:[]
+      ~f_merge:(fun acc job ->
+        match job with
+        | Merge.Job.Empty | Full { status = Job_status.Done; _ } ->
             acc
-        | _ ->
-            Job.Merge a :: acc )
-      ~f_base:(fun acc d -> Job.Base d :: acc)
-      tree
+        | Part proof ->
+            proof :: acc
+        | Full { left; right; status = Todo } ->
+            right :: left :: acc )
+      ~f_base:(fun acc _ -> acc)
     |> List.rev
 
   let jobs_records : ('merge_t, 'base_t) t -> ('merge_job, 'base_job) Job.t list
@@ -627,6 +628,77 @@ module Tree = struct
         | _ ->
             (b, m) )
       tree
+
+  (** How far through its jobs a tree is: the number of base jobs added, plus the
+      number of jobs completed. A completed base job leaves a proof, and a
+      completed merge job replaces two proofs with one, so the jobs completed
+      are twice the completed base jobs, less the proofs still to be merged. *)
+  let progress : (_ Merge.Job.t, _ Base.Job.t) t -> int =
+   fun tree ->
+    fold tree ~init:0
+      ~f_merge:(fun acc job ->
+        match job with
+        | Merge.Job.Empty | Full { status = Job_status.Done; _ } ->
+            acc
+        | Part _ ->
+            acc - 1
+        | Full { status = Todo; _ } ->
+            acc - 2 )
+      ~f_base:(fun acc job ->
+        match job with
+        | Base.Job.Empty ->
+            acc
+        | Full { status = Job_status.Todo; _ } ->
+            acc + 1
+        | Full { status = Done; _ } ->
+            acc + 3 )
+
+  (** Whether a tree of the given depth is as [update] leaves it after some
+      number of jobs: base jobs are added from left to right, then the jobs on
+      each level are completed from left to right, starting from the base jobs.
+      A completed merge job may be [Empty], because serialization drops it. *)
+  let has_jobs_in_order ~depth tree =
+    let progress = progress tree in
+    let max_base_jobs = Int.pow 2 depth in
+    (* The jobs to the left of this position on [level] are completed. It is
+       outside of the level when none of its jobs, or all of them, are. *)
+    let completed level =
+      progress - (3 * max_base_jobs) + Int.pow 2 (level + 1)
+    in
+    let in_order, _ =
+      fold_depth tree ~init:(true, 0)
+        ~f_merge:(fun level (in_order, index) job ->
+          let position = index - (Int.pow 2 level - 1) in
+          let is_completed = position < completed level in
+          let proofs = completed (level + 1) - (2 * position) in
+          let job_in_order =
+            match job with
+            | Merge.Job.Empty ->
+                is_completed || proofs <= 0
+            | Part _ ->
+                proofs = 1
+            | Full { status = Job_status.Todo; _ } ->
+                (not is_completed) && proofs >= 2
+            | Full { status = Done; _ } ->
+                is_completed
+          in
+          (in_order && job_in_order, index + 1) )
+        ~f_base:(fun (in_order, index) job ->
+          let position = index - (max_base_jobs - 1) in
+          let is_completed = position < completed depth in
+          let job_in_order =
+            match job with
+            | Base.Job.Empty ->
+                position >= progress
+            | Full { status = Job_status.Todo; _ } ->
+                (not is_completed) && position < progress
+            | Full { status = Done; _ } ->
+                is_completed
+          in
+          (in_order && job_in_order, index + 1) )
+    in
+    (* Completing the root's job removes the tree. *)
+    in_order && completed 0 <= 0
 
   let rec _view_tree :
       type merge_t base_t.
@@ -884,44 +956,27 @@ module State = struct
 
   let hash t f_merge f_base =
     let { trees; acc; max_base_jobs = _; delay = _ } = t in
-    let trees = leaner_trees trees in
-    let h = ref (Digestif.SHA256.init ()) in
-    let add_string s = h := Digestif.SHA256.feed_string !h s in
-    let () =
-      let tree_hash tree f_merge f_base =
-        List.iter (Tree.to_hashable_jobs tree) ~f:(fun job ->
-            match job with Job.Merge a -> f_merge a | Base d -> f_base d )
-      in
-      Mina_stdlib.Nonempty_list.iter trees ~f:(fun tree ->
-          let f_merge = function
-            | Merge.Job.Empty ->
-                add_string "Empty"
-            | Merge.Job.Full { left; right; status } ->
-                add_string "Full" ;
-                add_string @@ Job_status.to_string status ;
-                add_string (f_merge left) ;
-                add_string (f_merge right)
-            | Merge.Job.Part j ->
-                add_string "Part" ;
-                add_string (f_merge j)
-          in
-          let f_base = function
-            | Base.Job.Empty ->
-                add_string "Empty"
-            | Base.Job.Full { job; status } ->
-                add_string "Full" ;
-                add_string @@ Job_status.to_string status ;
-                add_string (f_base job)
-          in
-          tree_hash tree f_merge f_base )
+    let digest strings = Digestif.SHA256.digestv_string strings in
+    let nested_digest strings =
+      Digestif.SHA256.to_raw_string (digest strings)
     in
-    ( match acc with
-    | Some (a, d_lst) ->
-        add_string (f_merge a) ;
-        List.iter d_lst ~f:(fun d -> add_string (f_base d))
-    | None ->
-        add_string "None" ) ;
-    Digestif.SHA256.get !h
+    let hash_base_jobs jobs = nested_digest (List.map jobs ~f:f_base) in
+    let hash_tree tree =
+      nested_digest
+        ( Int.to_string (Tree.progress tree)
+        :: hash_base_jobs (Tree.base_jobs tree)
+        :: List.map (Tree.unmerged_proofs tree) ~f:f_merge )
+    in
+    let trees = Mina_stdlib.Nonempty_list.to_list trees in
+    let acc =
+      match acc with
+      | Some (proof, base_jobs) ->
+          [ f_merge proof; hash_base_jobs base_jobs ]
+      | None ->
+          [ "None" ]
+    in
+    digest
+      ((Int.to_string (List.length trees) :: List.map trees ~f:hash_tree) @ acc)
 
   module Make_foldable (M : Monad.S) = struct
     module Tree_foldable = Tree.Make_foldable (M)
@@ -1349,6 +1404,12 @@ let validate t ~max_base_jobs ~delay =
          (Mina_stdlib.Nonempty_list.to_list t.trees)
          ~f:(Tree.has_depth ~depth) )
   then Or_error.errorf "Scan state has a tree whose depth is not %d" depth
+  else if
+    not
+      (List.for_all
+         (Mina_stdlib.Nonempty_list.to_list t.trees)
+         ~f:(Tree.has_jobs_in_order ~depth) )
+  then Or_error.error_string "Scan state has a tree whose jobs are out of order"
   else Ok ()
 
 let next_on_new_tree t =
