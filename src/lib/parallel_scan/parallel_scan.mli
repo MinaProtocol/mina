@@ -295,8 +295,9 @@ val view_jobs_with_position :
   -> ('base -> 'c)
   -> 'c Job_view.t list list
 
-(** Check that a state has the given constants, and that its trees have the
-    depth for [max_base_jobs]. *)
+(** Check that a state has the given constants, that its trees have the depth
+    for [max_base_jobs], and that the jobs on each tree have been added and
+    completed in order. *)
 val validate :
   ('merge, 'base) State.t -> max_base_jobs:int -> delay:int -> unit Or_error.t
 
