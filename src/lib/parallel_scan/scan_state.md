@@ -132,12 +132,12 @@ For a given throughput, the latency (number of blocks before a new ledger proof 
 
 type 'd base =
     | Empty
-    | Full of ('d * sequence_number)
+    | Full of 'd
 
 type 'a merge =
     | Empty
     | Part of 'a
-    | Full of ('a * 'a * sequence_number)
+    | Full of ('a * 'a)
 
 
 type ('a, 'd) tree = Base of 'd | Merge of 'a * ('a * 'a, 'd * 'd) tree
@@ -147,8 +147,6 @@ type ('a, 'd) t =
     {trees: ('a merge, 'd base) tree list
     ; acc: int * ('a * 'd list) option
     (* last emitted proof and the corresponding transactions*)
-    ; curr_job_seq_no: int
-    (* Sequence number for the jobs added every block*)
     ; max_base_jobs: int
     (* 2**transaction_capacity_log_2*)
     ; delay: int }

@@ -295,25 +295,23 @@ module Job_view = struct
           `Assoc [ ("M", `List []) ]
       | MPart x ->
           `Assoc [ ("M", `List [ statement_to_yojson x ]) ]
-      | MFull (x, y, { seq_no; status }) ->
+      | MFull (x, y, status) ->
           `Assoc
             [ ( "M"
               , `List
                   [ statement_to_yojson x
                   ; statement_to_yojson y
-                  ; `Int seq_no
                   ; `Assoc
                       [ ( "Status"
                         , `String (Parallel_scan.Job_status.to_string status) )
                       ]
                   ] )
             ]
-      | BFull (x, { seq_no; status }) ->
+      | BFull (x, status) ->
           `Assoc
             [ ( "B"
               , `List
                   [ statement_to_yojson x
-                  ; `Int seq_no
                   ; `Assoc
                       [ ( "Status"
                         , `String (Parallel_scan.Job_status.to_string status) )

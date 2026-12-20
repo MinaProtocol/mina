@@ -13,8 +13,8 @@ open Pipe_lib
 
 (*Note:  Prefixing some of the general purpose functions that could be used in the future with an "_" to not cause "unused function" error*)
 
-(**Sequence number for jobs in the scan state that corresponds to the order in
-which they were added*)
+(**The sequence numbers that jobs had in V1 of the scan state, which
+corresponded to the order in which they were added. Nothing reads them.*)
 module Sequence_number = struct
   [%%versioned
   module Stable = struct
@@ -62,6 +62,11 @@ module Base = struct
   module Record = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'base t = { job : 'base; status : Job_status.Stable.V1.t }
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'base t =
           { job : 'base
@@ -69,6 +74,9 @@ module Base = struct
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        let to_latest ({ job; seq_no = _; status } : 'base t) : 'base V2.t =
+          { job; status }
       end
     end]
 
@@ -78,9 +86,20 @@ module Base = struct
   module Job = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'base t = Empty | Full of 'base Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'base t = Empty | Full of 'base Record.Stable.V1.t
         [@@deriving sexp]
+
+        let to_latest : 'base t -> 'base V2.t = function
+          | Empty ->
+              Empty
+          | Full r ->
+              Full (Record.Stable.V1.to_latest r)
       end
     end]
 
@@ -93,14 +112,15 @@ module Base = struct
   [%%versioned
   module Stable = struct
     module V2 = struct
-      type 'base t = 'base Job.Stable.V1.t [@@deriving sexp]
+      type 'base t = 'base Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 = struct
       type 'base t = Weight.Stable.V1.t * 'base Job.Stable.V1.t
       [@@deriving sexp]
 
-      let to_latest ((_, job) : 'base t) : 'base V2.t = job
+      let to_latest ((_, job) : 'base t) : 'base V2.t =
+        Job.Stable.V1.to_latest job
     end
   end]
 
@@ -112,6 +132,12 @@ module Merge = struct
   module Record = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'merge t =
+          { left : 'merge; right : 'merge; status : Job_status.Stable.V1.t }
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'merge t =
           { left : 'merge
@@ -120,6 +146,10 @@ module Merge = struct
           ; status : Job_status.Stable.V1.t
           }
         [@@deriving sexp]
+
+        let to_latest ({ left; right; seq_no = _; status } : 'merge t) :
+            'merge V2.t =
+          { left; right; status }
       end
     end]
 
@@ -130,12 +160,28 @@ module Merge = struct
   module Job = struct
     [%%versioned
     module Stable = struct
+      module V2 = struct
+        type 'merge t =
+          | Empty
+          | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
+          | Full of 'merge Record.Stable.V2.t
+        [@@deriving sexp]
+      end
+
       module V1 = struct
         type 'merge t =
           | Empty
           | Part of 'merge (*When only the left component of the job is available since we always complete the jobs from left to right*)
           | Full of 'merge Record.Stable.V1.t
         [@@deriving sexp]
+
+        let to_latest : 'merge t -> 'merge V2.t = function
+          | Empty ->
+              Empty
+          | Part x ->
+              Part x
+          | Full r ->
+              Full (Record.Stable.V1.to_latest r)
       end
     end]
 
@@ -160,7 +206,7 @@ module Merge = struct
   [%%versioned
   module Stable = struct
     module V2 = struct
-      type 'merge t = 'merge Job.Stable.V1.t [@@deriving sexp]
+      type 'merge t = 'merge Job.Stable.V2.t [@@deriving sexp]
     end
 
     module V1 = struct
@@ -168,7 +214,8 @@ module Merge = struct
         (Weight.Stable.V1.t * Weight.Stable.V1.t) * 'merge Job.Stable.V1.t
       [@@deriving sexp]
 
-      let to_latest ((_, job) : 'merge t) : 'merge V2.t = job
+      let to_latest ((_, job) : 'merge t) : 'merge V2.t =
+        Job.Stable.V1.to_latest job
     end
   end]
 
@@ -213,43 +260,17 @@ end
 
 (**View of a job for json output*)
 module Job_view = struct
-  module Extra = struct
-    [%%versioned
-    module Stable = struct
-      module V1 = struct
-        type t =
-          { seq_no : Sequence_number.Stable.V1.t
-          ; status : Job_status.Stable.V1.t
-          }
-        [@@deriving sexp]
-
-        let to_latest = Fn.id
-      end
-    end]
-  end
-
   module Node = struct
-    [%%versioned
-    module Stable = struct
-      module V1 = struct
-        type 'a t =
-          | BEmpty
-          | BFull of ('a * Extra.Stable.V1.t)
-          | MEmpty
-          | MPart of 'a
-          | MFull of ('a * 'a * Extra.Stable.V1.t)
-        [@@deriving sexp]
-      end
-    end]
+    type 'a t =
+      | BEmpty
+      | BFull of ('a * Job_status.t)
+      | MEmpty
+      | MPart of 'a
+      | MFull of ('a * 'a * Job_status.t)
+    [@@deriving sexp]
   end
 
-  [%%versioned
-  module Stable = struct
-    module V1 = struct
-      type 'a t = { position : int; value : 'a Node.Stable.V1.t }
-      [@@deriving sexp]
-    end
-  end]
+  type 'a t = { position : int; value : 'a Node.t } [@@deriving sexp]
 end
 
 module Hash = struct
@@ -467,10 +488,9 @@ module Tree = struct
          ('merge_job, 'base_job) Job.t list
       -> first:int
       -> update_level:int
-      -> sequence_no:int
       -> ('merge_t, 'base_t) t
       -> (('merge_t, 'base_t) t * 'b option) Or_error.t =
-   fun completed_jobs ~first ~update_level ~sequence_no:seq_no tree ->
+   fun completed_jobs ~first ~update_level tree ->
     let open Or_error.Let_syntax in
     let add_merges (_first, (jobs : ('b, 'c) Job.t list)) cur_level m =
       if cur_level = update_level - 1 then
@@ -482,11 +502,11 @@ module Tree = struct
           | [ Job.Merge a; Merge b ], Merge.Job.Empty ->
               Ok
                 (Merge.Job.Full
-                   { left = a; right = b; seq_no; status = Job_status.Todo } )
+                   { left = a; right = b; status = Job_status.Todo } )
           | [ Merge a ], Empty ->
               Ok (Part a)
           | [ Merge b ], Part a ->
-              Ok (Full { left = a; right = b; seq_no; status = Job_status.Todo })
+              Ok (Full { left = a; right = b; status = Job_status.Todo })
           | ([ Base _ ] | [ Base _; Base _ ]), Empty ->
               Ok m
           | xs, m ->
@@ -517,7 +537,7 @@ module Tree = struct
       | [], _ ->
           Ok d
       | [ Job.Base d ], Base.Job.Empty ->
-          Ok (Base.Job.Full { job = d; seq_no; status = Job_status.Todo })
+          Ok (Base.Job.Full { job = d; status = Job_status.Todo })
       | [ Job.Merge _ ], Full b ->
           Ok (Full { b with status = Job_status.Done })
       | xs, _ ->
@@ -608,15 +628,6 @@ module Tree = struct
             (b, m) )
       tree
 
-  let leaves : ('merge_t, 'base_t) t -> 'base_t list =
-   fun tree ->
-    fold_depth ~init:[]
-      ~f_merge:(fun _ _ _ -> [])
-      ~f_base:(fun acc d ->
-        match d with Base.Job.Full _ -> d :: acc | _ -> acc )
-      tree
-    |> List.rev
-
   let rec _view_tree :
       type merge_t base_t.
          (merge_t, base_t) t
@@ -660,8 +671,8 @@ module Tree = struct
             Job_view.Node.MEmpty
         | Part a ->
             MPart (fa a)
-        | Full { left; right; seq_no; status } ->
-            MFull (fa left, fa right, { Job_view.Extra.status; seq_no })
+        | Full { left; right; status } ->
+            MFull (fa left, fa right, status)
       in
       view :: acc
     in
@@ -670,8 +681,8 @@ module Tree = struct
         match a with
         | Base.Job.Empty ->
             Job_view.Node.BEmpty
-        | Full { seq_no; status; job } ->
-            BFull (fd job, { seq_no; status })
+        | Full { status; job } ->
+            BFull (fd job, status)
       in
       view :: acc
     in
@@ -710,7 +721,6 @@ module T = struct
               Tree.Stable.V1.t
               Mina_stdlib.Nonempty_list.Stable.V1.t
           ; acc : ('merge * 'base list) option
-          ; curr_job_seq_no : int
           ; max_base_jobs : int
           ; delay : int
           }
@@ -744,8 +754,6 @@ module T = struct
               (*use non empty list*)
         ; acc : ('merge * 'base list) option
               (*last emitted proof and the corresponding transactions*)
-        ; curr_job_seq_no : int
-              (*Sequence number for the jobs added every block*)
         ; max_base_jobs : int (*transaction_capacity_log_2*)
         ; delay : int
         }
@@ -791,7 +799,11 @@ module T = struct
                     ~f:
                       (Tree.map
                          ~f_merge:(fun (weights, job) ->
-                           (weights, drop_completed job) )
+                           match job with
+                           | Merge.Job.Stable.V1.Full { status = Done; _ } ->
+                               (weights, Merge.Job.Stable.V1.Empty)
+                           | _ ->
+                               (weights, job) )
                          ~f_base:Fn.id )
               }
 
@@ -799,7 +811,7 @@ module T = struct
           end)
 
       let to_latest
-          ({ trees; acc; curr_job_seq_no; max_base_jobs; delay } :
+          ({ trees; acc; curr_job_seq_no = _; max_base_jobs; delay } :
             ('merge, 'base) t ) : ('merge, 'base) V2.t =
         { trees =
             Mina_stdlib.Nonempty_list.map trees
@@ -807,7 +819,6 @@ module T = struct
                 (Tree.map ~f_merge:Merge.Stable.V1.to_latest
                    ~f_base:Base.Stable.V1.to_latest )
         ; acc
-        ; curr_job_seq_no
         ; max_base_jobs
         ; delay
         }
@@ -817,20 +828,16 @@ module T = struct
   type ('merge, 'base) t =
     { trees : ('merge Merge.t, 'base Base.t) Tree.t Mina_stdlib.Nonempty_list.t
     ; acc : ('merge * 'base list) option
-    ; curr_job_seq_no : int
     ; max_base_jobs : int
     ; delay : int
     }
   [@@deriving sexp]
 
-  let to_stable { trees; acc; curr_job_seq_no; max_base_jobs; delay } :
-      _ Stable.Latest.t =
-    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
+  let to_stable { trees; acc; max_base_jobs; delay } : _ Stable.Latest.t =
+    { trees; acc; max_base_jobs; delay }
 
-  let of_stable
-      ({ trees; acc; curr_job_seq_no; max_base_jobs; delay } : _ Stable.Latest.t)
-      =
-    { trees; acc; curr_job_seq_no; max_base_jobs; delay }
+  let of_stable ({ trees; acc; max_base_jobs; delay } : _ Stable.Latest.t) =
+    { trees; acc; max_base_jobs; delay }
 
   let create_tree ~depth =
     let rec go :
@@ -854,7 +861,6 @@ module T = struct
     let first_tree : (merge Merge.t, base Base.t) Tree.t = create_tree ~depth in
     { trees = Mina_stdlib.Nonempty_list.singleton first_tree
     ; acc = None
-    ; curr_job_seq_no = 0
     ; max_base_jobs
     ; delay
     }
@@ -877,7 +883,7 @@ module State = struct
     }
 
   let hash t f_merge f_base =
-    let { trees; acc; curr_job_seq_no = _; max_base_jobs = _; delay = _ } = t in
+    let { trees; acc; max_base_jobs = _; delay = _ } = t in
     let trees = leaner_trees trees in
     let h = ref (Digestif.SHA256.init ()) in
     let add_string s = h := Digestif.SHA256.feed_string !h s in
@@ -890,7 +896,7 @@ module State = struct
           let f_merge = function
             | Merge.Job.Empty ->
                 add_string "Empty"
-            | Merge.Job.Full { left; right; status; seq_no = _ } ->
+            | Merge.Job.Full { left; right; status } ->
                 add_string "Full" ;
                 add_string @@ Job_status.to_string status ;
                 add_string (f_merge left) ;
@@ -902,7 +908,7 @@ module State = struct
           let f_base = function
             | Base.Job.Empty ->
                 add_string "Empty"
-            | Base.Job.Full { job; status; seq_no = _ } ->
+            | Base.Job.Full { job; status } ->
                 add_string "Full" ;
                 add_string @@ Job_status.to_string status ;
                 add_string (f_base job)
@@ -1119,7 +1125,7 @@ let add_merge_jobs :
                 Tree.update
                   (List.take jobs required_job_count)
                   ~first:(Int.pow 2 level - required_job_count)
-                  ~update_level:level ~sequence_no:state.curr_job_seq_no tree
+                  ~update_level:level tree
               with
               | Ok (tree', scan_result') ->
                   Ok
@@ -1187,7 +1193,7 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
       match
         Tree.update base_jobs
           ~first:(Int.pow 2 depth - available_space)
-          ~update_level:depth ~sequence_no:state.curr_job_seq_no tree
+          ~update_level:depth tree
       with
       | Ok res ->
           State_or_error.return res
@@ -1209,60 +1215,6 @@ let add_data : data:'base list -> (_, _, 'base) State_or_error.t =
         }
     in
     ()
-
-let reset_seq_no : type a b. (a, b) t -> (a, b) t =
- fun state ->
-  let oldest_seq_no =
-    match
-      List.hd @@ Tree.leaves (Mina_stdlib.Nonempty_list.last state.trees)
-    with
-    | Some (Base.Job.Full { seq_no; _ }) ->
-        seq_no
-    | _ ->
-        0
-  in
-  let new_seq seq = seq - oldest_seq_no + 1 in
-  let f_merge (a : a Merge.t) : a Merge.t =
-    match a with
-    | Merge.Job.Full ({ seq_no; _ } as x) ->
-        Merge.Job.Full { x with seq_no = new_seq seq_no }
-    | m ->
-        m
-  in
-  let f_base (b : b Base.t) : b Base.t =
-    match b with
-    | Base.Job.Full ({ seq_no; _ } as x) ->
-        Base.Job.Full { x with seq_no = new_seq seq_no }
-    | b ->
-        b
-  in
-  let next_seq_no, updated_trees =
-    List.fold ~init:(0, []) (Mina_stdlib.Nonempty_list.to_list state.trees)
-      ~f:(fun (max_seq, updated_trees) tree ->
-        let tree' = Tree.map ~f_base ~f_merge tree in
-        let seq_no =
-          match List.last @@ Tree.leaves tree' with
-          | Some (Base.Job.Full { seq_no; _ }) ->
-              max seq_no max_seq
-          | _ ->
-              max_seq
-        in
-        (seq_no, tree' :: updated_trees) )
-  in
-  { state with
-    curr_job_seq_no = next_seq_no
-  ; trees =
-      Option.value_exn
-        (Mina_stdlib.Nonempty_list.of_list_opt (List.rev updated_trees))
-  }
-
-let incr_sequence_no : type a b. (a, b) t -> (unit, a, b) State_or_error.t =
- fun state ->
-  let open State_or_error in
-  if state.curr_job_seq_no + 1 = Int.max_value then
-    let state = reset_seq_no state in
-    put state
-  else put { state with curr_job_seq_no = state.curr_job_seq_no + 1 }
 
 let metrics t =
   Mina_stdlib.Nonempty_list.to_list t.trees
@@ -1303,8 +1255,6 @@ let update_helper :
            data_count required got )
   in
   let delay = t.delay + 1 in
-  (*Increment the sequence number*)
-  let%bind () = incr_sequence_no t in
   let latest_tree = Mina_stdlib.Nonempty_list.head t.trees in
   let available_space = Tree.available_space latest_tree in
   (* Possible that new base jobs is added to a new tree within an update i.e.,
@@ -1372,8 +1322,6 @@ let jobs_for_slots t ~slots = work_for_next_update t ~data_count:slots
 let free_space t = t.max_base_jobs
 
 let last_emitted_value t = t.acc
-
-let current_job_sequence_number t = t.curr_job_seq_no
 
 let partition_if_overflowing : ('merge, 'base) t -> Space_partition.t =
  fun t ->
@@ -1685,69 +1633,6 @@ let%test_module "scans" =
                   assert (tree_count_after = expected_tree_count) ) ;
           assert !saw_unsplit ;
           assert !saw_split
-
-        let%test_unit "sequence number reset" =
-          (*create jobs with unique sequence numbers starting from 1. At any
-            point, after reset, the jobs should be labelled starting from 1.
-          *)
-          Backtrace.elide := false ;
-          let p = 3 in
-          let g = Int.gen_incl 0 (Int.pow 2 p) in
-          let max_base_jobs = Int.pow 2 p in
-          let jobs state =
-            List.fold ~init:[] (Mina_stdlib.Nonempty_list.to_list state.trees)
-              ~f:(fun acc tree -> Tree.jobs_records tree :: acc)
-          in
-          let verify_sequence_number state =
-            let state = reset_seq_no state in
-            let jobs_list = jobs state in
-            let depth = Int.ceil_log2 max_base_jobs + 1 in
-            List.iteri jobs_list ~f:(fun i jobs ->
-                (*each tree has jobs up till a level below the older tree*)
-                (* and have the following sequence numbers after reset
-                   *         4
-                   *     3       3
-                   *   2   2   2   2
-                   *  1 1 1 1 1 1 1 1
-                *)
-                let cur_levels = depth - i in
-                let seq_sum =
-                  List.fold (List.init cur_levels ~f:Fn.id) ~init:0
-                    ~f:(fun acc j ->
-                      let j = j + i in
-                      acc + (Int.pow 2 j * (depth - j)) )
-                in
-                let offset = i in
-                let sum_of_all_seq_numbers =
-                  List.sum
-                    (module Int)
-                    ~f:(fun (job :
-                              (int64 Merge.Record.t, int64 Base.Record.t) Job.t
-                              ) ->
-                      match job with
-                      | Job.Merge { seq_no; _ } ->
-                          seq_no - offset
-                      | Base { seq_no; _ } ->
-                          seq_no - offset )
-                    jobs
-                in
-                assert (sum_of_all_seq_numbers = seq_sum) )
-          in
-          let state = ref (State.empty ~max_base_jobs ~delay:0) in
-          let counter = ref 0 in
-          Quickcheck.test g ~trials:50 ~f:(fun _ ->
-              let jobs = List.concat (jobs_for_next_update !state) in
-              let jobs_done = List.map jobs ~f:job_done in
-              let data = List.init max_base_jobs ~f:Int64.of_int in
-              let res_opt, s =
-                test_update ~data !state ~completed_jobs:jobs_done
-              in
-              state := s ;
-              if Option.is_some res_opt then
-                (*start the rest after enough jobs are created*)
-                if !counter >= p + 1 then verify_sequence_number !state
-                else counter := !counter + 1
-              else () )
 
         let%test_unit "serialize, deserialize scan state" =
           Backtrace.elide := false ;
