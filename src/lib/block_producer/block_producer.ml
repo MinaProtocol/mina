@@ -247,12 +247,12 @@ let%test_module "enforce_block_reward_threshold" =
 
     let diff ~command_fees ~work_fees : Diff.t =
       { diff =
-          ( { completed_works = List.map work_fees ~f:(fun fee -> work ~fee)
+          Some
+            { completed_works = List.map work_fees ~f:(fun fee -> work ~fee)
             ; commands = List.map command_fees ~f:(fun fee -> payment ~fee)
-            ; coinbase = One None
+            ; coinbase = None
             ; internal_command_statuses = []
             }
-          , None )
       }
 
     let mina = Fee.of_mina_int_exn
@@ -281,11 +281,6 @@ let%test_module "enforce_block_reward_threshold" =
         `Emptied
 
     let%test_unit "the empty block that replaces it earns no reward" =
-      let { Diff.diff = first, second } = Diff.empty_diff in
-      assert (List.is_empty first.completed_works) ;
-      assert (List.is_empty first.commands) ;
-      assert (Poly.equal first.coinbase Staged_ledger_diff.At_most_two.Zero) ;
-      assert (Option.is_none second) ;
       [%test_eq: Amount.t option]
         (Staged_ledger_diff.net_return ~constraint_constants
            ~supercharge_coinbase:false

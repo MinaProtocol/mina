@@ -100,7 +100,7 @@ end = struct
 
   let gen = Mina_base.Account.key_gen
 
-  let empty : t = Mina_base.Account.empty.public_key
+  let empty : t = Mina_base.Account.empty.public_key.curve_point
 
   let gen_keys num_keys =
     Quickcheck.random_value (Quickcheck.Generator.list_with_length num_keys gen)
@@ -162,11 +162,20 @@ end = struct
   let eq2 = Core_kernel.Type_equal.T
 end
 
+module Hashed_account_id = struct
+  include Mina_base.Hashed_account_id
+
+  let of_account_id (account_id : Account_id.t) =
+    let T = Account_id.eq2 in
+    of_account_id account_id
+end
+
 module Account : sig
   include
     Merkle_ledger.Intf.Account
       with type token_id := Token_id.t
        and type account_id := Account_id.t
+       and type hashed_account_id := Hashed_account_id.t
        and type balance := Balance.t
        and type t = Mina_base.Account.t
 
@@ -202,7 +211,9 @@ end = struct
   let token Mina_base.Account.{ token_id; _ } = token_id
 
   let identifier ({ public_key; token_id; _ } : t) =
-    Account_id.create public_key token_id
+    Account_id.create public_key.curve_point token_id
+
+  let hashed_identifier = Mina_base.Account.hashed_identifier
 end
 
 module Hash_arg = struct
@@ -247,12 +258,14 @@ end
 module Make_base_inputs
     (Account : Merkle_ledger.Intf.Account
                  with type account_id := Account_id.t
+                  and type hashed_account_id := Hashed_account_id.t
                   and type token_id := Token_id.t
                   and type balance := Balance.t)
     (Hash : Merkle_ledger.Intf.Hash with type account := Account.t) =
 struct
   module Key = Key
   module Account_id = Account_id
+  module Hashed_account_id = Hashed_account_id
   module Token_id = Token_id
 
   module Balance = struct

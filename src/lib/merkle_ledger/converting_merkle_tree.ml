@@ -17,7 +17,8 @@ end)
                      and type root_hash := Inputs.Hash.t
                      and type hash := Inputs.Hash.t
                      and type account_id := Inputs.Account_id.t
-                     and type account_id_set := Inputs.Account_id.Set.t)
+                     and type account_id_set := Inputs.Account_id.Set.t
+                     and type hashed_account_id := Inputs.Hashed_account_id.t)
 (Converting_ledger : Intf.Ledger.S
                        with module Location = Inputs.Location
                         and module Addr = Inputs.Location.Addr
@@ -28,7 +29,8 @@ end)
                         and type root_hash := Inputs.Hash.t
                         and type hash := Inputs.Hash.t
                         and type account_id := Inputs.Account_id.t
-                        and type account_id_set := Inputs.Account_id.Set.t) :
+                        and type account_id_set := Inputs.Account_id.Set.t
+                        and type hashed_account_id := Inputs.Hashed_account_id.t) :
   Intf.Ledger.Converting.S
     with module Location = Inputs.Location
      and module Addr = Inputs.Location.Addr
@@ -40,6 +42,7 @@ end)
      and type hash := Inputs.Hash.t
      and type account_id := Inputs.Account_id.t
      and type account_id_set := Inputs.Account_id.Set.t
+     and type hashed_account_id := Inputs.Hashed_account_id.t
      and type converted_account := Inputs.converted_account
      and type primary_ledger = Primary_ledger.t
      and type converting_ledger = Converting_ledger.t = struct
@@ -131,6 +134,12 @@ end)
 
   let location_of_account_batch t account_ids =
     Primary_ledger.location_of_account_batch t.primary_ledger account_ids
+
+  let location_of_hashed_account t account_id =
+    Primary_ledger.location_of_hashed_account t.primary_ledger account_id
+
+  let location_of_hashed_account_batch t account_ids =
+    Primary_ledger.location_of_hashed_account_batch t.primary_ledger account_ids
 
   let get_or_create_account t account_id account =
     let open Or_error.Let_syntax in
@@ -247,7 +256,8 @@ end)
                  and type root_hash := Inputs.Hash.t
                  and type hash := Inputs.Hash.t
                  and type account_id := Inputs.Account_id.t
-                 and type account_id_set := Inputs.Account_id.Set.t)
+                 and type account_id_set := Inputs.Account_id.Set.t
+                 and type hashed_account_id := Inputs.Hashed_account_id.t)
 (Converting_db : Intf.Ledger.DATABASE
                    with module Location = Inputs.Location
                     and module Addr = Inputs.Location.Addr
@@ -258,7 +268,8 @@ end)
                     and type root_hash := Inputs.Hash.t
                     and type hash := Inputs.Hash.t
                     and type account_id := Inputs.Account_id.t
-                    and type account_id_set := Inputs.Account_id.Set.t) =
+                    and type account_id_set := Inputs.Account_id.Set.t
+                    and type hashed_account_id := Inputs.Hashed_account_id.t) =
 struct
   include Make (Inputs) (Primary_db) (Converting_db)
   module Config = With_database_config
@@ -301,7 +312,15 @@ struct
            ~f:Config.default_converting_directory_name
     in
     let db2 =
-      Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      try Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      with Lookup_keys.Format_mismatch _ ->
+        if assert_synced then
+          failwith "Converting DB has lookup keys in a different format!" ;
+        [%log warn]
+          "Migrating DB has lookup keys in a different format, cleaning up and \
+           remigrating..." ;
+        Converting_db.create ?directory_name:db2_directory_name ~fresh:true
+          ~depth ()
     in
     if Converting_db.num_accounts db2 = 0 then (
       if assert_synced then failwith "Converting DB is empty!" ;

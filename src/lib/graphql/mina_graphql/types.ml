@@ -1488,6 +1488,7 @@ module AccountObj = struct
         ; balance
         ; receipt_chain_hash
         ; delegate
+        ; is_staking
         ; voting_for
         ; timing
         ; permissions
@@ -1497,15 +1498,17 @@ module AccountObj = struct
       let%bind token_symbol = token_symbol in
       let%bind nonce = nonce in
       let%bind receipt_chain_hash = receipt_chain_hash in
+      let%bind is_staking = is_staking in
       let%bind voting_for = voting_for in
       let%map permissions = permissions in
-      { Account.public_key
+      { Account.public_key = Hashed_public_key.of_public_key public_key
       ; token_id
       ; token_symbol
       ; nonce
       ; balance = balance.AnnotatedBalance.total
       ; receipt_chain_hash
       ; delegate
+      ; is_staking
       ; voting_for
       ; timing
       ; permissions
@@ -1520,12 +1523,13 @@ module AccountObj = struct
         ; balance
         ; receipt_chain_hash
         ; delegate
+        ; is_staking
         ; voting_for
         ; timing
         ; permissions
         ; zkapp
         } =
-      { Account.Poly.public_key
+      { Account.Poly.public_key = public_key.curve_point
       ; token_id
       ; token_symbol = Some token_symbol
       ; nonce = Some nonce
@@ -1537,6 +1541,7 @@ module AccountObj = struct
           }
       ; receipt_chain_hash = Some receipt_chain_hash
       ; delegate
+      ; is_staking = Some is_staking
       ; voting_for = Some voting_for
       ; timing
       ; permissions = Some permissions
@@ -1565,6 +1570,7 @@ module AccountObj = struct
             ; token_symbol = None
             ; nonce = None
             ; delegate = None
+            ; is_staking = None
             ; balance =
                 { AnnotatedBalance.total = Balance.zero
                 ; unknown = Balance.zero
@@ -1591,6 +1597,7 @@ module AccountObj = struct
         , Account.Nonce.t option
         , Receipt.Chain_hash.t option
         , Public_key.Compressed.t option
+        , bool option
         , State_hash.t option
         , Account.Timing.t
         , Permissions.Account.t option

@@ -227,6 +227,90 @@ module Make_str (A : Wire_types.Concrete) = struct
                 (Kimchi_backend_common.Scalar_challenge.create x)
               : Field.t * Field.t ))
 
+  (** The parts of a statement that a transaction or zkApp segment circuit
+      takes from the prover. It computes the rest from them. *)
+  module Statement_inputs = struct
+    type ('registers, 'ledger_hash, 'sok_digest) poly =
+      { source : 'registers
+      ; connecting_ledger : 'ledger_hash
+      ; sok_digest : 'sok_digest
+      }
+    [@@deriving hlist]
+
+    type t =
+      ( Mina_state.Registers.Value.t
+      , Frozen_ledger_hash.t
+      , Sok_message.Digest.t )
+      poly
+
+    type var =
+      ( Mina_state.Registers.Checked.t
+      , Frozen_ledger_hash.var
+      , Sok_message.Digest.Checked.t )
+      poly
+
+    let registers_typ :
+        (Mina_state.Registers.Checked.t, Mina_state.Registers.Value.t) Typ.t =
+      Mina_state.Registers.typ
+        [ Frozen_ledger_hash.typ
+        ; Frozen_ledger_hash.typ
+        ; Pending_coinbase.Stack.typ
+        ; Local_state.typ
+        ; Fee_excess.typ
+        ; Currency.Amount.typ
+        ; Frozen_ledger_hash.typ
+        ; Currency.Amount.typ
+        ; Mina_numbers.Length.typ
+        ]
+
+    let typ : (var, t) Typ.t =
+      Typ.of_hlistable
+        [ registers_typ; Frozen_ledger_hash.typ; Sok_message.Digest.typ ]
+        ~var_to_hlist:poly_to_hlist ~var_of_hlist:poly_of_hlist
+        ~value_to_hlist:poly_to_hlist ~value_of_hlist:poly_of_hlist
+
+    let of_statement (statement : Statement.With_sok.t) : t =
+      { source = statement.source
+      ; connecting_ledger = statement.connecting_ledger_left
+      ; sok_digest = statement.sok_digest
+      }
+  end
+
+  module Statement_request = struct
+    type _ Snarky_backendless.Request.t +=
+      | Sok_digest : Sok_message.Digest.t Snarky_backendless.Request.t
+      | Statement_inputs : Statement_inputs.t Snarky_backendless.Request.t
+      | Target_stack_frame : Stack_frame.Digest.t Snarky_backendless.Request.t
+
+    let witness_sok_digest () =
+      Run.exists Sok_message.Digest.typ ~request:(fun () -> Sok_digest)
+
+    let witness_inputs () =
+      Run.exists Statement_inputs.typ ~request:(fun () -> Statement_inputs)
+
+    (** Answer requests for [statement], deferring all others to [handler]. *)
+    let handle ~(statement : Statement.With_sok.t) handler
+        (Snarky_backendless.Request.With { request; respond } as r) =
+      match request with
+      | Sok_digest ->
+          respond (Provide statement.sok_digest)
+      | Statement_inputs ->
+          respond (Provide (Statement_inputs.of_statement statement))
+      | Target_stack_frame ->
+          respond (Provide statement.target.local_state.stack_frame)
+      | _ ->
+          handler r
+
+    let check_proved ~(expected : Statement.With_sok.t)
+        (proved : Statement.With_sok.t) =
+      if Statement.With_sok.equal expected proved then Ok ()
+      else
+        Or_error.errorf
+          !"Transaction snark proved the statement %{sexp: \
+            Statement.With_sok.t}, but expected %{sexp: Statement.With_sok.t}"
+          proved expected
+  end
+
   module Base = struct
     module User_command_failure = struct
       (** The various ways that a user command may fail. These should be computed
@@ -1052,9 +1136,12 @@ module Make_str (A : Wire_types.Concrete) = struct
           let set_token_symbol token_symbol ({ data = a; hash } : t) : t =
             { data = { a with token_symbol }; hash }
 
-          let public_key (a : t) = a.data.public_key
+          let public_key (a : t) = a.data.public_key.curve_point
 
           let set_public_key public_key ({ data = a; hash } : t) : t =
+            let public_key =
+              run_checked (Hashed_public_key.Checked.of_public_key public_key)
+            in
             { data = { a with public_key }; hash }
 
           let delegate (a : t) = a.data.delegate
@@ -1553,7 +1640,7 @@ module Make_str (A : Wire_types.Concrete) = struct
               let is_new =
                 run_checked
                   (Signature_lib.Public_key.Compressed.Checked.equal
-                     account.public_key
+                     account.public_key.curve_point
                      Signature_lib.Public_key.Compressed.(var_of_t empty) )
               in
               with_label __LOC__ (fun () ->
@@ -1561,7 +1648,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                     [ is_new
                     ; run_checked
                         (Signature_lib.Public_key.Compressed.Checked.equal
-                           public_key account.public_key )
+                           public_key account.public_key.curve_point )
                     ] ) ;
               with_label __LOC__ (fun () ->
                   Boolean.Assert.any
@@ -1807,7 +1894,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           | Init_account { account_update = { account_update; _ }; account } ->
               let account' : Account.Checked.Unhashed.t =
                 { account.data with
-                  public_key = account_update.data.public_key
+                  public_key =
+                    run_checked
+                      (Hashed_public_key.Checked.of_public_key
+                         account_update.data.public_key )
                 ; token_id = account_update.data.token_id
                 }
               in
@@ -1815,8 +1905,7 @@ module Make_str (A : Wire_types.Concrete) = struct
       end
 
       let check_protocol_state ~pending_coinbase_stack_init
-          ~pending_coinbase_stack_before ~pending_coinbase_stack_after
-          ~block_global_slot state_body =
+          ~pending_coinbase_stack_before ~block_global_slot state_body =
         [%with_label_ "Compute pending coinbase stack"] (fun () ->
             let%bind state_body_hash =
               Mina_state.Protocol_state.Body.hash_checked state_body
@@ -1827,11 +1916,6 @@ module Make_str (A : Wire_types.Concrete) = struct
                 global_slot pending_coinbase_stack_init
             in
             [%with_label_ "Check pending coinbase stack"] (fun () ->
-                let%bind correct_coinbase_target_stack =
-                  Pending_coinbase.Stack.equal_var
-                    computed_pending_coinbase_stack_after
-                    pending_coinbase_stack_after
-                in
                 let%bind valid_init_state =
                   (* Stack update is performed once per scan state tree and the
                      following is true only for the first transaction per block per
@@ -1848,11 +1932,12 @@ module Make_str (A : Wire_types.Concrete) = struct
                   in
                   Boolean.(equal_source ||| equal_source_with_state)
                 in
-                Boolean.Assert.all
-                  [ correct_coinbase_target_stack; valid_init_state ] ) )
+                let%map () = Boolean.Assert.is_true valid_init_state in
+                computed_pending_coinbase_stack_after ) )
 
       let main ~signature_kind ?(witness : Witness.t option) (spec : Spec.t)
-          ~constraint_constants (statement : Statement.With_sok.var) =
+          ~constraint_constants (statement : Statement_inputs.var) :
+          Statement.With_sok.var * _ * _ =
         let open Impl in
         run_checked (dummy_constraints ()) ;
         let ( ! ) x = Option.value_exn x in
@@ -1869,13 +1954,13 @@ module Make_str (A : Wire_types.Concrete) = struct
               !witness.init_stack )
         in
         let module V = Prover_value in
-        run_checked
-          (check_protocol_state ~pending_coinbase_stack_init
-             ~pending_coinbase_stack_before:
-               statement.source.pending_coinbase_stack
-             ~pending_coinbase_stack_after:
-               statement.target.pending_coinbase_stack ~block_global_slot
-             state_body ) ;
+        let pending_coinbase_stack =
+          run_checked
+            (check_protocol_state ~pending_coinbase_stack_init
+               ~pending_coinbase_stack_before:
+                 statement.source.pending_coinbase_stack ~block_global_slot
+               state_body )
+        in
         let init :
             Global_state.t
             * _ Mina_transaction_logic.Zkapp_command_logic.Local_state.t =
@@ -2041,6 +2126,10 @@ module Make_str (A : Wire_types.Concrete) = struct
               in
               acc' )
         in
+        let target_stack_frame =
+          exists Stack_frame.Digest.typ ~request:(fun () ->
+              Statement_request.Target_stack_frame )
+        in
         let local_state_ledger =
           (* The actual output ledger may differ from the one generated by
              transaction logic, because we handle failures differently between
@@ -2050,65 +2139,48 @@ module Make_str (A : Wire_types.Concrete) = struct
           *)
           Stack_frame.Digest.Checked.if_ local.success
             ~then_:(Inputs.Stack_frame.hash local.stack_frame)
-            ~else_:statement.target.local_state.stack_frame
+            ~else_:target_stack_frame
+        in
+        let total_currency, `Overflow overflow =
+          run_checked
+            (Amount.Checked.add_signed_flagged statement.source.total_currency
+               global.supply_increase )
         in
         with_label __LOC__ (fun () ->
-            Local_state.Checked.assert_equal statement.target.local_state
+            Boolean.Assert.is_true (Boolean.not overflow) ) ;
+        let target : Mina_state.Registers.Checked.t =
+          { first_pass_ledger = fst global.first_pass_ledger
+          ; second_pass_ledger = fst global.second_pass_ledger
+          ; pending_coinbase_stack
+          ; local_state =
               { local with
                 stack_frame = local_state_ledger
               ; call_stack = local.call_stack.hash
               ; ledger = fst local.ledger
-              } ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.first_pass_ledger)
-                 statement.target.first_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal
-                 (fst global.second_pass_ledger)
-                 statement.target.second_pass_ledger ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
-                 statement.connecting_ledger_right ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (let open Tick.Checked.Let_syntax in
-              let%bind target_total_currency, `Overflow overflow =
-                Amount.Checked.add_signed_flagged
-                  statement.source.total_currency global.supply_increase
-              in
-              let%bind () =
-                Tick.Checked.return
-                  (Boolean.Assert.is_true (Boolean.not overflow))
-              in
-              Amount.Checked.assert_equal target_total_currency
-                statement.target.total_currency) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
+              }
+          ; fee_excess =
               (* The global state starts from the source register's excess (see
                  [init] above) and accumulates this segment's fees into it, so
                  the excess it ends with is the target register's. *)
-              (Fee_excess.assert_equal_checked statement.target.fee_excess
-                 (Amount.Signed.Checked.to_fee global.fee_excess) ) ) ;
-        with_label __LOC__ (fun () ->
-            run_checked
-              (* A zkApp command is never a coinbase, so the state recorded as
-                 of the latest coinbase passes through untouched. *)
-              (Tick.Checked.all_unit
-                 [ Frozen_ledger_hash.assert_equal
-                     statement.source.ledger_after_coinbase
-                     statement.target.ledger_after_coinbase
-                 ; Amount.Checked.assert_equal
-                     statement.source.total_supply_after_coinbase
-                     statement.target.total_supply_after_coinbase
-                 ; Mina_numbers.Length.Checked.Assert.equal
-                     statement.source.blockchain_snarked_up_to_height
-                     statement.target.blockchain_snarked_up_to_height
-                 ] ) ) ;
-        (Stdlib.( ! ) zkapp_input, `Must_verify (Stdlib.( ! ) must_verify))
+              Amount.Signed.Checked.to_fee global.fee_excess
+          ; total_currency
+          ; (* A zkApp command is never a coinbase, so the state recorded as of
+               the latest coinbase passes through untouched. *)
+            ledger_after_coinbase = statement.source.ledger_after_coinbase
+          ; total_supply_after_coinbase =
+              statement.source.total_supply_after_coinbase
+          ; blockchain_snarked_up_to_height =
+              statement.source.blockchain_snarked_up_to_height
+          }
+        in
+        ( { source = statement.source
+          ; target
+          ; connecting_ledger_left = statement.connecting_ledger
+          ; connecting_ledger_right = statement.connecting_ledger
+          ; sok_digest = statement.sok_digest
+          }
+        , Stdlib.( ! ) zkapp_input
+        , `Must_verify (Stdlib.( ! ) must_verify) )
 
       (* Horrible hack :( *)
       let witness : Witness.t option ref = ref None
@@ -2119,10 +2191,10 @@ module Make_str (A : Wire_types.Concrete) = struct
           , b
           , c
           , d
+          , unit
+          , unit
           , Statement.With_sok.var
           , Statement.With_sok.t
-          , unit
-          , unit
           , unit
           , unit )
           Pickles.Inductive_rule.t =
@@ -2143,10 +2215,11 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "proved"
             ; prevs = M.[ side_loaded 0 ]
             ; main =
-                (fun { public_input = stmt } ->
-                  let zkapp_input, `Must_verify must_verify =
+                (fun { public_input = () } ->
+                  let stmt, zkapp_input, `Must_verify must_verify =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness_inputs ())
                   in
                   let proof =
                     Run.exists (Typ.prover_value ()) ~request:(fun () ->
@@ -2158,7 +2231,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                         ; proof_must_verify = Run.Boolean.( &&& ) b must_verify
                         }
                       ]
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -2167,14 +2240,15 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "opt_signed-opt_signed"
             ; prevs = M.[]
             ; main =
-                (fun { public_input = stmt } ->
-                  let zkapp_input_opt, _ =
+                (fun { public_input = () } ->
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness_inputs ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -2183,14 +2257,15 @@ module Make_str (A : Wire_types.Concrete) = struct
             { identifier = "opt_signed"
             ; prevs = M.[]
             ; main =
-                (fun { public_input = stmt } ->
-                  let zkapp_input_opt, _ =
+                (fun { public_input = () } ->
+                  let stmt, zkapp_input_opt, _ =
                     main ~signature_kind ?witness:!witness s
-                      ~constraint_constants stmt
+                      ~constraint_constants
+                      (Statement_request.witness_inputs ())
                   in
                   assert (Option.is_none zkapp_input_opt) ;
                   { previous_proof_statements = []
-                  ; public_output = ()
+                  ; public_output = stmt
                   ; auxiliary_output = ()
                   } )
             ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -2219,11 +2294,90 @@ module Make_str (A : Wire_types.Concrete) = struct
       Amount.Checked.if_ accumulate_burned_tokens ~then_:amt
         ~else_:acc_burned_tokens
 
+    let%snarkydef_ compute_coinbase_stack ~current_global_slot
+        ~pending_coinbase_stack_init ~pending_coinbase_stack_before
+        ~(block : Pending_coinbase.Block_commitment.var) ~state_body
+        ({ payload; fee_remainder; _ } : Transaction_union.var) =
+      let is_coinbase =
+        Transaction_union.Tag.Unpacked.is_coinbase payload.body.tag
+      in
+
+      (* Check coinbase stack. Protocol state body is pushed into the Pending
+         coinbase stack once per block. For example, consider any two
+         transactions in a block. Their pending coinbase stacks would be:
+
+         transaction1: s1 -> t1 = s1+ protocol_state_body + maybe_coinbase
+         transaction2: t1 -> t1 + maybe_another_coinbase
+           (Note: protocol_state_body is not pushed again)
+
+         However, for each transaction, we need to constrain the protocol state
+         body. This is done is by using the stack ([init_stack]) without the
+         current protocol state body, pushing the state body to it in every
+         transaction snark and checking if it matches the target.
+         We also need to constrain the source for the merges to work correctly.
+         Basically,
+
+         init_stack + protocol_state_body + maybe_coinbase = target
+         AND
+         init_stack = source || init_stack + protocol_state_body = source *)
+
+      (* These are all the possible cases:
+
+          Init_stack     Source                 Target
+         --------------------------------------------------------------
+           i               i                       i + state
+           i               i                       i + state + coinbase
+           i               i + state               i + state
+           i               i + state               i + state + coinbase
+           i + coinbase    i + state + coinbase    i + state + coinbase
+      *)
+      [%with_label_ "Compute coinbase stack"] (fun () ->
+          let%bind state_body_hash =
+            Mina_state.Protocol_state.Body.hash_checked state_body
+          in
+          let%bind pending_coinbase_stack_with_state =
+            Pending_coinbase.Stack.Checked.push_state state_body_hash
+              current_global_slot pending_coinbase_stack_init
+          in
+          let%bind computed_pending_coinbase_stack_after =
+            (* The stack records the minted coinbase, which is what the
+               blockchain snark checks against the protocol's coinbase
+               amount. The fee remainder is currency the block already
+               collected, so it is not part of that. *)
+            let%bind minted =
+              Amount.Checked.sub payload.body.amount
+                (Amount.Checked.of_fee fee_remainder)
+            in
+            let coinbase = (payload.body.receiver_pk, minted) in
+            let%bind stack' =
+              Pending_coinbase.Stack.Checked.push_coinbase coinbase ~block
+                pending_coinbase_stack_with_state
+            in
+            Pending_coinbase.Stack.Checked.if_ is_coinbase ~then_:stack'
+              ~else_:pending_coinbase_stack_with_state
+          in
+          [%with_label_ "Check coinbase stack"] (fun () ->
+              let%bind valid_init_state =
+                let%bind equal_source =
+                  Pending_coinbase.Stack.equal_var pending_coinbase_stack_init
+                    pending_coinbase_stack_before
+                in
+                let%bind equal_source_with_state =
+                  Pending_coinbase.Stack.equal_var
+                    pending_coinbase_stack_with_state
+                    pending_coinbase_stack_before
+                in
+                Boolean.(equal_source ||| equal_source_with_state)
+              in
+              let%map () =
+                [%with_label_ "valid init state"] (fun () ->
+                    Boolean.Assert.is_true valid_init_state )
+              in
+              computed_pending_coinbase_stack_after ) )
+
     let%snarkydef_ apply_tagged_transaction ~signature_kind
         ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-        fee_payment_root global_slot pending_coinbase_stack_init
-        pending_coinbase_stack_before pending_coinbase_after
-        ~(block : Pending_coinbase.Block_commitment.var) state_body
+        fee_payment_root global_slot
         ({ signer; signature; payload; fee_remainder } as txn :
           Transaction_union.var ) =
       let tag = payload.body.tag in
@@ -2331,82 +2485,6 @@ module Make_str (A : Wire_types.Concrete) = struct
             >>= Boolean.Assert.is_true )
       in
 
-      (* Check coinbase stack. Protocol state body is pushed into the Pending
-         coinbase stack once per block. For example, consider any two
-         transactions in a block. Their pending coinbase stacks would be:
-
-         transaction1: s1 -> t1 = s1+ protocol_state_body + maybe_coinbase
-         transaction2: t1 -> t1 + maybe_another_coinbase
-           (Note: protocol_state_body is not pushed again)
-
-         However, for each transaction, we need to constrain the protocol state
-         body. This is done is by using the stack ([init_stack]) without the
-         current protocol state body, pushing the state body to it in every
-         transaction snark and checking if it matches the target.
-         We also need to constrain the source for the merges to work correctly.
-         Basically,
-
-         init_stack + protocol_state_body + maybe_coinbase = target
-         AND
-         init_stack = source || init_stack + protocol_state_body = source *)
-
-      (* These are all the possible cases:
-
-          Init_stack     Source                 Target
-         --------------------------------------------------------------
-           i               i                       i + state
-           i               i                       i + state + coinbase
-           i               i + state               i + state
-           i               i + state               i + state + coinbase
-           i + coinbase    i + state + coinbase    i + state + coinbase
-      *)
-      let%bind () =
-        [%with_label_ "Compute coinbase stack"] (fun () ->
-            let%bind state_body_hash =
-              Mina_state.Protocol_state.Body.hash_checked state_body
-            in
-            let%bind pending_coinbase_stack_with_state =
-              Pending_coinbase.Stack.Checked.push_state state_body_hash
-                current_global_slot pending_coinbase_stack_init
-            in
-            let%bind computed_pending_coinbase_stack_after =
-              (* The stack records the minted coinbase, which is what the
-                 blockchain snark checks against the protocol's coinbase
-                 amount. The fee remainder is currency the block already
-                 collected, so it is not part of that. *)
-              let%bind minted =
-                Amount.Checked.sub payload.body.amount
-                  (Amount.Checked.of_fee fee_remainder)
-              in
-              let coinbase = (Account_id.Checked.public_key receiver, minted) in
-              let%bind stack' =
-                Pending_coinbase.Stack.Checked.push_coinbase coinbase ~block
-                  pending_coinbase_stack_with_state
-              in
-              Pending_coinbase.Stack.Checked.if_ is_coinbase ~then_:stack'
-                ~else_:pending_coinbase_stack_with_state
-            in
-            [%with_label_ "Check coinbase stack"] (fun () ->
-                let%bind correct_coinbase_target_stack =
-                  Pending_coinbase.Stack.equal_var
-                    computed_pending_coinbase_stack_after pending_coinbase_after
-                in
-                let%bind valid_init_state =
-                  let%bind equal_source =
-                    Pending_coinbase.Stack.equal_var pending_coinbase_stack_init
-                      pending_coinbase_stack_before
-                  in
-                  let%bind equal_source_with_state =
-                    Pending_coinbase.Stack.equal_var
-                      pending_coinbase_stack_with_state
-                      pending_coinbase_stack_before
-                  in
-                  Boolean.(equal_source ||| equal_source_with_state)
-                in
-                [%with_label_ "target stack and valid init state"] (fun () ->
-                    Boolean.Assert.all
-                      [ correct_coinbase_target_stack; valid_init_state ] ) ) )
-      in
       (* Interrogate failure cases. This value is created without constraints;
          the failures should be checked against potential failures to ensure
          consistency.
@@ -2619,8 +2697,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                         ~else_:account.balance )
                 in
                 let%map public_key =
-                  Public_key.Compressed.Checked.if_ is_empty_and_writeable
-                    ~then_:(Account_id.Checked.public_key fee_payer)
+                  let%bind then_ =
+                    Hashed_public_key.Checked.of_public_key
+                      (Account_id.Checked.public_key fee_payer)
+                  in
+                  Hashed_public_key.Checked.if_ is_empty_and_writeable ~then_
                     ~else_:account.public_key
                 and token_id =
                   make_checked (fun () ->
@@ -2639,6 +2720,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = next_nonce
                 ; receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing
                 ; permissions = account.permissions
@@ -2839,8 +2921,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                     ~then_:(Account_id.Checked.public_key receiver)
                     ~else_:account.delegate
                 and public_key =
-                  Public_key.Compressed.Checked.if_ is_empty_and_writeable
-                    ~then_:(Account_id.Checked.public_key receiver)
+                  let%bind then_ =
+                    Hashed_public_key.Checked.of_public_key
+                      (Account_id.Checked.public_key receiver)
+                  in
+                  Hashed_public_key.Checked.if_ is_empty_and_writeable ~then_
                     ~else_:account.public_key
                 and token_id =
                   make_checked (fun () ->
@@ -2854,6 +2939,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = account.nonce
                 ; receipt_chain_hash = account.receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing = account.timing
                 ; permissions = account.permissions
@@ -3020,6 +3106,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 ; nonce = account.nonce
                 ; receipt_chain_hash = account.receipt_chain_hash
                 ; delegate
+                ; is_staking = account.is_staking
                 ; voting_for = account.voting_for
                 ; timing
                 ; permissions = account.permissions
@@ -3129,7 +3216,7 @@ module Make_str (A : Wire_types.Concrete) = struct
           pc: Pending_coinbase_stack_state.t
     *)
     let%snarkydef_ main ~signature_kind ~constraint_constants
-        (statement : Statement.With_sok.var) =
+        (statement : Statement_inputs.var) =
       let%bind () = dummy_constraints () in
       let%bind t =
         with_label __LOC__ (fun () ->
@@ -3149,124 +3236,127 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let%bind fee_payment_root_after, fee_excess, supply_increase =
         apply_tagged_transaction ~signature_kind ~constraint_constants
-          statement.source.first_pass_ledger global_slot pending_coinbase_init
-          statement.source.pending_coinbase_stack
-          statement.target.pending_coinbase_stack
-          (*What the block claims about itself is what its own registers say
-              at this coinbase, so recording them here is what ties the claim
-              to the transactions the block contains.*)
-          ~block:
-            { height = statement.target.blockchain_snarked_up_to_height
-            ; staged_ledger_hash =
-                Frozen_ledger_hash.var_to_hash_packed
-                  statement.target.ledger_after_coinbase
-            ; total_supply = statement.target.total_supply_after_coinbase
-            }
-          state_body t
+          statement.source.first_pass_ledger global_slot t
       in
       let fee_excess = Amount.Signed.Checked.to_fee fee_excess in
       let is_coinbase =
         Transaction_union.Tag.Unpacked.is_coinbase t.payload.body.tag
       in
-      let%bind () =
-        [%with_label_ "local state check"] (fun () ->
-            make_checked (fun () ->
-                Local_state.Checked.assert_equal statement.source.local_state
-                  statement.target.local_state ) )
+      let%bind total_currency =
+        [%with_label_ "total currency accumulates into the target register"]
+          (fun () ->
+            let open Tick.Checked.Let_syntax in
+            let%bind total_currency, `Overflow overflow =
+              Currency.Amount.Checked.add_signed_flagged
+                statement.source.total_currency supply_increase
+            in
+            let%map () =
+              [%with_label_ "Total currency is in range"] (fun () ->
+                  Boolean.Assert.is_true (Boolean.not overflow) )
+            in
+            total_currency )
       in
-      Checked.all_unit
-        [ [%with_label_ "equal fee payment roots"] (fun () ->
-              Frozen_ledger_hash.assert_equal fee_payment_root_after
-                statement.target.first_pass_ledger )
-        ; [%with_label_ "Second pass ledger doesn't change"] (fun () ->
-              Frozen_ledger_hash.assert_equal
-                statement.source.second_pass_ledger
-                statement.target.second_pass_ledger )
-        ; [%with_label_ "valid connecting ledgers"] (fun () ->
-              Frozen_ledger_hash.assert_equal statement.connecting_ledger_left
-                statement.connecting_ledger_right )
-        ; [%with_label_ "total currency accumulates into the target register"]
-            (fun () ->
-              let open Tick.Checked.Let_syntax in
-              let%bind target_total_currency, `Overflow overflow =
-                Currency.Amount.Checked.add_signed_flagged
-                  statement.source.total_currency supply_increase
+      (*A coinbase moves the recorded post-coinbase state on to where this
+        transition ends; anything else carries it through untouched.*)
+      let%bind ( ledger_after_coinbase
+               , total_supply_after_coinbase
+               , blockchain_snarked_up_to_height ) =
+        [%with_label_ "post-coinbase state tracks the latest coinbase"]
+          (fun () ->
+            let open Tick.Checked.Let_syntax in
+            let%bind ledger_after_coinbase =
+              Frozen_ledger_hash.if_ is_coinbase
+                ~then_:statement.source.second_pass_ledger
+                ~else_:statement.source.ledger_after_coinbase
+            in
+            let%bind total_supply_after_coinbase =
+              Currency.Amount.Checked.if_ is_coinbase ~then_:total_currency
+                ~else_:statement.source.total_supply_after_coinbase
+            in
+            let%bind blockchain_snarked_up_to_height =
+              (*The witnessed protocol state is the one this block was built
+                on, so this block's own height is one beyond it. The coinbase
+                is the block's last transaction, so recording it here pairs
+                the height with the ledger the same coinbase records.*)
+              let%bind this_block =
+                Mina_numbers.Length.Checked.succ
+                  (Mina_state.Protocol_state.Body.blockchain_length_var
+                     state_body )
               in
-              let%bind () =
-                [%with_label_ "Total currency is in range"] (fun () ->
-                    Boolean.Assert.is_true (Boolean.not overflow) )
-              in
-              Currency.Amount.Checked.assert_equal target_total_currency
-                statement.target.total_currency )
-        ; [%with_label_ "fee excess accumulates into the target register"]
-            (fun () ->
-              let open Tick.Checked.Let_syntax in
-              let%bind target_fee_excess =
-                Fee_excess.combine_checked statement.source.fee_excess
-                  fee_excess
-              in
-              Fee_excess.assert_equal_checked target_fee_excess
-                statement.target.fee_excess )
-          (*Every fee payment of a block precedes its coinbase, and the coinbase
-            pays out whatever they left over, so a coinbase leaves no unsettled
-            fees behind it. This is what ties the remainder a coinbase claims to
-            the excess the block actually accumulated.*)
-        ; [%with_label_ "a coinbase settles the fee excess"] (fun () ->
-              let open Tick.Checked.Let_syntax in
-              let%bind excess_is_zero =
-                Fee_excess.equal_checked statement.target.fee_excess
-                  (Fee_excess.var_of_t Fee_excess.zero)
-              in
-              Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
-          (*A coinbase moves the recorded post-coinbase state on to where this
-            transition ends; anything else carries it through untouched.*)
-        ; [%with_label_ "post-coinbase state tracks the latest coinbase"]
-            (fun () ->
-              let open Tick.Checked.Let_syntax in
-              let%bind ledger_after_coinbase =
-                Frozen_ledger_hash.if_ is_coinbase
-                  ~then_:statement.target.second_pass_ledger
-                  ~else_:statement.source.ledger_after_coinbase
-              in
-              let%bind total_supply_after_coinbase =
-                Currency.Amount.Checked.if_ is_coinbase
-                  ~then_:statement.target.total_currency
-                  ~else_:statement.source.total_supply_after_coinbase
-              in
-              let%bind blockchain_snarked_up_to_height =
-                (*The witnessed protocol state is the one this block was built
-                  on, so this block's own height is one beyond it. The coinbase
-                  is the block's last transaction, so recording it here pairs
-                  the height with the ledger the same coinbase records.*)
-                let%bind this_block =
-                  Mina_numbers.Length.Checked.succ
-                    (Mina_state.Protocol_state.Body.blockchain_length_var
-                       state_body )
-                in
-                Mina_numbers.Length.Checked.if_ is_coinbase ~then_:this_block
-                  ~else_:statement.source.blockchain_snarked_up_to_height
-              in
-              Checked.all_unit
-                [ Frozen_ledger_hash.assert_equal ledger_after_coinbase
-                    statement.target.ledger_after_coinbase
-                ; Currency.Amount.Checked.assert_equal
-                    total_supply_after_coinbase
-                    statement.target.total_supply_after_coinbase
-                ; Mina_numbers.Length.Checked.Assert.equal
-                    blockchain_snarked_up_to_height
-                    statement.target.blockchain_snarked_up_to_height
-                ] )
-        ]
+              Mina_numbers.Length.Checked.if_ is_coinbase ~then_:this_block
+                ~else_:statement.source.blockchain_snarked_up_to_height
+            in
+            return
+              ( ledger_after_coinbase
+              , total_supply_after_coinbase
+              , blockchain_snarked_up_to_height ) )
+      in
+      let%bind fee_excess =
+        [%with_label_ "fee excess accumulates into the target register"]
+          (fun () ->
+            Fee_excess.combine_checked statement.source.fee_excess fee_excess )
+      in
+      (*Every fee payment of a block precedes its coinbase, and the coinbase
+        pays out whatever they left over, so a coinbase leaves no unsettled
+        fees behind it. This is what ties the remainder a coinbase claims to
+        the excess the block actually accumulated.*)
+      let%bind () =
+        [%with_label_ "a coinbase settles the fee excess"] (fun () ->
+            let open Tick.Checked.Let_syntax in
+            let%bind excess_is_zero =
+              Fee_excess.equal_checked fee_excess
+                (Fee_excess.var_of_t Fee_excess.zero)
+            in
+            Boolean.Assert.any [ Boolean.not is_coinbase; excess_is_zero ] )
+      in
+      let%map pending_coinbase_stack =
+        compute_coinbase_stack ~current_global_slot:global_slot
+          ~pending_coinbase_stack_init:pending_coinbase_init
+          ~pending_coinbase_stack_before:statement.source.pending_coinbase_stack
+            (*What the block claims about itself is what its own registers say
+                at this coinbase, so recording them here is what ties the claim
+                to the transactions the block contains.*)
+          ~block:
+            { height = blockchain_snarked_up_to_height
+            ; staged_ledger_hash =
+                Frozen_ledger_hash.var_to_hash_packed ledger_after_coinbase
+            ; total_supply = total_supply_after_coinbase
+            }
+          ~state_body t
+      in
+      let target : Mina_state.Registers.Checked.t =
+        { first_pass_ledger = fee_payment_root_after
+        ; second_pass_ledger = statement.source.second_pass_ledger
+        ; pending_coinbase_stack
+        ; local_state = statement.source.local_state
+        ; fee_excess
+        ; total_currency
+        ; ledger_after_coinbase
+        ; total_supply_after_coinbase
+        ; blockchain_snarked_up_to_height
+        }
+      in
+      ( { source = statement.source
+        ; target
+        ; connecting_ledger_left = statement.connecting_ledger
+        ; connecting_ledger_right = statement.connecting_ledger
+        ; sok_digest = statement.sok_digest
+        }
+        : Statement.With_sok.var )
 
     let rule ~signature_kind ~constraint_constants : _ Pickles.Inductive_rule.t
         =
       { identifier = "transaction"
       ; prevs = []
       ; main =
-          (fun { public_input = x } ->
-            Run.run_checked (main ~signature_kind ~constraint_constants x) ;
+          (fun { public_input = () } ->
+            let statement =
+              Run.run_checked
+                (main ~signature_kind ~constraint_constants
+                   (Statement_request.witness_inputs ()) )
+            in
             { previous_proof_statements = []
-            ; public_output = ()
+            ; public_output = statement
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3335,7 +3425,7 @@ module Make_str (A : Wire_types.Concrete) = struct
        verify_transition tock_vk _ s1 s2 pending_coinbase_stack12.source, pending_coinbase_stack12.target is true
        verify_transition tock_vk _ s2 s3 pending_coinbase_stack23.source, pending_coinbase_stack23.target is true
     *)
-    let%snarkydef_ main (s : Statement.With_sok.var) =
+    let%snarkydef_ main (sok_digest : Sok_message.Digest.Checked.t) =
       let%bind s1, s2 =
         exists
           Typ.(Statement.With_sok.typ * Statement.With_sok.typ)
@@ -3356,10 +3446,6 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let%bind () =
         make_checked (fun () ->
-            Local_state.Checked.assert_equal s.source.local_state
-              s1.source.local_state ;
-            Local_state.Checked.assert_equal s.target.local_state
-              s2.target.local_state ;
             Local_state.Checked.assert_equal_ignoring_ledger
               s1.target.local_state s2.source.local_state )
       in
@@ -3374,23 +3460,11 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Fee_excess.assert_equal_checked
                   s1.Statement.Poly.target.fee_excess
                   s2.Statement.Poly.source.fee_excess )
-          ; [%with_label_ "equal source fee excess"] (fun () ->
-                Fee_excess.assert_equal_checked s.source.fee_excess
-                  s1.source.fee_excess )
-          ; [%with_label_ "equal target fee excess"] (fun () ->
-                Fee_excess.assert_equal_checked s.target.fee_excess
-                  s2.target.fee_excess )
           ; [%with_label_ "total currency connects at the merge point"]
               (fun () ->
                 Amount.Checked.assert_equal
                   s1.Statement.Poly.target.total_currency
                   s2.Statement.Poly.source.total_currency )
-          ; [%with_label_ "equal source total currency"] (fun () ->
-                Amount.Checked.assert_equal s.source.total_currency
-                  s1.source.total_currency )
-          ; [%with_label_ "equal target total currency"] (fun () ->
-                Amount.Checked.assert_equal s.target.total_currency
-                  s2.target.total_currency )
           ; [%with_label_ "post-coinbase state connects at the merge point"]
               (fun () ->
                 Tick.Checked.all_unit
@@ -3404,53 +3478,19 @@ module Make_str (A : Wire_types.Concrete) = struct
                       s1.Statement.Poly.target.blockchain_snarked_up_to_height
                       s2.Statement.Poly.source.blockchain_snarked_up_to_height
                   ] )
-          ; [%with_label_ "equal source post-coinbase state"] (fun () ->
-                Tick.Checked.all_unit
-                  [ Frozen_ledger_hash.assert_equal
-                      s.source.ledger_after_coinbase
-                      s1.source.ledger_after_coinbase
-                  ; Amount.Checked.assert_equal
-                      s.source.total_supply_after_coinbase
-                      s1.source.total_supply_after_coinbase
-                  ; Mina_numbers.Length.Checked.Assert.equal
-                      s.source.blockchain_snarked_up_to_height
-                      s1.source.blockchain_snarked_up_to_height
-                  ] )
-          ; [%with_label_ "equal target post-coinbase state"] (fun () ->
-                Tick.Checked.all_unit
-                  [ Frozen_ledger_hash.assert_equal
-                      s.target.ledger_after_coinbase
-                      s2.target.ledger_after_coinbase
-                  ; Amount.Checked.assert_equal
-                      s.target.total_supply_after_coinbase
-                      s2.target.total_supply_after_coinbase
-                  ; Mina_numbers.Length.Checked.Assert.equal
-                      s.target.blockchain_snarked_up_to_height
-                      s2.target.blockchain_snarked_up_to_height
-                  ] )
-          ; [%with_label_ "equal source fee payment ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s.source.first_pass_ledger
-                  s1.source.first_pass_ledger )
-          ; [%with_label_ "equal target fee payment ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.target.first_pass_ledger
-                  s.target.first_pass_ledger )
-          ; [%with_label_ "equal source parties ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s.source.second_pass_ledger
-                  s1.source.second_pass_ledger )
-          ; [%with_label_ "equal target parties ledger hashes"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.target.second_pass_ledger
-                  s.target.second_pass_ledger )
-          ; [%with_label_ "equal connecting ledger left"] (fun () ->
-                Frozen_ledger_hash.assert_equal s1.connecting_ledger_left
-                  s.connecting_ledger_left )
-          ; [%with_label_ "equal connecting ledger right"] (fun () ->
-                Frozen_ledger_hash.assert_equal s2.connecting_ledger_right
-                  s.connecting_ledger_right )
           ; [%with_label_ "Ledger transitions are correct"] (fun () ->
                 Boolean.Assert.is_true valid_ledger )
           ]
       in
-      (s1, s2)
+      ( ( { source = s1.source
+          ; target = s2.target
+          ; connecting_ledger_left = s1.connecting_ledger_left
+          ; connecting_ledger_right = s2.connecting_ledger_right
+          ; sok_digest
+          }
+          : Statement.With_sok.var )
+      , s1
+      , s2 )
 
     let rule ~proof_level self : _ Pickles.Inductive_rule.t =
       let prev_must_verify =
@@ -3464,8 +3504,10 @@ module Make_str (A : Wire_types.Concrete) = struct
       { identifier = "merge"
       ; prevs = [ self; self ]
       ; main =
-          (fun { public_input = x } ->
-            let s1, s2 = Run.run_checked (main x) in
+          (fun { public_input = () } ->
+            let statement, s1, s2 =
+              Run.run_checked (main (Statement_request.witness_sok_digest ()))
+            in
             let p1, p2 =
               Run.exists
                 Typ.(prover_value () * prover_value ())
@@ -3475,7 +3517,7 @@ module Make_str (A : Wire_types.Concrete) = struct
                 [ { public_input = s1; proof = p1; proof_must_verify = b }
                 ; { public_input = s2; proof = p2; proof_must_verify = b }
                 ]
-            ; public_output = ()
+            ; public_output = statement
             ; auxiliary_output = ()
             } )
       ; feature_flags = Pickles_types.Plonk_types.Features.none_bool
@@ -3494,7 +3536,7 @@ module Make_str (A : Wire_types.Concrete) = struct
   let system ~signature_kind ~proof_level ~constraint_constants =
     Pickles.compile () ~cache:Cache_dir.cache ?proof_cache:!proof_cache
       ~override_wrap_domain:Pickles_base.Proofs_verified.N1
-      ~public_input:(Input Statement.With_sok.typ) ~auxiliary_typ:Typ.unit
+      ~public_input:(Output Statement.With_sok.typ) ~auxiliary_typ:Typ.unit
       ~max_proofs_verified:(module Nat.N2)
       ~name:"transaction-snark"
       ~choices:(fun ~self ->
@@ -3668,18 +3710,22 @@ module Make_str (A : Wire_types.Concrete) = struct
         ~connecting_ledger_right:target_first_pass_ledger
     in
     let open Tick in
-    ignore
-      ( Or_error.ok_exn
-          (run_and_check
-             (handle
-                (fun () ->
-                  Checked.map ~f:As_prover.return
-                    (let open Checked in
-                    exists Statement.With_sok.typ
-                      ~compute:(As_prover.return statement)
-                    >>= Base.main ~signature_kind ~constraint_constants) )
-                handler ) )
-        : unit )
+    let proved =
+      Or_error.ok_exn
+        (run_and_check
+           (handle
+              (fun () ->
+                Checked.map
+                  ~f:(As_prover.read Statement.With_sok.typ)
+                  (let open Checked in
+                  exists Statement_inputs.typ
+                    ~compute:
+                      (As_prover.return
+                         (Statement_inputs.of_statement statement) )
+                  >>= Base.main ~signature_kind ~constraint_constants) )
+              handler ) )
+    in
+    Or_error.ok_exn (Statement_request.check_proved ~expected:statement proved)
 
   let check_transaction ~signature_kind ?preeval ~constraint_constants
       ~sok_message ~source_first_pass_ledger ~target_first_pass_ledger
@@ -3831,8 +3877,9 @@ module Make_str (A : Wire_types.Concrete) = struct
         (fun () -> Base.main ~signature_kind ~constraint_constants x)
         handler
     in
-    generate_auxiliary_input ~input_typ:Statement.With_sok.typ
-      ~return_typ:Typ.unit main statement
+    generate_auxiliary_input ~input_typ:Statement_inputs.typ
+      ~return_typ:Statement.With_sok.typ main
+      (Statement_inputs.of_statement statement)
 
   let generate_transaction_witness ~signature_kind ?preeval
       ~constraint_constants ~sok_message ~source_first_pass_ledger
@@ -3870,54 +3917,54 @@ module Make_str (A : Wire_types.Concrete) = struct
   (** Return the constraint system for the transaction-merge circuit. *)
   let merge_constraint_system () =
     Merge.(
-      Tick.constraint_system ~input_typ:Statement.With_sok.typ
-        ~return_typ:Tick.Typ.unit (fun x ->
+      Tick.constraint_system ~input_typ:Sok_message.Digest.typ
+        ~return_typ:Statement.With_sok.typ (fun x ->
           let open Tick in
-          Checked.map ~f:ignore @@ main x ))
+          Checked.map ~f:(fun (statement, _, _) -> statement) @@ main x ))
 
   (** Return the constraint system for the transaction-base circuit. *)
   let base_constraint_system ~signature_kind ~constraint_constants =
     Base.(
-      Tick.constraint_system ~input_typ:Statement.With_sok.typ
-        ~return_typ:Tick.Typ.unit
+      Tick.constraint_system ~input_typ:Statement_inputs.typ
+        ~return_typ:Statement.With_sok.typ
         (main ~signature_kind ~constraint_constants))
 
   (** Return the constraint system for the zkapp-opt_signed-opt_signed circuit. *)
   let zkapp_opt_signed_opt_signed_constraint_system ~signature_kind
       ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed_opt_signed in
-    Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+    Tick.constraint_system ~input_typ:Statement_inputs.typ
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-opt_signed circuit. *)
   let zkapp_opt_signed_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Opt_signed in
-    Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+    Tick.constraint_system ~input_typ:Statement_inputs.typ
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   (** Return the constraint system for the zkapp-proved circuit. *)
   let zkapp_proved_constraint_system ~signature_kind ~constraint_constants =
     let spec = Zkapp_command_segment.Basic.spec Proved in
-    Tick.constraint_system ~input_typ:Statement.With_sok.typ
-      ~return_typ:Tick.Typ.unit (fun stmt ->
+    Tick.constraint_system ~input_typ:Statement_inputs.typ
+      ~return_typ:Statement.With_sok.typ (fun stmt ->
         let open Tick in
-        let (_ : Zkapp_statement.Checked.t option * _) =
+        let stmt, (_ : Zkapp_statement.Checked.t option), _ =
           Base.Zkapp_command_snark.main ~signature_kind spec
             ~constraint_constants stmt
         in
-        Checked.return () )
+        Checked.return stmt )
 
   let constraint_system_digests ~signature_kind ~constraint_constants () =
     let digest = Tick.R1CS_constraint_system.digest in
@@ -4412,12 +4459,17 @@ module Make_str (A : Wire_types.Concrete) = struct
     let of_zkapp_command_segment_exn ~(statement : Proof.statement) ~witness
         ~(spec : Zkapp_command_segment.Basic.t) : t Async.Deferred.t =
       Base.Zkapp_command_snark.witness := Some witness ;
+      let unhandled _ = Snarky_backendless.Request.unhandled in
       let res =
         match spec with
         | Opt_signed ->
-            opt_signed statement
+            opt_signed
+              ~handler:(Statement_request.handle ~statement unhandled)
+              ()
         | Opt_signed_opt_signed ->
-            opt_signed_opt_signed statement
+            opt_signed_opt_signed
+              ~handler:(Statement_request.handle ~statement unhandled)
+              ()
         | Proved -> (
             match snapp_proof_data ~witness with
             | None ->
@@ -4426,26 +4478,32 @@ module Make_str (A : Wire_types.Concrete) = struct
                 Pickles.Side_loaded.in_prover (Base.side_loaded 0) v.data ;
                 proved
                   ~handler:
-                    ( Base.Zkapp_command_snark.handle_zkapp_proof
+                    ( Statement_request.handle ~statement
+                    @@ Base.Zkapp_command_snark.handle_zkapp_proof
                     @@ Proof_cache_tag.read_proof_from_disk p )
-                  statement )
+                  () )
       in
       let open Async in
-      let%map (), (), proof = res in
+      let%map proved, (), proof = res in
       Base.Zkapp_command_snark.witness := None ;
-      { Proof_carrying_data.proof; data = statement }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.proof; data = proved }
 
     let of_transaction_union ~statement ~init_stack transaction state_body
         global_slot handler =
       let open Async in
-      let%map (), (), proof =
+      let%map proved, (), proof =
         base
           ~handler:
-            (Base.transaction_union_handler handler transaction state_body
-               global_slot init_stack )
-          statement
+            ( Statement_request.handle ~statement
+            @@ Base.transaction_union_handler handler transaction state_body
+                 global_slot init_stack )
+          ()
       in
-      { Proof_carrying_data.data = statement; proof }
+      Or_error.ok_exn
+        (Statement_request.check_proved ~expected:statement proved) ;
+      { Proof_carrying_data.data = proved; proof }
 
     let of_non_zkapp_command_transaction ~statement ~init_stack
         transaction_in_block handler =
@@ -4500,10 +4558,15 @@ module Make_str (A : Wire_types.Concrete) = struct
       in
       let s = { s with sok_digest } in
       let open Async in
-      let%map (), (), proof =
-        merge ~handler:(Merge.handle (t12, t23) (x12.proof, x23.proof)) s
+      let%map proved, (), proof =
+        merge
+          ~handler:
+            ( Statement_request.handle ~statement:s
+            @@ Merge.handle (t12, t23) (x12.proof, x23.proof) )
+          ()
       in
-      Ok { Proof_carrying_data.data = s; proof }
+      Or_error.map (Statement_request.check_proved ~expected:s proved)
+        ~f:(fun () -> { Proof_carrying_data.data = proved; proof })
 
     let constraint_system_digests =
       lazy (constraint_system_digests ~signature_kind ~constraint_constants ())

@@ -55,6 +55,13 @@ module Scan_state : sig
   val empty :
     constraint_constants:Genesis_constants.Constraint_constants.t -> unit -> t
 
+  (** Check a scan state received from a peer against the network's
+      constants. See [Transaction_snark_scan_state.validate]. *)
+  val validate :
+       constraint_constants:Genesis_constants.Constraint_constants.t
+    -> Stable.Latest.t
+    -> unit Or_error.t
+
   (** Statements of the required snark work *)
   val snark_job_list_json : t -> string
 
@@ -268,9 +275,10 @@ val of_scan_state_pending_coinbases_and_snarked_ledger_unchecked :
 (** Rebuild a staged ledger from its serialized parts and the snarked ledger
     below it, failing if its ledger doesn't have the hash in [expected_hash].
 
-    [`Untrusted] is for parts received from a peer. It also checks that they have
-    the hash [expected_hash], that [protocol_states] are exactly those the scan
-    state needs, and the scan state's statements and proofs. *)
+    [`Untrusted] is for parts received from a peer. It also checks the scan state
+    with [Scan_state.validate], that the parts have the hash [expected_hash],
+    that [protocol_states] are exactly those the scan state needs, and the scan
+    state's statements and proofs. *)
 val of_stable :
      logger:Logger.t
   -> constraint_constants:Genesis_constants.Constraint_constants.t

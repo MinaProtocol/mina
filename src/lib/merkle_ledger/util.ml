@@ -12,12 +12,19 @@ module type Common_inputs_intf = sig
   module Account_id :
     Intf.Account_id with type key := Key.t and type token_id := Token_id.t
 
+  module Hashed_account_id :
+    Intf.Hashed_account_id
+      with type key := Key.t
+       and type token_id := Token_id.t
+       and type account_id := Account_id.t
+
   module Balance : Intf.Balance
 
   module Account :
     Intf.Account
       with type balance := Balance.t
        and type account_id := Account_id.t
+       and type hashed_account_id := Hashed_account_id.t
        and type token_id := Token_id.t
 
   module Hash : Intf.Hash with type account := Account.t
@@ -43,7 +50,7 @@ module type Common_inputs_intf = sig
   val set_location_batch :
        last_location:Location.t
     -> Base.t
-    -> (Account_id.t * Location.t) Mina_stdlib.Nonempty_list.t
+    -> (Hashed_account_id.t * Location.t) Mina_stdlib.Nonempty_list.t
     -> unit
 end
 
@@ -223,7 +230,7 @@ end = struct
         let key_locations =
           Mina_stdlib.Nonempty_list.map nonempty_addresses_and_accounts
             ~f:(fun (address, account) ->
-              (Inputs.Account.identifier account, address) )
+              (Inputs.Account.hashed_identifier account, address) )
         in
         let new_last_location =
           let current_last_index =

@@ -7,6 +7,7 @@ module Migrated = struct
     Merkle_ledger.Intf.Account
       with type token_id := Token_id.t
        and type account_id := Account_id.t
+       and type hashed_account_id := Hashed_account_id.t
        and type balance := Balance.t
        and type t = Mina_base.Account.Unstable.t = struct
     include Mina_base.Account.Unstable
@@ -14,7 +15,7 @@ module Migrated = struct
     let token Mina_base.Account.Unstable.{ token_id; _ } = token_id
 
     let identifier ({ public_key; token_id; _ } : t) =
-      Account_id.create public_key token_id
+      Account_id.create public_key.curve_point token_id
   end
 
   module Hash = struct
@@ -288,3 +289,85 @@ let tests =
     let depth = 30
   end) in
   [ Tests.tests ]
+
+module Rocksdb_migrated_inputs
+    (Keys : Merkle_ledger.Intf.LOOKUP_KEYS
+              with type key := Hashed_account_id.Public_key_hash.t
+               and type token_id := Token_id.t
+               and type account_id := Hashed_account_id.t) =
+struct
+  include Inputs_migrated
+  module Kvdb = Rocksdb.Database
+  module Lookup_keys = Keys
+end
+
+module Sexp_db_migrated =
+  Database.Make (Rocksdb_migrated_inputs (Test_lookup_keys.Hashed_sexp_keys))
+module Public_key_hash_db_migrated =
+  Database.Make (Rocksdb_migrated_inputs (Test_lookup_keys.Public_key_hash_keys))
+
+module Make_rocksdb_converting (Db_migrated : DB_migrated) =
+  Merkle_ledger.Converting_merkle_tree.With_database
+    (struct
+      type converted_account = Mina_base.Account.Unstable.t
+
+      let convert = Mina_base.Account.Unstable.of_stable
+
+      let converted_equal = Mina_base.Account.Unstable.equal
+
+      include Test_database_in_mem.Inputs
+    end)
+    (Test_lookup_keys.Sexp_db)
+    (Db_migrated)
+
+module Sexp_converting = Make_rocksdb_converting (Sexp_db_migrated)
+module Public_key_hash_converting =
+  Make_rocksdb_converting (Public_key_hash_db_migrated)
+
+let remigrates_other_lookup_keys () =
+  let depth = Test_lookup_keys.depth in
+  let logger = Logger.null () in
+  Test_lookup_keys.with_directory ~f:(fun primary_directory ->
+      Test_lookup_keys.with_directory ~f:(fun converting_directory ->
+          let accounts =
+            Quickcheck.random_value
+              (Quickcheck.Generator.list_with_length 8 Account.gen)
+          in
+          let ledger =
+            Sexp_converting.create
+              ~config:
+                (In_directories { primary_directory; converting_directory })
+              ~logger ~depth ()
+          in
+          List.iter accounts ~f:(fun account ->
+              ignore
+                ( Sexp_converting.get_or_create_account ledger
+                    (Account.identifier account)
+                    account
+                  |> Or_error.ok_exn
+                  : [ `Added | `Existed ] * Sexp_converting.Location.t ) ) ;
+          Sexp_converting.close ledger ;
+          let ledger =
+            Public_key_hash_converting.create
+              ~config:
+                (In_directories { primary_directory; converting_directory })
+              ~logger ~depth ()
+          in
+          let migrated = Public_key_hash_converting.converting_ledger ledger in
+          List.iter accounts ~f:(fun account ->
+              let account_id = Account.identifier account in
+              [%test_eq: Public_key_hash_converting.Location.t option]
+                (Public_key_hash_db_migrated.location_of_account migrated
+                   account_id )
+                (Public_key_hash_converting.location_of_account ledger
+                   account_id ) ) ;
+          Public_key_hash_converting.close ledger ) )
+
+let tests =
+  tests
+  @ [ ( "Converting db lookup keys"
+      , [ Alcotest.test_case
+            "a converting db with other lookup keys is remigrated" `Quick
+            remigrates_other_lookup_keys
+        ] )
+    ]

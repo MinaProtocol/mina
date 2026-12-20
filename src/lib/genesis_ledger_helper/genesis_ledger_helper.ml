@@ -941,4 +941,11 @@ let%test_module "Account config test" =
             Accounts.Single.to_account_with_pk acc_config |> Or_error.ok_exn
           in
           [%test_eq: Account.t] acc acc' )
+
+    let%test_unit "Accounts that aren't staking are refused" =
+      let acc = { Account.empty with is_staking = false } in
+      assert (
+        Or_error.is_error
+          (Or_error.try_with (fun () -> Accounts.Single.of_account acc None)) ) ;
+      assert (Or_error.is_error (Runtime_config.Accounts.Single.of_account acc))
   end )
