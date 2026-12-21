@@ -32,8 +32,6 @@ in  { step =
                     "./scripts/tests/archive-node-test.sh"
                 , Cmd.run
                     "buildkite/scripts/upload-partial-coverage-data.sh ${key}"
-                , Cmd.run
-                    "buildkite-cache-manager write archive.perf archive-node-test"
                 ]
               , label = "Archive: Node Test"
               , key = key
