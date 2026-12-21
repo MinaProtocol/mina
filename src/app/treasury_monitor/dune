@@ -1,0 +1,10 @@
+(library
+ (name treasury_monitor_lib)
+ (libraries
+  ;; opam libraries
+  bignum.bigint
+  core)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))

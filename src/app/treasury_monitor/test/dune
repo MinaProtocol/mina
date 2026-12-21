@@ -1,0 +1,11 @@
+(tests
+ (names test_acceptance)
+ (libraries
+  ;; opam libraries
+  alcotest
+  bignum.bigint
+  core
+  ;; local libraries
+  treasury_monitor_lib)
+ (preprocess
+  (pps mina_ppx)))
