@@ -132,10 +132,9 @@ let await cb =
 let await_exn cb =
   match%map await cb with None -> failwith "timeout" | Some result -> result
 
-let fire_if_not_already_fired cb result =
+let fire_if_not_already_fired ?(logger = Logger.create ()) cb result =
   if not (is_expired cb) then
-    if Ivar.is_full cb.signal then
-      [%log' error (Logger.create ())] "Ivar.fill bug is here!"
+    if Ivar.is_full cb.signal then [%log error] "Ivar.fill bug is here!"
     else (
       Option.iter cb.on_resolve ~f:(fun f ->
           f (result :> [ validation_result | `Expired ]) ) ;

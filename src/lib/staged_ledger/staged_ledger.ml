@@ -1299,6 +1299,17 @@ module T = struct
       ?(transaction_pool_proxy = Check_commands.dummy_transaction_pool_proxy) t
       (witness : Staged_ledger_diff.t) =
     let open Deferred.Result.Let_syntax in
+    let%bind () =
+      if
+        List.for_all
+          (Staged_ledger_diff.internal_command_statuses witness)
+          ~f:Transaction_status.(equal Applied)
+      then return ()
+      else
+        Deferred.Result.fail
+          (Staged_ledger_error.Unexpected
+             (Error.of_string "Failed internal command") )
+    in
     let work = Staged_ledger_diff.completed_works witness in
     let%bind () =
       O1trace.thread "check_completed_works" (fun () ->
@@ -2144,6 +2155,15 @@ module T = struct
               |> Option.is_none
             in
             let is_coinbase_receiver_new = is_new_account coinbase_receiver in
+            let can_receive pk =
+              let open Option.Let_syntax in
+              (let%bind location =
+                 Ledger.Non_hashing_ledger.location_of_account packing_ledger
+                   (Account_id.create pk Token_id.default)
+               in
+               Ledger.Non_hashing_ledger.get packing_ledger location )
+              |> Option.for_all ~f:Account.has_permission_to_receive
+            in
             if supercharge_coinbase then
               [%log info]
                 "No locked tokens in the delegator/delegatee account, applying \
@@ -2162,13 +2182,41 @@ module T = struct
                       let prover =
                         Transaction_snark_work.Checked.prover cw_checked
                       in
-                      (*If new provers can't pay the account-creation-fee then discard
-                        their work unless their fee is zero in which case their account
-                        won't be created. This is to encourage using an existing accounts
-                        for snarking.
-                        This also imposes new snarkers to have a min fee until one of
-                        their snarks are purchased and their accounts get created*)
-                      if
+                      (* A block is invalid if any of its fees cannot be
+                         received. Checking the ledger before the
+                         block is enough: fees are paid in the first pass over
+                         the block's transactions, and permissions only change
+                         in the second.
+                      *)
+                      if Currency.Fee.(fee > zero) && not (can_receive prover)
+                      then (
+                        [%log debug]
+                          ~metadata:
+                            [ ("prover", Public_key.Compressed.to_yojson prover)
+                            ; ( "work_ids"
+                              , Transaction_snark_work.Statement.compact_json w
+                              )
+                            ]
+                          !"Staged_ledger_diff creation: Snark worker account \
+                            $prover cannot receive fees" ;
+                        [%log internal] "@block_metadata"
+                          ~metadata:
+                            [ ("interrupt_get_completed_work_at", `Int count)
+                            ; ( "interrupt_get_completed_work_reason"
+                              , `String
+                                  "Snark worker account cannot receive fees" )
+                            ; ( "interrupt_get_completed_work_ids"
+                              , Transaction_snark_work.Statement.compact_json w
+                              )
+                            ] ;
+                        Stop (seq, count) )
+                      else if
+                        (*If new provers can't pay the account-creation-fee then discard
+                          their work unless their fee is zero in which case their account
+                          won't be created. This is to encourage using an existing accounts
+                          for snarking.
+                          This also imposes new snarkers to have a min fee until one of
+                          their snarks are purchased and their accounts get created*)
                         Currency.Fee.(fee = zero)
                         || Currency.Fee.(
                              fee >= constraint_constants.account_creation_fee)
@@ -5375,4 +5423,209 @@ let%test_module "staged ledger tests" =
                             failwith
                               "block should be rejected because batch \
                                verification failed" ) ) ) )
+
+    let%test_unit "Blocks with failed internal commands are rejected" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      let global_slot = Mina_numbers.Global_slot_since_genesis.of_int 1 in
+      let state, current_state_view = dummy_state_and_view ~global_slot () in
+      let state_and_body_hash =
+        let hashes = Mina_state.Protocol_state.hashes state in
+        (hashes.state_hash, Option.value_exn hashes.state_body_hash)
+      in
+      let apply_block permissions ~f =
+        Ledger.with_ledger ~depth:constraint_constants.ledger_depth
+          ~f:(fun ledger ->
+            let account_id =
+              Account_id.create coinbase_receiver Token_id.default
+            in
+            Ledger.create_new_account_exn ledger account_id
+              { (Account.create account_id Balance.zero) with permissions } ;
+            let sl = Sl.create_exn ~constraint_constants ~ledger in
+            let diff, _invalid_txns =
+              Sl.create_diff ~constraint_constants ~global_slot sl ~logger
+                ~current_state_view ~transactions_by_fee:Sequence.empty
+                ~get_completed_work:(Fn.const None) ~coinbase_receiver
+                ~supercharge_coinbase:false ~zkapp_cmd_limit:None
+              |> Result.map_error ~f:Pre_diff_info.Error.to_error
+              |> Or_error.ok_exn
+            in
+            let pre_diff, _ = (Staged_ledger_diff.forget diff).diff in
+            let pre_diff =
+              { pre_diff with
+                internal_command_statuses = f pre_diff.internal_command_statuses
+              }
+            in
+            Async.Thread_safe.block_on_async_exn (fun () ->
+                Sl.apply ~constraint_constants ~global_slot sl
+                  { diff = (pre_diff, None) }
+                  ~logger ~verifier ~get_completed_work:(Fn.const None)
+                  ~current_state_view ~state_and_body_hash ~coinbase_receiver
+                  ~supercharge_coinbase:false ~zkapp_cmd_limit_hardcap
+                  ~signature_kind ) )
+      in
+      let user_default = Permissions.user_default in
+      assert (Result.is_ok (apply_block user_default ~f:Fn.id)) ;
+      List.iter
+        [ { user_default with access = Permissions.Auth_required.Signature }
+        ; { user_default with access = Permissions.Auth_required.Proof }
+        ; { user_default with receive = Permissions.Auth_required.Signature }
+        ; { user_default with receive = Permissions.Auth_required.Proof }
+        ]
+        ~f:(fun permissions ->
+          ( match apply_block permissions ~f:Fn.id with
+          | Error (Staged_ledger_error.Unexpected _) ->
+              ()
+          | Ok _ | Error _ ->
+              failwith "failed internal command should be rejected" ) ;
+          match
+            apply_block permissions
+              ~f:(List.map ~f:(fun _ -> Transaction_status.Applied))
+          with
+          | Error (Staged_ledger_error.Mismatched_statuses _) ->
+              ()
+          | Ok _ | Error _ ->
+              failwith "incorrect status should be rejected" )
+
+    let%test_unit "Work from provers that cannot receive fees is not included" =
+      let signature_kind = Mina_signature_kind.Testnet in
+      let open Transaction_snark.For_tests in
+      let user_default = Permissions.user_default in
+      List.iter
+        [ { user_default with access = Permissions.Auth_required.Proof }
+        ; { user_default with receive = Permissions.Auth_required.Proof }
+        ]
+        ~f:(fun permissions ->
+          Quickcheck.test ~trials:1 gen_spec_keypair_and_global_slot
+            ~f:(fun ({ init_ledger; specs = _ }, prover_kp, global_slot) ->
+              Ledger.with_ledger ~depth:constraint_constants.ledger_depth
+                ~f:(fun ledger ->
+                  Async.Thread_safe.block_on_async_exn (fun () ->
+                      let prover = Public_key.compress prover_kp.public_key in
+                      Mina_transaction_logic.For_tests.Init_ledger.init
+                        (module Ledger.Ledger_inner)
+                        init_ledger ledger ;
+                      create_trivial_zkapp_account ~vk ~ledger prover ;
+                      let sl =
+                        ref @@ Sl.create_exn ~constraint_constants ~ledger
+                      in
+                      let global_slot =
+                        Mina_numbers.Global_slot_since_genesis.of_int
+                          global_slot
+                      in
+                      let current_state, current_state_view =
+                        dummy_state_and_view ~global_slot ()
+                      in
+                      let state_and_body_hash =
+                        let state_hashes =
+                          Mina_state.Protocol_state.hashes current_state
+                        in
+                        ( state_hashes.state_hash
+                        , state_hashes.state_body_hash |> Option.value_exn )
+                      in
+                      let account pk =
+                        let ledger = Sl.ledger !sl in
+                        Ledger.location_of_account ledger
+                          (Account_id.create pk Token_id.default)
+                        |> Option.bind ~f:(Ledger.get ledger)
+                        |> Option.value_exn
+                      in
+                      let payments () =
+                        let sender, _ = init_ledger.(0) in
+                        let sender_pk = Public_key.compress sender.public_key in
+                        let nonce = (account sender_pk).nonce in
+                        List.init transaction_capacity ~f:(fun i ->
+                            let payload =
+                              Signed_command.Payload.create
+                                ~fee:(Fee.of_nanomina_int_exn 2_000_000)
+                                ~fee_payer_pk:sender_pk
+                                ~nonce:
+                                  (Account.Nonce.add nonce
+                                     (Account.Nonce.of_int i) )
+                                ~memo:Signed_command_memo.dummy
+                                ~valid_until:None
+                                ~body:
+                                  (Payment
+                                     { receiver_pk = sender_pk
+                                     ; amount = Amount.of_nanomina_int_exn 1
+                                     } )
+                            in
+                            User_command.Signed_command
+                              (Signed_command.sign ~signature_kind sender
+                                 payload ) )
+                      in
+                      let apply_block ?(fee = Fee.of_nanomina_int_exn 1_000)
+                          commands =
+                        let%map _proof, diff =
+                          create_and_apply ~global_slot ~state_and_body_hash
+                            ~protocol_state_view:current_state_view
+                            ~signature_kind sl (Sequence.of_list commands)
+                            (fun stmts ->
+                              Some
+                                (Transaction_snark_work.Checked.create_unsafe
+                                   { fee
+                                   ; proofs = proofs ~fee ~prover stmts
+                                   ; prover
+                                   } ) )
+                        in
+                        diff
+                      in
+                      let has_work diff =
+                        not
+                          (List.is_empty
+                             (Staged_ledger_diff.completed_works diff) )
+                      in
+                      let rec apply_blocks_until_work_is_bought remaining =
+                        assert (remaining > 0) ;
+                        let%bind diff = apply_block (payments ()) in
+                        if has_work diff then return ()
+                        else apply_blocks_until_work_is_bought (remaining - 1)
+                      in
+                      let%bind () =
+                        apply_blocks_until_work_is_bought
+                          (max_blocks_for_coverage 0)
+                      in
+                      let%bind restrict_prover =
+                        let fee_payer, _ = init_ledger.(1) in
+                        let%map zkapp_command =
+                          update_states
+                            ~zkapp_prover_and_vk:
+                              (zkapp_prover, Async.Deferred.return vk)
+                            ~constraint_constants
+                            { sender = (prover_kp, Account.Nonce.zero)
+                            ; fee = Fee.of_nanomina_int_exn 2_000_000
+                            ; fee_payer = Some (fee_payer, Account.Nonce.zero)
+                            ; receivers = []
+                            ; amount = Amount.zero
+                            ; zkapp_account_keypairs = [ prover_kp ]
+                            ; memo = Signed_command_memo.dummy
+                            ; new_zkapp_account = false
+                            ; snapp_update =
+                                { Account_update.Update.dummy with
+                                  permissions = Set permissions
+                                }
+                            ; current_auth = Signature
+                            ; call_data = Snark_params.Tick.Field.zero
+                            ; events = []
+                            ; actions = []
+                            ; preconditions = None
+                            }
+                        in
+                        User_command.Zkapp_command
+                          ( Zkapp_command.Valid.For_tests.to_valid ~failed:false
+                              ~find_vk:(find_vk (Sl.ledger !sl))
+                              zkapp_command
+                          |> Or_error.ok_exn )
+                      in
+                      let%bind restricting_diff =
+                        apply_block (restrict_prover :: payments ())
+                      in
+                      assert (has_work restricting_diff) ;
+                      assert (
+                        not (Account.has_permission_to_receive (account prover)) ) ;
+                      let%bind restricted_diff = apply_block (payments ()) in
+                      assert (not (has_work restricted_diff)) ;
+                      let%map zero_fee_diff =
+                        apply_block ~fee:Fee.zero (payments ())
+                      in
+                      assert (has_work zero_fee_diff) ) ) ) )
   end )

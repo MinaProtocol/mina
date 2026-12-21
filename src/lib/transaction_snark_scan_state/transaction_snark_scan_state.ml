@@ -772,6 +772,12 @@ let empty ~(constraint_constants : Genesis_constants.Constraint_constants.t) ()
   create ~work_delay:constraint_constants.work_delay
     ~transaction_capacity_log_2:constraint_constants.transaction_capacity_log_2
 
+let validate ~(constraint_constants : Genesis_constants.Constraint_constants.t)
+    (t : Stable.Latest.t) =
+  Parallel_scan.validate t.scan_state
+    ~max_base_jobs:(Int.pow 2 constraint_constants.transaction_capacity_log_2)
+    ~delay:constraint_constants.work_delay
+
 module Transactions_ordered = struct
   module Poly = struct
     (** Represents sequence of transactions extracted from scan state

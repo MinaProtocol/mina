@@ -121,7 +121,6 @@ module Make (Shifted_value : Pickles_types.Shifted_value.S) (_ : Scalars.S) : si
        , 't
        , 'b )
        Composition_types.Wrap.Proof_state.Deferred_values.Plonk.Minimal.t
-    -> ('t * 't, 'a) Pickles_types.Plonk_types.Evals.In_circuit.t
     -> ( 't
        , 't
        , 't Shifted_value.t
@@ -145,7 +144,6 @@ module Make (Shifted_value : Pickles_types.Shifted_value.S) (_ : Scalars.S) : si
        , ('v, 'v Snarky_backendless.Boolean.t) Pickles_types.Opt.t
        , 'v Snarky_backendless.Boolean.t )
        Composition_types.Wrap.Proof_state.Deferred_values.Plonk.In_circuit.t
-    -> ('v * 'v, 'a) Pickles_types.Plonk_types.Evals.In_circuit.t
     -> 'v Snarky_backendless.Boolean.t
 end
 

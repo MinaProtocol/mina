@@ -163,6 +163,7 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
   let feature_flags = expand_feature_flags (module B) feature_flags in
   let witness = Vector.to_array e.w in
   let coefficients = Vector.to_array e.coefficients in
+  let sigmas = Vector.to_array e.s in
   let var (col, row) =
     let get_eval =
       match (row : Kimchi_types.curr_or_next) with Curr -> fst | Next -> snd
@@ -220,8 +221,10 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
         get_eval (Opt.value_exn e.foreign_field_mul_lookup_selector)
     | LookupRuntimeSelector ->
         get_eval (Opt.value_exn e.runtime_lookup_table_selector)
-    | Z | Permutation _ ->
-        failwith "The permutation columns do not appear in the constant term"
+    | Z ->
+        get_eval e.z
+    | Permutation i ->
+        get_eval sigmas.(i)
   in
   let open F in
   let square x = x * x in
@@ -412,22 +415,8 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
          ; joint_combiner
          ; feature_flags = actual_feature_flags
          } :
-          _ Minimal.t )
-        (e : (_ * _, _) Plonk_types.Evals.In_circuit.t)
-          (*((e0, e1) : _ Plonk_types.Evals.In_circuit.t Double.t) *) ->
-      let open Plonk_types.Evals.In_circuit in
-      let e1 field = snd (field e) in
-      let zkp = env.zk_polynomial in
-      let alpha_pow = env.alpha_pow in
-      let w0 = Vector.map e.w ~f:fst in
-      let perm =
-        let w0 = Vector.to_array w0 in
-        with_label __LOC__ (fun () ->
-            Vector.foldi e.s
-              ~init:(e1 z * beta * alpha_pow perm_alpha0 * zkp)
-              ~f:(fun i acc (s, _) -> acc * (gamma + (beta * s) + w0.(i)))
-            |> negate )
-      in
+          _ Minimal.t ) ->
+      let perm = with_label __LOC__ (fun () -> Sc.permutation_scalar env) in
       In_circuit.map_fields
         ~f:(Shifted_value.of_field (module F) ~shift)
         { alpha
@@ -453,7 +442,7 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
       (module Impl : Snarky_backendless.Snark_intf.Run
         with type field = field
          and type field_var = field_var ) ~shift ~env
-      (plonk : (_, _, _, _ Opt.t, _ Opt.t, _) In_circuit.t) evals =
+      (plonk : (_, _, _, _ Opt.t, _ Opt.t, _) In_circuit.t) =
     let actual =
       derive_plonk ~with_label:Impl.with_label
         (module Impl.Field)
@@ -465,7 +454,6 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
         ; joint_combiner = Opt.to_option_unsafe plonk.joint_combiner
         ; feature_flags = plonk.feature_flags
         }
-        evals
     in
     let open Impl in
     let open In_circuit in
