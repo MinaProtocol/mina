@@ -1,5 +1,7 @@
 (library
  (name treasury_monitor_lib)
+ (modules
+  (:standard \ treasury_monitor))
  (libraries
   ;; opam libraries
   async
@@ -18,6 +20,26 @@
   runtime_config
   signature_lib
   snark_params)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))
+
+(executable
+ (name treasury_monitor)
+ (modules treasury_monitor)
+ (libraries
+  ;; opam libraries
+  async
+  caqti
+  core
+  uri
+  ;; local libraries
+  genesis_constants
+  mina_base
+  mina_caqti
+  signature_lib
+  treasury_monitor_lib)
  (instrumentation
   (backend bisect_ppx))
  (preprocess

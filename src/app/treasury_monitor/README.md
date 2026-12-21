@@ -1,0 +1,87 @@
+Treasury Monitor
+================
+
+`treasury_monitor` reports the state of the Mina decentralised treasury from
+an archive database, and raises an alert when something is wrong. The contracts
+are in
+[MinaFoundation/decentralised-treasury](https://github.com/MinaFoundation/decentralised-treasury).
+
+It only reads. It connects to the archive database and to nothing else.
+
+The check of the tally
+----------------------
+
+The tally decides whether a proposal is paid, and it is the largest circuit of
+the treasury. The monitor does not trust it. Whenever a proposal becomes
+approved or rejected, or a tally says so, the monitor counts the votes again:
+
+1. It reads the votes from the actions in the archive, and checks that they
+   hash to the action state of the proposal's account. A missing or changed
+   vote fails this check.
+2. It reads the voting weights from an exported staking ledger, and checks
+   that its root is the staking ledger of the proposal, and that the chain
+   used that ledger with that total currency.
+3. It counts the first vote of each key, and applies the acceptance rule of
+   the contract.
+
+An approval that this count does not support is an exploit. So is a tally that
+claims other votes than those cast. An approval that cannot be checked also
+raises a critical alert.
+
+The count of a proposal without a result is part of the report, so the result
+that the tally must have is known before it happens.
+
+Reacting to an exploit
+----------------------
+
+An approved proposal can be paid from the start of the next lifecycle. A tally
+has no deadline, so when it comes after that start, the payment can follow at
+once. Until the payment, three of the five signers of the pause controller can
+stop it: they can pause the proposal or the whole treasury.
+
+Unpausing a proposal makes it undecided again, whatever it was before, and it
+can then be tallied again. The monitor checks each result.
+
+Alerts
+------
+
+- An approval or a rejection that the votes do not support, a tally that claims
+  other votes, a result without a tally, or an approval that cannot be checked.
+- A withdrawal from the treasury that is not the execution of a proposal.
+  `--acknowledge` silences one that is known.
+- An archive that is behind, that lacks blocks of the best chain, or that has
+  no treasury or pause controller.
+
+Usage
+-----
+
+The profile must be that of the network, for example `MINA_PROFILE=mainnet`.
+
+```shell
+$ treasury_monitor.exe status \
+    --archive-uri postgres://user:password@localhost:5432/archive \
+    --treasury-owner B62qqsNRuugc26j4zx746eyWfUa61rtsW4hMFkB8ri7mFzjuJVXqhNM \
+    --from-height 583888 \
+    --staking-ledgers ./staking-ledgers
+```
+
+- `status` prints the state once. It exits with 0 when there is no alert, 2
+  when there is one, and 1 when the check fails.
+- `watch` checks every `--interval` seconds. It prints the state when it
+  changes, and each alert when it starts and when it is over.
+
+Staking ledgers
+---------------
+
+The archive does not hold the balances of the staking ledger, so the monitor
+needs an export of it for each epoch in which a proposal is created. A daemon
+exports the ledger of the current epoch only. The file must have the name of
+the ledger's hash, which `status` prints as `Staking ledger`:
+
+```shell
+$ mina ledger export staking-epoch-ledger > staking-ledgers/<ledger hash>.json
+```
+
+The monitor computes the root of the file, so the file can come from a source
+that is not trusted. This takes about a minute on mainnet. `watch` does it once
+for each ledger.
