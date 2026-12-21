@@ -272,6 +272,27 @@ val of_scan_state_pending_coinbases_and_snarked_ledger_unchecked :
   -> signature_kind:Mina_signature_kind.t
   -> t Or_error.t Deferred.t
 
+(** Rebuild a staged ledger from its serialized parts and the snarked ledger
+    below it, failing if its ledger doesn't have the hash in [expected_hash].
+
+    [`Untrusted] is for parts received from a peer. It also checks the scan state
+    with [Scan_state.validate], that the parts have the hash [expected_hash],
+    that [protocol_states] are exactly those the scan state needs, and the scan
+    state's statements and proofs. *)
+val of_stable :
+     logger:Logger.t
+  -> constraint_constants:Genesis_constants.Constraint_constants.t
+  -> signature_kind:Mina_signature_kind.t
+  -> proof_cache_db:Proof_cache_tag.cache_db
+  -> check:[ `Trusted | `Untrusted of Verifier.t ]
+  -> snarked_ledger:Ledger.t
+  -> expected_hash:Staged_ledger_hash.t
+  -> protocol_states:
+       Mina_state.Protocol_state.value State_hash.With_state_hashes.t list
+  -> pending_coinbases:Pending_coinbase.t
+  -> Scan_state.Stable.Latest.t
+  -> t Or_error.t Deferred.t
+
 (** All the pending work in t and the data required to generate proofs. *)
 val all_work_pairs :
      t
