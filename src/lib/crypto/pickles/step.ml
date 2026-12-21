@@ -222,7 +222,7 @@ struct
             end in
             Plonk_checks.Type1.derive_plonk
               (module Field)
-              ~env ~shift:Shifts.tick1 plonk_minimal combined_evals )
+              ~env ~shift:Shifts.tick1 plonk_minimal )
       in
       let (module Local_max_proofs_verified) = data.max_proofs_verified in
       let T = Local_max_proofs_verified.eq in
@@ -503,7 +503,6 @@ struct
         Plonk_checks.Type2.derive_plonk
           (module Field)
           ~env:tock_env ~shift:Shifts.tock2 tock_plonk_minimal
-          tock_combined_evals
         |> Composition_types.Step.Proof_state.Deferred_values.Plonk.In_circuit
            .of_wrap
              ~assert_none:(fun x -> assert (Option.is_none (Opt.to_option x)))
