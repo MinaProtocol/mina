@@ -17,6 +17,10 @@ module type Monad_with_Or_error_intf = sig
   end
 end
 
+module Ledger_witness = struct
+  type t = { first_pass : Sparse_ledger.t; second_pass : Sparse_ledger.t }
+end
+
 module Transaction_with_witness = struct
   [%%versioned
   module Stable = struct
@@ -1193,6 +1197,104 @@ let staged_transactions t =
   in
   List.concat txns
 
+(** The pending transactions grouped by block, oldest first. If the last emitted
+    proof covers only part of a block, the whole of that block is included. *)
+let pending_blocks t : Transaction_with_witness.t list list =
+  let partly_proven =
+    Option.value_map (incomplete_txns_from_recent_proof_tree t) ~default:[]
+      ~f:(fun (_, (txns, _)) -> txns)
+  in
+  partly_proven @ List.concat (Parallel_scan.pending_data t.scan_state)
+  |> List.group ~break:(fun (t1 : Transaction_with_witness.t) t2 ->
+         not (State_hash.equal (fst t1.state_hash) (fst t2.state_hash)) )
+
+let map_in_order_or_error list ~f =
+  List.fold_result list ~init:[] ~f:(fun acc x ->
+      let%map.Or_error y = f x in
+      y :: acc )
+  |> Or_error.map ~f:List.rev
+
+let replay_block_witnesses ~constraint_constants ~signature_kind
+    ~get_protocol_state ledger (block : Transaction_with_witness.t list) =
+  let open Or_error.Let_syntax in
+  let witness (job : Transaction_with_witness.t) ~source =
+    let%map () =
+      if Ledger_hash.equal source (Ledger.merkle_root ledger) then Ok ()
+      else Or_error.error_string "Replayed ledger doesn't match the statement"
+    in
+    Sparse_ledger.of_ledger_subset_exn ledger
+      (Transaction.accounts_referenced job.transaction_with_status.data)
+  in
+  let%bind after_first_pass =
+    map_in_order_or_error block ~f:(fun job ->
+        let%bind first_pass =
+          witness job ~source:job.statement.source.first_pass_ledger
+        in
+        let%bind protocol_state = get_protocol_state (fst job.state_hash) in
+        let%map partially_applied =
+          Ledger.apply_transaction_first_pass ~signature_kind
+            ~constraint_constants ~global_slot:job.block_global_slot
+            ~txn_state_view:
+              ( Mina_state.Protocol_state.body protocol_state
+              |> Mina_state.Protocol_state.Body.view )
+            ledger job.transaction_with_status.data
+        in
+        (job, first_pass, partially_applied) )
+  in
+  map_in_order_or_error after_first_pass
+    ~f:(fun (job, first_pass, partially_applied) ->
+      let%bind second_pass =
+        witness job ~source:job.statement.source.second_pass_ledger
+      in
+      let%map (_ : Mina_transaction_logic.Transaction_applied.t) =
+        Ledger.apply_transaction_second_pass ledger partially_applied
+      in
+      (job, { Ledger_witness.first_pass; second_pass }) )
+
+let replay_witnesses ~constraint_constants ~signature_kind ~get_protocol_state
+    ~find_ledger t (job : Transaction_with_witness.t) =
+  let open Or_error.Let_syntax in
+  let is_block_of_job block =
+    State_hash.equal
+      (fst (List.hd_exn block).Transaction_with_witness.state_hash)
+      (fst job.state_hash)
+  in
+  let rec find_start later = function
+    | [] ->
+        Or_error.error_string "No ledger to replay the transaction from"
+    | block :: earlier -> (
+        let blocks = block :: later in
+        match
+          find_ledger
+            (List.hd_exn block).Transaction_with_witness.statement.source
+              .ledger_after_coinbase
+        with
+        | Some ledger ->
+            Ok (ledger, blocks)
+        | None ->
+            find_start blocks earlier )
+  in
+  let%bind ledger, blocks =
+    List.rev (pending_blocks t)
+    |> List.drop_while ~f:(Fn.non is_block_of_job)
+    |> find_start []
+  in
+  let scratch =
+    Ledger.register_mask ledger
+      (Ledger.Mask.create ~depth:(Ledger.depth ledger) ())
+  in
+  Exn.protect
+    ~f:(fun () ->
+      map_in_order_or_error blocks
+        ~f:
+          (replay_block_witnesses ~constraint_constants ~signature_kind
+             ~get_protocol_state scratch )
+      >>| List.concat )
+    ~finally:(fun () ->
+      ignore
+        ( Ledger.unregister_mask_exn ~loc:__LOC__ scratch
+          : Ledger.unattached_mask ) )
+
 (* written in continuation passing style so that implementation can be used both sync and async *)
 let apply_ordered_txns_stepwise ?(stop_at_last_coinbase = false) ordered_txns
     ~ledger ~get_protocol_state ~apply_first_pass ~apply_second_pass =
@@ -1836,3 +1938,8 @@ let bin_writer_stable : t Bin_prot.Type_class.writer =
         let pos = tx_list.write buf ~pos txs in
         border_status.write buf ~pos border )
   }
+
+module For_tests = struct
+  let pending_transactions t =
+    List.concat (Parallel_scan.pending_data t.scan_state)
+end

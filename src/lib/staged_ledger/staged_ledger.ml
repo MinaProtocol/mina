@@ -2906,6 +2906,44 @@ let%test_module "staged ledger tests" =
                   ~pending_coinbases
                   (Sl.Scan_state.read_all_proofs_from_disk !sl.scan_state)
               in
+              let pending_transactions =
+                Sl.Scan_state.For_tests.pending_transactions !sl.scan_state
+              in
+              let replay_witnesses ~ledgers =
+                Sl.Scan_state.replay_witnesses ~constraint_constants
+                  ~signature_kind ~get_protocol_state:get_state
+                  ~find_ledger:(fun hash ->
+                    List.find ledgers ~f:(fun ledger ->
+                        Ledger_hash.equal hash (Ledger.merkle_root ledger) ) )
+                  !sl.scan_state
+                  (List.last_exn pending_transactions)
+              in
+              let check_replayed_witnesses ~ledgers =
+                let replayed = Or_error.ok_exn (replay_witnesses ~ledgers) in
+                let to_string =
+                  Binable.to_string (module Sparse_ledger.Stable.Latest)
+                in
+                List.iter replayed
+                  ~f:(fun
+                       ( (job : Sl.Scan_state.Transaction_with_witness.t)
+                       , { first_pass; second_pass } )
+                     ->
+                    assert (
+                      String.equal (to_string first_pass)
+                        (to_string job.first_pass_ledger_witness) ) ;
+                    assert (
+                      String.equal (to_string second_pass)
+                        (to_string job.second_pass_ledger_witness) ) ) ;
+                List.map replayed ~f:fst
+              in
+              let replayed =
+                check_replayed_witnesses ~ledgers:[ sl_of_snarked_ledger ]
+              in
+              assert (
+                List.equal phys_equal pending_transactions
+                  (List.drop replayed
+                     (List.length replayed - List.length pending_transactions) ) ) ;
+              assert (Or_error.is_error (replay_witnesses ~ledgers:[])) ;
               let%bind () =
                 Deferred.List.iter
                   [ `Trusted; `Untrusted verifier ]
@@ -2914,9 +2952,19 @@ let%test_module "staged ledger tests" =
                       of_stable ~check
                         ~pending_coinbases:!sl.pending_coinbase_collection
                     in
-                    [%test_eq: Staged_ledger_hash.t]
-                      (Sl.hash (Or_error.ok_exn result))
-                      (Sl.hash !sl) )
+                    let result = Or_error.ok_exn result in
+                    [%test_eq: Staged_ledger_hash.t] (Sl.hash result)
+                      (Sl.hash !sl) ;
+                    let replayed =
+                      check_replayed_witnesses
+                        ~ledgers:
+                          (List.map
+                             (Sl.snarked_ledgers_below result)
+                             ~f:Immutable_ledger.unsafe_to_ledger )
+                    in
+                    assert (
+                      phys_equal (List.last_exn replayed)
+                        (List.last_exn pending_transactions) ) )
               in
               let%map mismatching =
                 of_stable ~check:(`Untrusted verifier)
