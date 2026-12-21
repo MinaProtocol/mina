@@ -189,6 +189,17 @@ let test_forged_tally () =
     (archive ~status:2 approving
        ~tally:(tally_event ~result:2 ~yay:0 ~nay:4_500 ()) )
 
+let test_result_against_its_own_count () =
+  check_critical "approved, although it counts a rejection"
+    ~substring:"EXPLOIT: APPROVED WITHOUT ENOUGH VOTES (rejected"
+    (archive
+       [ yes 0; no 1; no 2 ]
+       ~tally:(tally_event ~yay:1_500 ~nay:3_000 ()) ) ;
+  check_critical "rejected, although it counts an approval"
+    ~substring:"rejected, but the votes say approved"
+    (archive ~status:2 approving
+       ~tally:(tally_event ~result:2 ~yay:3_000 ~nay:1_500 ()) )
+
 (* A pause in the block of the tally leaves no approved state behind. *)
 let test_hidden_approval () =
   check_critical "approved and paused in one block"
@@ -269,6 +280,7 @@ let () =
       , [ case "honest results" test_honest_results
         ; case "approval without votes" test_approval_without_votes
         ; case "forged tally" test_forged_tally
+        ; case "result against its own count" test_result_against_its_own_count
         ; case "hidden approval" test_hidden_approval
         ; case "approval that cannot be checked"
             test_approval_that_cannot_be_checked
