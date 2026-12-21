@@ -1,5 +1,5 @@
 (tests
- (names test_acceptance test_staking_ledger)
+ (names test_acceptance test_staking_ledger test_audit)
  (libraries
   ;; opam libraries
   alcotest
