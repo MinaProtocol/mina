@@ -293,12 +293,14 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
   ; field = field_of_hex
   ; cell = Fn.id
   ; double = (fun x -> of_int 2 * x)
+  ; zeta
   ; zk_polynomial
   ; omega_to_minus_zk_rows = omega_to_zk
   ; zeta_to_n_minus_1 = domain#vanishing_polynomial zeta
   ; zeta_to_srs_length = lazy (pow2pow (module F) zeta srs_length_log2)
   ; endo_coefficient = endo
   ; mds = (fun (row, col) -> mds.(row).(col))
+  ; permutation_shift = (fun i -> domain#shifts.(i))
   ; srs_length_log2
   ; vanishes_on_zero_knowledge_and_previous_rows =
       ( match joint_combiner with

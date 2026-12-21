@@ -38,6 +38,7 @@ module Env = struct
     ; mul : 'a -> 'a -> 'a
     ; pow : 'a * int -> 'a
     ; square : 'a -> 'a
+    ; zeta : 'a
     ; zk_polynomial : 'a
     ; omega_to_minus_zk_rows : 'a
     ; zeta_to_n_minus_1 : 'a
@@ -49,6 +50,7 @@ module Env = struct
     ; double : 'a -> 'a
     ; endo_coefficient : 'a
     ; mds : int * int -> 'a
+    ; permutation_shift : int -> 'a
     ; srs_length_log2 : int
     ; vanishes_on_zero_knowledge_and_previous_rows : 'a
     ; joint_combiner : 'a
@@ -79,9 +81,11 @@ let interpret (type a) (env : a Env.t)
       ; alpha_pow
       ; endo_coefficient
       ; mds
+      ; permutation_shift
       ; beta
       ; gamma
       ; joint_combiner
+      ; zeta
       ; zk_polynomial
       ; vanishes_on_zero_knowledge_and_previous_rows
       ; unnormalized_lagrange_basis
@@ -126,6 +130,8 @@ let interpret (type a) (env : a Env.t)
           push endo_coefficient
       | Constant (Mds (row, col)) ->
           push (mds (row, col))
+      | Constant (PermutationShift i) ->
+          push (permutation_shift i)
       | Constant (Literal hex) ->
           push (field hex)
       | Challenge Alpha ->
@@ -144,6 +150,8 @@ let interpret (type a) (env : a Env.t)
           push vanishes_on_zero_knowledge_and_previous_rows
       | PermutationVanishingPolynomial ->
           push zk_polynomial
+      | Identity ->
+          push zeta
       | UnnormalizedLagrangeBasis (zk_rows, offset) ->
           push (unnormalized_lagrange_basis (zk_rows, offset))
       | Pow n ->
@@ -215,7 +223,8 @@ let tock_feature_flags : Kimchi_types.feature_flags option =
         }
     }
 
-let constant_term_and_permutation_scalar (constant_term, index_terms) =
+let constant_term_and_permutation_scalar
+    (constant_term, _permutation_constant_term, index_terms) =
   match index_terms with
   | [| ("Permutation(6)", permutation_scalar) |] ->
       (constant_term, permutation_scalar)
