@@ -585,10 +585,10 @@ module Mutations = struct
         ; hash = Transaction_hash.hash_command (Signed_command cmd)
         } )
 
-  let export_logs ~mina basename_opt =
+  let export_logs ~mina =
     let open Mina_lib in
     let Config.{ conf_dir; _ } = Mina_lib.config mina in
-    Conf_dir.export_logs_to_tar ?basename:basename_opt ~conf_dir
+    Conf_dir.export_logs_to_tar ~conf_dir
 
   let send_delegation =
     io_field "sendDelegation"
@@ -822,10 +822,10 @@ module Mutations = struct
 
   let export_logs =
     io_field "exportLogs" ~doc:"Export daemon logs to tar archive"
-      ~args:Arg.[ arg "basename" ~typ:string ]
+      ~args:Arg.[]
       ~typ:(non_null Types.Payload.export_logs)
-      ~resolve:(fun { ctx = mina; _ } () basename_opt ->
-        let%map result = export_logs ~mina basename_opt in
+      ~resolve:(fun { ctx = mina; _ } () ->
+        let%map result = export_logs ~mina in
         Result.map_error result
           ~f:(Fn.compose Yojson.Safe.to_string Error_json.error_to_yojson) )
 

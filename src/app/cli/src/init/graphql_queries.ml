@@ -190,8 +190,8 @@ mutation ($sender: PublicKey!,
 module Export_logs =
 [%graphql
 {|
-mutation ($basename: String) @encoders(module: "Encoders"){
-  exportLogs(basename: $basename) {
+mutation @encoders(module: "Encoders"){
+  exportLogs {
     exportLogs {
       tarfile
     }

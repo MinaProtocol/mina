@@ -380,9 +380,10 @@ case "${SERVICE}" in
         ;;
     mina-rosetta)
         NEEDS_DEB_PROFILE=1
-        # Staged build: rosetta's own heavy base + mina-rosetta stage.
+        # Staged build: the slim stage, rosetta's own heavy base on top of it, then
+        # the mina-rosetta stage.
         TEMP_DOCKERFILE=$(mktemp "${TMPDIR:-/tmp}"/Dockerfile-mina-rosetta.XXXXXX)
-        cat dockerfiles/stages/rosetta/1-base-deps dockerfiles/stages/rosetta/2-mina-rosetta > "$TEMP_DOCKERFILE"
+        cat dockerfiles/stages/rosetta/mina-rosetta-slim dockerfiles/stages/rosetta/1-base-deps dockerfiles/stages/rosetta/2-mina-rosetta > "$TEMP_DOCKERFILE"
         DOCKERFILE_PATH="$TEMP_DOCKERFILE"
         DOCKER_TARGET="${INPUT_DOCKER_TARGET:-mina-rosetta}"
         ;;

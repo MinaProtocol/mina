@@ -5211,18 +5211,7 @@
             {
               "name": "exportLogs",
               "description": "Export daemon logs to tar archive",
-              "args": [
-                {
-                  "name": "basename",
-                  "description": null,
-                  "type": {
-                    "kind": "SCALAR",
-                    "name": "String",
-                    "ofType": null
-                  },
-                  "defaultValue": null
-                }
-              ],
+              "args": [],
               "type": {
                 "kind": "NON_NULL",
                 "name": null,

@@ -25,7 +25,8 @@ let%test_module "Observing how validation callbacks resolve" =
       [%test_eq: resolution list]
         (resolutions ~expires_in:10_000. (fun cb ->
              Validation_callback.fire_if_not_already_fired cb `Accept ;
-             Validation_callback.fire_if_not_already_fired cb `Reject ;
+             Validation_callback.fire_if_not_already_fired
+               ~logger:(Logger.null ()) cb `Reject ;
              Deferred.unit ) )
         [ `Accept ]
 

@@ -297,6 +297,11 @@ let handle_scan_state_and_aux ~logger ~expected_staged_ledger_hash
   let%map staged_ledger_construction_result =
     O1trace.thread "construct_root_staged_ledger" (fun () ->
         let open Deferred.Or_error.Let_syntax in
+        let%bind () =
+          Staged_ledger.Scan_state.validate ~constraint_constants
+            scan_state_uncached
+          |> Deferred.return
+        in
         let received_staged_ledger_hash =
           Staged_ledger_hash.of_aux_ledger_and_coinbase_hash
             (Staged_ledger.Scan_state.Stable.Latest.hash scan_state_uncached)
@@ -1183,6 +1188,58 @@ let%test_module "Bootstrap_controller tests" =
                 State_hash.equal
                   (collected_state_hash element)
                   (Transition_frontier.Breadcrumb.state_hash parent) ) ) )
+
+    let%test_unit "A scan state with other constants than the node's is \
+                   rejected" =
+      Quickcheck.test ~trials:1
+        Fake_network.Generator.(
+          gen ~precomputed_values ~verifier ~max_frontier_length
+            ~ledger_sync_config
+            [ fresh_peer
+            ; peer_with_branch
+                ~frontier_branch_size:((max_frontier_length * 2) + 2)
+            ])
+        ~f:(fun fake_network ->
+          let [ my_net; peer_net ] = fake_network.peer_networks in
+          let frontier = peer_net.state.frontier in
+          let root = Transition_frontier.root frontier in
+          let bootstrap =
+            make_non_running_bootstrap
+              ~genesis_root:
+                ( Transition_frontier.Breadcrumb.validated_transition root
+                |> Mina_block.Validated.remember )
+              ~network:my_net.network
+          in
+          let scan_state, merkle_root, pending_coinbases, protocol_states =
+            Sync_handler.get_staged_ledger_aux_and_pending_coinbases_at_hash
+              ~logger ~frontier
+              (Transition_frontier.Breadcrumb.state_hash root)
+            |> Option.value_exn
+          in
+          let handle ~constraint_constants =
+            Async.Thread_safe.block_on_async_exn (fun () ->
+                handle_scan_state_and_aux ~logger
+                  ~expected_staged_ledger_hash:
+                    (Transition_frontier.Breadcrumb.staged_ledger_hash root)
+                  ~temp_snarked_ledger:
+                    (Transition_frontier.root_snarked_ledger frontier)
+                  ~verifier ~constraint_constants
+                  ~signature_kind:Context.signature_kind
+                  ~proof_cache_db:Context.proof_cache_db bootstrap
+                  ( Staged_ledger.Scan_state.read_all_proofs_from_disk scan_state
+                  , merkle_root
+                  , pending_coinbases
+                  , protocol_states ) )
+            |> snd
+          in
+          assert (Or_error.is_ok (handle ~constraint_constants)) ;
+          assert (
+            Or_error.is_error
+              (handle
+                 ~constraint_constants:
+                   { constraint_constants with
+                     work_delay = constraint_constants.work_delay + 1
+                   } ) ) )
 
     let%test_unit "reconstruct staged_ledgers using \
                    of_scan_state_and_snarked_ledger" =

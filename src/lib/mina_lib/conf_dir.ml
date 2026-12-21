@@ -157,17 +157,21 @@ let get_hw_info () =
   else (* TODO: Mac, other Unixes *)
     return None
 
-let export_logs_to_tar ?basename ~conf_dir =
+let export_logs_to_tar ~conf_dir =
   let open Async in
   let open Deferred.Result.Let_syntax in
   let basename =
-    match basename with
-    | None ->
-        let date, day = Time.(now () |> to_date_ofday ~zone:Zone.utc) in
-        let Time.Span.Parts.{ hr; min; sec; _ } = Time.Ofday.to_parts day in
-        sprintf "%s_%02d-%02d-%02d" (Date.to_string date) hr min sec
-    | Some basename ->
-        basename
+    let date, day = Time.(now () |> to_date_ofday ~zone:Zone.utc) in
+    let Time.Span.Parts.{ hr; min; sec; _ } = Time.Ofday.to_parts day in
+    sprintf "mina-daemon-logs-%s_%02d-%02d-%02d" (Date.to_string date) hr min
+      sec
+  in
+  let%bind () =
+    match Core.Sys.is_directory conf_dir with
+    | `Yes ->
+        Deferred.Or_error.return ()
+    | `No | `Unknown ->
+        Deferred.Or_error.errorf "Config directory %s does not exist" conf_dir
   in
   let export_dir = conf_dir ^/ "exported_logs" in
   ( match Core.Sys.file_exists export_dir with
@@ -204,26 +208,42 @@ let export_logs_to_tar ?basename ~conf_dir =
     Option.value_map hw_file_opt ~default:base_files ~f:(fun hw_file ->
         hw_file :: base_files )
   in
-  let tmp_dir = Filename.temp_dir ~in_dir:"/tmp" ("mina-logs_" ^ basename) "" in
+  (* Only regular files are exported: [cp] fails on a directory whose name
+     contains ".log", and [mina.version] is missing until a daemon has run. *)
+  let files =
+    List.filter files ~f:(fun file ->
+        match Core.Sys.is_file (conf_dir ^/ file) with
+        | `Yes ->
+            true
+        | `No | `Unknown ->
+            false )
+  in
+  let%bind () =
+    if List.is_empty files then
+      Deferred.Or_error.errorf "No log files to export in %s" conf_dir
+    else Deferred.Or_error.return ()
+  in
   let files_in_dir dir = List.map files ~f:(fun file -> dir ^/ file) in
   let conf_dir_files = files_in_dir conf_dir in
-  let%bind _result0 =
-    Process.run ~prog:"cp" ~args:(("-p" :: conf_dir_files) @ [ tmp_dir ]) ()
-  in
-  let%bind _result1 =
-    Process.run ~prog:"tar"
-      ~args:
-        ( [ "-C"
-          ; tmp_dir
-          ; (* Create gzipped tar file [file]. *)
-            "-czf"
-          ; tarfile
-          ]
-        @ files )
-      ()
-  in
-  let tmp_dir_files = files_in_dir tmp_dir in
-  let open Deferred.Let_syntax in
-  let%bind () = Deferred.List.iter tmp_dir_files ~f:Unix.remove in
-  let%bind () = Unix.rmdir tmp_dir in
-  Deferred.Or_error.return tarfile
+  (* The temporary directory is removed even when [cp] or [tar] fails. *)
+  Mina_stdlib_unix.File_system.with_temp_dir ("/tmp" ^/ basename)
+    ~f:(fun tmp_dir ->
+      let%bind _result0 =
+        Process.run ~prog:"cp"
+          ~args:(("-p" :: "--" :: conf_dir_files) @ [ tmp_dir ])
+          ()
+      in
+      let%map _result1 =
+        Process.run ~prog:"tar"
+          ~args:
+            ( [ "-C"
+              ; tmp_dir
+              ; (* Create gzipped tar file [file]. *)
+                "-czf"
+              ; tarfile
+              ; "--"
+              ]
+            @ files )
+          ()
+      in
+      tarfile )

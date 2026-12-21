@@ -57,6 +57,12 @@ struct
   module Addr = Location.Addr
   module Location_binable = Location_binable
   module Kvdb = In_memory_kvdb
+
+  module Lookup_keys = Merkle_ledger.Lookup_keys.Sexp (struct
+    module Key = Key
+    module Token_id = Token_id
+    module Account_id = Account_id
+  end)
 end
 
 module type Test_intf = sig

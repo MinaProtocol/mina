@@ -684,29 +684,23 @@ let send_rosetta_transactions_graphql =
 module Export_logs = struct
   let pp_export_result tarfile = printf "Exported logs to %s\n%!" tarfile
 
-  let tarfile_flag =
-    let open Command.Param in
-    flag "--tarfile" ~aliases:[ "tarfile" ]
-      ~doc:"STRING Basename of the tar archive (default: date_time)"
-      (optional string)
-
   let export_via_graphql =
     Command.async ~summary:"Export daemon logs to tar archive"
-      (Cli_lib.Background_daemon.graphql_init tarfile_flag
-         ~f:(fun graphql_endpoint basename ->
+      (Cli_lib.Background_daemon.graphql_init (Command.Param.return ())
+         ~f:(fun graphql_endpoint () ->
            let%map response =
              Graphql_client.query_exn
-               Graphql_queries.Export_logs.(make @@ makeVariables ?basename ())
+               Graphql_queries.Export_logs.(make @@ makeVariables ())
                graphql_endpoint
            in
            pp_export_result response.exportLogs.exportLogs.tarfile ) )
 
   let export_locally =
-    let run ~tarfile ~conf_dir =
+    let run ~conf_dir =
       let open Mina_lib in
       let conf_dir = Conf_dir.compute_conf_dir_exn conf_dir in
       fun () ->
-        match%map Conf_dir.export_logs_to_tar ?basename:tarfile ~conf_dir with
+        match%map Conf_dir.export_logs_to_tar ~conf_dir with
         | Ok result ->
             pp_export_result result
         | Error err ->
@@ -716,8 +710,8 @@ module Export_logs = struct
     in
     let open Command.Let_syntax in
     Command.async ~summary:"Export local logs (no daemon) to tar archive"
-      (let%map tarfile = tarfile_flag and conf_dir = Cli_lib.Flag.conf_dir in
-       run ~tarfile ~conf_dir )
+      (let%map conf_dir = Cli_lib.Flag.conf_dir in
+       run ~conf_dir )
 end
 
 let wrap_key =

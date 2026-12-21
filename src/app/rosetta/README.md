@@ -9,7 +9,8 @@ ensure your Docker configuration has a large amount of RAM (at least 12GB,
 recommended 16GB) and then run the following:
 
 ```bash
-cat dockerfiles/stages/rosetta/1-base-deps dockerfiles/stages/rosetta/2-mina-rosetta \
+cat dockerfiles/stages/rosetta/mina-rosetta-slim dockerfiles/stages/rosetta/1-base-deps \
+    dockerfiles/stages/rosetta/2-mina-rosetta \
     | docker build -t mina-rosetta:v2.0.0 \
         --build-arg "network=devnet" \
         --build-arg "image=debian:bullseye" \
