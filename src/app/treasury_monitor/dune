@@ -2,7 +2,10 @@
  (name treasury_monitor_lib)
  (libraries
   ;; opam libraries
+  async
   bignum.bigint
+  caqti
+  caqti-driver-postgresql
   core
   integers
   yojson
@@ -11,6 +14,7 @@
   data_hash_lib
   genesis_ledger_helper
   mina_base
+  mina_caqti
   runtime_config
   signature_lib
   snark_params)
