@@ -24,6 +24,10 @@ approved or rejected, or a tally says so, the monitor counts the votes again:
 3. It counts the first vote of each key, and applies the acceptance rule of
    the contract.
 
+The rule uses the participation limits of the Test Phase treasury, 1% to 2.5%.
+They are part of the contract's verification key, so a treasury deployed with
+other limits needs a change to `acceptance.ml`.
+
 An approval that this count does not support is an exploit. So is a tally that
 claims other votes than those cast. An approval that cannot be checked also
 raises a critical alert.

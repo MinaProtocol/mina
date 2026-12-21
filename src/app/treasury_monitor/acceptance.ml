@@ -1,7 +1,8 @@
 (* acceptance.ml -- the acceptance rule of the treasury's proposal contract
    (calculateAcceptanceCriteria and calculateApprovalStatus in
    treasury-proposal.ts of MinaFoundation/decentralised-treasury). Every
-   division truncates, as it does in the contract. *)
+   division truncates, as it does in the contract. The participation limits are
+   those of the Test Phase treasury, which differ from the published source. *)
 
 open Core
 
@@ -50,7 +51,7 @@ let criteria ~amount ~treasury_balance ~total_currency =
       Bigint.(min (amount * basis_points / treasury_balance) basis_points)
     in
     let participation_bp =
-      threshold_bp ~lowest:2_000 ~highest:5_000 ~curve_constant:500 ratio
+      threshold_bp ~lowest:100 ~highest:250 ~curve_constant:500 ratio
     in
     Ok
       { required_participation =

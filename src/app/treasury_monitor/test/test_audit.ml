@@ -25,12 +25,12 @@ let account key balance =
   }
 
 (* An archive with one proposal, for a tenth of a treasury of 1000. With a
-   total currency of 10000 it needs a participation of 4068 and an approval of
+   total currency of 200000 it needs a participation of 4060 and an approval of
    6099 basis points. Each voter has a weight of 1500. *)
 
 let ledger_hash = Ledger_hash.of_hash (Field.of_int 42)
 
-let total_currency = big 10_000
+let total_currency = big 200_000
 
 let staking_ledger =
   Staking_ledger.of_accounts
@@ -212,7 +212,7 @@ let test_approval_that_cannot_be_checked () =
   check_critical "a staking ledger that the chain did not use" ~substring
     { honest with staking_ledgers = [] } ;
   check_critical "a total currency that the chain did not have" ~substring
-    { honest with staking_ledgers = [ (ledger_hash, big 9_999) ] }
+    { honest with staking_ledgers = [ (ledger_hash, big 199_999) ] }
 
 let test_withdrawals () =
   let with_withdrawal ?authorization ?(events = []) () =

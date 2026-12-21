@@ -1,6 +1,6 @@
 (* test_acceptance.ml -- the acceptance rule. The expected values are those of
-   the contract's own tests (boundaries.proof-off.test.ts), except where
-   noted. *)
+   the contract's own tests (boundaries.proof-off.test.ts), with the
+   participation limits of the Test Phase treasury, except where noted. *)
 
 open Core
 open Treasury_monitor_lib
@@ -23,9 +23,9 @@ let test_criteria () =
          (Bigint.to_string criteria.required_participation)
          (Bigint.to_string criteria.required_approval_bp) )
   in
-  check "zero" ~amount:"0" ~participation_bp:2_000 ~approval_bp:5_100 ;
-  check "one unit" ~amount:"1" ~participation_bp:2_000 ~approval_bp:5_100 ;
-  check "maximum" ~amount:"18446744073709551615" ~participation_bp:5_000
+  check "zero" ~amount:"0" ~participation_bp:100 ~approval_bp:5_100 ;
+  check "one unit" ~amount:"1" ~participation_bp:100 ~approval_bp:5_100 ;
+  check "maximum" ~amount:"18446744073709551615" ~participation_bp:250
     ~approval_bp:7_000 ;
   Alcotest.(check bool)
     "a treasury without a balance" true
@@ -43,7 +43,7 @@ let test_criteria_between_the_ends () =
     |> Or_error.ok_exn
   in
   Alcotest.(check string)
-    "participation" "4068"
+    "participation" "203"
     (Bigint.to_string criteria.required_participation) ;
   Alcotest.(check string)
     "approval" "6099"
