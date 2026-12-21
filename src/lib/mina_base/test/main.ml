@@ -159,8 +159,8 @@ let () =
         ( "zero vesting period"
         , [ test_case "Zero vesting period is error" `Quick
               zero_vesting_period_is_error
-          ; test_case "Nonzero vesting period is OK" `Quick
-              nonzero_vesting_period_ok
+          ; test_case "Nonzero vesting period is disabled" `Quick
+              nonzero_vesting_period_is_disabled
           ] )
     ; Zkapp_command_test.
         ( "zkApp commands"
