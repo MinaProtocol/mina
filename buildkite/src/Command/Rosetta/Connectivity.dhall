@@ -26,10 +26,6 @@ let Profiles = ../../Constants/Profiles.dhall
 
 let Expr = ../../Pipeline/Expr.dhall
 
-let RunInToolchain = ../../Command/RunInToolchain.dhall
-
-let Benchmarks = ../../Constants/Benchmarks.dhall
-
 let B/SoftFail = B.definitions/commandStep/properties/soft_fail/Type
 
 let B/If = B.definitions/commandStep/properties/if/Type
@@ -102,13 +98,10 @@ let command
       ->  Command.build
             Command.Config::{
             , commands =
-                  Toolchain.select
-                    Toolchain.Spec::{ debVersion = spec.dockerType }
-                    (envExports spec)
-                    (connectivityScript spec)
-                # RunInToolchain.runInDefaultToolchain
-                    (Benchmarks.toEnvList Benchmarks.Type::{=})
-                    "./buildkite/scripts/bench/send.sh"
+                Toolchain.select
+                  Toolchain.Spec::{ debVersion = spec.dockerType }
+                  (envExports spec)
+                  (connectivityScript spec)
             , label =
                 "Rosetta ${Network.lowerName spec.network} connectivity test "
             , key =
