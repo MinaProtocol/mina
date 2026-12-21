@@ -1,11 +1,16 @@
 (tests
- (names test_acceptance)
+ (names test_acceptance test_staking_ledger)
  (libraries
   ;; opam libraries
   alcotest
   bignum.bigint
   core
   ;; local libraries
+  currency
+  mina_base
+  mina_ledger
+  signature_lib
+  snark_params
   treasury_monitor_lib)
  (preprocess
   (pps mina_ppx)))

@@ -4,8 +4,14 @@
   ;; opam libraries
   bignum.bigint
   core
+  integers
+  yojson
   ;; local libraries
+  currency
+  data_hash_lib
+  genesis_ledger_helper
   mina_base
+  runtime_config
   signature_lib
   snark_params)
  (instrumentation
