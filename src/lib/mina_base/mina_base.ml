@@ -19,6 +19,7 @@ module Fee_with_prover = Fee_with_prover
 module Frozen_ledger_hash = Frozen_ledger_hash
 module Frozen_ledger_hash0 = Frozen_ledger_hash0
 module Hash_prefix = Hash_prefix
+module Hashed_account_id = Hashed_account_id
 module Hashed_public_key = Hashed_public_key
 module Ledger_hash = Ledger_hash
 module Ledger_hash0 = Ledger_hash0

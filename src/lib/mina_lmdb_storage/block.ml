@@ -102,7 +102,7 @@ let%test_module "Block storage tests" =
       Backtrace.elide := false ;
       Async.Scheduler.set_record_backtraces true
 
-    let logger = Logger.create ()
+    let logger = Logger.null ()
 
     let verifier = verifier ()
 

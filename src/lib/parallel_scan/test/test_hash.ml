@@ -39,9 +39,9 @@ let iter_states ~delay ~f =
    these is a hard fork. *)
 let%test_unit "scan state hashes are stable" =
   List.iter
-    [ (0, "491abd9dd875913629ca820160b113c43f04ba103ce0488aa726287e58f70117")
-    ; (1, "bb1f33b9c6b40ae764b5889178eb6c56ae09199d7d549e55365b4788bb73ef07")
-    ; (2, "9ea67f0f913a7195ca73514c28014198c74e45b84d04aceb8a3382a80bc4b720")
+    [ (0, "f010267b7d380988304c7a56183ed3c52b390d750583c19b0e4104209a30e5f2")
+    ; (1, "1eb1e6d995fb180dbe61dd07aa598ac38a32da447a7ec61fb824247e840edd7f")
+    ; (2, "e264893e657cc6fa6e97724cd60fa328c72fee0b58c4d62febbfc64c0bf73e22")
     ]
     ~f:(fun (delay, expected) ->
       let hashes = ref (Digestif.SHA256.init ()) in

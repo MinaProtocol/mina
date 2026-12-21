@@ -9,6 +9,7 @@ module type Base_ledger_intf =
      and type token_id_set := Token_id.Set.t
      and type account_id := Account_id.t
      and type account_id_set := Account_id.Set.t
+     and type hashed_account_id := Hashed_account_id.t
      and type hash := Ledger_hash.t
      and type root_hash := Ledger_hash.t
 

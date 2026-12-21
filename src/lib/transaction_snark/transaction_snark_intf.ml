@@ -289,6 +289,12 @@ module type Full = sig
      This function can be used to add the missing constraints *)
   val dummy_constraints : unit -> unit Tick.Checked.t
 
+  (** The parts of a statement that a transaction or zkApp segment circuit
+      takes from the prover. It computes the rest from them. *)
+  module Statement_inputs : sig
+    type var
+  end
+
   module Base : sig
     val check_timing :
          balance_check:(Tick.Boolean.var -> unit Tick.Checked.t)
@@ -329,8 +335,9 @@ module type Full = sig
         -> ?witness:Zkapp_command_segment.Witness.t
         -> Zkapp_command_segment.Spec.t
         -> constraint_constants:Genesis_constants.Constraint_constants.t
+        -> Statement_inputs.var
         -> Statement.With_sok.var
-        -> Zkapp_statement.Checked.t option
+           * Zkapp_statement.Checked.t option
            * [> `Must_verify of Tick.Boolean.var ]
     end
   end
