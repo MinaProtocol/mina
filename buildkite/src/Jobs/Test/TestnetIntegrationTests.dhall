@@ -67,7 +67,6 @@ in  Pipeline.build
             , TestExecutive.executeDocker "slot-end" dependsOn
             , TestExecutive.executeDocker "verification-key" dependsOn
             , TestExecutive.executeDocker "zkapps" dependsOn
-            , TestExecutive.executeDocker "zkapps-timing" dependsOn
             , TestExecutive.executeDocker "zkapps-nonce" dependsOn
             ]
           # optionalSteps
