@@ -353,7 +353,7 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
   (** Computes the ft evaluation at zeta.
   (see https://o1-labs.github.io/mina-book/crypto/plonk/maller_15.html#the-evaluation-of-l)
   *)
-  let ft_eval0 (type t) (module F : Field_intf with type t = t) ~domain:_
+  let ft_eval0 (type t) (module F : Field_intf with type t = t)
       ~(env : t Scalars.Env.t)
       ({ alpha = _
        ; beta = _

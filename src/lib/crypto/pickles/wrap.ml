@@ -26,7 +26,7 @@ module Type1 =
 
 let tick_rounds = Nat.to_int Tick.Rounds.n
 
-let combined_inner_product (type actual_proofs_verified) ~env ~domain ~ft_eval1
+let combined_inner_product (type actual_proofs_verified) ~env ~ft_eval1
     ~actual_proofs_verified:
       (module AB : Nat.Add.Intf with type n = actual_proofs_verified)
     (e : (_ array * _ array, _) Plonk_types.All_evals.With_public_input.t)
@@ -40,7 +40,7 @@ let combined_inner_product (type actual_proofs_verified) ~env ~domain ~ft_eval1
   let ft_eval0 : Tick.Field.t =
     Type1.ft_eval0
       (module Tick.Field)
-      plonk ~env ~domain
+      plonk ~env
       (Plonk_types.Evals.to_in_circuit combined_evals)
       (fst e.public_input)
   in
@@ -248,7 +248,7 @@ module For_tests_only = struct
                   { evals = proof.proof.openings.evals; public_input = x_hat }
                   ~r ~xi ~zeta ~zetaw
                   ~old_bulletproof_challenges:prev_challenges ~env:tick_env
-                  ~domain:tick_domain ~ft_eval1:proof.proof.openings.ft_eval1
+                  ~ft_eval1:proof.proof.openings.ft_eval1
                   ~plonk:tick_plonk_minimal)
         ; branch_data =
             { proofs_verified =

@@ -1681,7 +1681,7 @@ struct
             with_label __LOC__ (fun () ->
                 Plonk_checks.ft_eval0
                   (module Field)
-                  ~env ~domain plonk_minimal combined_evals evals1.public_input )
+                  ~env plonk_minimal combined_evals evals1.public_input )
           in
           (* 8b: Compute actual combined inner product *)
           let actual_combined_inner_product =
