@@ -51,6 +51,9 @@ Alerts
 
 - An approval or a rejection that the votes do not support, a tally that claims
   other votes, a result without a tally, or an approval that cannot be checked.
+- A warning when the votes of a proposal without a result cannot be counted,
+  for example because its staking ledger is missing. This comes before the
+  tally, while there is time to repair it.
 - A withdrawal from the treasury that is not the execution of a proposal.
   `--acknowledge` silences one that is known.
 - An archive that is behind, that lacks blocks of the best chain, or that has

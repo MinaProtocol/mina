@@ -225,6 +225,18 @@ let test_approval_that_cannot_be_checked () =
   check_critical "a total currency that the chain did not have" ~substring
     { honest with staking_ledgers = [ (ledger_hash, big 199_999) ] }
 
+let test_undecided_that_cannot_be_counted () =
+  let config =
+    { config with staking_ledger = (fun _ -> Or_error.error_string "none") }
+  in
+  match alerts ~config (archive ~status:0 approving) with
+  | [ { severity = Warning; message } ]
+    when String.is_substring message ~substring:"votes cannot be counted" ->
+      ()
+  | alerts ->
+      Alcotest.failf "expected one warning, got %s"
+        (Sexp.to_string_hum ([%sexp_of: Audit.alert list] alerts))
+
 let test_withdrawals () =
   let with_withdrawal ?authorization ?(events = []) () =
     archive approving ~tally:honest_tally
@@ -284,6 +296,8 @@ let () =
         ; case "hidden approval" test_hidden_approval
         ; case "approval that cannot be checked"
             test_approval_that_cannot_be_checked
+        ; case "undecided that cannot be counted"
+            test_undecided_that_cannot_be_counted
         ; case "withdrawals" test_withdrawals
         ; case "archive" test_archive
         ; case "period" test_period

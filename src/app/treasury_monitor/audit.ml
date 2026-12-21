@@ -272,6 +272,20 @@ let results ~public_key ~tallies accounts =
   in
   tallied @ without_tally
 
+(* A tally can come weeks after the proposal, which leaves time to repair what
+   the count needs. *)
+let check_countable ~public_key status count =
+  match (status, count) with
+  | (Undecided | Paused | Invalid _), Error error ->
+      [ alert Warning
+          "proposal %s: its votes cannot be counted, so a tally could not be \
+           checked: %s"
+          public_key
+          (Error.to_string_hum error)
+      ]
+  | (Approved | Rejected), Error _ | _, Ok _ ->
+      []
+
 let check_proposal config archive ~tallies (public_key, accounts) =
   let alerts =
     List.concat_map (results ~public_key ~tallies accounts)
@@ -280,14 +294,16 @@ let check_proposal config archive ~tallies (public_key, accounts) =
           (count config archive ~public_key account) )
   in
   let latest = List.last_exn accounts in
+  let status = status latest.state.(5) in
+  let count = count config archive ~public_key latest in
   ( { public_key
     ; amount = bigint latest.state.(1)
     ; lifecycle = Field.to_string latest.state.(2)
-    ; status = status latest.state.(5)
+    ; status
     ; paid_out = bigint latest.state.(6)
-    ; count = count config archive ~public_key latest
+    ; count
     }
-  , alerts )
+  , alerts @ check_countable ~public_key status count )
 
 (* A withdrawal must be the execution of a proposal, for the same amount. *)
 let check_withdrawal (update : Archive.update) events =
