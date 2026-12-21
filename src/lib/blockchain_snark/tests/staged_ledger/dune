@@ -4,6 +4,7 @@
   (flags -verbose -show-counts))
  (libraries
   async
+  block_producer
   blockchain_snark
   coda_genesis_ledger
   consensus
@@ -15,6 +16,7 @@
   ledger_proof
   logger
   mina_base
+  mina_block
   mina_ledger
   mina_numbers
   mina_signature_kind
