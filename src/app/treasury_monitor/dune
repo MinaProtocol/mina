@@ -3,7 +3,11 @@
  (libraries
   ;; opam libraries
   bignum.bigint
-  core)
+  core
+  ;; local libraries
+  mina_base
+  signature_lib
+  snark_params)
  (instrumentation
   (backend bisect_ppx))
  (preprocess
