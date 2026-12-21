@@ -243,7 +243,7 @@ let validate ~signature_kind ~proof_cache_db ~logger ~trust_system ~verifier
     Precomputed_values.genesis_constants precomputed_values
   in
   let rejected_blocks_logger =
-    Logger.create ~id:Logger.Logger_id.rejected_blocks ()
+    Logger.change_id logger ~id:Logger.Logger_id.rejected_blocks
   in
   let duplicate_checker = Duplicate_block_detector.create () in
   stage (fun ~b_or_h ~time_received ~valid_cb ->

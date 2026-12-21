@@ -1817,5 +1817,99 @@ let suite () =
                       Transaction_status.Failure.Update_not_permitted_balance
                     ~new_kp ~spec ledger ;
                   Async.Deferred.return () ) ) )
+
+    let test_restricted_user_command ~access ~expected_status command =
+      let open Mina_transaction_logic.For_tests in
+      Quickcheck.test ~trials:1 U.gen_snapp_ledger
+        ~f:(fun ({ init_ledger; specs }, new_kp) ->
+          Ledger.with_ledger ~depth:U.ledger_depth ~f:(fun ledger ->
+              Init_ledger.init (module Ledger.Ledger_inner) init_ledger ledger ;
+              let restricted_pk = Public_key.compress new_kp.public_key in
+              let other_kp, other_nonce = (List.hd_exn specs).sender in
+              let other_pk = Public_key.compress other_kp.public_key in
+              Transaction_snark.For_tests.create_trivial_zkapp_account
+                ~permissions:{ Permissions.user_default with access }
+                ~vk ~ledger restricted_pk ;
+              let wallet (kp : Keypair.t) pk =
+                { U.Wallet.private_key = kp.private_key
+                ; account = account ledger pk
+                }
+              in
+              let fee = Fee.of_nanomina_int_exn 1_000_000 in
+              let restricted = wallet new_kp restricted_pk in
+              let other = wallet other_kp other_pk in
+              let payment fee_payer receiver_pk nonce =
+                U.Wallet.user_command ~fee_payer ~receiver_pk 100 fee nonce memo
+              in
+              let delegation fee_payer delegate_pk nonce =
+                U.Wallet.stake_delegation ~fee_payer ~delegate_pk fee nonce memo
+              in
+              let signed_command =
+                match command with
+                | `Payment_from ->
+                    payment restricted other_pk Account.Nonce.zero
+                | `Payment_to ->
+                    payment other restricted_pk other_nonce
+                | `Payment_to_self ->
+                    payment restricted restricted_pk Account.Nonce.zero
+                | `Delegation_from ->
+                    delegation restricted other_pk Account.Nonce.zero
+                | `Delegation_to ->
+                    delegation other restricted_pk other_nonce
+              in
+              let transaction =
+                Mina_transaction.Transaction.Command
+                  (User_command.Signed_command signed_command)
+              in
+              let status =
+                Ledger.with_ledger ~depth:U.ledger_depth ~f:(fun copy ->
+                    List.iter (Ledger.to_list_sequential ledger) ~f:(fun a ->
+                        Ledger.create_new_account_exn copy
+                          (Account.identifier a) a ) ;
+                    Ledger.apply_user_command_unchecked ~constraint_constants
+                      ~txn_global_slot:
+                        Mina_numbers.Global_slot_since_genesis.zero copy
+                      (Signed_command.forget_check signed_command)
+                    |> Result.ok
+                    |> Option.map ~f:(fun applied ->
+                           applied.common.user_command.status ) )
+              in
+              [%test_eq: Transaction_status.t option] expected_status status ;
+              let expected_failure =
+                match expected_status with
+                | Some Applied ->
+                    None
+                | Some (Failed _) | None ->
+                    Some
+                      [ Transaction_status.Failure.Update_not_permitted_balance
+                      ]
+              in
+              U.test_transaction_union ?expected_failure ledger transaction ) )
+
+    let () =
+      let applied = Some Transaction_status.Applied in
+      let failed =
+        Some
+          (Transaction_status.Failed
+             (Transaction_status.Failure.Collection.of_single_failure
+                Update_not_permitted_balance ) )
+      in
+      let rejected = None in
+      List.iter
+        [ ("payment from", `Payment_from, applied, rejected)
+        ; ("payment to", `Payment_to, failed, failed)
+        ; ("self-payment by", `Payment_to_self, failed, rejected)
+        ; ("delegation from", `Delegation_from, applied, rejected)
+        ; ("delegation to", `Delegation_to, applied, applied)
+        ]
+        ~f:(fun (name, command, with_signature, with_proof) ->
+          test (sprintf "User command: %s zkapp account- Access=Signature" name)
+            (fun () ->
+              test_restricted_user_command ~access:Signature
+                ~expected_status:with_signature command ) ;
+          test (sprintf "User command: %s zkapp account- Access=Proof" name)
+            (fun () ->
+              test_restricted_user_command ~access:Proof
+                ~expected_status:with_proof command ) )
   end in
   ()
