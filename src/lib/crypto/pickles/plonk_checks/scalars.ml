@@ -62,7 +62,11 @@ module Env = struct
 end
 
 module type S = sig
+  (** The constant term, without the permutation argument. *)
   val constant_term : 'a Env.t -> 'a
+
+  (** The constant term of the permutation argument's main constraint. *)
+  val permutation_constant_term : 'a Env.t -> 'a
 
   val permutation_scalar : 'a Env.t -> 'a
 end
@@ -223,34 +227,39 @@ let tock_feature_flags : Kimchi_types.feature_flags option =
         }
     }
 
-let constant_term_and_permutation_scalar
-    (constant_term, _permutation_constant_term, index_terms) =
+let terms (constant_term, permutation_constant_term, index_terms) =
   match index_terms with
   | [| ("Permutation(6)", permutation_scalar) |] ->
-      (constant_term, permutation_scalar)
+      (constant_term, permutation_constant_term, permutation_scalar)
   | _ ->
       failwith "Scalars: expected Permutation(6) to be the only index term"
 
 let tick_tokens =
   lazy
-    (constant_term_and_permutation_scalar
+    (terms
        (Kimchi_bindings.Protocol.Linearization.fp_linearization_tokens
           tick_feature_flags ) )
 
 let tock_tokens =
   lazy
-    (constant_term_and_permutation_scalar
+    (terms
        (Kimchi_bindings.Protocol.Linearization.fq_linearization_tokens
           tock_feature_flags ) )
 
 module Tick : S = struct
-  let constant_term env = interpret env (fst (Lazy.force tick_tokens))
+  let constant_term env = interpret env (fst3 (Lazy.force tick_tokens))
 
-  let permutation_scalar env = interpret env (snd (Lazy.force tick_tokens))
+  let permutation_constant_term env =
+    interpret env (snd3 (Lazy.force tick_tokens))
+
+  let permutation_scalar env = interpret env (trd3 (Lazy.force tick_tokens))
 end
 
 module Tock : S = struct
-  let constant_term env = interpret env (fst (Lazy.force tock_tokens))
+  let constant_term env = interpret env (fst3 (Lazy.force tock_tokens))
 
-  let permutation_scalar env = interpret env (snd (Lazy.force tock_tokens))
+  let permutation_constant_term env =
+    interpret env (snd3 (Lazy.force tock_tokens))
+
+  let permutation_scalar env = interpret env (trd3 (Lazy.force tock_tokens))
 end

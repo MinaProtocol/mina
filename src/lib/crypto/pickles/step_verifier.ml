@@ -778,6 +778,9 @@ struct
         (struct
           let constant_term = Plonk_checks.Scalars.Tick.constant_term
 
+          let permutation_constant_term =
+            Plonk_checks.Scalars.Tick.permutation_constant_term
+
           let permutation_scalar = Plonk_checks.Scalars.Tick.permutation_scalar
         end)
   end
