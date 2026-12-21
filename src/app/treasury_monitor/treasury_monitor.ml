@@ -6,25 +6,14 @@ open Treasury_monitor_lib
 
 type settings =
   { archive_uri : Uri.t
-  ; config : Audit.config
+  ; from : int
   ; owner : Signature_lib.Public_key.Compressed.t
+  ; store : Ledger_store.t
+  ; config :
+         staking_ledger:(Mina_base.Ledger_hash.t -> Staking_ledger.t Or_error.t)
+      -> Audit.config
   ; duration : int
   }
-
-(* A verified ledger is kept: hashing one takes about a minute. An error is
-   not, so that a file added later is found. *)
-let staking_ledger ~dir =
-  let verified = Mina_base.Ledger_hash.Table.create () in
-  let (module Constants) = Genesis_constants.profiled () in
-  let depth = Constants.constraint_constants.ledger_depth in
-  fun hash ->
-    match Hashtbl.find verified hash with
-    | Some ledger ->
-        Ok ledger
-    | None ->
-        let ledger = Staking_ledger.load ~depth ~dir hash in
-        Result.iter ledger ~f:(fun data -> Hashtbl.set verified ~key:hash ~data) ;
-        ledger
 
 let settings =
   let%map_open.Command archive_uri =
@@ -51,20 +40,26 @@ let settings =
     flag "--acknowledge" (listed string)
       ~doc:"HASH Transaction whose withdrawal is known and needs no alert"
   in
+  let (module Constants) = Genesis_constants.profiled () in
   { archive_uri = Uri.of_string archive_uri
+  ; from
   ; owner = Signature_lib.Public_key.Compressed.of_base58_check_exn owner
+  ; store =
+      Ledger_store.create ~depth:Constants.constraint_constants.ledger_depth
+        ~dir
   ; duration
   ; config =
-      { from
-      ; owner
-      ; max_tip_age = Time.Span.of_int_sec (60 * max_tip_age)
-      ; acknowledged = String.Set.of_list acknowledged
-      ; staking_ledger = staking_ledger ~dir
-      }
+      (fun ~staking_ledger ->
+        { Audit.from
+        ; owner
+        ; max_tip_age = Time.Span.of_int_sec (60 * max_tip_age)
+        ; acknowledged = String.Set.of_list acknowledged
+        ; staking_ledger
+        } )
   }
 
 (* A transaction, so that every query sees the same chain. *)
-let snapshot { archive_uri; config; owner; _ } =
+let snapshot { archive_uri; from; owner; _ } =
   Deferred.Or_error.try_with_join ~here:[%here] (fun () ->
       let%bind result =
         let open Deferred.Result.Let_syntax in
@@ -77,9 +72,7 @@ let snapshot { archive_uri; config; owner; _ } =
                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY" )
                 ()
             in
-            let%bind archive =
-              Archive.load (module Conn) ~from:config.from ~owner
-            in
+            let%bind archive = Archive.load (module Conn) ~from ~owner in
             let%map () = Conn.commit () in
             archive )
       in
@@ -88,9 +81,12 @@ let snapshot { archive_uri; config; owner; _ } =
              Error.of_string (Caqti_error.show error) ) ) )
 
 let run settings =
-  let%map.Deferred.Or_error archive = snapshot settings in
-  let audit = Audit.run settings.config ~now:(Time.now ()) archive in
-  (archive, audit)
+  let%bind.Deferred.Or_error archive = snapshot settings in
+  let now = Time.now () in
+  let%map staking_ledger =
+    Ledger_store.find_all settings.store (Audit.ledger_hashes archive)
+  in
+  Ok (archive, Audit.run (settings.config ~staking_ledger) ~now archive)
 
 let status =
   Command.async

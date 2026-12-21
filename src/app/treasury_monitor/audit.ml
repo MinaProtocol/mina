@@ -142,13 +142,21 @@ type proposal =
 
 type t = { proposals : proposal list; alerts : alert list }
 
+(* The hash of the staking ledger with the voting weights of a proposal *)
+let ledger_hash (account : Archive.account) =
+  Ledger_hash.of_hash account.state.(3)
+
+let ledger_hashes (archive : Archive.t) =
+  Map.data archive.proposals |> List.concat |> List.map ~f:ledger_hash
+  |> List.dedup_and_sort ~compare:Ledger_hash.compare
+
 (* Counts the votes of a proposal as [account] left it. The votes must hash to
    the account's action state and the weights must come from the staking ledger
    of the chain, so that neither can be incomplete. *)
 let count config (archive : Archive.t) ~public_key (account : Archive.account) =
   let open Or_error.Let_syntax in
   let amount = bigint account.state.(1) in
-  let ledger_hash = Ledger_hash.of_hash account.state.(3) in
+  let ledger_hash = ledger_hash account in
   let total_currency = bigint account.state.(4) in
   let%bind () =
     if

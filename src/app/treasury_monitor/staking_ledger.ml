@@ -65,25 +65,18 @@ let root ~depth accounts =
     (Array.of_list_map accounts ~f:(fun account ->
          Ledger_hash.of_digest (Account.digest account) ) )
 
-let filename ~dir hash = dir ^/ Ledger_hash.to_base58_check hash ^ ".json"
-
-let load ~depth ~dir hash =
-  let file = filename ~dir hash in
-  if not (Sys.file_exists_exn file) then
-    Or_error.errorf "there is no staking ledger %s" file
-  else
-    Or_error.tag ~tag:(sprintf "staking ledger %s" file)
-    @@ Or_error.try_with_join (fun () ->
-           let open Or_error.Let_syntax in
-           let%bind accounts =
-             Yojson.Safe.from_file file |> Runtime_config.Accounts.of_yojson
-             |> Result.map_error ~f:Error.of_string
-           in
-           let accounts =
-             List.map (Genesis_ledger_helper.Accounts.to_full accounts) ~f:snd
-           in
-           let actual = root ~depth accounts in
-           if Ledger_hash.equal actual hash then Ok (of_accounts accounts)
-           else
-             Or_error.errorf "its root is %s"
-               (Ledger_hash.to_base58_check actual) )
+let load ~depth ~file hash =
+  Or_error.tag ~tag:(sprintf "staking ledger %s" file)
+  @@ Or_error.try_with_join (fun () ->
+         let open Or_error.Let_syntax in
+         let%bind accounts =
+           Yojson.Safe.from_file file |> Runtime_config.Accounts.of_yojson
+           |> Result.map_error ~f:Error.of_string
+         in
+         let accounts =
+           List.map (Genesis_ledger_helper.Accounts.to_full accounts) ~f:snd
+         in
+         let actual = root ~depth accounts in
+         if Ledger_hash.equal actual hash then Ok (of_accounts accounts)
+         else
+           Or_error.errorf "its root is %s" (Ledger_hash.to_base58_check actual) )
