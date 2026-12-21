@@ -227,6 +227,7 @@ var linearization_polish_token_for_ocaml_evaluation_order_of_json = function (
   return linearization_variant_of_json(
     [
       'VanishesOnZeroKnowledgeAndPreviousRows',
+      'PermutationVanishingPolynomial',
       'Double',
       'Square',
       'AddSecondAndFirst',

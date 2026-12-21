@@ -672,7 +672,6 @@ module M = struct
                   Wrap.Type1.derive_plonk
                     (module Field)
                     ~shift:Shifts.tick1 ~env:tick_env tick_plonk_minimal
-                    tick_combined_evals
                 in
                 let shift_value =
                   Shifted_value.Type1.of_field

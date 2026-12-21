@@ -295,25 +295,23 @@ module Job_view = struct
           `Assoc [ ("M", `List []) ]
       | MPart x ->
           `Assoc [ ("M", `List [ statement_to_yojson x ]) ]
-      | MFull (x, y, { seq_no; status }) ->
+      | MFull (x, y, status) ->
           `Assoc
             [ ( "M"
               , `List
                   [ statement_to_yojson x
                   ; statement_to_yojson y
-                  ; `Int seq_no
                   ; `Assoc
                       [ ( "Status"
                         , `String (Parallel_scan.Job_status.to_string status) )
                       ]
                   ] )
             ]
-      | BFull (x, { seq_no; status }) ->
+      | BFull (x, status) ->
           `Assoc
             [ ( "B"
               , `List
                   [ statement_to_yojson x
-                  ; `Int seq_no
                   ; `Assoc
                       [ ( "Status"
                         , `String (Parallel_scan.Job_status.to_string status) )
@@ -947,6 +945,13 @@ let empty ~(constraint_constants : Genesis_constants.Constraint_constants.t) ()
     =
   create ~work_delay:constraint_constants.work_delay
     ~transaction_capacity_log_2:constraint_constants.transaction_capacity_log_2
+
+let validate ~(constraint_constants : Genesis_constants.Constraint_constants.t)
+    (t : Stable.Latest.t) =
+  Parallel_scan.validate
+    (Parallel_scan.State.of_stable t.scan_state)
+    ~max_base_jobs:(Int.pow 2 constraint_constants.transaction_capacity_log_2)
+    ~delay:constraint_constants.work_delay
 
 module Transactions_ordered = struct
   module Poly = struct

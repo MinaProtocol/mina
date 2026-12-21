@@ -227,6 +227,7 @@ type nonrec polish_token_for_ocaml_evaluation_order =
   | AlphaPow of int
   | Cell of column * curr_or_next
   | VanishesOnZeroKnowledgeAndPreviousRows
+  | PermutationVanishingPolynomial
   | UnnormalizedLagrangeBasis of bool * int
   | Pow of int
   | Double

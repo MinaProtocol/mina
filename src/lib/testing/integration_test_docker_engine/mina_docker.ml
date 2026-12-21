@@ -398,7 +398,7 @@ module Network_manager = struct
     ; images : string list
     }
 
-  let get_current_running_stacks =
+  let get_current_running_stacks () =
     let open Malleable_error.Let_syntax in
     let%bind all_stacks_str =
       Util.run_cmd_or_hard_error "/" "docker"
@@ -408,7 +408,7 @@ module Network_manager = struct
 
   let remove_stack_if_exists ~logger (network_config : Network_config.t) =
     let open Malleable_error.Let_syntax in
-    let%bind all_stacks = get_current_running_stacks in
+    let%bind all_stacks = get_current_running_stacks () in
     if List.mem all_stacks network_config.docker.stack_name ~equal:String.equal
     then
       let%bind () =

@@ -466,6 +466,9 @@ let of_poly
 let identifier ({ public_key; token_id; _ } : t) =
   Account_id.create public_key.curve_point token_id
 
+let hashed_identifier ({ public_key; token_id; _ } : t) : Hashed_account_id.t =
+  { public_key_hash = public_key.hash; token_id }
+
 type value = t [@@deriving sexp]
 
 let key_gen = Public_key.Compressed.gen
@@ -1279,6 +1282,10 @@ module Hardfork = struct
   let identifier ({ public_key; token_id; _ } : t) =
     Account_id.create public_key.curve_point token_id
 
+  let hashed_identifier ({ public_key; token_id; _ } : t) : Hashed_account_id.t
+      =
+    { public_key_hash = public_key.hash; token_id }
+
   let token_id ({ token_id; _ } : t) = token_id
 
   let hash_zkapp_account_opt = function
@@ -1353,6 +1360,10 @@ module Unstable = struct
 
   let identifier ({ public_key; token_id; _ } : t) =
     Account_id.create public_key.curve_point token_id
+
+  let hashed_identifier ({ public_key; token_id; _ } : t) : Hashed_account_id.t
+      =
+    { public_key_hash = public_key.hash; token_id }
 
   let token_id ({ token_id; _ } : t) = token_id
 

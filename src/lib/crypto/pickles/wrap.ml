@@ -17,6 +17,8 @@ module Type1 =
     (Shifted_value.Type1)
     (struct
       let constant_term = Plonk_checks.Scalars.Tick.constant_term
+
+      let permutation_scalar = Plonk_checks.Scalars.Tick.permutation_scalar
     end)
 
 let tick_rounds = Nat.to_int Tick.Rounds.n
@@ -207,7 +209,7 @@ module For_tests_only = struct
       end in
       Type1.derive_plonk
         (module Field)
-        ~shift:Shifts.tick1 ~env:tick_env tick_plonk_minimal tick_combined_evals
+        ~shift:Shifts.tick1 ~env:tick_env tick_plonk_minimal
     and new_bulletproof_challenges, b =
       let prechals =
         Array.map (O.opening_prechallenges o) ~f:(fun x ->
