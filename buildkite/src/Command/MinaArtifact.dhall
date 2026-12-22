@@ -820,6 +820,20 @@ let docker_step
                         ]
                 , RosettaGeneric =
                   [ DockerImage.Step::{
+                    , build_first =
+                      [ DockerImage.ReleaseSpec::{
+                        , service =
+                            Docker.Type.RosettaSlim { network = network }
+                        , network = network
+                        , deb_codename = spec.debVersion
+                        , deb_profile = profile
+                        , build_flags = spec.buildFlags
+                        , deb_legacy_version = spec.deb_legacy_version
+                        , verify = True
+                        , arch = spec.arch
+                        , size = size
+                        }
+                      ]
                     , image = DockerImage.ReleaseSpec::{
                       , deps = deps
                       , service = Docker.Type.RosettaGeneric
@@ -859,6 +873,9 @@ let docker_step
                             }
                           }
                         ]
+                , RosettaSlim =
+                        \(args : { network : Network.Type })
+                    ->  [] : List DockerImage.Step.Type
                 , Toolchain = [] : List DockerImage.Step.Type
                 , Base = [] : List DockerImage.Step.Type
                 }
