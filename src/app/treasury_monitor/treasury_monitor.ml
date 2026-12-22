@@ -138,7 +138,8 @@ let watch =
          | Error error ->
              ( state
              , String.Set.singleton
-                 ("CRITICAL: the check failed: " ^ Error.to_string_hum error) )
+                 (Report.alert
+                    (Audit.alert ~error Critical "the check failed") ) )
          | Ok (archive, audit) ->
              let current =
                Report.state ~duration:settings.duration archive audit

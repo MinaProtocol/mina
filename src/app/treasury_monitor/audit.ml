@@ -8,10 +8,13 @@ module Field = Snark_params.Tick.Field
 
 type severity = Warning | Critical [@@deriving equal, sexp_of]
 
-type alert = { severity : severity; message : string }
-[@@deriving equal, sexp_of]
+(* The error can name files and hosts of this machine, so it is apart from the
+   message, which can be sent elsewhere. *)
+type alert = { severity : severity; message : string; error : Error.t option }
+[@@deriving sexp_of]
 
-let alert severity fmt = ksprintf (fun message -> { severity; message }) fmt
+let alert ?error severity fmt =
+  ksprintf (fun message -> { severity; message; error }) fmt
 
 type status = Undecided | Approved | Rejected | Paused | Invalid of string
 [@@deriving equal, sexp_of]
@@ -204,22 +207,19 @@ let votes_to_string { Acceptance.yay; nay; abstain } =
 
 (* Compares a result on chain with the votes. *)
 let check_result ~public_key ~height ~result ~claimed count =
-  let alert severity fmt =
+  let alert ?error severity fmt =
     ksprintf
-      (alert severity "proposal %s at height %d: %s" public_key height)
+      (alert ?error severity "proposal %s at height %d: %s" public_key height)
       fmt
   in
   match (result, count) with
   | Approved, Error error ->
-      [ alert Critical
-          "APPROVED, BUT THE VOTES CANNOT BE CHECKED: %s. Treat it as an \
-           exploit until they are."
-          (Error.to_string_hum error)
+      [ alert ~error Critical
+          "APPROVED, BUT THE VOTES CANNOT BE CHECKED. Treat it as an exploit \
+           until they are."
       ]
   | Rejected, Error error ->
-      [ alert Warning "rejected, but the votes cannot be checked: %s"
-          (Error.to_string_hum error)
-      ]
+      [ alert ~error Warning "rejected, but the votes cannot be checked" ]
   | Approved, Ok { votes; outcome }
     when not (Acceptance.equal_outcome outcome Approved) ->
       [ alert Critical "EXPLOIT: APPROVED WITHOUT ENOUGH VOTES (%s; %s)"
@@ -285,11 +285,10 @@ let results ~public_key ~tallies accounts =
 let check_countable ~public_key status count =
   match (status, count) with
   | (Undecided | Paused | Invalid _), Error error ->
-      [ alert Warning
+      [ alert ~error Warning
           "proposal %s: its votes cannot be counted, so a tally could not be \
-           checked: %s"
+           checked"
           public_key
-          (Error.to_string_hum error)
       ]
   | (Approved | Rejected), Error _ | _, Ok _ ->
       []
@@ -350,9 +349,8 @@ let check_owner config (archive : Archive.t) =
       in
       let unread =
         List.map errors ~f:(fun error ->
-            alert Critical "transaction %s has an event that cannot be read: %s"
-              update.tx_hash
-              (Error.to_string_hum error) )
+            alert ~error Critical
+              "transaction %s has an event that cannot be read" update.tx_hash )
       in
       let withdrawals =
         if Set.mem config.acknowledged update.tx_hash then []

@@ -144,7 +144,7 @@ let check_silent name ?config archive =
 
 let check_critical name ?config ~substring archive =
   match alerts ?config archive with
-  | [ { severity = Critical; message } ]
+  | [ { severity = Critical; message; _ } ]
     when String.is_substring message ~substring ->
       ()
   | alerts ->
@@ -230,7 +230,7 @@ let test_undecided_that_cannot_be_counted () =
     { config with staking_ledger = (fun _ -> Or_error.error_string "none") }
   in
   match alerts ~config (archive ~status:0 approving) with
-  | [ { severity = Warning; message } ]
+  | [ { severity = Warning; message; _ } ]
     when String.is_substring message ~substring:"votes cannot be counted" ->
       ()
   | alerts ->

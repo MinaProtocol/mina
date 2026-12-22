@@ -44,10 +44,12 @@ let proposal (proposal : Audit.proposal) =
   ; sprintf "  Result by our count: %s" now
   ]
 
-let alert ({ severity; message } : Audit.alert) =
-  sprintf "%s: %s"
-    (match severity with Warning -> "WARNING" | Critical -> "CRITICAL")
-    message
+let severity = function Audit.Warning -> "WARNING" | Critical -> "CRITICAL"
+
+let alert (alert : Audit.alert) =
+  sprintf "%s: %s%s" (severity alert.severity) alert.message
+    (Option.value_map alert.error ~default:"" ~f:(fun error ->
+         sprintf " (%s)" (Error.to_string_hum error) ) )
 
 let tip { Archive.height; slot; timestamp; _ } =
   sprintf "Tip:                  height %d, slot %d, %s" height slot
