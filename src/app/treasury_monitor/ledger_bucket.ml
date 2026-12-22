@@ -24,11 +24,6 @@ let page_of_string text =
       in
       { objects; next = to_string_option (member "nextPageToken" page) } )
 
-let curl args =
-  Process.run ~prog:"curl"
-    ~args:([ "--fail"; "--silent"; "--show-error" ] @ args)
-    ()
-
 (* The exports of a ledger are named
    [next-]staking-<epoch>-<ledger hash>-<md5>-<time>.json. *)
 let list_url ?page_token hash =
@@ -49,7 +44,7 @@ let find ~skip hash =
   let open Deferred.Or_error.Let_syntax in
   let rec go page_token =
     let%bind text =
-      curl [ "--max-time"; "60"; Uri.to_string (list_url ?page_token hash) ]
+      Curl.run [ "--max-time"; "60"; Uri.to_string (list_url ?page_token hash) ]
     in
     let%bind { objects; next } = Deferred.return (page_of_string text) in
     match (List.find objects ~f:(Fn.non skip), next) with
@@ -70,7 +65,7 @@ let download ~file name =
       ()
   in
   Deferred.Or_error.ignore_m
-    (curl
+    (Curl.run
        [ "--speed-limit"
        ; "1000"
        ; "--speed-time"

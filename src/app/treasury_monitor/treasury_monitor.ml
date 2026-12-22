@@ -127,11 +127,30 @@ let watch =
        flag "--interval"
          (optional_with_default 60 int)
          ~doc:"SECONDS Time between two checks (default: 60)"
+     and ntfy =
+       flag "--ntfy" (optional string)
+         ~doc:
+           "URL Topic of an ntfy server that gets each alert when it starts \
+            and when it is over, https://ntfy.sh/<topic>"
      in
      let log line =
        printf "%s %s\n"
          (Time.format (Time.now ()) "%Y-%m-%dT%H:%M:%SZ" ~zone:Time.Zone.utc)
          line
+     in
+     let notifier = Option.map ntfy ~f:(fun url -> Notify.create ~url) in
+     let notify alerts =
+       match notifier with
+       | None ->
+           return ()
+       | Some notifier -> (
+           match%map Notify.update notifier alerts with
+           | Ok () ->
+               ()
+           | Error error ->
+               log
+                 ("Cannot notify, will try again: " ^ Error.to_string_hum error)
+           )
      in
      let rec loop ~state ~known ~alerts =
        let%bind state, known, failure =
@@ -151,6 +170,7 @@ let watch =
        Set.iter (Set.diff current alerts) ~f:log ;
        Set.iter (Set.diff alerts current) ~f:(fun alert ->
            log ("Over: " ^ alert) ) ;
+       let%bind () = notify alerts_now in
        let%bind () = after (Time.Span.of_int_sec interval) in
        loop ~state ~known ~alerts:current
      in

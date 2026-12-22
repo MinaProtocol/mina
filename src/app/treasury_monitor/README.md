@@ -7,7 +7,7 @@ are in
 [MinaFoundation/decentralised-treasury](https://github.com/MinaFoundation/decentralised-treasury).
 
 It only reads. It connects to the archive database and to nothing else, unless
-`--fetch-staking-ledgers` is given.
+`--fetch-staking-ledgers` or `--ntfy` is given.
 
 The check of the tally
 ----------------------
@@ -77,6 +77,21 @@ $ treasury_monitor.exe status \
   when there is one, and 1 when the check fails.
 - `watch` checks every `--interval` seconds. It prints the state when it
   changes, and each alert when it starts and when it is over.
+
+Notifications
+-------------
+
+`watch --ntfy https://ntfy.sh/<topic>` also sends each alert to a topic of an
+[ntfy](https://ntfy.sh) server, when it starts and when it is over. Critical
+alerts have the highest priority. A notification that fails is sent again at
+the next check. After a restart, `watch` sends the current alerts again.
+
+Anyone who knows the name of a public topic can read it and write to it, so
+choose a name that cannot be guessed. The notifications have the text of the
+alerts, but not the errors in the output, which can name files and hosts of the
+machine.
+
+Nothing is sent when the monitor itself stops.
 
 Staking ledgers
 ---------------
