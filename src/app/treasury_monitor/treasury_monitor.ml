@@ -118,7 +118,8 @@ let status =
              @ alerts ) ;
            if List.is_empty audit.alerts then return () else exit 2 )
 
-(* Prints each alert once, when it appears, and again when it is gone. *)
+(* Prints each alert once, when it appears, and again when it is gone. A failed
+   check does not end the alerts that were known before. *)
 let watch =
   Command.async ~summary:"Check the treasury again and again"
     (let%map_open.Command settings = settings
@@ -132,30 +133,28 @@ let watch =
          (Time.format (Time.now ()) "%Y-%m-%dT%H:%M:%SZ" ~zone:Time.Zone.utc)
          line
      in
-     let rec loop ~state ~alerts =
-       let%bind state, current =
+     let rec loop ~state ~known ~alerts =
+       let%bind state, known, failure =
          match%map run settings with
          | Error error ->
-             ( state
-             , String.Set.singleton
-                 (Report.alert
-                    (Audit.alert ~error Critical "the check failed") ) )
+             (state, known, [ Audit.alert ~error Critical "the check failed" ])
          | Ok (archive, audit) ->
              let current =
                Report.state ~duration:settings.duration archive audit
              in
              if not (List.equal String.equal state current) then
                log (String.concat ~sep:"\n" ("State:" :: current)) ;
-             ( current
-             , String.Set.of_list (List.map audit.alerts ~f:Report.alert) )
+             (current, audit.alerts, [])
        in
+       let alerts_now = failure @ known in
+       let current = String.Set.of_list (List.map alerts_now ~f:Report.alert) in
        Set.iter (Set.diff current alerts) ~f:log ;
        Set.iter (Set.diff alerts current) ~f:(fun alert ->
            log ("Over: " ^ alert) ) ;
        let%bind () = after (Time.Span.of_int_sec interval) in
-       loop ~state ~alerts:current
+       loop ~state ~known ~alerts:current
      in
-     fun () -> loop ~state:[] ~alerts:String.Set.empty )
+     fun () -> loop ~state:[] ~known:[] ~alerts:String.Set.empty )
 
 let () =
   Command.run
