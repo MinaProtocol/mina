@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	ipc "libp2p_ipc"
+	"math"
 	"math/rand"
 	"reflect"
 	"testing"
@@ -498,8 +499,17 @@ func TestBitswapRootBlockCid(t *testing.T) {
 
 const resourceUpdateOnlyMask = upcallDropAllMask ^ (1 << ResourceUpdateChan)
 
+// Bitswap tests connect every node to every other node, often with more than
+// one connection per pair. With the default highwater the connection manager
+// trims each node to CONNS_LO connections every grace period and resets the
+// streams that carry wants and blocks, so downloads stall until their timeout
+// on a slow machine. Bitswap test nodes never trim connections.
+func initBitswapNodes(t *testing.T, numNodes int) ([]testNode, []context.CancelFunc) {
+	return initNodesWithMaxConns(t, numNodes, resourceUpdateOnlyMask, math.MaxInt32)
+}
+
 func testBitswap(t *testing.T, numNodes, numAttempts, numRequests, maxBlobSize int, delayBeforeDownload bool) {
-	nodes, cancels := initNodes(t, numNodes, resourceUpdateOnlyMask)
+	nodes, cancels := initBitswapNodes(t, numNodes)
 	// uncomment following lines to print a sed expression that will replace
 	// peer ids with node indexes in test logs (useful for debug of tests)
 
@@ -560,7 +570,7 @@ func TestBitswapQC(t *testing.T) {
 		t.Skip("skipping TestBitswapQC in short mode")
 		return
 	}
-	nodes, cancels := initNodes(t, 20, resourceUpdateOnlyMask)
+	nodes, cancels := initBitswapNodes(t, 20)
 	for ni := range nodes {
 		go func(ni int) {
 			nodes[ni].node.bitswapCtx.Loop()
