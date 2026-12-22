@@ -132,9 +132,8 @@ func (bs *BitswapCtx) DataConfig() map[BitswapDataTag]BitswapDataConfig { return
 func (bs *BitswapCtx) DepthIndices() DepthIndices                       { return bs.depthIndices }
 func (bs *BitswapCtx) NewSession(downloadTimeout time.Duration) (BlockRequester, context.CancelFunc) {
 	ctx, cancelF := context.WithTimeout(bs.ctx, downloadTimeout)
-	s := bs.engine.NewSession(ctx)
 	return &BitswapBlockRequester{
-		fetcher: s,
+		fetcher: bs.engine,
 		ctx:     ctx,
 		sink:    bs.blockSink,
 	}, cancelF
@@ -178,6 +177,11 @@ func (bs *BitswapCtx) StoreDownloadedBlock(block blocks.Block) error {
 	return bs.engine.Server.NotifyNewBlocks(bs.ctx, block)
 }
 
+// BitswapBlockRequester fetches every batch of blocks in a bitswap session of
+// its own. A session sends wants added after it found peers only to those
+// peers; if they all left the session while it wanted nothing, the new wants
+// were never sent and the download hung until its timeout. A new session
+// broadcasts its wants to all connected peers first.
 type BitswapBlockRequester struct {
 	fetcher exchange.Fetcher
 	ctx     context.Context
@@ -185,11 +189,15 @@ type BitswapBlockRequester struct {
 }
 
 func (br *BitswapBlockRequester) RequestBlocks(ids []cid.Cid) error {
-	ch, err := br.fetcher.GetBlocks(br.ctx, ids)
+	// The session lasts until all its blocks arrive
+	ctx, cancelF := context.WithCancel(br.ctx)
+	ch, err := br.fetcher.GetBlocks(ctx, ids)
 	if err != nil {
+		cancelF()
 		return err
 	}
 	go func() {
+		defer cancelF()
 		for v := range ch {
 			br.sink <- v
 		}
