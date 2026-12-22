@@ -28,6 +28,11 @@ let settings =
   and dir =
     flag "--staking-ledgers" (required string)
       ~doc:"DIR Exported staking ledgers, each named <ledger hash>.json"
+  and fetch =
+    flag "--fetch-staking-ledgers" no_arg
+      ~doc:
+        " Download a missing staking ledger of mainnet from the public bucket \
+         mina-staking-ledgers"
   and duration =
     flag "--period-duration"
       (optional_with_default 7140 int)
@@ -46,7 +51,7 @@ let settings =
   ; owner = Signature_lib.Public_key.Compressed.of_base58_check_exn owner
   ; store =
       Ledger_store.create ~depth:Constants.constraint_constants.ledger_depth
-        ~dir
+        ~dir ~fetch
   ; duration
   ; config =
       (fun ~staking_ledger ->

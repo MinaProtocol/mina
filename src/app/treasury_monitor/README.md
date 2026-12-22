@@ -6,7 +6,8 @@ an archive database, and raises an alert when something is wrong. The contracts
 are in
 [MinaFoundation/decentralised-treasury](https://github.com/MinaFoundation/decentralised-treasury).
 
-It only reads. It connects to the archive database and to nothing else.
+It only reads. It connects to the archive database and to nothing else, unless
+`--fetch-staking-ledgers` is given.
 
 The check of the tally
 ----------------------
@@ -81,8 +82,16 @@ Staking ledgers
 ---------------
 
 The archive does not hold the balances of the staking ledger, so the monitor
-needs an export of it for each epoch in which a proposal is created. A daemon
-exports the ledger of the current epoch only. The file must have the name of
+needs an export of it for each epoch in which a proposal is created.
+
+With `--fetch-staking-ledgers`, it downloads a missing one with `curl` when a
+proposal needs it, and keeps it in the directory of `--staking-ledgers`. The
+source is the public bucket `mina-staking-ledgers`, which gets an export of
+mainnet every day. Each file is about 300 MB. `watch` tries again at the next
+check when a download fails.
+
+Without it, export the ledger yourself. A daemon exports the ledgers of the
+current epoch and the next one only. The file must have the name of
 the ledger's hash, which `status` prints as `Staking ledger`:
 
 ```shell

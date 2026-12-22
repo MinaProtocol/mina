@@ -10,6 +10,7 @@
   caqti-driver-postgresql
   core
   integers
+  uri
   yojson
   ;; local libraries
   currency
