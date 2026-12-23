@@ -32,45 +32,15 @@ let construct_staged_ledger_at_root ~proof_cache_db
     |> Mina_block.header |> Mina_block.Header.protocol_state
     |> Protocol_state.blockchain_state
   in
-  let pending_coinbases, scan_state_unwrapped =
+  let pending_coinbases, scan_state =
     Root_data.Minimal.Stable.Latest.(pending_coinbase root, scan_state root)
   in
-  let protocol_states_map =
-    List.fold protocol_states ~init:State_hash.Map.empty
-      ~f:(fun acc protocol_state ->
-        Map.add_exn acc ~key:(Protocol_state.hashes protocol_state).state_hash
-          ~data:protocol_state )
-  in
-  let get_state hash =
-    match Map.find protocol_states_map hash with
-    | None ->
-        [%log error]
-          ~metadata:[ ("state_hash", State_hash.to_yojson hash) ]
-          "Protocol state (for scan state transactions) for $state_hash not \
-           found when loading persisted transition frontier" ;
-        Or_error.errorf
-          !"Protocol state (for scan state transactions) for \
-            %{sexp:State_hash.t} not found when loading persisted transition \
-            frontier"
-          hash
-    | Some protocol_state ->
-        Ok protocol_state
-  in
-  let mask = Root_ledger.as_masked root_ledger in
-  let local_state = Blockchain_state.snarked_local_state blockchain_state in
-  let staged_ledger_hash =
-    Blockchain_state.staged_ledger_hash blockchain_state
-  in
-  let scan_state =
-    Staged_ledger.Scan_state.write_all_proofs_to_disk ~signature_kind
-      ~proof_cache_db scan_state_unwrapped
-  in
-  Staged_ledger.of_scan_state_pending_coinbases_and_snarked_ledger_unchecked
-    ~snarked_local_state:local_state ~snarked_ledger:mask ~scan_state
-    ~constraint_constants:precomputed_values.constraint_constants ~logger
-    ~pending_coinbases
-    ~expected_merkle_root:(Staged_ledger_hash.ledger_hash staged_ledger_hash)
-    ~get_state ~signature_kind
+  Staged_ledger.of_stable ~logger
+    ~constraint_constants:precomputed_values.constraint_constants
+    ~signature_kind ~proof_cache_db ~check:`Trusted
+    ~snarked_ledger:(Root_ledger.as_masked root_ledger)
+    ~expected_hash:(Blockchain_state.staged_ledger_hash blockchain_state)
+    ~protocol_states ~pending_coinbases scan_state
 
 module rec Instance_type : sig
   type t =
@@ -269,6 +239,7 @@ module Instance = struct
       let%bind best_tip = Database.get_best_tip t.db in
       let%map protocol_states =
         Database.get_protocol_states_for_root_scan_state t.db
+        >>| List.map ~f:(With_hash.of_data ~hash_data:Protocol_state.hashes)
       in
       (root, root_transition, best_tip, protocol_states, root_hash))
       |> Result.map_error ~f:(fun err ->
@@ -301,9 +272,7 @@ module Instance = struct
         ~root_data:
           { transition = root_transition
           ; staged_ledger = root_staged_ledger
-          ; protocol_states =
-              List.map protocol_states
-                ~f:(With_hash.of_data ~hash_data:Protocol_state.hashes)
+          ; protocol_states
           }
         ~root_ledger:(Root_ledger.as_unmasked root_ledger)
         ~consensus_local_state ~max_length ~persistent_root_instance

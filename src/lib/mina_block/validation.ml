@@ -507,7 +507,7 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
   let ledger_proof_statement, total_currency =
     match ledger_proof_statement with
     | Some (statement : Snarked_ledger_state.t) ->
-        (statement, statement.target.total_currency)
+        (statement, statement.target.total_supply_after_coinbase)
     | None ->
         ( Blockchain_state.ledger_proof_statement parent_blockchain_state
         , Consensus_state.total_currency

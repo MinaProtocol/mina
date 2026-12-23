@@ -121,8 +121,8 @@ let commands ~length =
     (User_command.Valid.Gen.sequence ~length ~sign_type:(`Real signature_kind)
        init_state )
 
-(* Signed zkApp transfers from [zkapp_sender], taking the nonces that follow
-   the one [staged_ledger] has for it. *)
+(* Signed zkApp transfers from [zkapp_sender], each to a new account, taking
+   the nonces that follow the one [staged_ledger] has for it. *)
 let zkapp_commands ~staged_ledger ~count =
   let sender_pk = Signature_lib.Public_key.compress zkapp_sender.public_key in
   let nonce =
@@ -133,15 +133,25 @@ let zkapp_commands ~staged_ledger ~count =
     |> Option.value_exn
     |> fun (a : Account.t) -> a.nonce
   in
-  let amount = Currency.Amount.of_mina_int_exn 1 in
+  let received = Currency.Amount.of_mina_int_exn 1 in
+  let amount =
+    Currency.Amount.(
+      add received (of_fee constraint_constants.account_creation_fee))
+    |> Option.value_exn
+  in
   List.init count ~f:(fun i ->
+      let nonce = Account.Nonce.add nonce (Account.Nonce.of_int i) in
+      let receiver =
+        Quickcheck.random_value
+          ~seed:(`Deterministic ("receiver " ^ Account.Nonce.to_string nonce))
+          Signature_lib.Public_key.Compressed.gen
+      in
       let zkapp_command =
         Transaction_snark.For_tests.multiple_transfers ~constraint_constants
           { fee = Currency.Fee.of_mina_int_exn 1
-          ; sender =
-              (zkapp_sender, Account.Nonce.add nonce (Account.Nonce.of_int i))
+          ; sender = (zkapp_sender, nonce)
           ; fee_payer = None
-          ; receivers = [ (producer_pk, amount) ]
+          ; receivers = [ (receiver, received) ]
           ; amount
           ; zkapp_account_keypairs = []
           ; memo = Signed_command_memo.empty
@@ -192,14 +202,19 @@ let produce ?staged_ledger_hash ~prev_state ~staged_ledger ~staged_total_supply
   let genesis_ledger_hash =
     Blockchain_state.genesis_ledger_hash prev_blockchain_state
   in
-  let ledger_proof_statement, total_currency =
-    match txn_snark with
-    | Some s ->
-        ({ s with sok_digest = () }, s.target.total_currency)
-    | None ->
-        ( Blockchain_state.ledger_proof_statement prev_blockchain_state
-        , Consensus.Data.Consensus_state.total_currency
-            (Protocol_state.consensus_state prev_state) )
+  let ledger_proof_opt =
+    Option.map txn_snark ~f:(fun s ->
+        Ledger_proof.For_tests.Cached.mk_dummy_proof
+          ~statement:{ s with sok_digest = () } ~fee:Currency.Fee.zero
+          ~prover:producer_pk )
+  in
+  let ledger_proof_statement =
+    Block_producer.next_ledger_proof_statement
+      ~previous_protocol_state:prev_state ledger_proof_opt
+  in
+  let total_currency =
+    Block_producer.total_currency_of_ledger_proof
+      ~previous_protocol_state:prev_state ledger_proof_opt
   in
   let blockchain_state =
     Blockchain_state.create_value
@@ -268,6 +283,23 @@ let check_step ~prev_state ~prev_staged_ledger
     ~proof_level:Genesis_constants.Proof_level.Check ~constraint_constants
     next_state
 
+let check_protocol_state ~prev_state ~staged_ledger ~staged_total_supply
+    ~(txn_snark : Transaction_snark.Statement.With_sok.t option)
+    (next_state, _, _, _) =
+  Mina_block.Validation.check_protocol_state ~logger ~constraint_constants
+    ~parent_protocol_state:prev_state
+    ~parent_state_hash:(Protocol_state.hashes prev_state).state_hash
+    ~ledger_proof_statement:
+      (Option.map txn_snark ~f:(fun s -> { s with sok_digest = () }))
+    ~staged_ledger_hash:(Sl.hash staged_ledger) ~staged_total_supply
+    ~pending_coinbase_stack_index:
+      (Pending_coinbase.current_index
+         (Sl.pending_coinbase_collection staged_ledger) )
+    ~body_reference:
+      (Blockchain_state.body_reference
+         (Protocol_state.blockchain_state next_state) )
+    next_state
+
 let disconnected_statements (s : Transaction_snark.Statement.With_sok.t) =
   let one = Currency.Amount.of_nanomina_int_exn 1 in
   let add a = Option.value_exn (Currency.Amount.add a one) in
@@ -311,7 +343,7 @@ let disconnected_statements (s : Transaction_snark.Statement.With_sok.t) =
     , { s with source = { s.source with first_pass_ledger = other_hash } } )
   ]
 
-let proofs_to_check = 3
+let proofs_to_check = 8
 
 (* What each block of the chain carries: blocks without transactions, at the
    start and later on, and runs of zkApp blocks of varying sizes, which fall
@@ -329,11 +361,13 @@ let test_chain () =
   let max_blocks = 60 in
   let cmds = commands ~length:(transaction_capacity * max_blocks) in
   Thread_safe.block_on_async_exn (fun () ->
-      let rec go ~blocks ~proofs ~zkapps_split ~payments_included ~slot
-          ~prev_state ~staged_ledger cmds =
+      let rec go ~blocks ~proofs ~zkapps_split ~supplies_differ
+          ~payments_included ~slot ~prev_state ~staged_ledger cmds =
         if proofs >= proofs_to_check then (
           if not zkapps_split then
             failwith "no block put zkApps on both sides of a tree boundary" ;
+          if not supplies_differ then
+            failwith "no proof ended after an account creation mid-block" ;
           if not payments_included then failwith "no block included a payment" ;
           return () )
         else if blocks >= max_blocks then
@@ -435,6 +469,15 @@ let test_chain () =
           | Error e ->
               failwithf "the block at slot %d was rejected: %s" slot
                 (Error.to_string_hum e) () ) ;
+          ( match
+              check_protocol_state ~prev_state ~staged_ledger:next_staged_ledger
+                ~staged_total_supply ~txn_snark honest
+            with
+          | Ok () ->
+              ()
+          | Error e ->
+              failwithf "validation rejected the block at slot %d: %s" slot
+                (Error.to_string_hum e) () ) ;
           Option.iter txn_snark ~f:(fun s ->
               List.iter (disconnected_statements s) ~f:(fun (name, s) ->
                   match
@@ -483,12 +526,18 @@ let test_chain () =
           go ~blocks:(blocks + 1)
             ~proofs:(proofs + Bool.to_int (Option.is_some proof))
             ~zkapps_split
+            ~supplies_differ:
+              ( supplies_differ
+              || Option.exists txn_snark ~f:(fun { target; _ } ->
+                     not
+                       (Currency.Amount.equal target.total_currency
+                          target.total_supply_after_coinbase ) ) )
             ~payments_included:(payments_included || payments_used > 0)
             ~slot ~prev_state:next_state ~staged_ledger:next_staged_ledger
             (List.drop cmds payments_used)
       in
-      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~payments_included:false
-        ~slot:0 ~prev_state:genesis_state
+      go ~blocks:0 ~proofs:0 ~zkapps_split:false ~supplies_differ:false
+        ~payments_included:false ~slot:0 ~prev_state:genesis_state
         ~staged_ledger:
           (Sl.create_exn ~constraint_constants
              ~ledger:(Ledger.copy genesis_ledger) )

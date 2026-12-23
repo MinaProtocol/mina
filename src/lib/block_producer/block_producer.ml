@@ -438,7 +438,9 @@ let next_ledger_proof_statement ~previous_protocol_state ledger_proof_opt =
    otherwise it stays where consensus already has it. *)
 let total_currency_of_ledger_proof ~previous_protocol_state ledger_proof_opt =
   Option.value_map ledger_proof_opt
-    ~f:(fun proof -> (Ledger_proof.Cached.statement proof).target.total_currency)
+    ~f:(fun proof ->
+      (Ledger_proof.Cached.statement proof).target.total_supply_after_coinbase
+      )
     ~default:
       (Consensus.Data.Consensus_state.total_currency
          (Protocol_state.consensus_state previous_protocol_state) )

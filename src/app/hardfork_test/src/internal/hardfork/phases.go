@@ -284,7 +284,11 @@ func (t *HardforkTest) advancedFork(daemon config.DaemonInfo, analysis BlockAnal
 		return fmt.Errorf("failed to check on activated file for advanced generate fork config: %w", err)
 	}
 
-	return t.validateAutoForkData(daemon, forkDataPath, analysis, mainGenesisTs)
+	if err := t.validateAutoForkData(daemon, forkDataPath, analysis, mainGenesisTs); err != nil {
+		return err
+	}
+
+	return t.patchForkLedgers(forkDataPath)
 }
 
 func (t *HardforkTest) autoFork(daemon config.DaemonInfo, analysis BlockAnalysisResult, mainGenesisTs int64) error {
@@ -321,8 +325,34 @@ func (t *HardforkTest) autoFork(daemon config.DaemonInfo, analysis BlockAnalysis
 		return err
 	}
 
-	if err := os.Rename(forkDataPath, filepath.Join(nodeDir, "fork_data")); err != nil {
+	finalForkDataPath := filepath.Join(nodeDir, "fork_data")
+	if err := os.Rename(forkDataPath, finalForkDataPath); err != nil {
 		return err
+	}
+
+	return t.patchForkLedgers(finalForkDataPath)
+}
+
+// patchForkLedgers converts the fork data written by the main daemon to the
+// account format of the fork daemon, keeping the original next to it.
+func (t *HardforkTest) patchForkLedgers(forkDataPath string) error {
+	if t.Config.ForkLedgerPatchExe == "" {
+		return nil
+	}
+
+	unpatchedPath := forkDataPath + "_unpatched"
+	if err := os.Rename(forkDataPath, unpatchedPath); err != nil {
+		return err
+	}
+
+	cmd := exec.Command(t.Config.ForkLedgerPatchExe,
+		"--input-dir", unpatchedPath,
+		"--output-dir", forkDataPath,
+	)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("failed to patch fork ledgers in %s: %w", unpatchedPath, err)
 	}
 
 	return nil
@@ -423,6 +453,7 @@ func (t *HardforkTest) CleanUpNetworkForForkPhase() error {
 
 	t.Logger.Info("`daemon.json` successfully sanitized, now moving fork config & ledgers in place for fork network")
 
+	networkChainId := ""
 	for _, info := range t.Config.DaemonInfos {
 		nodeDir := info.NodeDirRel(t.Config.Root)
 		forkDataBase := filepath.Join(nodeDir, "fork_data")
@@ -441,6 +472,11 @@ func (t *HardforkTest) CleanUpNetworkForForkPhase() error {
 			return fmt.Errorf("post-fork binary cannot load fork config and genesis ledgers of node %s: %w", info.Name, err)
 		}
 		t.Logger.Info("Computed chain_id for fork config on node %s: %s", info.Name, chainId)
+		if networkChainId == "" {
+			networkChainId = chainId
+		} else if chainId != networkChainId {
+			return fmt.Errorf("%s fork on node %s gives chain id %s, but the nodes before it have %s", info.ForkMethod, info.Name, chainId, networkChainId)
+		}
 		chainStateDir := filepath.Join(nodeDir, chainId)
 		if err = os.Mkdir(chainStateDir, 0755); err != nil {
 			return err
