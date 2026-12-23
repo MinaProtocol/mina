@@ -176,7 +176,6 @@ let txn_statement_ledger_hashes_equal
         new = update_with_asserts(old, nonce, timestamp, ledger_hash)
         hash(new) = new_hash
         the work_snark verifies against the old.ledger_hash and new_ledger_hash
-        new.timestamp > old.timestamp
         transition consensus data is valid
         new consensus state is a function of the old consensus state
 *)
