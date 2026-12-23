@@ -3,8 +3,7 @@
 # Mina_caqti postgres memory-usage benchmark (CI runner)
 #
 # Builds and runs the pg_memory micro-benchmark (src/lib/mina_caqti/test/pg_memory)
-# and writes an InfluxDB line-protocol perf file to /workdir so that
-# buildkite/scripts/bench/send.sh uploads it.
+# and writes an InfluxDB line-protocol perf file to /workdir.
 #
 # The PostgreSQL instance is provided by RunWithPostgres (see the Buildkite job),
 # which exports POSTGRES_URI; the benchmark creates its own scratch tables, so no
