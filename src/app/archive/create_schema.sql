@@ -16,9 +16,11 @@
    the comment "Blocks command convention" indicates the use of this convention
 */
 
+/* hash is the Public_key_hash of value; NULL if it has not been computed yet */
 CREATE TABLE public_keys
 ( id    serial PRIMARY KEY
 , value text   NOT NULL UNIQUE
+, hash  text   UNIQUE
 );
 
 /* for the default token only, owner_public_key_id and owner_token_id are NULL

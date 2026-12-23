@@ -400,7 +400,8 @@ ALTER SEQUENCE public.protocol_versions_id_seq OWNED BY public.protocol_versions
 
 CREATE TABLE public.public_keys (
     id integer NOT NULL,
-    value text NOT NULL
+    value text NOT NULL,
+    hash text
 );
 
 
@@ -5335,6 +5336,14 @@ ALTER TABLE ONLY public.protocol_versions
 
 ALTER TABLE ONLY public.protocol_versions
     ADD CONSTRAINT protocol_versions_transaction_network_patch_key UNIQUE (transaction, network, patch);
+
+
+--
+-- Name: public_keys public_keys_hash_key; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.public_keys
+    ADD CONSTRAINT public_keys_hash_key UNIQUE (hash);
 
 
 --
