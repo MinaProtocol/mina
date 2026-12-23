@@ -415,7 +415,7 @@ let propose_block_onto_chain ~logger ~keys
       ~default:previous_ledger_hash
   in
   let blockchain_state =
-    Blockchain_state.create_value ~timestamp:proposal_time
+    Blockchain_state.create_value
       ~snarked_ledger_hash:next_ledger_hash
       ~staged_ledger_hash:next_staged_ledger_hash
   in

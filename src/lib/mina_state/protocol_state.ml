@@ -359,8 +359,7 @@ module Make_str (A : Wire_types.Concrete) = struct
         State_hash.of_hash Outside_hash_image.t
     ; body =
         { Body.Poly.blockchain_state =
-            Blockchain_state.negative_one ~constraint_constants
-              ~consensus_constants ~fork
+            Blockchain_state.negative_one ~constraint_constants ~fork
               ~genesis_ledger_hash:
                 (Consensus.Genesis_data.Hashed.hash genesis_ledger)
               ~genesis_total_currency:genesis_ledger.total_currency

@@ -109,10 +109,6 @@ let wrap_with_hash block =
       ( Fn.compose Protocol_state.hashes
       @@ Fn.compose Header.protocol_state header )
 
-let timestamp block =
-  block |> header |> Header.protocol_state |> Protocol_state.blockchain_state
-  |> Blockchain_state.timestamp
-
 let transactions ~constraint_constants block =
   transactions_impl
     ~get_transactions:Staged_ledger.Pre_diff_info.get_transactions

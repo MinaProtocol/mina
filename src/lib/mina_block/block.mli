@@ -49,8 +49,6 @@ val header : t -> Header.t
 
 val body : t -> Staged_ledger_diff.Body.t
 
-val timestamp : t -> Block_time.t
-
 val transactions :
      constraint_constants:Genesis_constants.Constraint_constants.t
   -> t
