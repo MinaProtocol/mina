@@ -104,10 +104,6 @@ module Block = struct
   let consensus_state_with_hashes t =
     Frontier_base.Breadcrumb.consensus_state_with_hashes t.breadcrumb
 
-  let state_timestamp t =
-    Blockchain_state.timestamp @@ Protocol_state.blockchain_state
-    @@ protocol_state t
-
   let state_hash t = Frontier_base.Breadcrumb.state_hash t.breadcrumb
 
   let compute_genesis ~logger ~precomputed_values (module Keys : Keys_S) =
@@ -203,7 +199,7 @@ let find_winning_slots ~context:(module Context : Consensus.Intf.CONTEXT)
   let epoch_data_for_vrf, ledger_snapshot =
     Consensus.Hooks.get_epoch_data_for_vrf
       ~constants:Context.consensus_constants
-      (time_to_ms @@ Block.state_timestamp genesis)
+      (time_to_ms Context.consensus_constants.genesis_state_timestamp)
       consensus_state ~local_state:consensus_local_state ~logger
   in
   let { Consensus.Data.Epoch_data_for_vrf.epoch_ledger

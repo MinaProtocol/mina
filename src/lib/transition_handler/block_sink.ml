@@ -158,7 +158,10 @@ let push sink (b_or_h, `Time_received tm, `Valid_cb cb) =
             (Core.Time.abs_diff
                Block_time.(now time_controller |> to_time_exn)
                ( Mina_block.Header.protocol_state header
-               |> Protocol_state.blockchain_state |> Blockchain_state.timestamp
+               |> Protocol_state.consensus_state
+               |> Consensus.Data.Consensus_state.consensus_time
+               |> Consensus.Data.Consensus_time.start_time
+                    ~constants:consensus_constants
                |> Block_time.to_time_exn ) ) ;
           Mina_metrics.(Gauge.inc_one Network.new_state_received) ;
           ( if log_gossip_heard then
