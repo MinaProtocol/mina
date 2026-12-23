@@ -56,6 +56,9 @@ This validates the critical hardfork mechanism:
 
 ### Optional Arguments
 
+#### Fork Ledgers
+- `--fork-ledger-patch-exe`: Path to `patch_fork_ledgers`, which converts the ledgers that the `advanced` and `auto` fork methods write to the fork version's account format. Leave it out to test the main version's own migration.
+
 #### Test Configuration
 - `--slot-tx-end`: Slot at which transactions should end (default: 30)
 - `--slot-chain-end`: Slot at which chain should end (default: 38)
