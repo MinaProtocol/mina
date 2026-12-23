@@ -5,6 +5,7 @@
 -- + genesis_accounts: the accounts of each era's genesis ledger
 -- + token_symbols.value, zkapp_uris.value: text -> bytea
 -- + internal_commands.fee_remainder: the part of a coinbase paid from fees
+-- + public_keys.hash: the hash of each public key
 -- + record status in migration_history
 --
 -- Add further 5.0.0 schema changes here as they land, and bump
@@ -27,7 +28,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '5.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.4';
+SET archive.migration_version = '0.0.5';
 
 -- TODO: put below in a common script
 
@@ -289,7 +290,23 @@ END $$;
 
 ALTER TABLE internal_commands ADD COLUMN IF NOT EXISTS fee_remainder text;
 
--- 6. Update schema_history
+-- 6. public_keys.hash: the hash of each public key. SQL cannot compute it, so
+-- it is NULL for the keys already in the table.
+--
+-- Before PostgreSQL 13, ADD COLUMN IF NOT EXISTS ... UNIQUE adds another
+-- constraint each time it runs, so look for the column first.
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                   WHERE table_schema = 'public'
+                     AND table_name = 'public_keys'
+                     AND column_name = 'hash')
+    THEN
+        ALTER TABLE public.public_keys ADD COLUMN hash text UNIQUE;
+    END IF;
+END $$;
+
+-- 7. Update schema_history
 
 DO $$
 BEGIN
