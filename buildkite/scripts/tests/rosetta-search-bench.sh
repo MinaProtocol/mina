@@ -4,7 +4,7 @@
 #
 # RunWithPostgres has already loaded src/app/rosetta/search_bench/init.sql
 # into $PG_CONN. This builds and runs the bench and writes an InfluxDB
-# line-protocol perf file to /workdir for buildkite/scripts/bench/send.sh.
+# line-protocol perf file to /workdir.
 #
 # USAGE:
 #   ./rosetta-search-bench.sh [runs]

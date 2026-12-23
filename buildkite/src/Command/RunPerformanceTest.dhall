@@ -1,23 +1,19 @@
 {-|
 ## RunPerformanceTest Module
 
-A reusable Buildkite command for performance/benchmark jobs that publish their
-results to InfluxDB.
+A reusable Buildkite command for performance/benchmark jobs that keep their
+results as build artifacts.
 
 The benchmark itself is expressed as `runCommands` — arbitrary command(s) that
 produce one or more `*.perf` files (InfluxDB line protocol) under `/workdir`.
-This command appends the standard upload teardown (`uploadScript`, run in the
-default toolchain with the InfluxDB credentials from `Benchmarks`), so every
-perf job uploads the same way instead of open-coding the teardown. After the
-upload it runs `buildkite/scripts/bench/memory-gate.sh verdict`, which exits
+After them it runs `buildkite/scripts/bench/memory-gate.sh verdict`, which exits
 with `MemoryGate.exitStatus` if a benchmark recorded a failed memory gate, which
 fails the job.
 
 `runCommands` is intentionally open: a job can run its benchmark however it needs
-(plain toolchain, `RunWithPostgres`, a Docker container, several steps, …) and
-still get the InfluxDB upload for free. Everything else (label, key, size,
-artifacts, dependencies, docker, soft-fail, upload script) is a `Spec` field with
-a sensible default.
+(plain toolchain, `RunWithPostgres`, a Docker container, several steps, …).
+Everything else (label, key, size, artifacts, dependencies, docker, soft-fail) is
+a `Spec` field with a sensible default.
 
 ### Example
 
@@ -34,10 +30,6 @@ let Command = ./Base.dhall
 
 let Cmd = ../Lib/Cmds.dhall
 
-let RunInToolchain = ./RunInToolchain.dhall
-
-let Benchmarks = ../Constants/Benchmarks.dhall
-
 let Docker = ./Docker/Type.dhall
 
 let Size = ./Size.dhall
@@ -53,7 +45,6 @@ let Spec =
           { key : Text
           , label : Text
           , runCommands : List Cmd.Type
-          , uploadScript : Text
           , size : Size
           , artifactPaths : List SelectFiles.Type
           , dependsOn : List Command.TaggedKey.Type
@@ -61,8 +52,7 @@ let Spec =
           , softFail : Optional B/SoftFail
           }
       , default =
-          { uploadScript = "./buildkite/scripts/bench/send.sh"
-          , size = Size.Large
+          { size = Size.Large
           , artifactPaths = [ SelectFiles.contains "*.perf" ]
           , dependsOn = [] : List Command.TaggedKey.Type
           , docker = None Docker.Type
@@ -77,9 +67,6 @@ let command
             Command.Config::{
             , commands =
                   spec.runCommands
-                # RunInToolchain.runInDefaultToolchain
-                    (Benchmarks.toEnvList Benchmarks.Type::{=})
-                    spec.uploadScript
                 # [ Cmd.run "./buildkite/scripts/bench/memory-gate.sh verdict" ]
             , label = spec.label
             , key = spec.key

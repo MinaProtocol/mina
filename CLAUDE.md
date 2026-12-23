@@ -107,7 +107,7 @@ Profiles are defined as `.mlh` files in `src/config/` and selected via `--profil
 
 ### CI/CD (`buildkite/`)
 - Pipeline defined in **Dhall** (typed configuration language) in `buildkite/src/`
-- Jobs organized under `buildkite/src/Jobs/{Test,Release,Lint,Bench}/`
+- Jobs organized under `buildkite/src/Jobs/{Test,Release,Lint}/`
 - Constants (artifacts, networks, profiles, codenames) in `buildkite/src/Constants/`
 - Monorepo triage system: `buildkite/scripts/monorepo.sh` determines which jobs to run based on changed files
 - Monorepo tests: `cd buildkite && make test_monorepo`
