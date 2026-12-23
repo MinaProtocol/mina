@@ -1,0 +1,24 @@
+(library
+ (name zkapp_failure_tests)
+ (libraries
+  ;; opam libraries
+  core
+  core_kernel
+  ;; local libraries
+  currency
+  genesis_constants
+  mina_base
+  mina_ledger
+  mina_numbers
+  mina_state
+  mina_transaction
+  random_oracle
+  signature_lib
+  transaction_snark
+  transaction_snark_test_suite
+  transaction_snark_tests)
+ (library_flags -linkall)
+ (preprocess
+  (pps mina_ppx))
+ (instrumentation
+  (backend bisect_ppx)))
