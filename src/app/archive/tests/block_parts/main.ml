@@ -50,9 +50,33 @@ let v3_transactions_match_archive () =
       | Command _ | Fee_transfer _ ->
           () )
 
+let v5_timestamp_is_slot_start () =
+  let (module G) = Genesis_constants.profiled () in
+  let block =
+    Mina_block.Precomputed.Versioned.of_yojson
+      (Yojson.Safe.from_string Sample_precomputed_block.sample_block_json)
+    |> Result.ok_or_failwith
+  in
+  let parts =
+    Archive_lib.Block_parts.of_precomputed
+      ~constraint_constants:G.constraint_constants
+      ~proof_cache_db:(Proof_cache_tag.create_identity_db ())
+      block
+  in
+  let genesis_state_timestamp = 1548878400000L in
+  let slot = 6L in
+  let block_window_duration_ms = 180000L in
+  [%test_eq: Int64.t]
+    Int64.(genesis_state_timestamp + (slot * block_window_duration_ms))
+    (Block_time.to_int64 parts.timestamp)
+
 let () =
   Alcotest.run "Block parts"
-    [ ( "version 3"
+    [ ( "version 5"
+      , [ Alcotest.test_case "timestamp is the start of the slot" `Quick
+            v5_timestamp_is_slot_start
+        ] )
+    ; ( "version 3"
       , [ Alcotest.test_case "transactions match the archive's" `Quick
             v3_transactions_match_archive
         ] )
