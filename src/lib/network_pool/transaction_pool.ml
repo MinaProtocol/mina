@@ -254,7 +254,7 @@ struct
     let preload_accounts ledger account_ids =
       let existing_account_ids, existing_account_locs =
         Set.to_list account_ids
-        |> Base_ledger.location_of_account_batch ledger
+        |> Base_ledger.location_of_hashed_account_batch ledger
         |> List.filter_map ~f:(function
              | id, Some loc ->
                  Some (id, loc)
@@ -265,7 +265,8 @@ struct
       Base_ledger.get_batch ledger existing_account_locs
       |> List.map ~f:snd
       |> List.zip_exn existing_account_ids
-      |> List.fold ~init:Account_id.Map.empty ~f:(fun map (id, maybe_account) ->
+      |> List.fold ~init:Hashed_account_id.Map.empty
+           ~f:(fun map (id, maybe_account) ->
              let account =
                Option.value_exn maybe_account
                  ~message:"Somehow a public key has a location but no account"
@@ -337,14 +338,16 @@ struct
       type t =
         { verification_keys :
             (int * Zkapp_vk_cache_tag.t) Zkapp_basic.F_map.Table.t
-        ; account_id_to_vks : int Zkapp_basic.F_map.Map.t Account_id.Table.t
-        ; vk_to_account_ids : int Account_id.Map.t Zkapp_basic.F_map.Table.t
+        ; account_id_to_vks :
+            int Zkapp_basic.F_map.Map.t Hashed_account_id.Table.t
+        ; vk_to_account_ids :
+            int Hashed_account_id.Map.t Zkapp_basic.F_map.Table.t
         ; vk_cache_db : Zkapp_vk_cache_tag.cache_db
         }
 
       let create vk_cache_db () =
         { verification_keys = Zkapp_basic.F_map.Table.create ()
-        ; account_id_to_vks = Account_id.Table.create ()
+        ; account_id_to_vks = Hashed_account_id.Table.create ()
         ; vk_to_account_ids = Zkapp_basic.F_map.Table.create ()
         ; vk_cache_db
         }
@@ -378,7 +381,7 @@ struct
         Hashtbl.update t.account_id_to_vks account_id
           ~f:(inc_map ~default_map:Zkapp_basic.F_map.Map.empty vk.hash) ;
         Hashtbl.update t.vk_to_account_ids vk.hash
-          ~f:(inc_map ~default_map:Account_id.Map.empty account_id) ;
+          ~f:(inc_map ~default_map:Hashed_account_id.Map.empty account_id) ;
         Mina_metrics.(
           Gauge.set Transaction_pool.vk_refcount_table_size
             (Float.of_int (Zkapp_basic.F_map.Table.length t.verification_keys)))
@@ -405,7 +408,10 @@ struct
 
       let lift_common (t : t) table_modify cmd =
         User_command.extract_vks cmd
-        |> List.iter ~f:(fun (account_id, vk) -> table_modify t ~account_id ~vk)
+        |> List.iter ~f:(fun (account_id, vk) ->
+               table_modify t
+                 ~account_id:(Hashed_account_id.of_account_id account_id)
+                 ~vk )
 
       let lift (t : t) table_modify (cmd : User_command.Valid.t With_status.t) =
         With_status.data cmd |> User_command.forget_check
@@ -443,7 +449,9 @@ struct
 
     let transactions t = Indexed_pool.transactions ~logger:t.logger t.pool
 
-    let all_from_account { pool; _ } = Indexed_pool.all_from_account pool
+    let all_from_account t account_id =
+      Indexed_pool.all_from_account t.pool
+        (Hashed_account_id.of_account_id account_id)
 
     let get_all { pool; _ } = Indexed_pool.get_all pool
 
@@ -659,6 +667,7 @@ struct
                 |> User_command.accounts_referenced |> Account_id.Set.of_list
               in
               Set.union set set' )
+          |> Hashed_account_id.Set.map ~f:Hashed_account_id.of_account_id
         in
         let get_account =
           let existing_account_states_by_id =
@@ -887,8 +896,8 @@ struct
                    Indexed_pool.revalidate t.pool ~logger:t.logger `Entire_pool
                      (fun sender ->
                        match
-                         Base_ledger.location_of_account validation_ledger
-                           sender
+                         Base_ledger.location_of_hashed_account
+                           validation_ledger sender
                        with
                        | None ->
                            Account.empty
@@ -1122,7 +1131,8 @@ struct
           List.map account_ids ~f:(fun account_id ->
               let vks =
                 Vk_refcount_table.find_vks_by_account_id
-                  t.verification_key_table account_id
+                  t.verification_key_table
+                  (Hashed_account_id.of_account_id account_id)
               in
               let vks =
                 vks
@@ -1291,21 +1301,18 @@ struct
           | Some ledger ->
               return ledger
         in
-        let fee_payer_account_ids =
+        let cmds_with_fee_payers =
           List.map (Envelope.Incoming.data diff) ~f:(fun cmd ->
-              Transaction_hash.User_command_with_valid_signature.command cmd
-              |> User_command.fee_payer )
-          |> Account_id.Set.of_list
+              ( cmd
+              , Transaction_hash.User_command_with_valid_signature.command cmd
+                |> User_command.fee_payer |> Hashed_account_id.of_account_id ) )
         in
         let fee_payer_accounts =
-          preload_accounts ledger fee_payer_account_ids
+          List.map cmds_with_fee_payers ~f:snd
+          |> Hashed_account_id.Set.of_list |> preload_accounts ledger
         in
         (* add new commands to the pool *)
-        let fee_payer =
-          Fn.compose User_command.fee_payer
-            Transaction_hash.User_command_with_valid_signature.command
-        in
-        let check_command pool cmd =
+        let check_command pool cmd fee_payer =
           let already_in_pool =
             Indexed_pool.member pool
               (Transaction_hash.User_command_with_valid_signature
@@ -1315,7 +1322,7 @@ struct
             if already_in_pool then
               if is_sender_local then Ok () else Error Diff_error.Duplicate
             else
-              match Map.find fee_payer_accounts (fee_payer cmd) with
+              match Map.find fee_payer_accounts fee_payer with
               | None ->
                   Error Diff_error.Fee_payer_account_not_found
               | Some account ->
@@ -1334,14 +1341,16 @@ struct
           type t = New_command | Rebroadcast
         end in
         let pool, add_results =
-          List.fold_map (Envelope.Incoming.data diff) ~init:t.pool
-            ~f:(fun pool cmd ->
+          List.fold_map cmds_with_fee_payers ~init:t.pool
+            ~f:(fun pool (cmd, fee_payer) ->
               let result =
-                let%bind.Result already_in_pool = check_command pool cmd in
+                let%bind.Result already_in_pool =
+                  check_command pool cmd fee_payer
+                in
                 let global_slot =
                   Indexed_pool.global_slot_since_genesis t.pool
                 in
-                let account = Map.find_exn fee_payer_accounts (fee_payer cmd) in
+                let account = Map.find_exn fee_payer_accounts fee_payer in
                 if already_in_pool then
                   Ok ((cmd, pool, Sequence.empty), Command_state.Rebroadcast)
                 else
