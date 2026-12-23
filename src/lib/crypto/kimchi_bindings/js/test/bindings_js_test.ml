@@ -1014,6 +1014,7 @@ let verification_evals_to_list
     ; foreign_field_add_comm : 'PolyComm option
     ; foreign_field_mul_comm : 'PolyComm option
     ; rot_comm : 'PolyComm option
+    ; lookup_gate_comm : 'PolyComm option
     } =
   let non_opt_comms =
     generic_comm :: psm_comm :: complete_add_comm :: mul_comm :: emul_comm
@@ -1027,6 +1028,7 @@ let verification_evals_to_list
     ; foreign_field_add_comm
     ; foreign_field_mul_comm
     ; rot_comm
+    ; lookup_gate_comm
     ]
   in
   List.map Option.some non_opt_comms @ opt_comms

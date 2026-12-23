@@ -74,15 +74,12 @@ module Plonk_types = struct
         ; foreign_field_mul_selector : 'a option
         ; xor_selector : 'a option
         ; rot_selector : 'a option
+        ; lookup_gate_selector : 'a option
         ; lookup_aggregation : 'a option
         ; lookup_table : 'a option
         ; lookup_sorted : ('a option, Nat.five) Vector.t
         ; runtime_lookup_table : 'a option
         ; runtime_lookup_table_selector : 'a option
-        ; xor_lookup_selector : 'a option
-        ; lookup_gate_lookup_selector : 'a option
-        ; range_check_lookup_selector : 'a option
-        ; foreign_field_mul_lookup_selector : 'a option
         }
     end
   end

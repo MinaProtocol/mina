@@ -245,15 +245,12 @@ module Evals : sig
       ; foreign_field_mul_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; xor_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; rot_selector : ('f, 'bool) Plonkish_prelude.Opt.t
+      ; lookup_gate_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_aggregation : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_sorted : ('f, 'bool) Plonkish_prelude.Opt.t Lookup_sorted_vec.t
       ; runtime_lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; xor_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; lookup_gate_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; range_check_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; foreign_field_mul_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       }
     [@@deriving fields]
 
@@ -295,15 +292,12 @@ module Evals : sig
     ; foreign_field_mul_selector : 'a option
     ; xor_selector : 'a option
     ; rot_selector : 'a option
+    ; lookup_gate_selector : 'a option
     ; lookup_aggregation : 'a option
     ; lookup_table : 'a option
     ; lookup_sorted : 'a option Lookup_sorted_vec.t
     ; runtime_lookup_table : 'a option
     ; runtime_lookup_table_selector : 'a option
-    ; xor_lookup_selector : 'a option
-    ; lookup_gate_lookup_selector : 'a option
-    ; range_check_lookup_selector : 'a option
-    ; foreign_field_mul_lookup_selector : 'a option
     }
 
   (** {4 Generic helpers} *)

@@ -72,15 +72,12 @@ type nonrec 'caml_f proof_evaluations =
   ; foreign_field_mul_selector : 'caml_f array point_evaluations option
   ; xor_selector : 'caml_f array point_evaluations option
   ; rot_selector : 'caml_f array point_evaluations option
+  ; lookup_gate_selector : 'caml_f array point_evaluations option
   ; lookup_aggregation : 'caml_f array point_evaluations option
   ; lookup_table : 'caml_f array point_evaluations option
   ; lookup_sorted : 'caml_f array point_evaluations option array
   ; runtime_lookup_table : 'caml_f array point_evaluations option
   ; runtime_lookup_table_selector : 'caml_f array point_evaluations option
-  ; xor_lookup_selector : 'caml_f array point_evaluations option
-  ; lookup_gate_lookup_selector : 'caml_f array point_evaluations option
-  ; range_check_lookup_selector : 'caml_f array point_evaluations option
-  ; foreign_field_mul_lookup_selector : 'caml_f array point_evaluations option
   }
 
 type nonrec 'caml_g poly_comm =
@@ -207,7 +204,6 @@ type nonrec column =
   | LookupSorted of int
   | LookupAggreg
   | LookupTable
-  | LookupKindIndex of lookup_pattern
   | LookupRuntimeSelector
   | LookupRuntimeTable
   | Index of gate_type
@@ -254,17 +250,9 @@ module VerifierIndex = struct
     type nonrec lookup_info =
       { max_per_row : int; max_joint_size : int; features : lookup_features }
 
-    type nonrec 't lookup_selectors =
-      { lookup : 't option
-      ; xor : 't option
-      ; range_check : 't option
-      ; ffmul : 't option
-      }
-
     type nonrec 'poly_comm t =
       { joint_lookup_used : bool
       ; lookup_table : 'poly_comm array
-      ; lookup_selectors : 'poly_comm lookup_selectors
       ; table_ids : 'poly_comm option
       ; lookup_info : lookup_info
       ; runtime_tables_selector : 'poly_comm option
@@ -288,6 +276,7 @@ module VerifierIndex = struct
     ; foreign_field_add_comm : 'poly_comm option
     ; foreign_field_mul_comm : 'poly_comm option
     ; rot_comm : 'poly_comm option
+    ; lookup_gate_comm : 'poly_comm option
     }
 
   type nonrec ('fr, 'srs, 'poly_comm) verifier_index =

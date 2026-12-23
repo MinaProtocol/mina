@@ -195,6 +195,8 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
         get_eval (Opt.value_exn e.xor_selector)
     | Index Rot64 ->
         get_eval (Opt.value_exn e.rot_selector)
+    | Index Lookup ->
+        get_eval (Opt.value_exn e.lookup_gate_selector)
     | Index i ->
         failwithf
           !"Index %{sexp:Scalars.Gate_type.t}\n\
@@ -211,14 +213,6 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
         get_eval (Opt.value_exn e.lookup_aggregation)
     | LookupRuntimeTable ->
         get_eval (Opt.value_exn e.runtime_lookup_table)
-    | LookupKindIndex Lookup ->
-        get_eval (Opt.value_exn e.lookup_gate_lookup_selector)
-    | LookupKindIndex Xor ->
-        get_eval (Opt.value_exn e.xor_lookup_selector)
-    | LookupKindIndex RangeCheck ->
-        get_eval (Opt.value_exn e.range_check_lookup_selector)
-    | LookupKindIndex ForeignFieldMul ->
-        get_eval (Opt.value_exn e.foreign_field_mul_lookup_selector)
     | LookupRuntimeSelector ->
         get_eval (Opt.value_exn e.runtime_lookup_table_selector)
     | Z ->

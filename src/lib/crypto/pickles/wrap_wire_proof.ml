@@ -122,15 +122,12 @@ module Evaluations = struct
     ; foreign_field_mul_selector = None
     ; xor_selector = None
     ; rot_selector = None
+    ; lookup_gate_selector = None
     ; lookup_aggregation = None
     ; lookup_table = None
     ; lookup_sorted = [ None; None; None; None; None ]
     ; runtime_lookup_table = None
     ; runtime_lookup_table_selector = None
-    ; xor_lookup_selector = None
-    ; lookup_gate_lookup_selector = None
-    ; range_check_lookup_selector = None
-    ; foreign_field_mul_lookup_selector = None
     }
 
   let of_kimchi
@@ -150,15 +147,12 @@ module Evaluations = struct
        ; foreign_field_mul_selector = _
        ; xor_selector = _
        ; rot_selector = _
+       ; lookup_gate_selector = _
        ; lookup_aggregation = _
        ; lookup_table = _
        ; lookup_sorted = _
        ; runtime_lookup_table = _
        ; runtime_lookup_table_selector = _
-       ; xor_lookup_selector = _
-       ; lookup_gate_lookup_selector = _
-       ; range_check_lookup_selector = _
-       ; foreign_field_mul_lookup_selector = _
        } :
         (Backend.Tock.Field.t array * Backend.Tock.Field.t array)
         Plonk_types.Evals.t ) : t =

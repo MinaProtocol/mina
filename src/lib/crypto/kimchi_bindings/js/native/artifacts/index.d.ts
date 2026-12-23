@@ -596,17 +596,9 @@ export interface WasmFpGate {
   coeffs: Array<number>
 }
 
-export interface WasmFpLookupSelectors {
-  xor?: NapiPolyComm
-  lookup?: NapiPolyComm
-  range_check?: NapiPolyComm
-  ffmul?: NapiPolyComm
-}
-
 export interface WasmFpLookupVerifierIndex {
   joint_lookup_used: boolean
   lookup_table: NapiVector<NapiPolyComm>
-  lookup_selectors: NapiLookupSelectors
   table_ids?: NapiPolyComm
   lookup_info: NapiLookupInfo
   runtime_tables_selector?: NapiPolyComm
@@ -627,6 +619,7 @@ export interface WasmFpPlonkVerificationEvals {
   foreign_field_add_comm?: NapiPolyComm
   foreign_field_mul_comm?: NapiPolyComm
   rot_comm?: NapiPolyComm
+  lookup_gate_comm?: NapiPolyComm
 }
 
 export interface WasmFpPlonkVerifierIndex {
@@ -664,15 +657,12 @@ export interface WasmFpProofEvaluationsObject {
   foreignFieldMulSelector?: NapiPointEvaluations
   xorSelector?: NapiPointEvaluations
   rotSelector?: NapiPointEvaluations
+  lookupGateSelector?: NapiPointEvaluations
   lookupAggregation?: NapiPointEvaluations
   lookupTable?: NapiPointEvaluations
   lookupSorted: NapiVector<NapiPointEvaluations | undefined | null>
   runtimeLookupTable?: NapiPointEvaluations
   runtimeLookupTableSelector?: NapiPointEvaluations
-  xorLookupSelector?: NapiPointEvaluations
-  lookupGateLookupSelector?: NapiPointEvaluations
-  rangeCheckLookupSelector?: NapiPointEvaluations
-  foreignFieldMulLookupSelector?: NapiPointEvaluations
 }
 
 export interface WasmFpRuntimeTable {
@@ -701,17 +691,9 @@ export interface WasmFqGate {
   coeffs: Array<number>
 }
 
-export interface WasmFqLookupSelectors {
-  xor?: NapiPolyComm
-  lookup?: NapiPolyComm
-  range_check?: NapiPolyComm
-  ffmul?: NapiPolyComm
-}
-
 export interface WasmFqLookupVerifierIndex {
   joint_lookup_used: boolean
   lookup_table: NapiVector<NapiPolyComm>
-  lookup_selectors: NapiLookupSelectors
   table_ids?: NapiPolyComm
   lookup_info: NapiLookupInfo
   runtime_tables_selector?: NapiPolyComm
@@ -732,6 +714,7 @@ export interface WasmFqPlonkVerificationEvals {
   foreign_field_add_comm?: NapiPolyComm
   foreign_field_mul_comm?: NapiPolyComm
   rot_comm?: NapiPolyComm
+  lookup_gate_comm?: NapiPolyComm
 }
 
 export interface WasmFqPlonkVerifierIndex {
@@ -769,15 +752,12 @@ export interface WasmFqProofEvaluationsObject {
   foreignFieldMulSelector?: NapiPointEvaluations
   xorSelector?: NapiPointEvaluations
   rotSelector?: NapiPointEvaluations
+  lookupGateSelector?: NapiPointEvaluations
   lookupAggregation?: NapiPointEvaluations
   lookupTable?: NapiPointEvaluations
   lookupSorted: NapiVector<NapiPointEvaluations | undefined | null>
   runtimeLookupTable?: NapiPointEvaluations
   runtimeLookupTableSelector?: NapiPointEvaluations
-  xorLookupSelector?: NapiPointEvaluations
-  lookupGateLookupSelector?: NapiPointEvaluations
-  rangeCheckLookupSelector?: NapiPointEvaluations
-  foreignFieldMulLookupSelector?: NapiPointEvaluations
 }
 
 export interface WasmFqRuntimeTable {

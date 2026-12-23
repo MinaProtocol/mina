@@ -260,16 +260,12 @@ module Make (Inputs : Inputs_intf) = struct
     ; foreign_field_add_comm = Option.map ~f:g t.evals.foreign_field_add_comm
     ; foreign_field_mul_comm = Option.map ~f:g t.evals.foreign_field_mul_comm
     ; rot_comm = Option.map ~f:g t.evals.rot_comm
+    ; lookup_gate_comm = Option.map ~f:g t.evals.lookup_gate_comm
     ; lookup_table_comm =
         Plonkish_prelude.Vector.init Plonk_types.Lookup_sorted_minus_1.n
           ~f:(fun i ->
             lookup (fun l -> Option.try_with (fun () -> l.lookup_table.(i))) )
     ; lookup_table_ids = lookup (fun l -> l.table_ids)
     ; runtime_tables_selector = lookup (fun l -> l.runtime_tables_selector)
-    ; lookup_selector_lookup = lookup (fun l -> l.lookup_selectors.lookup)
-    ; lookup_selector_xor = lookup (fun l -> l.lookup_selectors.xor)
-    ; lookup_selector_range_check =
-        lookup (fun l -> l.lookup_selectors.range_check)
-    ; lookup_selector_ffmul = lookup (fun l -> l.lookup_selectors.ffmul)
     }
 end
