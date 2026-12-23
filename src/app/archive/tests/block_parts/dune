@@ -1,8 +1,12 @@
+(copy_files
+ ../../../../lib/mina_block/tests/sample_precomputed_block.ml)
+
 (test
  (name main)
  (libraries
   alcotest
   archive_lib
+  block_time
   core_kernel
   currency
   genesis_constants

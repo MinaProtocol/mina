@@ -22,10 +22,7 @@ let main ~config_file ~output_file () =
         (Lazy.force (Precomputed_values.genesis_ledger precomputed_values))
   in
   let scheduled_time =
-    With_hash.data block |> Mina_block.header
-    |> Mina_block.Header.protocol_state
-    |> Mina_state.Protocol_state.blockchain_state
-    |> Mina_state.Blockchain_state.timestamp
+    precomputed_values.consensus_constants.genesis_state_timestamp
   in
   let precomputed =
     Mina_block.Precomputed.of_block ~logger

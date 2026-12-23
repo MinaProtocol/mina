@@ -233,15 +233,6 @@ let blockchain_state_perturbations =
               ~f:(fun (name, s) ->
                 ( "ledger_proof_statement." ^ name
                 , { bs with ledger_proof_statement = recorded s } ) ) ) )
-    ~timestamp:
-      (with_ ~reject:[]
-         ~accept:
-           [ ( "timestamp"
-             , { bs with
-                 timestamp =
-                   Block_time.add bs.timestamp (Block_time.Span.of_ms 1L)
-               } )
-           ] )
     ~body_reference:
       (with_ ~reject:[]
          ~accept:

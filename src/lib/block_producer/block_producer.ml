@@ -466,7 +466,7 @@ let create_internal_transition ~(block_data : Consensus.Data.Block_data.t)
 let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
     ~previous_protocol_state ~time_controller ~staged_ledger ~transactions
     ~get_completed_work ~logger ~(block_data : Consensus.Data.Block_data.t)
-    ~winner_pk ~scheduled_time ~log_block_creation ~block_reward_threshold
+    ~winner_pk ~log_block_creation ~block_reward_threshold
     ~zkapp_cmd_limit_hardcap ~slot_tx_end ~slot_chain_end ~signature_kind =
   let open Interruptible.Let_syntax in
   let global_slot_since_hard_fork =
@@ -582,16 +582,7 @@ let generate_next_state ~commit_id ~zkapp_cmd_limit ~constraint_constants
                     (Body.Stable.Latest.create diff_unwrapped)
                 in
                 let blockchain_state =
-                  (* We use the time of the beginning of the slot because if things
-                     are slower than expected, we may have entered the next slot and
-                     putting the **current** timestamp rather than the expected one
-                     will screw things up.
-
-                     [generate_transition] will log an error if the [current_time]
-                     has a different slot from the [scheduled_time]
-                  *)
-                  Blockchain_state.create_value ~timestamp:scheduled_time
-                    ~genesis_ledger_hash
+                  Blockchain_state.create_value ~genesis_ledger_hash
                     ~staged_ledger_hash:next_staged_ledger_hash
                     ~staged_total_supply ~pending_coinbase_stack_index
                     ~body_reference ~ledger_proof_statement
@@ -1127,8 +1118,8 @@ let produce ~genesis_breadcrumb ~context:(module Context : CONTEXT) ~prover
       let%bind () = cancellable_from_here ivar in
       [%log internal] "Generate_next_state" ;
       let%bind next_state_opt =
-        generate_next_state ~commit_id ~constraint_constants ~scheduled_time
-          ~block_data ~previous_protocol_state ~time_controller
+        generate_next_state ~commit_id ~constraint_constants ~block_data
+          ~previous_protocol_state ~time_controller
           ~staged_ledger:(Breadcrumb.staged_ledger crumb)
           ~transactions ~get_completed_work ~logger ~log_block_creation
           ~winner_pk:winner_pubkey ~block_reward_threshold

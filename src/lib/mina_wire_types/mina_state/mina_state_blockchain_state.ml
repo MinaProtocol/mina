@@ -3,7 +3,6 @@ module Poly = struct
     type ( 'staged_ledger_hash
          , 'snarked_ledger_hash
          , 'local_state
-         , 'time
          , 'body_reference
          , 'signed_amount
          , 'pending_coinbase_stack
@@ -25,7 +24,6 @@ module Poly = struct
           , 'local_state
           , 'length )
           Mina_state_snarked_ledger_state.Poly.V3.t
-      ; timestamp : 'time
       ; body_reference : 'body_reference
       }
   end
@@ -63,7 +61,6 @@ module Value = struct
       ( Mina_base.Staged_ledger_hash.V2.t
       , Mina_base.Frozen_ledger_hash.V1.t
       , Mina_state_local_state.V2.t
-      , Block_time.V1.t
       , Consensus.Body_reference.V1.t
       , Currency.Amount.V1.t
       , Mina_base.Pending_coinbase.Stack_versioned.V1.t

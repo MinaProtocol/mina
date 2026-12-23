@@ -498,9 +498,7 @@ module For_tests = struct
       in
       let staged_ledger_hash = Staged_ledger.hash transitioned_staged_ledger in
       let next_blockchain_state =
-        Blockchain_state.create_value
-          ~timestamp:(Block_time.now @@ Block_time.Controller.basic ~logger)
-          ~staged_ledger_hash ~staged_total_supply
+        Blockchain_state.create_value ~staged_ledger_hash ~staged_total_supply
           ~pending_coinbase_stack_index:
             ( Staged_ledger.pending_coinbase_collection
                 transitioned_staged_ledger
