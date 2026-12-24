@@ -171,7 +171,7 @@ let expand_deferred (type n most_recent_width) ~zk_rows
   Timer.clock __LOC__ ;
   let combined_inner_product_actual =
     Wrap.combined_inner_product ~env:tick_env ~plonk:tick_plonk_minimal
-      ~domain:tick_domain ~ft_eval1:evals.ft_eval1
+      ~ft_eval1:evals.ft_eval1
       ~actual_proofs_verified:(Nat.Add.create actual_proofs_verified)
       evals.evals ~old_bulletproof_challenges ~r ~xi ~zeta ~zetaw
   in

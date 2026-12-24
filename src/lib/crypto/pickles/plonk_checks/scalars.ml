@@ -38,6 +38,7 @@ module Env = struct
     ; mul : 'a -> 'a -> 'a
     ; pow : 'a * int -> 'a
     ; square : 'a -> 'a
+    ; zeta : 'a
     ; zk_polynomial : 'a
     ; omega_to_minus_zk_rows : 'a
     ; zeta_to_n_minus_1 : 'a
@@ -49,6 +50,7 @@ module Env = struct
     ; double : 'a -> 'a
     ; endo_coefficient : 'a
     ; mds : int * int -> 'a
+    ; permutation_shift : int -> 'a
     ; srs_length_log2 : int
     ; vanishes_on_zero_knowledge_and_previous_rows : 'a
     ; joint_combiner : 'a
@@ -60,7 +62,11 @@ module Env = struct
 end
 
 module type S = sig
+  (** The constant term, without the permutation argument. *)
   val constant_term : 'a Env.t -> 'a
+
+  (** The constant term of the permutation argument's main constraint. *)
+  val permutation_constant_term : 'a Env.t -> 'a
 
   val permutation_scalar : 'a Env.t -> 'a
 end
@@ -79,9 +85,11 @@ let interpret (type a) (env : a Env.t)
       ; alpha_pow
       ; endo_coefficient
       ; mds
+      ; permutation_shift
       ; beta
       ; gamma
       ; joint_combiner
+      ; zeta
       ; zk_polynomial
       ; vanishes_on_zero_knowledge_and_previous_rows
       ; unnormalized_lagrange_basis
@@ -126,6 +134,8 @@ let interpret (type a) (env : a Env.t)
           push endo_coefficient
       | Constant (Mds (row, col)) ->
           push (mds (row, col))
+      | Constant (PermutationShift i) ->
+          push (permutation_shift i)
       | Constant (Literal hex) ->
           push (field hex)
       | Challenge Alpha ->
@@ -144,6 +154,8 @@ let interpret (type a) (env : a Env.t)
           push vanishes_on_zero_knowledge_and_previous_rows
       | PermutationVanishingPolynomial ->
           push zk_polynomial
+      | Identity ->
+          push zeta
       | UnnormalizedLagrangeBasis (zk_rows, offset) ->
           push (unnormalized_lagrange_basis (zk_rows, offset))
       | Pow n ->
@@ -215,33 +227,39 @@ let tock_feature_flags : Kimchi_types.feature_flags option =
         }
     }
 
-let constant_term_and_permutation_scalar (constant_term, index_terms) =
+let terms (constant_term, permutation_constant_term, index_terms) =
   match index_terms with
   | [| ("Permutation(6)", permutation_scalar) |] ->
-      (constant_term, permutation_scalar)
+      (constant_term, permutation_constant_term, permutation_scalar)
   | _ ->
       failwith "Scalars: expected Permutation(6) to be the only index term"
 
 let tick_tokens =
   lazy
-    (constant_term_and_permutation_scalar
+    (terms
        (Kimchi_bindings.Protocol.Linearization.fp_linearization_tokens
           tick_feature_flags ) )
 
 let tock_tokens =
   lazy
-    (constant_term_and_permutation_scalar
+    (terms
        (Kimchi_bindings.Protocol.Linearization.fq_linearization_tokens
           tock_feature_flags ) )
 
 module Tick : S = struct
-  let constant_term env = interpret env (fst (Lazy.force tick_tokens))
+  let constant_term env = interpret env (fst3 (Lazy.force tick_tokens))
 
-  let permutation_scalar env = interpret env (snd (Lazy.force tick_tokens))
+  let permutation_constant_term env =
+    interpret env (snd3 (Lazy.force tick_tokens))
+
+  let permutation_scalar env = interpret env (trd3 (Lazy.force tick_tokens))
 end
 
 module Tock : S = struct
-  let constant_term env = interpret env (fst (Lazy.force tock_tokens))
+  let constant_term env = interpret env (fst3 (Lazy.force tock_tokens))
 
-  let permutation_scalar env = interpret env (snd (Lazy.force tock_tokens))
+  let permutation_constant_term env =
+    interpret env (snd3 (Lazy.force tock_tokens))
+
+  let permutation_scalar env = interpret env (trd3 (Lazy.force tock_tokens))
 end
