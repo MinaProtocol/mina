@@ -131,6 +131,30 @@ let find_ledger_below_root t ledger_hash =
   List.find t.masks_below_root ~f:(fun mask ->
       Ledger_hash.equal (Ledger.merkle_root mask) ledger_hash )
 
+(* The root is skipped: its snarked layers were moved below the root when it
+   became the root, and some may since have been committed. *)
+let find_snarked_ledger_above_root t ledger_hash =
+  Hashtbl.data t.table
+  |> List.find_map ~f:(fun { breadcrumb; _ } ->
+         if State_hash.equal (Breadcrumb.state_hash breadcrumb) t.root then None
+         else
+           Staged_ledger.snarked_ledgers_below
+             (Breadcrumb.staged_ledger breadcrumb)
+           |> List.find_map ~f:(fun layer ->
+                  let ledger =
+                    Mina_ledger.Immutable_ledger.unsafe_to_ledger layer
+                  in
+                  Option.some_if
+                    (Ledger_hash.equal (Ledger.merkle_root ledger) ledger_hash)
+                    ledger ) )
+
+let find_snarked_ledger t ledger_hash =
+  match find_ledger_below_root t ledger_hash with
+  | Some ledger ->
+      Some ledger
+  | None ->
+      find_snarked_ledger_above_root t ledger_hash
+
 let root t = find_exn ~message:"root" t t.root
 
 let protocol_states_for_root_scan_state t =
@@ -1034,7 +1058,7 @@ module For_tests = struct
            ignore (Unix.waitpid process_info.pid : Unix.Exit_or_signal.t) ) ;
        dir )
 
-  let create_frontier ~epoch_ledger_backing_type () =
+  let create_frontier ?(max_length = max_length) ~epoch_ledger_backing_type () =
     let open Core in
     let open Async.Deferred.Let_syntax in
     let epoch_ledger_location =
