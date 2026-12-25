@@ -4976,139 +4976,277 @@ let run pool reader ~proof_cache_db ~genesis_constants ~constraint_constants
 (** See genesis_accounts.ml. *)
 module Genesis_accounts = Genesis_accounts
 
-(* [add_genesis_accounts] is called when starting the archive process *)
-let add_genesis_accounts ~logger ~(runtime_config_opt : Runtime_config.t option)
-    ~(genesis_constants : Genesis_constants.t) ~chunks_length
-    ~(constraint_constants : Genesis_constants.Constraint_constants.t) pool =
-  match runtime_config_opt with
-  | None ->
+(* [precomputed_values_of_config] builds the precomputed values of the
+   runtime config. Both genesis writers use it. *)
+let precomputed_values_of_config ~logger ~(runtime_config : Runtime_config.t)
+    ~(genesis_constants : Genesis_constants.t)
+    ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
+  let (module G) = Genesis_constants.profiled () in
+  match%map
+    Genesis_ledger_helper.init_from_config_file ~logger
+      ~proof_level:G.proof_level ~genesis_constants ~constraint_constants
+      runtime_config ~cli_proof_level:None
+  with
+  | Ok precomputed_values ->
+      precomputed_values
+  | Error err ->
+      failwithf "Could not get precomputed values, error: %s"
+        (Error.to_string_hum err) ()
+
+(* [genesis_height_of] is the blockchain length of the genesis block, the
+   height that genesis_accounts rows are keyed by. *)
+let genesis_height_of ~precomputed_values =
+  let With_hash.{ data = block; _ }, _ =
+    Mina_block.genesis ~precomputed_values
+  in
+  Mina_block.blockchain_length block
+  |> Mina_numbers.Length.to_uint32 |> Unsigned.UInt32.to_int64
+
+(* The genesis block of [precomputed_values]. *)
+let genesis_block_of ~precomputed_values =
+  fst (Mina_block.genesis ~precomputed_values)
+
+(* [check_genesis_ledger_hash] stops the archive when the archived genesis
+   block [block] does not carry the ledger hash of the config's genesis
+   ledger. *)
+let check_genesis_ledger_hash ~config_file_values (block : Block.t) =
+  let expected =
+    Precomputed_values.genesis_ledger config_file_values
+    |> Lazy.force |> Mina_ledger.Ledger.merkle_root
+  in
+  if
+    not
+      (Ledger_hash.equal expected
+         (Ledger_hash.of_base58_check_exn block.ledger_hash) )
+  then
+    failwithf
+      "The archived genesis block %s has ledger hash %s, the genesis ledger of \
+       --config-file has %s"
+      block.state_hash block.ledger_hash
+      (Ledger_hash.to_base58_check expected)
+      ()
+
+(* [check_genesis_canonical] stops the archive when the archived genesis
+   block [block] is not canonical, which the archive never stores. *)
+let check_genesis_canonical (block : Block.t) =
+  match Chain_status.of_string block.chain_status with
+  | Canonical ->
+      ()
+  | (Orphaned | Pending) as status ->
+      failwithf
+        "The archived genesis block %s is %s, not canonical: the archive \
+         stores a genesis block as canonical, so the database was changed by \
+         hand or by an import; fix it before starting"
+        block.state_hash
+        (Chain_status.to_string status)
+        ()
+
+(* [add_genesis_block] makes sure the genesis block of --config-file
+   ([config_file_values]) is in the archive, as the daemon would store it:
+   canonical, with the config's genesis ledger hash. It inserts the block
+   when it is missing, and stops the archive when the database holds
+   something else: another genesis block at that height, a different ledger
+   hash, this one not canonical. Returns the block's id. *)
+let add_genesis_block ~logger ~config_file_values pool =
+  let genesis_block = genesis_block_of ~precomputed_values:config_file_values in
+  let state_hash =
+    State_hash.With_state_hashes.state_hash genesis_block
+    |> State_hash.to_base58_check
+  in
+  let genesis_height =
+    genesis_height_of ~precomputed_values:config_file_values
+  in
+  let metadata =
+    [ ("state_hash", `String state_hash)
+    ; ("height", `String (Int64.to_string genesis_height))
+    ]
+  in
+  let store (module Conn : CONNECTION) =
+    let open Deferred.Result.Let_syntax in
+    match%bind
+      Genesis_block_sql.other_geneses (module Conn) ~genesis_height ~state_hash
+    with
+    | _ :: _ as others ->
+        return (`Other_geneses others)
+    | [] ->
+        let%bind id =
+          Block.add_if_doesn't_exist
+            (module Conn)
+            ~logger
+            ~constraint_constants:config_file_values.constraint_constants
+            genesis_block ~accounts_accessed:[] ~accounts_created:[]
+        in
+        let%map block = Block.load (module Conn) ~id in
+        `Stored (id, block)
+  in
+  match%map Pool.use store pool with
+  | Error e ->
+      failwithf "Could not store the genesis block %s: %s" state_hash
+        (Caqti_error.show e) ()
+  | Ok (`Other_geneses others) ->
+      failwithf
+        "The archive has another genesis block at height %Ld (%s), not %s: \
+         --config-file is not the config of this archive's chain"
+        genesis_height
+        (String.concat ~sep:", " others)
+        state_hash ()
+  | Ok (`Stored (id, block)) ->
+      check_genesis_ledger_hash ~config_file_values block ;
+      check_genesis_canonical block ;
+      [%log info] "The genesis block is in the archive" ~metadata ;
+      id
+
+(* [add_genesis_ledger] is called when starting the archive process with
+   --config-file. It writes the genesis ledger to genesis_accounts, at the
+   height of the genesis block, instead of to accounts_accessed; a write that
+   was interrupted is resumed. The genesis block must be stored first
+   ({!add_genesis_block}). *)
+let add_genesis_ledger ~logger ~config_file_values ~chunks_length pool =
+  let genesis_height =
+    genesis_height_of ~precomputed_values:config_file_values
+  in
+  let%bind accounts =
+    Precomputed_values.genesis_ledger config_file_values
+    |> Lazy.force |> Mina_ledger.Ledger.to_list
+  in
+  let metadata = [ ("height", `String (Int64.to_string genesis_height)) ] in
+  match%bind
+    Pool.use
+      (fun (module Conn : CONNECTION) ->
+        Genesis_accounts.add ~chunk_size:chunks_length
+          (module Conn)
+          ~genesis_height accounts )
+      pool
+  with
+  | Error e ->
+      failwithf "Could not write genesis accounts: %s" (Caqti_error.show e) ()
+  | Ok `No_table ->
+      failwith
+        "The archive database has no genesis_accounts table; run upgrade.sql, \
+         or pass --legacy-genesis-accounts to write accounts_accessed"
+  | Ok `Already_loaded ->
+      [%log info] "The genesis ledger at height $height is already written"
+        ~metadata ;
       Deferred.unit
-  | Some runtime_config -> (
-      let (module G) = Genesis_constants.profiled () in
-      let%bind precomputed_values =
-        match%map
-          Genesis_ledger_helper.init_from_config_file ~logger
-            ~proof_level:G.proof_level ~genesis_constants ~constraint_constants
-            runtime_config ~cli_proof_level:None
-        with
-        | Ok precomputed_values ->
-            precomputed_values
-        | Error err ->
-            failwithf "Could not get precomputed values, error: %s"
-              (Error.to_string_hum err) ()
-      in
-      let ledger =
-        Precomputed_values.genesis_ledger precomputed_values |> Lazy.force
-      in
-      let%bind account_ids =
-        let%map account_id_set = Mina_ledger.Ledger.accounts ledger in
-        Account_id.Set.to_list account_id_set
-      in
-      let genesis_block =
-        let With_hash.{ data = block; hash = the_hash }, _ =
-          Mina_block.genesis ~precomputed_values
-        in
-        With_hash.{ data = block; hash = the_hash }
-      in
-      (* NOTE: it's fine for accounts_accessed to be added non-atomically.
-         Since we're bootstrapping, I guess? *)
-      (* TODO: figure out whether we need to add genesis accounts to accounts_created *)
-      let add_accounts () =
-        let%bind.Deferred.Result ledger_hash, genesis_block_id =
-          Mina_caqti.Pool.use
-            (fun (module Conn : Mina_caqti.CONNECTION) ->
-              let%bind.Deferred.Result genesis_block_id =
-                Block.add_if_doesn't_exist
-                  (module Conn)
-                  ~logger
-                  ~constraint_constants:precomputed_values.constraint_constants
-                  genesis_block ~accounts_accessed:[] ~accounts_created:[]
-              in
-              let%bind.Deferred.Result { ledger_hash; _ } =
-                Block.load (module Conn) ~id:genesis_block_id
-              in
-              return (Ok (ledger_hash, genesis_block_id)) )
-            pool
-        in
-        let db_ledger_hash = Ledger_hash.of_base58_check_exn ledger_hash in
-        let actual_ledger_hash = Mina_ledger.Ledger.merkle_root ledger in
-        if Ledger_hash.equal db_ledger_hash actual_ledger_hash then
-          [%log info]
-            "Archived genesis block ledger hash equals actual genesis ledger \
-             hash"
-            ~metadata:
-              [ ("ledger_hash", Ledger_hash.to_yojson actual_ledger_hash) ]
-        else (
-          [%log error]
-            "Archived genesis block ledger hash different than actual genesis \
-             ledger hash"
-            ~metadata:
-              [ ("archived_ledger_hash", Ledger_hash.to_yojson db_ledger_hash)
-              ; ("actual_ledger_hash", Ledger_hash.to_yojson actual_ledger_hash)
-              ] ;
-          exit 1 ) ;
-        let open Deferred.Let_syntax in
-        let genesis_accounts_count = List.length account_ids in
-        [%log info] "Archiving genesis accounts"
-          ~metadata:[ ("count", `Int genesis_accounts_count) ] ;
+  | Ok (`Mismatch mismatch) ->
+      let msg = Genesis_accounts.mismatch_message ~genesis_height mismatch in
+      [%log fatal] "$error" ~metadata:(("error", `String msg) :: metadata) ;
+      failwith msg
+  | Ok (`Added (count, resumed_after)) ->
+      [%log info]
+        "Wrote $count genesis ledger accounts at height $height, after \
+         $resumed_after written before"
+        ~metadata:
+          ( metadata
+          @ [ ("count", `Int count); ("resumed_after", `Int resumed_after) ] ) ;
+      Deferred.unit
 
-        let acccount_with_index_of_id ~ledger acct_id =
-          match Mina_ledger.Ledger.location_of_account ledger acct_id with
+(* [add_genesis_accounts] writes the genesis ledger of [precomputed_values]
+   to accounts_accessed, on the genesis block [genesis_block_id], as archives
+   before 5.0.0 did (--legacy-genesis-accounts). The genesis block must be
+   stored first ({!add_genesis_block}). *)
+let add_genesis_accounts ~logger ~(precomputed_values : Precomputed_values.t)
+    ~genesis_block_id ~chunks_length pool =
+  let ledger =
+    Precomputed_values.genesis_ledger precomputed_values |> Lazy.force
+  in
+  let%bind account_ids =
+    let%map account_id_set = Mina_ledger.Ledger.accounts ledger in
+    Account_id.Set.to_list account_id_set
+  in
+  (* NOTE: it's fine for accounts_accessed to be added non-atomically.
+     Since we're bootstrapping, I guess? *)
+  (* TODO: figure out whether we need to add genesis accounts to accounts_created *)
+  let add_accounts () =
+    let genesis_accounts_count = List.length account_ids in
+    [%log info] "Archiving genesis accounts"
+      ~metadata:[ ("count", `Int genesis_accounts_count) ] ;
+
+    let acccount_with_index_of_id ~ledger acct_id =
+      match Mina_ledger.Ledger.location_of_account ledger acct_id with
+      | None ->
+          [%log error] "Could not get location for account"
+            ~metadata:[ ("account_id", Account_id.to_yojson acct_id) ] ;
+          failwith "Could not get location for genesis account"
+      | Some loc -> (
+          let index = Mina_ledger.Ledger.index_of_account_exn ledger acct_id in
+          match Mina_ledger.Ledger.get ledger loc with
           | None ->
-              [%log error] "Could not get location for account"
+              [%log error] "Could not get account, given a location"
                 ~metadata:[ ("account_id", Account_id.to_yojson acct_id) ] ;
-              failwith "Could not get location for genesis account"
-          | Some loc -> (
-              let index =
-                Mina_ledger.Ledger.index_of_account_exn ledger acct_id
-              in
-              match Mina_ledger.Ledger.get ledger loc with
-              | None ->
-                  [%log error] "Could not get account, given a location"
-                    ~metadata:[ ("account_id", Account_id.to_yojson acct_id) ] ;
-                  failwith "Could not get genesis account, given a location"
-              | Some acct ->
-                  (index, acct) )
-        in
-        let%bind list_of_results =
-          List.map account_ids ~f:(fun acct_id ->
-              acccount_with_index_of_id ~ledger acct_id )
-          |> List.chunks_of ~length:chunks_length
-          |> Deferred.List.mapi ~f:(fun i batch ->
-                 match%bind
-                   Pool.use
-                     (fun (module Conn : CONNECTION) ->
-                       Accounts_accessed.add_accounts_if_don't_exist
-                         (module Conn)
-                         genesis_block_id batch )
-                     pool
-                 with
-                 | Ok _ ->
-                     [%log trace] "Archived batch of account %d of %d"
-                       (i * chunks_length) genesis_accounts_count ;
-                     return (Result.Ok ())
-                 | Error err ->
-                     [%log error] "Could not add batch of genesis account"
-                       ~metadata:
-                         [ ("batch number", `Int i)
-                         ; ("error", `String (Caqti_error.show err))
-                         ] ;
-                     return (Result.Error err) )
-        in
+              failwith "Could not get genesis account, given a location"
+          | Some acct ->
+              (index, acct) )
+    in
+    let%bind list_of_results =
+      List.map account_ids ~f:(fun acct_id ->
+          acccount_with_index_of_id ~ledger acct_id )
+      |> List.chunks_of ~length:chunks_length
+      |> Deferred.List.mapi ~f:(fun i batch ->
+             match%bind
+               Pool.use
+                 (fun (module Conn : CONNECTION) ->
+                   Accounts_accessed.add_accounts_if_don't_exist
+                     (module Conn)
+                     genesis_block_id batch )
+                 pool
+             with
+             | Ok _ ->
+                 [%log trace] "Archived batch of account %d of %d"
+                   (i * chunks_length) genesis_accounts_count ;
+                 return (Result.Ok ())
+             | Error err ->
+                 [%log error] "Could not add batch of genesis account"
+                   ~metadata:
+                     [ ("batch number", `Int i)
+                     ; ("error", `String (Caqti_error.show err))
+                     ] ;
+                 return (Result.Error err) )
+    in
 
-        return
-          ( List.find list_of_results ~f:(fun result -> Result.is_error result)
-          |> Option.value ~default:(Result.Ok ()) )
+    return
+      ( List.find list_of_results ~f:(fun result -> Result.is_error result)
+      |> Option.value ~default:(Result.Ok ()) )
+  in
+  match%map
+    retry ~f:add_accounts ~logger ~error_str:"add_genesis_accounts" 3
+  with
+  | Error e ->
+      [%log warn] "genesis accounts could not be added"
+        ~metadata:[ ("error", `String (Caqti_error.show e)) ] ;
+      failwith "Failed to add genesis accounts"
+  | Ok () ->
+      ()
+
+(* [add_genesis_ledger_accounts] writes the accounts of the genesis ledger of
+   --config-file: to genesis_accounts, or with [legacy_genesis_accounts] to
+   accounts_accessed of the genesis block [genesis_block_id], as archives
+   before 5.0.0 did. *)
+let add_genesis_ledger_accounts ~logger ~chunks_length ~config_file_values
+    ~genesis_block_id ~legacy_genesis_accounts pool =
+  if legacy_genesis_accounts then
+    add_genesis_accounts ~logger ~precomputed_values:config_file_values
+      ~genesis_block_id ~chunks_length pool
+  else add_genesis_ledger ~logger ~config_file_values ~chunks_length pool
+
+(* [genesis_at_startup] is what the archive does with --config-file before it
+   takes blocks: store the config's genesis block, then write its genesis
+   ledger's accounts. [config_file] is the precomputed values of the runtime
+   config. *)
+let genesis_at_startup ~logger ~chunks_length ~config_file
+    ~legacy_genesis_accounts pool =
+  match config_file with
+  | None ->
+      if legacy_genesis_accounts then
+        [%log warn]
+          "--legacy-genesis-accounts has no effect without --config-file" ;
+      Deferred.unit
+  | Some config_file_values ->
+      let%bind genesis_block_id =
+        add_genesis_block ~logger ~config_file_values pool
       in
-      match%map
-        retry ~f:add_accounts ~logger ~error_str:"add_genesis_accounts" 3
-      with
-      | Error e ->
-          [%log warn] "genesis accounts could not be added"
-            ~metadata:[ ("error", `String (Caqti_error.show e)) ] ;
-          failwith "Failed to add genesis accounts"
-      | Ok () ->
-          () )
+      add_genesis_ledger_accounts ~logger ~chunks_length ~config_file_values
+        ~genesis_block_id ~legacy_genesis_accounts pool
 
 (* The metrics server is created before the RPC handlers are installed, rather
    than alongside the polling loop that fills the gauges, because the handlers
@@ -5152,7 +5290,7 @@ let setup_server ~proof_cache_db ~(genesis_constants : Genesis_constants.t)
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
     ~metrics_server_port ~logger ~postgres_address ~server_port ~chunks_length
     ~delete_older_than ~runtime_config_opt ~missing_blocks_width ~signature_kind
-    =
+    ~legacy_genesis_accounts =
   let%bind metric_server = create_metrics_server ~logger ~metrics_server_port in
   let where_to_listen =
     Async.Tcp.Where_to_listen.bind_to All_addresses (On_port server_port)
@@ -5215,9 +5353,20 @@ let setup_server ~proof_cache_db ~(genesis_constants : Genesis_constants.t)
         ~metadata:[ ("error", `String (Caqti_error.show e)) ] ;
       Deferred.unit
   | Ok pool ->
+      let%bind config_file =
+        match runtime_config_opt with
+        | None ->
+            return None
+        | Some runtime_config ->
+            let%map config_file_values =
+              precomputed_values_of_config ~logger ~runtime_config
+                ~genesis_constants ~constraint_constants
+            in
+            Some config_file_values
+      in
       let%bind () =
-        add_genesis_accounts pool ~logger ~genesis_constants
-          ~constraint_constants ~runtime_config_opt ~chunks_length
+        genesis_at_startup ~logger ~chunks_length ~config_file
+          ~legacy_genesis_accounts pool
       in
       run ~proof_cache_db ~constraint_constants ~genesis_constants pool reader
         ~logger ~delete_older_than
