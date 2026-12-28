@@ -21,23 +21,21 @@ else \
   sed -i 's/http:\/\//https:\/\//g' /etc/apt/sources.list.d/debian.sources; \
 fi
 
-# --- Dependencies across many platforms
+# --- Tools the start scripts and the postgres install below use
+# - curl: genesis ledger and archive dump downloads, the postgres repo key
+# - gnupg2: apt-key, for the postgres repo key
+# - jq: the demo entrypoint and the hardfork config scripts
+# - procps: pkill in the start scripts
+# - sudo: runs psql as the postgres user in init-db.sh
 RUN apt-get update --quiet --yes \
     && apt-get upgrade --quiet --yes \
     && apt-get install --quiet --yes --no-install-recommends \
-    apt-utils \
-    apt-transport-https \
-    bc \
     curl \
-    build-essential \
-    dnsutils \
-    gettext \
     gnupg2 \
     libgmp10 \
     libgomp1 \
     tzdata \
     jq \
-    git \
     sudo \
     procps \
     && rm -rf /var/lib/apt/lists/*
