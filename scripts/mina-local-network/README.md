@@ -309,6 +309,7 @@ For faster testing with reduced resource usage, use the `lightnet` build profile
 - Fish: `FISH_START_PORT` + i*6 + [0-5]
 - Nodes: `NODE_START_PORT` + i*6 + [0-5]
 - Snark Coordinator: `SNARK_COORDINATOR_PORT` + [0-5]
+- Admin GraphQL server of each daemon: its first port + 10000 (e.g., seed:13000)
 
 ### Account Management
 

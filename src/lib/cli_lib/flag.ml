@@ -133,6 +133,8 @@ module Port = struct
 
   let default_archive = default_rest + 1
 
+  let default_admin_graphql = 3089
+
   let default_libp2p = 8302
 
   let of_raw raw =
@@ -163,6 +165,12 @@ module Port = struct
     let rest_server =
       create ~name:"--rest-port" ~aliases:[ "rest-port" ] ~default:default_rest
         "local REST-server for daemon interaction"
+
+    let admin_graphql_server =
+      create ~name:"--admin-graphql-port" ~aliases:[ "admin-graphql-port" ]
+        ~default:default_admin_graphql
+        "local GraphQL-server for operations that change the node's settings \
+         or use its keys"
 
     let limited_graphql_server =
       create_optional ~name:"--limited-graphql-port"
@@ -277,6 +285,17 @@ module Uri = struct
       create ~name:"--rest-server" ~aliases:[ "rest-server" ]
         ~arg_type:(arg_type ~path:"graphql") doc_builder
         (Resolve_with_default default)
+
+    let default_admin = Port.to_uri ~path:"graphql" Port.default_admin_graphql
+
+    (* The same flag as [rest_graphql], since the REST server also has the admin
+       operations. *)
+    let admin_graphql =
+      create ~name:"--rest-server" ~aliases:[ "rest-server" ]
+        ~arg_type:(arg_type ~path:"graphql")
+        (Doc_builder.create ~display:to_string "URI/LOCALHOST-PORT"
+           "admin graphql server of the daemon" )
+        (Resolve_with_default default_admin)
 
     let rest_graphql_opt =
       create ~name:"--rest-server" ~aliases:[ "rest-server" ]

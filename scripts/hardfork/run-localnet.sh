@@ -162,6 +162,12 @@ if [[ "$GENESIS_LEDGER_DIR" != "" ]]; then
   NODE_ARGS_2+=( --genesis-ledger-dir "$PWD/localnet/genesis_2" )
 fi
 
+# Older binaries do not have this flag
+if [[ "$("$MINA_EXE" daemon -help 2>&1)" == *--admin-graphql-port* ]]; then
+  NODE_ARGS_1+=( --admin-graphql-port 10304 )
+  NODE_ARGS_2+=( --admin-graphql-port 10314 )
+fi
+
 # Clean runtime directories
 rm -Rf localnet/runtime_1 localnet/runtime_2
 

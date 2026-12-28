@@ -45,3 +45,8 @@ let graphql_init ~f arg_flag =
   let open Command.Param.Applicative_infix in
   Command.Param.return (fun rest_uri arg () -> f rest_uri arg)
   <*> Flag.Uri.Client.rest_graphql <*> arg_flag
+
+let admin_graphql_init ~f arg_flag =
+  let open Command.Param.Applicative_infix in
+  Command.Param.return (fun admin_uri arg () -> f admin_uri arg)
+  <*> Flag.Uri.Client.admin_graphql <*> arg_flag

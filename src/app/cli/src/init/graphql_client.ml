@@ -11,6 +11,24 @@ let run_exn ~f query_obj (uri : Uri.t Cli_lib.Flag.Types.with_name) =
   match%bind f query_obj uri.value with
   | Ok r ->
       Deferred.return r
+  | Error (`Failed_request e)
+    when Uri.equal uri.value Cli_lib.Flag.Uri.Client.default_admin ->
+      eprintf
+        "Error: This command needs the daemon's admin GraphQL server, and its \
+         request to %s failed:\n\
+        \  %s\n\
+         - The daemon might not be running, or it might still be starting. See \
+         its logs for details.\n\
+         - This server only accepts connections from the machine that the \
+         daemon runs on. Run `mina client` there.\n\
+         - If the daemon was started with another `--admin-graphql-port`, add \
+         flag %s with that port.\n\
+         - Older daemons do not have this server. Add flag %s with the \
+         daemon's `--rest-port` (default: %d).\n\
+         %!"
+        (Uri.to_string uri.value) e uri.name uri.name
+        Cli_lib.Flag.Port.default_rest ;
+      exit 17
   | Error (`Failed_request e) ->
       eprintf
         "Error: Unable to connect to Mina daemon.\n\
