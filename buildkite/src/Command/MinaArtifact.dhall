@@ -398,6 +398,11 @@ let build_artifacts
                                                                             spec.debVersion} ${CacheVariant.segment
                                                                                                  spec.buildFlags
                                                                                                  spec.arch}"
+                      , Cmd.run
+                          "./buildkite/scripts/release/write_build_record.sh packaging ${DebianVersions.lowerName
+                                                                                           spec.debVersion} ${CacheVariant.segment
+                                                                                                                spec.buildFlags
+                                                                                                                spec.arch}"
                       , appsCacheWrite
                       ]
                 , label = "Debian: Build ${labelSuffix spec}"
@@ -478,6 +483,10 @@ let build_apps
                           "./buildkite/scripts/apps/write_build_manifest_to_cache.sh ${DebianVersions.lowerName
                                                                                          spec.debVersion} ${appsSpecTreeVariant
                                                                                                               spec}"
+                      , Cmd.run
+                          "./buildkite/scripts/release/write_build_record.sh binaries ${DebianVersions.lowerName
+                                                                                          spec.debVersion} ${appsSpecVariant
+                                                                                                               spec}"
                       ]
                 , label = "Build apps: ${appsLabelSuffix spec}"
                 , key = "build-apps"
@@ -591,6 +600,11 @@ let build_debian
                                                                         spec.debVersion} ${CacheVariant.segment
                                                                                              spec.buildFlags
                                                                                              spec.arch}"
+                  , Cmd.run
+                      "./buildkite/scripts/release/write_build_record.sh packaging ${DebianVersions.lowerName
+                                                                                       spec.debVersion} ${CacheVariant.segment
+                                                                                                            spec.buildFlags
+                                                                                                            spec.arch}"
                   ]
             , label = "Debian: Build ${labelSuffix spec}"
             , key = "build-deb-pkg${Optional/default Text "" spec.suffix}"
