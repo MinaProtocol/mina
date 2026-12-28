@@ -1,5 +1,7 @@
 open Core_kernel
 
+exception Lookup_keys_format_mismatch = Lookup_keys.Format_mismatch
+
 module Make (Inputs : Intf.Inputs.DATABASE) = struct
   (* The max depth of a merkle tree can never be greater than 253,
      due to the way we encode locations. *)
@@ -44,6 +46,36 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
 
   let depth t = t.depth
 
+  let lookup_keys_format_location =
+    Location.build_generic (Bigstring.of_string "lookup_keys_format")
+
+  let last_account_location_location =
+    Location.build_generic (Bigstring.of_string "last_account_location")
+
+  (** Check that the lookup keys in [kvdb] are in the format of
+      [Lookup_keys], recording that they are if [kvdb] holds none yet. *)
+  let check_lookup_keys_format ~depth kvdb =
+    let key location = Location.serialize ~ledger_depth:depth location in
+    let found =
+      Kvdb.get kvdb ~key:(key lookup_keys_format_location)
+      |> Option.map ~f:Bigstring.to_string
+    in
+    let is_empty () =
+      Option.is_none (Kvdb.get kvdb ~key:(key last_account_location_location))
+    in
+    match (found, Lookup_keys.format) with
+    | None, None ->
+        ()
+    | Some found, Some expected when String.equal found expected ->
+        ()
+    | None, Some expected when is_empty () ->
+        Kvdb.set kvdb
+          ~key:(key lookup_keys_format_location)
+          ~data:(Bigstring.of_string expected)
+    | found, expected ->
+        Kvdb.close kvdb ;
+        raise (Lookup_keys_format_mismatch { expected; found })
+
   let create ?directory_name ?(fresh = false) ~depth () =
     let open Core in
     (* for ^/ and Unix below *)
@@ -62,6 +94,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
     if fresh then Mina_stdlib_unix.File_system.rmrf directory ;
     Unix.mkdir_p directory ;
     let kvdb = Kvdb.create directory in
+    check_lookup_keys_format ~depth kvdb ;
     { uuid
     ; kvdb
     ; depth
@@ -87,8 +120,12 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
     Kvdb.close kvdb ;
     Async.Ivar.fill_if_empty detached_parent_signal ()
 
-  let detached_signal { detached_parent_signal; _ } =
-    Async.Ivar.read detached_parent_signal
+  let is_attached { detached_parent_signal; _ } =
+    not (Async.Ivar.is_full detached_parent_signal)
+
+  let level _ = 0
+
+  let handle_mutations _ = ()
 
   let with_ledger ~depth ~f =
     let t = create ~depth () in
@@ -188,13 +225,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         we can find the account location associated with that key.
     *)
     let build_location account_id =
-      Location.build_generic
-        (Bigstring.of_string
-           ( "$"
-           ^ Format.sprintf
-               !"%{sexp: Key.t}!%{sexp: Token_id.t}"
-               (Account_id.public_key account_id)
-               (Account_id.token_id account_id) ) )
+      Location.build_generic (Lookup_keys.account_location account_id)
 
     let serialize_kv ~ledger_depth (aid, location) =
       ( Location.serialize ~ledger_depth @@ build_location aid
@@ -232,8 +263,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         ~key_data_pairs:
           (set_batch_create ~ledger_depth:mdb.depth keys_to_locations)
 
-    let last_location_key () =
-      Location.build_generic (Bigstring.of_string "last_account_location")
+    let last_location_key () = last_account_location_location
 
     let serialize_last_account_kv ~ledger_depth (location, last_account_location)
         =
@@ -304,9 +334,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       (* Map token IDs to the owning account *)
 
       let build_location token_id =
-        Location.build_generic
-          (Bigstring.of_string
-             (Format.sprintf !"$tid!%{sexp: Token_id.t}" token_id) )
+        Location.build_generic (Lookup_keys.token_owner token_id)
 
       let serialize_kv ~ledger_depth ((tid : Token_id.t), (aid : Account_id.t))
           =
@@ -348,9 +376,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       let _iteri t ~f = foldi t ~init:() ~f:(fun ~key ~data () -> f ~key ~data)
     end
 
-    let build_location pk =
-      Location.build_generic
-        (Bigstring.of_string (Format.sprintf !"$tids!%{sexp: Key.t}" pk))
+    let build_location pk = Location.build_generic (Lookup_keys.tokens pk)
 
     let serialize_kv ~ledger_depth (pk, tids) =
       let tokens_buf =
@@ -621,8 +647,11 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       overwritten leaf. An account overwritten by one with the same identifier
       keeps its location and token entries, which are already right, if its
       location entry points at the overwritten leaf; otherwise the leaf held a
-      stale copy, and the entries are written again. *)
-  let set_all_accounts_rooted_at_exn mdb address accounts =
+      stale copy, and the entries are written again.
+
+      [subtree_hashes] are stored as the hashes of their nodes rather than
+      computed; each must be in the subtree. *)
+  let set_all_accounts_rooted_at_exn ?subtree_hashes mdb address accounts =
     let ledger_depth = mdb.depth in
     let first, last = Addr.Range.subtree_range ~ledger_depth address in
     let first = Addr.to_int first in
@@ -633,6 +662,16 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         "set_all_accounts_rooted_at_exn: %d accounts do not fit in a subtree \
          of %d leaves"
         num_accounts capacity () ;
+    let hash_cache =
+      Option.map subtree_hashes ~f:(fun subtree_hashes ->
+          List.iter subtree_hashes ~f:(fun (addr, _) ->
+              if not (Addr.is_parent_of address ~maybe_child:addr) then
+                failwithf
+                  !"set_all_accounts_rooted_at_exn: given the hash of %{sexp: \
+                    Addr.t}, outside the subtree at %{sexp: Addr.t}"
+                  addr address () ) ;
+          Addr.Map.of_alist_exn subtree_hashes )
+    in
     let addresses_and_accounts =
       List.mapi accounts ~f:(fun i account ->
           (Addr.of_int_exn ~ledger_depth (first + i), account) )
@@ -669,7 +708,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
           else set )
     in
     remove_accounts_at_locations mdb displaced ;
-    set_batch_reindexing
+    set_batch_reindexing ?hash_cache
       ~reindex:(fun (location, _) -> not (Set.mem already_indexed location))
       mdb
       (List.map addresses_and_accounts ~f:(fun (addr, account) ->

@@ -22,7 +22,8 @@ module type CONTEXT = sig
 end
 
 val validation :
-  ('a, 'b, 'c, 'd, 'e, 'f, 'g) with_block -> ('a, 'b, 'c, 'd, 'e, 'f, 'g) t
+     ('a, 'b, 'c, 'd, 'e, 'f, 'g, 'h) with_block
+  -> ('a, 'b, 'c, 'd, 'e, 'f, 'g, 'h) t
 
 val header_with_hash : _ with_header -> Header.with_hash
 
@@ -32,9 +33,18 @@ val block : _ with_block -> Block.t
 
 val header : _ with_header -> Header.t
 
+(** The header of a block. Its validation doesn't cover any contents. *)
 val to_header :
-     ('a, 'b, 'c, 'd, 'e, 'f, 'g) with_block
-  -> ('a, 'b, 'c, 'd, 'e, 'f, 'g) with_header
+     ('a, 'b, 'c, 'd, 'e, 'f, 'g, _) with_block
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+     with_header
 
 val wrap : Block.with_hash -> fully_invalid_with_block
 
@@ -49,7 +59,8 @@ val validate_time_received :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( ( [ `Time_received ] * unit Mina_stdlib.Truth.true_t
        , 'a
@@ -57,7 +68,8 @@ val validate_time_received :
        , 'c
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_header
      , [> `Invalid_time_received of [ `Too_early | `Too_late of int64 ] ] )
      Result.t
@@ -70,7 +82,8 @@ val skip_time_received_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( [ `Time_received ] * unit Mina_stdlib.Truth.true_t
      , 'a
@@ -78,7 +91,8 @@ val skip_time_received_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
 
 val validate_genesis_protocol_state_block :
@@ -89,7 +103,8 @@ val validate_genesis_protocol_state_block :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( ( 'a
        , [ `Genesis_state ] * unit Mina_stdlib.Truth.true_t
@@ -97,7 +112,8 @@ val validate_genesis_protocol_state_block :
        , 'c
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_block
      , [> `Invalid_genesis_protocol_state ] )
      Result.t
@@ -110,7 +126,8 @@ val validate_genesis_protocol_state :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( ( 'a
        , [ `Genesis_state ] * unit Mina_stdlib.Truth.true_t
@@ -118,7 +135,8 @@ val validate_genesis_protocol_state :
        , 'c
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_header
      , [> `Invalid_genesis_protocol_state ] )
      Result.t
@@ -131,7 +149,8 @@ val skip_genesis_protocol_state_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( 'a
      , [ `Genesis_state ] * unit Mina_stdlib.Truth.true_t
@@ -139,7 +158,8 @@ val skip_genesis_protocol_state_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
 
 val reset_genesis_protocol_state_validation :
@@ -149,7 +169,8 @@ val reset_genesis_protocol_state_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( 'a
      , [ `Genesis_state ] * unit Mina_stdlib.Truth.false_t
@@ -157,7 +178,8 @@ val reset_genesis_protocol_state_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
 
 val validate_proofs :
@@ -169,7 +191,8 @@ val validate_proofs :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
      list
   -> ( ( 'a
@@ -178,7 +201,8 @@ val validate_proofs :
        , 'c
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_header
        list
      , [> `Invalid_proof of Error.t | `Verifier_error of Error.t ] )
@@ -193,7 +217,8 @@ val validate_single_proof :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( ( 'a
        , 'b
@@ -201,7 +226,8 @@ val validate_single_proof :
        , 'c
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_header
      , [> `Invalid_proof of Error.t | `Verifier_error of Error.t ] )
      Deferred.Result.t
@@ -214,7 +240,8 @@ val skip_proof_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( 'a
      , 'b
@@ -222,7 +249,8 @@ val skip_proof_validation :
      , 'c
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
 
 val extract_delta_block_chain_witness :
@@ -233,7 +261,8 @@ val extract_delta_block_chain_witness :
        * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      t
   -> State_hash.t Mina_stdlib.Nonempty_list.t
 
@@ -245,7 +274,8 @@ val validate_delta_block_chain :
        * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( ( 'a
        , 'b
@@ -254,7 +284,8 @@ val validate_delta_block_chain :
          * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
        , 'd
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        with_header
      , [> `Invalid_delta_block_chain_proof ] )
      Result.t
@@ -268,7 +299,8 @@ val skip_delta_block_chain_validation :
        * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
   -> ( 'a
      , 'b
@@ -277,7 +309,8 @@ val skip_delta_block_chain_validation :
        * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
      , 'd
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_header
 
 val validate_frontier_dependencies :
@@ -293,7 +326,8 @@ val validate_frontier_dependencies :
        , 'e
        , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
        , 'f
-       , 'g )
+       , 'g
+       , 'h )
        t
   -> ( ('a, State_hash.State_hashes.t) With_hash.t
        * ( 'b
@@ -302,7 +336,8 @@ val validate_frontier_dependencies :
          , 'e
          , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
          , 'f
-         , 'g )
+         , 'g
+         , 'h )
          t
      , [> `Already_in_frontier
        | `Not_selected_over_frontier_root
@@ -318,7 +353,8 @@ val skip_frontier_dependencies_validation :
      , 'd
      , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( 'a
      , 'b
@@ -326,7 +362,8 @@ val skip_frontier_dependencies_validation :
      , 'd
      , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
      , 'e
-     , 'f )
+     , 'f
+     , 'h )
      with_block
 
 val reset_frontier_dependencies_validation :
@@ -337,7 +374,8 @@ val reset_frontier_dependencies_validation :
        , 'd
        , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        t
   -> 'g
      * ( 'a
@@ -346,7 +384,8 @@ val reset_frontier_dependencies_validation :
        , 'd
        , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
        , 'e
-       , 'f )
+       , 'f
+       , 'h )
        t
 
 (** Rebuild the protocol state of a block from its parent and the result of
@@ -368,6 +407,73 @@ val check_protocol_state :
   -> Protocol_state.Value.t
   -> unit Or_error.t
 
+(** Whether [body] is the body that [header] commits to. *)
+val body_matches_reference :
+  header:Header.t -> Staged_ledger_diff.Body.Stable.Latest.t -> bool
+
+(** The contents of a block that passed the checks of [check_contents]. They
+    don't need a valid header, so they can be made before verifying its proof. *)
+type checked_contents
+
+(** Check everything about a block that depends only on the block itself:
+    - its header commits to its body;
+    - its timestamp is in range;
+    - its staged ledger diff describes a list of transactions;
+    - its commands are well-formed, except that a fee under the minimum is
+      allowed. The minimum fee is each node's own policy for the commands that
+      it relays.
+
+    The block is untrusted, so an exception in the last three also makes it
+    invalid.
+*)
+val check_contents :
+     precomputed_values:Precomputed_values.t
+  -> Block.t
+  -> ( checked_contents
+     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
+     Result.t
+
+(** [check_contents] for a block whose proofs aren't in the proof cache. They
+    are only written to it once the contents are attached to a header. *)
+val check_stable_contents :
+     precomputed_values:Precomputed_values.t
+  -> signature_kind:Mina_signature_kind.t
+  -> proof_cache_db:Proof_cache_tag.cache_db
+  -> Block.Stable.Latest.t
+  -> ( checked_contents
+     , [> `Invalid_body_reference | `Invalid_block_contents of Error.t ] )
+     Result.t
+
+(** Write the proofs in the contents to the proof cache now, rather than when
+    they are attached to a header, so as not to keep them in memory. *)
+val write_proofs_to_disk : checked_contents -> unit
+
+(** Attach checked contents to the header that they were checked with. Raises if
+    they were checked with a different one. *)
+val with_contents :
+     checked_contents
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+     with_header
+  -> ( 'a
+     , 'b
+     , 'c
+     , 'd
+     , 'e
+     , 'f
+     , 'g
+     , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
+     with_block
+
+val block_contents_error_to_error :
+  [< `Invalid_body_reference | `Invalid_block_contents of Error.t ] -> Error.t
+
 val validate_staged_ledger_diff :
      ?skip_staged_ledger_verification:[ `All | `Proofs ]
   -> logger:Logger.t
@@ -385,7 +491,8 @@ val validate_staged_ledger_diff :
      , 'd
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( [ `Just_emitted_a_proof of bool ]
        * [ `Block_with_validation of
@@ -395,13 +502,13 @@ val validate_staged_ledger_diff :
            , 'd
            , 'e
            , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-           , 'f )
+           , 'f
+           , 'h )
            with_block ]
        * [ `Staged_ledger of Staged_ledger.t ]
        * [ `Accounts_created of Account_id.t list ]
      , [> `Staged_ledger_application_failed of
           Staged_ledger.Staged_ledger_error.t
-       | `Invalid_body_reference
        | `Invalid_staged_ledger_diff of
          [ `Incorrect_target_staged_ledger_hash
          | `Incorrect_target_snarked_ledger_hash
@@ -417,7 +524,8 @@ val validate_staged_ledger_hash :
      , 'd
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( ( 'a
        , 'b
@@ -425,7 +533,8 @@ val validate_staged_ledger_hash :
        , 'd
        , 'e
        , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-       , 'f )
+       , 'f
+       , 'h )
        with_block
      , [> `Staged_ledger_hash_mismatch ] )
      Result.t
@@ -438,7 +547,8 @@ val skip_staged_ledger_diff_validation :
      , 'd
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f )
+     , 'f
+     , 'h )
      with_block
   -> ( 'a
      , 'b
@@ -446,7 +556,8 @@ val skip_staged_ledger_diff_validation :
      , 'd
      , 'e
      , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-     , 'f )
+     , 'f
+     , 'h )
      with_block
 
 val reset_staged_ledger_diff_validation :
@@ -457,7 +568,8 @@ val reset_staged_ledger_diff_validation :
        , 'd
        , 'e
        , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-       , 'f )
+       , 'f
+       , 'h )
        t
   -> 'g
      * ( 'a
@@ -466,7 +578,8 @@ val reset_staged_ledger_diff_validation :
        , 'd
        , 'e
        , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-       , 'f )
+       , 'f
+       , 'h )
        t
 
 val validate_protocol_versions :
@@ -476,7 +589,8 @@ val validate_protocol_versions :
      , 'd
      , 'e
      , 'f
-     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+     , 'h )
      with_header
   -> ( ( 'a
        , 'b
@@ -484,7 +598,8 @@ val validate_protocol_versions :
        , 'd
        , 'e
        , 'f
-       , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+       , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+       , 'h )
        with_header
      , [> `Invalid_protocol_version | `Mismatched_protocol_version ] )
      Result.t
@@ -497,7 +612,8 @@ val skip_protocol_versions_validation :
      , 'd
      , 'e
      , 'f
-     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+     , 'h )
      with_block
   -> ( 'a
      , 'b
@@ -505,24 +621,6 @@ val skip_protocol_versions_validation :
      , 'd
      , 'e
      , 'f
-     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
-     with_block
-
-val with_body :
-     ( 'a
-     , 'b
-     , 'c
-     , 'd
-     , 'e
-     , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f )
-     with_header
-  -> Staged_ledger_diff.Body.t
-  -> ( 'a
-     , 'b
-     , 'c
-     , 'd
-     , 'e
-     , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-     , 'f )
+     , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+     , 'h )
      with_block

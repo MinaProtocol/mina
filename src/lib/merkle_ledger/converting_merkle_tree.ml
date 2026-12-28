@@ -204,7 +204,11 @@ end)
   let get_hash_batch_exn t locations =
     Primary_ledger.get_hash_batch_exn t.primary_ledger locations
 
-  let detached_signal t = Primary_ledger.detached_signal t.primary_ledger
+  let is_attached t = Primary_ledger.is_attached t.primary_ledger
+
+  let level _ = 0
+
+  let handle_mutations _ = ()
 
   let all_accounts_on_masks _ = Location.Map.empty
 end
@@ -259,8 +263,9 @@ struct
   include Make (Inputs) (Primary_db) (Converting_db)
   module Config = With_database_config
 
-  let set_all_accounts_rooted_at_exn t addr accounts =
-    Primary_db.set_all_accounts_rooted_at_exn (primary_ledger t) addr accounts ;
+  let set_all_accounts_rooted_at_exn ?subtree_hashes t addr accounts =
+    Primary_db.set_all_accounts_rooted_at_exn ?subtree_hashes (primary_ledger t)
+      addr accounts ;
     Converting_db.set_all_accounts_rooted_at_exn (converting_ledger t) addr
       (List.map ~f:convert accounts)
 
@@ -296,7 +301,15 @@ struct
            ~f:Config.default_converting_directory_name
     in
     let db2 =
-      Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      try Converting_db.create ?directory_name:db2_directory_name ~depth ()
+      with Lookup_keys.Format_mismatch _ ->
+        if assert_synced then
+          failwith "Converting DB has lookup keys in a different format!" ;
+        [%log warn]
+          "Migrating DB has lookup keys in a different format, cleaning up and \
+           remigrating..." ;
+        Converting_db.create ?directory_name:db2_directory_name ~fresh:true
+          ~depth ()
     in
     if Converting_db.num_accounts db2 = 0 then (
       if assert_synced then failwith "Converting DB is empty!" ;

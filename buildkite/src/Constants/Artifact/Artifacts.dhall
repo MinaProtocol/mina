@@ -1,7 +1,5 @@
 let Prelude = ../../External/Prelude.dhall
 
-let List/map = Prelude.List.map
-
 let List/concatMap = Prelude.List.concatMap
 
 let Debian = ../Debian/Package.dhall
@@ -26,99 +24,9 @@ let Artifact
       | Archive : { network : Network.Type }
       | RosettaGeneric
       | Rosetta : { network : Network.Type }
-      | TestExecutive
-      | TxTools
-      | FunctionalTestSuite
       | DelegationVerifier
       | Toolchain
       >
-
-let capitalName =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> "Daemon"
-            , DaemonGeneric = "DaemonGeneric"
-            , DaemonProfiled =
-                \(a : { profile : Profiles.Type }) -> "DaemonProfiled"
-            , DaemonLegacyHardfork =
-                \(a : { network : Network.Type }) -> "DaemonLegacyHardfork"
-            , DaemonAutoHardfork =
-                \(a : { network : Network.Type }) -> "DaemonAutoHardfork"
-            , DaemonPrefork =
-                \(a : { network : Network.Type }) -> "DaemonPrefork"
-            , DaemonPostfork =
-                \(a : { network : Network.Type }) -> "DaemonPostfork"
-            , CreatePreforkGenesis =
-                \(a : { network : Network.Type }) -> "CreatePreforkGenesis"
-            , DaemonStorageToolbox = "DaemonStorageToolbox"
-            , LogProc = "LogProc"
-            , ArchiveGeneric = "ArchiveGeneric"
-            , Archive = \(a : { network : Network.Type }) -> "Archive"
-            , RosettaGeneric = "RosettaGeneric"
-            , Rosetta = \(a : { network : Network.Type }) -> "Rosetta"
-            , TestExecutive = "TestExecutive"
-            , TxTools = "TxTools"
-            , FunctionalTestSuite = "FunctionalTestSuite"
-            , DelegationVerifier = "DelegationVerifier"
-            , Toolchain = "Toolchain"
-            }
-            artifact
-
-let lowerName =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> "daemon"
-            , DaemonGeneric = "daemonGeneric"
-            , DaemonProfiled =
-                \(a : { profile : Profiles.Type }) -> "daemonProfiled"
-            , DaemonLegacyHardfork =
-                \(a : { network : Network.Type }) -> "daemonLegacyHardfork"
-            , DaemonAutoHardfork =
-                \(a : { network : Network.Type }) -> "daemonAutoHardfork"
-            , DaemonPrefork =
-                \(a : { network : Network.Type }) -> "daemonPrefork"
-            , DaemonPostfork =
-                \(a : { network : Network.Type }) -> "daemonPostfork"
-            , CreatePreforkGenesis =
-                \(a : { network : Network.Type }) -> "createPreforkGenesis"
-            , DaemonStorageToolbox = "daemonStorageToolbox"
-            , LogProc = "logProc"
-            , ArchiveGeneric = "archiveGeneric"
-            , Archive = \(a : { network : Network.Type }) -> "archive"
-            , RosettaGeneric = "rosettaGeneric"
-            , Rosetta = \(a : { network : Network.Type }) -> "rosetta"
-            , TestExecutive = "testExecutive"
-            , TxTools = "txTools"
-            , FunctionalTestSuite = "functionalTestSuite"
-            , DelegationVerifier = "delegationVerifier"
-            , Toolchain = "toolchain"
-            }
-            artifact
-
-let isNetworked =
-          \(artifact : Artifact)
-      ->  merge
-            { Daemon = \(a : { network : Network.Type }) -> True
-            , DaemonGeneric = False
-            , DaemonProfiled = \(a : { profile : Profiles.Type }) -> False
-            , DaemonLegacyHardfork = \(a : { network : Network.Type }) -> True
-            , DaemonAutoHardfork = \(a : { network : Network.Type }) -> True
-            , DaemonPrefork = \(a : { network : Network.Type }) -> True
-            , DaemonPostfork = \(a : { network : Network.Type }) -> True
-            , CreatePreforkGenesis = \(a : { network : Network.Type }) -> True
-            , DaemonStorageToolbox = False
-            , LogProc = False
-            , ArchiveGeneric = False
-            , Archive = \(a : { network : Network.Type }) -> True
-            , RosettaGeneric = False
-            , Rosetta = \(a : { network : Network.Type }) -> True
-            , TestExecutive = False
-            , TxTools = False
-            , FunctionalTestSuite = False
-            , DelegationVerifier = False
-            , Toolchain = False
-            }
-            artifact
 
 let network =
           \(artifact : Artifact)
@@ -143,9 +51,6 @@ let network =
             , Archive = \(a : { network : Network.Type }) -> Some a.network
             , RosettaGeneric = None Network.Type
             , Rosetta = \(a : { network : Network.Type }) -> Some a.network
-            , TestExecutive = None Network.Type
-            , TxTools = None Network.Type
-            , FunctionalTestSuite = None Network.Type
             , DelegationVerifier = None Network.Type
             , Toolchain = None Network.Type
             }
@@ -190,9 +95,6 @@ let profile =
             , Rosetta =
                     \(a : { network : Network.Type })
                 ->  Profiles.fromNetwork a.network
-            , TestExecutive = Profiles.Type.Devnet
-            , TxTools = Profiles.Type.Devnet
-            , FunctionalTestSuite = Profiles.Type.Devnet
             , DelegationVerifier = Profiles.Type.Devnet
             , Toolchain = Profiles.Type.Devnet
             }
@@ -224,17 +126,10 @@ let toDebian =
             , Archive = \(a : { network : Network.Type }) -> Debian.Type.Archive
             , RosettaGeneric = Debian.Type.RosettaGeneric
             , Rosetta = \(a : { network : Network.Type }) -> Debian.Type.Rosetta
-            , TestExecutive = Debian.Type.TestExecutive
-            , TxTools = Debian.Type.TxTools
-            , FunctionalTestSuite = Debian.Type.FunctionalTestSuite
             , DelegationVerifier = Debian.Type.DelegationVerifier
             , Toolchain = Debian.Type.DaemonGeneric
             }
             artifact
-
-let toDebians =
-          \(artifacts : List Artifact)
-      ->  List/map Artifact Debian.Type toDebian artifacts
 
 let toDebianToken =
           \(artifact : Artifact)
@@ -253,7 +148,7 @@ let profileTentTokens =
     -- therefore belongs to the job that builds that profile, which is the job
     -- that holds the matching DaemonProfiled artifact, and to no other.
     --
-    -- Lightnet and Dev have no tent: they ship directly as mina-<profile>.
+    -- Lightnet has no tent: it ships directly as mina-lightnet.
           \(artifact : Artifact)
       ->  merge
             { Daemon = \(a : { network : Network.Type }) -> [] : List Text
@@ -264,7 +159,6 @@ let profileTentTokens =
                       { Devnet = [ "profile_devnet_generic" ]
                       , Mainnet = [ "profile_mainnet_generic" ]
                       , Lightnet = [] : List Text
-                      , Dev = [] : List Text
                       }
                       a.profile
             , DaemonLegacyHardfork =
@@ -283,9 +177,6 @@ let profileTentTokens =
             , Archive = \(a : { network : Network.Type }) -> [] : List Text
             , RosettaGeneric = [] : List Text
             , Rosetta = \(a : { network : Network.Type }) -> [] : List Text
-            , TestExecutive = [] : List Text
-            , TxTools = [] : List Text
-            , FunctionalTestSuite = [] : List Text
             , DelegationVerifier = [] : List Text
             , Toolchain = [] : List Text
             }
@@ -330,9 +221,6 @@ let networkTents =
                     , RosettaGeneric = [] : List Text
                     , Rosetta =
                         \(a : { network : Network.Type }) -> [] : List Text
-                    , TestExecutive = [] : List Text
-                    , TxTools = [] : List Text
-                    , FunctionalTestSuite = [] : List Text
                     , DelegationVerifier = [] : List Text
                     , Toolchain = [] : List Text
                     }
@@ -379,14 +267,8 @@ let networks =
                 ([] : List Network.Type)
 
 in  { Type = Artifact
-    , capitalName = capitalName
-    , lowerName = lowerName
-    , isNetworked = isNetworked
-    , network = network
     , resolvedNetwork = resolvedNetwork
     , profile = profile
-    , toDebian = toDebian
-    , toDebians = toDebians
     , toDebianToken = toDebianToken
     , networks = networks
     , profileTents = profileTents

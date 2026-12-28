@@ -39,6 +39,7 @@ struct
     | Block_height_growth
     | Zkapp_to_be_included_in_frontier
     | Persisted_frontier_loaded
+    | Node_to_bootstrap
     | Transition_frontier_loaded_from_persistence
 
   type t =
@@ -279,19 +280,24 @@ struct
     ; hard_timeout = Network_time_span.Slots (total_slots + 12)
     }
 
-  let zkapp_to_be_included_in_frontier ~has_failures ~zkapp_command =
+  let zkapp_to_be_included_in_frontier ~has_failures ~zkapp_command
+      ~(node_included_in : [ `Any_node | `Node of Node.t ]) =
     (* TODO: don't use read_all_proofs_from_disk, instead avoid computing hashes on the level above *)
     let zkapp_command = Zkapp_command.read_all_proofs_from_disk zkapp_command in
     let txn_hash =
       Mina_transaction.Transaction_hash.hash_zkapp_command zkapp_command
     in
-    let check () _node (breadcrumb_added : Event_type.Breadcrumb_added.t) =
+    let check () node (breadcrumb_added : Event_type.Breadcrumb_added.t) =
       let zkapp_opt =
-        List.find breadcrumb_added.transaction_hashes
-          ~f:
-            (Fn.compose
-               (Mina_transaction.Transaction_hash.equal txn_hash)
-               With_status.data )
+        match node_included_in with
+        | `Node n when not (String.equal (Node.id n) (Node.id node)) ->
+            None
+        | `Any_node | `Node _ ->
+            List.find breadcrumb_added.transaction_hashes
+              ~f:
+                (Fn.compose
+                   (Mina_transaction.Transaction_hash.equal txn_hash)
+                   With_status.data )
       in
       [%log' info (Logger.create ())]
         "Looking for a zkApp transaction match for txn $txn with hash \
@@ -386,5 +392,17 @@ struct
         Event_predicate (Event_type.Persisted_frontier_loaded, (), check)
     ; soft_timeout = Slots soft_timeout_in_slots
     ; hard_timeout = Slots (soft_timeout_in_slots * 2)
+    }
+
+  let node_to_bootstrap node =
+    let check () event_node (() : Event_type.Bootstrap_started.t) =
+      if String.equal (Node.id event_node) (Node.id node) then Predicate_passed
+      else Predicate_continuation ()
+    in
+    { id = Node_to_bootstrap
+    ; description = sprintf "%s to start bootstrapping" (Node.id node)
+    ; predicate = Event_predicate (Event_type.Bootstrap_started, (), check)
+    ; soft_timeout = Literal (Time.Span.of_min 10.0)
+    ; hard_timeout = Literal (Time.Span.of_min 15.0)
     }
 end

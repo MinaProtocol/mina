@@ -6,7 +6,8 @@ type ( 'time_received
      , 'delta_block_chain
      , 'frontier_dependencies
      , 'staged_ledger_diff
-     , 'protocol_versions )
+     , 'protocol_versions
+     , 'block_contents )
      t =
   'time_received
   * 'genesis_state
@@ -15,6 +16,7 @@ type ( 'time_received
   * 'frontier_dependencies
   * 'staged_ledger_diff
   * 'protocol_versions
+  * 'block_contents
 
 (* TODO commented out because of weird type errors *)
 (* Types are constrained though in practice (e.g. all functions requiring fully validated
@@ -34,7 +36,8 @@ type ( 'time_received
      'frontier_dependencies =
      [ `Frontier_dependencies ] * (unit, _) Mina_stdlib.Truth.t
    constraint 'staged_ledger_diff = [ `Staged_ledger_diff ] * (unit, _) Mina_stdlib.Truth.t
-   constraint 'protocol_versions = [ `Protocol_versions ] * (unit, _) Mina_stdlib.Truth.t *)
+   constraint 'protocol_versions = [ `Protocol_versions ] * (unit, _) Mina_stdlib.Truth.t
+   constraint 'block_contents = [ `Block_contents ] * (unit, _) Mina_stdlib.Truth.t *)
 
 type fully_invalid =
   ( [ `Time_received ] * unit Mina_stdlib.Truth.false_t
@@ -44,7 +47,8 @@ type fully_invalid =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
   t
 
 type initial_valid =
@@ -55,7 +59,8 @@ type initial_valid =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type almost_valid =
@@ -66,7 +71,8 @@ type almost_valid =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type fully_valid =
@@ -77,7 +83,8 @@ type fully_valid =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   t
 
 type ( 'time_received
@@ -86,7 +93,8 @@ type ( 'time_received
      , 'delta_block_chain
      , 'frontier_dependencies
      , 'staged_ledger_diff
-     , 'protocol_versions )
+     , 'protocol_versions
+     , 'block_contents )
      with_block =
   Block.with_hash
   * ( 'time_received
@@ -95,7 +103,8 @@ type ( 'time_received
     , 'delta_block_chain
     , 'frontier_dependencies
     , 'staged_ledger_diff
-    , 'protocol_versions )
+    , 'protocol_versions
+    , 'block_contents )
     t
 
 type fully_invalid_with_block =
@@ -106,7 +115,8 @@ type fully_invalid_with_block =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
   with_block
 
 type initial_valid_with_block =
@@ -117,7 +127,8 @@ type initial_valid_with_block =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   with_block
 
 type almost_valid_with_block =
@@ -128,7 +139,8 @@ type almost_valid_with_block =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
   with_block
 
 type ( 'time_received
@@ -137,7 +149,8 @@ type ( 'time_received
      , 'delta_block_chain
      , 'frontier_dependencies
      , 'staged_ledger_diff
-     , 'protocol_versions )
+     , 'protocol_versions
+     , 'block_contents )
      with_header =
   Header.with_hash
   * ( 'time_received
@@ -146,7 +159,8 @@ type ( 'time_received
     , 'delta_block_chain
     , 'frontier_dependencies
     , 'staged_ledger_diff
-    , 'protocol_versions )
+    , 'protocol_versions
+    , 'block_contents )
     t
 
 type fully_invalid_with_header =
@@ -157,7 +171,8 @@ type fully_invalid_with_header =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
   with_header
 
 type initial_valid_with_header =
@@ -168,7 +183,8 @@ type initial_valid_with_header =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
   with_header
 
 type almost_valid_with_header =
@@ -179,7 +195,8 @@ type almost_valid_with_header =
     * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
   , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
   , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+  , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+  , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
   with_header
 
 type fully_valid_with_block = Block.with_hash * fully_valid
@@ -191,4 +208,5 @@ let fully_invalid : fully_invalid =
   , (`Delta_block_chain, Mina_stdlib.Truth.False)
   , (`Frontier_dependencies, Mina_stdlib.Truth.False)
   , (`Staged_ledger_diff, Mina_stdlib.Truth.False)
-  , (`Protocol_versions, Mina_stdlib.Truth.False) )
+  , (`Protocol_versions, Mina_stdlib.Truth.False)
+  , (`Block_contents, Mina_stdlib.Truth.False) )

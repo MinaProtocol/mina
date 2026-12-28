@@ -8,6 +8,7 @@ module Processor = Archive_lib.Processor
 module Load_data = Archive_lib.Load_data
 module Account_comparables = Comparable.Make_binable (Account.Stable.Latest)
 module Account_set = Account_comparables.Set
+module Command_order = Replayer_lib.Command_order
 
 (* identify a target block B containing staking and next epoch ledgers
    to be used in a hard fork, by giving its state hash
@@ -64,41 +65,7 @@ let create_ledger_as_list ledger =
   List.map accounts ~f:(fun acc ->
       Genesis_ledger_helper.Accounts.Single.of_account acc None )
 
-module First_pass_ledger_hashes = struct
-  (* ledger hashes after 1st pass, indexed by order of occurrence *)
-
-  module T = struct
-    type t = Ledger_hash.Stable.Latest.t * int
-    [@@deriving bin_io_unversioned, compare, sexp, hash]
-  end
-
-  include T
-  include Hashable.Make_binable (T)
-
-  let hash_set = Hash_set.create ()
-
-  let add =
-    let count = ref 0 in
-    fun ledger_hash ->
-      Base.Hash_set.add hash_set (ledger_hash, !count) ;
-      incr count
-
-  let find ledger_hash =
-    Base.Hash_set.find hash_set ~f:(fun (hash, _n) ->
-        Ledger_hash.equal hash ledger_hash )
-
-  (* once we find a snarked ledger hash corresponding to a ledger hash, don't need to store earlier ones *)
-  let flush_older_than ndx =
-    let elts = Base.Hash_set.to_list hash_set in
-    List.iter elts ~f:(fun ((_hash, n) as elt) ->
-        if n < ndx then Base.Hash_set.remove hash_set elt )
-
-  let get_last_snarked_hash, set_last_snarked_hash =
-    let last_snarked_hash = ref Ledger_hash.empty_hash in
-    let getter () = !last_snarked_hash in
-    let setter hash = last_snarked_hash := hash in
-    (getter, setter)
-end
+module First_pass_ledger_hashes = Replayer_lib.First_pass_ledger_hashes
 
 let create_output ~target_epoch_ledgers_state_hash ~target_fork_state_hash
     ~ledger ~staking_epoch_ledger ~staking_seed ~next_epoch_ledger ~next_seed
@@ -132,8 +99,8 @@ let create_output ~target_epoch_ledgers_state_hash ~target_fork_state_hash
   ; target_epoch_data
   }
 
-let create_replayer_checkpoint ~ledger ~start_slot_since_genesis :
-    input Deferred.t =
+let create_replayer_checkpoint ~first_pass_ledger_hashes ~ledger
+    ~start_slot_since_genesis : input Deferred.t =
   let%map accounts = create_ledger_as_list ledger in
   let genesis_ledger : Runtime_config.Ledger.t =
     { base = Accounts accounts
@@ -145,18 +112,17 @@ let create_replayer_checkpoint ~ledger ~start_slot_since_genesis :
     ; add_genesis_winner = Some true
     }
   in
-  let first_pass_ledger_hashes =
-    let elts = Base.Hash_set.to_list First_pass_ledger_hashes.hash_set in
-    List.sort elts ~compare:(fun (_h1, n1) (_h2, n2) -> Int.compare n1 n2)
-    |> List.map ~f:(fun (h, _n) -> h)
+  let first_pass_ledger_hashes_list =
+    First_pass_ledger_hashes.to_sorted_list first_pass_ledger_hashes
   in
   let last_snarked_ledger_hash =
-    Some (First_pass_ledger_hashes.get_last_snarked_hash ())
+    Some
+      (First_pass_ledger_hashes.get_last_snarked_hash first_pass_ledger_hashes)
   in
   { target_epoch_ledgers_state_hash = None
   ; start_slot_since_genesis
   ; genesis_ledger
-  ; first_pass_ledger_hashes
+  ; first_pass_ledger_hashes = first_pass_ledger_hashes_list
   ; last_snarked_ledger_hash
   }
 
@@ -601,14 +567,16 @@ let try_slot ~logger pool slot =
   in
   go ~slot ~tries_left:num_tries
 
-let write_replayer_checkpoint ~logger ~ledger ~last_global_slot_since_genesis
-    ~max_canonical_slot ~checkpoint_output_folder_opt ~checkpoint_file_prefix =
+let write_replayer_checkpoint ~logger ~first_pass_ledger_hashes ~ledger
+    ~last_global_slot_since_genesis ~max_canonical_slot
+    ~checkpoint_output_folder_opt ~checkpoint_file_prefix =
   if Int64.( <= ) last_global_slot_since_genesis max_canonical_slot then (
     (* start replaying at the slot after the one we've just finished with *)
     let start_slot_since_genesis = Int64.succ last_global_slot_since_genesis in
     let%map replayer_checkpoint =
       let%map input =
-        create_replayer_checkpoint ~ledger ~start_slot_since_genesis
+        create_replayer_checkpoint ~first_pass_ledger_hashes ~ledger
+          ~start_slot_since_genesis
       in
       input_to_yojson input
     in
@@ -1007,13 +975,15 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
               max_slot ;
             try_slot ~logger pool max_slot
       in
+      let first_pass_ledger_hashes = First_pass_ledger_hashes.create () in
       if not @@ List.is_empty input.first_pass_ledger_hashes then (
         [%log info] "Populating set of first-pass ledger hashes" ;
-        List.iter input.first_pass_ledger_hashes ~f:First_pass_ledger_hashes.add
-        ) ;
+        List.iter input.first_pass_ledger_hashes
+          ~f:(First_pass_ledger_hashes.add first_pass_ledger_hashes) ) ;
       Option.iter input.last_snarked_ledger_hash ~f:(fun h ->
           [%log info] "Setting last snarked ledger hash" ;
-          First_pass_ledger_hashes.set_last_snarked_hash h ) ;
+          First_pass_ledger_hashes.set_last_snarked_hash
+            first_pass_ledger_hashes h ) ;
       [%log info]
         "Loading block information using target state hash and start slot" ;
       let%bind block_ids, oldest_block_id =
@@ -1167,25 +1137,14 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
       [%log info] "Will replay %d internal commands"
         (List.length filtered_internal_cmds) ;
       let sorted_internal_cmds =
-        List.sort filtered_internal_cmds ~compare:(fun ic1 ic2 ->
-            let tuple (ic : Sql.Internal_command.t) =
-              ( ic.global_slot_since_genesis
-              , ic.sequence_no
-              , ic.secondary_sequence_no )
-            in
-            let cmp = [%compare: int64 * int * int] (tuple ic1) (tuple ic2) in
-            if cmp = 0 then
-              match (ic1.typ, ic2.typ) with
-              | "coinbase", "fee_transfer_via_coinbase" ->
-                  -1
-              | "fee_transfer_via_coinbase", "coinbase" ->
-                  1
-              | _ ->
-                  failwith
-                    "Two internal commands have the same global slot since \
-                     genesis %Ld, sequence no %d, and secondary sequence no \
-                     %d, but are not a coinbase and fee transfer via coinbase"
-            else cmp )
+        List.sort filtered_internal_cmds
+          ~compare:
+            (Command_order.compare_internal
+               ~key:(fun (ic : Sql.Internal_command.t) ->
+                 ( ic.global_slot_since_genesis
+                 , ic.sequence_no
+                 , ic.secondary_sequence_no ) )
+               ~typ:(fun ic -> ic.typ) )
       in
       (* populate cache of fee transfer via coinbase items *)
       [%log info] "Populating fee transfer via coinbase cache" ;
@@ -1542,8 +1501,8 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
               let write_checkpoint_file ~checkpoint_output_folder_opt
                   ~checkpoint_file_prefix () =
                 let write_checkpoint () =
-                  write_replayer_checkpoint ~logger ~ledger
-                    ~last_global_slot_since_genesis ~max_canonical_slot
+                  write_replayer_checkpoint ~logger ~first_pass_ledger_hashes
+                    ~ledger ~last_global_slot_since_genesis ~max_canonical_slot
                     ~checkpoint_output_folder_opt ~checkpoint_file_prefix
                 in
                 if last_block then write_checkpoint ()
@@ -1616,6 +1575,7 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
                         | Ok partially_applied ->
                             (* the current ledger may become a snarked ledger *)
                             First_pass_ledger_hashes.add
+                              first_pass_ledger_hashes
                               (Ledger.merkle_root ledger) ;
                             let%bind () =
                               update_staking_epoch_data ~logger pool
@@ -1681,7 +1641,8 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
               in
               ( if
                 Frozen_ledger_hash.equal snarked_hash
-                  (First_pass_ledger_hashes.get_last_snarked_hash ())
+                  (First_pass_ledger_hashes.get_last_snarked_hash
+                     first_pass_ledger_hashes )
               then
                 [%log spam]
                   "Snarked ledger hash same as in the preceding block, not \
@@ -1691,7 +1652,10 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
             then
                 [%log spam] "Snarked ledger hash is genesis snarked ledger hash"
               else
-                match First_pass_ledger_hashes.find snarked_hash with
+                match
+                  First_pass_ledger_hashes.find first_pass_ledger_hashes
+                    snarked_hash
+                with
                 | None ->
                     if not !found_snarked_ledger_hash then (
                       [%log info]
@@ -1702,7 +1666,7 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
                          checkpoint file without saved first-pass ledger \
                          hashes" ;
                       First_pass_ledger_hashes.set_last_snarked_hash
-                        snarked_hash )
+                        first_pass_ledger_hashes snarked_hash )
                     else (
                       [%log error]
                         "Current snarked ledger hash does not appear among \
@@ -1713,8 +1677,10 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
                     [%log spam]
                       "Found snarked ledger hash among first-pass ledger hashes" ;
                     found_snarked_ledger_hash := true ;
-                    First_pass_ledger_hashes.set_last_snarked_hash snarked_hash ;
-                    First_pass_ledger_hashes.flush_older_than n ) ;
+                    First_pass_ledger_hashes.set_last_snarked_hash
+                      first_pass_ledger_hashes snarked_hash ;
+                    First_pass_ledger_hashes.flush_older_than
+                      first_pass_ledger_hashes n ) ;
               if List.is_empty block_txns then (
                 [%log spam]
                   "No transactions to run for block with state hash $state_hash"
@@ -1735,24 +1701,6 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
                 write_checkpoint_file ~checkpoint_output_folder_opt
                   ~checkpoint_file_prefix ()
         in
-        (* a sequence is a command type, slot, sequence number triple *)
-        let get_internal_cmd_sequence (ic : Sql.Internal_command.t) =
-          (`Internal_command, ic.global_slot_since_genesis, ic.sequence_no)
-        in
-        let get_user_cmd_sequence (uc : Sql.User_command.t) =
-          (`User_command, uc.global_slot_since_genesis, uc.sequence_no)
-        in
-        let get_zkapp_cmd_sequence (sc : Sql.Zkapp_command.t) =
-          (`Zkapp_command, sc.global_slot_since_genesis, sc.sequence_no)
-        in
-        let command_type_of_sequences seqs =
-          let compare (_cmd_ty1, slot1, seq_no1) (_cmd_ty2, slot2, seq_no2) =
-            [%compare: int64 * int] (slot1, seq_no1) (slot2, seq_no2)
-          in
-          let sorted_seqs = List.sort seqs ~compare in
-          let cmd_ty, _slot, _seq_no = List.hd_exn sorted_seqs in
-          cmd_ty
-        in
         let check_for_complete_block ~cmd_global_slot_since_genesis =
           if
             Int64.( > ) cmd_global_slot_since_genesis
@@ -1762,16 +1710,24 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
             []
           else return block_txns
         in
-        match (internal_cmds, user_cmds, zkapp_cmds) with
-        | [], [], [] ->
+        match
+          Command_order.next
+            ~internal_key:(fun (ic : Sql.Internal_command.t) ->
+              (ic.global_slot_since_genesis, ic.sequence_no) )
+            ~user_key:(fun (uc : Sql.User_command.t) ->
+              (uc.global_slot_since_genesis, uc.sequence_no) )
+            ~zkapp_key:(fun (sc : Sql.Zkapp_command.t) ->
+              (sc.global_slot_since_genesis, sc.sequence_no) )
+            internal_cmds user_cmds zkapp_cmds
+        with
+        | Done ->
             (* all done *)
             let%bind _ =
               run_transactions_on_slot_change ~last_block:true block_txns ()
             in
             Deferred.return
               (staking_epoch_ledger, staking_seed, next_epoch_ledger, next_seed)
-        | ic :: ics, [], [] ->
-            (* only internal commands *)
+        | Internal (ic, ics) ->
             let%bind block_txns0 =
               check_for_complete_block
                 ~cmd_global_slot_since_genesis:ic.global_slot_since_genesis
@@ -1787,8 +1743,7 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
             apply_commands ~block_txns
               ~last_global_slot_since_genesis:ic.global_slot_since_genesis
               ~last_block_id:ic.block_id ics' user_cmds zkapp_cmds
-        | [], uc :: ucs, [] ->
-            (* only user commands *)
+        | User (uc, ucs) ->
             let%bind block_txns =
               check_for_complete_block
                 ~cmd_global_slot_since_genesis:uc.global_slot_since_genesis
@@ -1797,8 +1752,7 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
             apply_commands ~block_txns:(txn :: block_txns)
               ~last_global_slot_since_genesis:uc.global_slot_since_genesis
               ~last_block_id:uc.block_id internal_cmds ucs zkapp_cmds
-        | [], [], zkc :: zkcs ->
-            (* only zkApp commands *)
+        | Zkapp (zkc, zkcs) ->
             let%bind block_txns =
               check_for_complete_block
                 ~cmd_global_slot_since_genesis:zkc.global_slot_since_genesis
@@ -1809,141 +1763,6 @@ let main ~input_file ~output_file_opt ~archive_uri ~continue_on_error
             apply_commands ~block_txns:(txn :: block_txns)
               ~last_global_slot_since_genesis:zkc.global_slot_since_genesis
               ~last_block_id:zkc.block_id internal_cmds user_cmds zkcs
-        | [], uc :: ucs, zkc :: zkcs -> (
-            (* no internal commands *)
-            let seqs =
-              [ get_user_cmd_sequence uc; get_zkapp_cmd_sequence zkc ]
-            in
-            match command_type_of_sequences seqs with
-            | `User_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:uc.global_slot_since_genesis
-                in
-                let%bind txn = user_command_to_transaction ~logger ~pool uc in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:uc.global_slot_since_genesis
-                  ~last_block_id:uc.block_id internal_cmds ucs zkapp_cmds
-            | `Zkapp_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:zkc.global_slot_since_genesis
-                in
-                let%bind txn =
-                  zkapp_command_to_transaction ~proof_cache_db ~logger ~pool zkc
-                in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:zkc.global_slot_since_genesis
-                  ~last_block_id:zkc.block_id internal_cmds user_cmds zkcs )
-        | ic :: ics, [], zkc :: zkcs -> (
-            (* no user commands *)
-            let seqs =
-              [ get_internal_cmd_sequence ic; get_zkapp_cmd_sequence zkc ]
-            in
-            match command_type_of_sequences seqs with
-            | `Internal_command ->
-                let%bind block_txns0 =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:ic.global_slot_since_genesis
-                in
-                let%bind block_txns, ics' =
-                  let%map txn, ics' =
-                    internal_cmds_to_transaction ~logger ~pool ic ics
-                  in
-                  ( Option.value_map txn ~default:block_txns0 ~f:(fun txn ->
-                        txn :: block_txns0 )
-                  , ics' )
-                in
-                apply_commands ~block_txns
-                  ~last_global_slot_since_genesis:ic.global_slot_since_genesis
-                  ~last_block_id:ic.block_id ics' user_cmds zkapp_cmds
-            | `Zkapp_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:zkc.global_slot_since_genesis
-                in
-                let%bind txn =
-                  zkapp_command_to_transaction ~proof_cache_db ~logger ~pool zkc
-                in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:zkc.global_slot_since_genesis
-                  ~last_block_id:zkc.block_id internal_cmds user_cmds zkcs )
-        | ic :: ics, uc :: ucs, [] -> (
-            (* no zkApp commands *)
-            let seqs =
-              [ get_internal_cmd_sequence ic; get_user_cmd_sequence uc ]
-            in
-            match command_type_of_sequences seqs with
-            | `Internal_command ->
-                let%bind block_txns0 =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:ic.global_slot_since_genesis
-                in
-                let%bind block_txns, ics' =
-                  let%map txn, ics' =
-                    internal_cmds_to_transaction ~logger ~pool ic ics
-                  in
-                  ( Option.value_map txn ~default:block_txns0 ~f:(fun txn ->
-                        txn :: block_txns0 )
-                  , ics' )
-                in
-                apply_commands ~block_txns
-                  ~last_global_slot_since_genesis:ic.global_slot_since_genesis
-                  ~last_block_id:ic.block_id ics' user_cmds zkapp_cmds
-            | `User_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:uc.global_slot_since_genesis
-                in
-                let%bind txn = user_command_to_transaction ~logger ~pool uc in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:uc.global_slot_since_genesis
-                  ~last_block_id:uc.block_id internal_cmds ucs zkapp_cmds )
-        | ic :: ics, uc :: ucs, zkc :: zkcs -> (
-            (* internal, user, and zkApp commands *)
-            let seqs =
-              [ get_internal_cmd_sequence ic
-              ; get_user_cmd_sequence uc
-              ; get_zkapp_cmd_sequence zkc
-              ]
-            in
-            match command_type_of_sequences seqs with
-            | `Internal_command ->
-                let%bind block_txns0 =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:ic.global_slot_since_genesis
-                in
-                let%bind block_txns, ics' =
-                  let%map txn, ics' =
-                    internal_cmds_to_transaction ~logger ~pool ic ics
-                  in
-                  ( Option.value_map txn ~default:block_txns0 ~f:(fun txn ->
-                        txn :: block_txns0 )
-                  , ics' )
-                in
-                apply_commands ~block_txns
-                  ~last_global_slot_since_genesis:ic.global_slot_since_genesis
-                  ~last_block_id:ic.block_id ics' user_cmds zkapp_cmds
-            | `User_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:uc.global_slot_since_genesis
-                in
-                let%bind txn = user_command_to_transaction ~logger ~pool uc in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:uc.global_slot_since_genesis
-                  ~last_block_id:uc.block_id internal_cmds ucs zkapp_cmds
-            | `Zkapp_command ->
-                let%bind block_txns =
-                  check_for_complete_block
-                    ~cmd_global_slot_since_genesis:zkc.global_slot_since_genesis
-                in
-                let%bind txn =
-                  zkapp_command_to_transaction ~proof_cache_db ~logger ~pool zkc
-                in
-                apply_commands ~block_txns:(txn :: block_txns)
-                  ~last_global_slot_since_genesis:zkc.global_slot_since_genesis
-                  ~last_block_id:zkc.block_id internal_cmds user_cmds zkcs )
       in
       let%bind start_slot_since_genesis =
         let%map slot_opt =

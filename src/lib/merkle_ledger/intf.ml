@@ -114,6 +114,29 @@ module type Account_id = sig
   include Comparable.S with type t := t
 end
 
+(** The keys under which a database stores its lookup indices, as the payloads
+    of generic locations. *)
+module type LOOKUP_KEYS = sig
+  type key
+
+  type token_id
+
+  type account_id
+
+  (** The value a database stores to record that its lookup keys are these,
+      or [None] if a database records nothing. *)
+  val format : string option
+
+  (** The key of the location of the account with this id. *)
+  val account_location : account_id -> Bigstring.t
+
+  (** The key of the owner of this token. *)
+  val token_owner : token_id -> Bigstring.t
+
+  (** The key of the set of tokens held by this public key. *)
+  val tokens : key -> Bigstring.t
+end
+
 module type Balance = sig
   type t [@@deriving equal]
 
@@ -238,8 +261,14 @@ module type SYNC_RECIPIENT = sig
 
   (** Replace the accounts in the subtree at the given address: the given
       accounts fill its leftmost leaves, and any accounts in the leaves after
-      them are removed. *)
-  val set_all_accounts_rooted_at_exn : t -> addr -> account list -> unit
+      them are removed.
+
+      [subtree_hashes] are hashes that nodes in the subtree, the subtree's
+      root included, will have once the accounts are written, for a caller
+      that has already computed them. They are stored as given, without being
+      checked, rather than computed again. *)
+  val set_all_accounts_rooted_at_exn :
+    ?subtree_hashes:(addr * hash) list -> t -> addr -> account list -> unit
 end
 
 module Inputs = struct
@@ -270,6 +299,12 @@ module Inputs = struct
     module Location_binable : Hashable.S_binable with type t := Location.t
 
     module Kvdb : Key_value_database with type config := string
+
+    module Lookup_keys :
+      LOOKUP_KEYS
+        with type key := Key.t
+         and type token_id := Token_id.t
+         and type account_id := Account_id.t
   end
 end
 
@@ -421,10 +456,16 @@ module Ledger = struct
 
     val get_hash_batch_exn : t -> Location.t list -> hash list
 
-    (** Triggers when the ledger has been detached and should no longer be
-      accessed.
-  *)
-    val detached_signal : t -> unit Async_kernel.Deferred.t
+    (** Whether the ledger can still be read: [false] once it, or a mask below
+        it, has been orphaned, or once it has been closed. *)
+    val is_attached : t -> bool
+
+    (** The ledger's position in its stack of masks: 0 for a ledger that isn't
+        a mask, and greater than its parent's for a mask. *)
+    val level : t -> int
+
+    (** Raise if this ledger, or a mask below it, has been orphaned. *)
+    val handle_mutations : t -> unit
 
     (** Get all accounts on all masks of current ledger until reaching a 
         non-mask. Used to migrate root to an potential staged ledger for fork 
@@ -481,7 +522,12 @@ module Ledger = struct
     include S
 
     (** See [SYNC_RECIPIENT.set_all_accounts_rooted_at_exn]. *)
-    val set_all_accounts_rooted_at_exn : t -> Addr.t -> account list -> unit
+    val set_all_accounts_rooted_at_exn :
+         ?subtree_hashes:(Addr.t * hash) list
+      -> t
+      -> Addr.t
+      -> account list
+      -> unit
 
     val create : ?directory_name:string -> ?fresh:bool -> depth:int -> unit -> t
 
@@ -558,8 +604,13 @@ module Ledger = struct
       module Config : Config
 
       (** See [SYNC_RECIPIENT.set_all_accounts_rooted_at_exn]. Both ledgers are
-          updated. *)
-      val set_all_accounts_rooted_at_exn : t -> Addr.t -> account list -> unit
+          updated. The [subtree_hashes] are those of the primary ledger. *)
+      val set_all_accounts_rooted_at_exn :
+           ?subtree_hashes:(Addr.t * hash) list
+        -> t
+        -> Addr.t
+        -> account list
+        -> unit
 
       val dbs_synced : primary_ledger -> converting_ledger -> bool
 

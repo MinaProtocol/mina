@@ -20,7 +20,6 @@ in  Pipeline.build
             , Artifacts.Type.ArchiveGeneric
             , Artifacts.Type.RosettaGeneric
             , Artifacts.Type.LogProc
-            , Artifacts.Type.TxTools
             , Artifacts.Type.DaemonStorageToolbox
             ]
           , generic = True

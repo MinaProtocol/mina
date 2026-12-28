@@ -198,6 +198,14 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
          likely get tracked in your history. Mainly to be used from the \
          daemon.json config file"
       (optional string)
+  and graphql_auth_keys =
+    flag "--graphql-auth-keys" ~aliases:[ "graphql-auth-keys" ]
+      (optional string)
+      ~doc:
+        "PUBLICKEYS A comma-delimited list of Ed25519 public keys that are \
+         permitted to send requests to the GraphQL server (--rest-port). \
+         Requests to /graphql must be signed the same way as requests to the \
+         incentivized testnet GraphQL server. Default: no authentication"
   and itn_keys =
     if itn_features then
       flag "--itn-keys" ~aliases:[ "itn-keys" ] (optional string)
@@ -296,7 +304,8 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
     flag "--libp2p-metrics-port" ~aliases:[ "libp2p-metrics-port" ]
       ~doc:
         "PORT libp2p metrics server for scraping via Prometheus (default no \
-         libp2p-metrics-server)"
+         libp2p-metrics-server). Set LIBP2P_ENABLE_PPROF=true to also serve \
+         /debug/pprof/ on this port"
       (optional int16)
   and external_ip_opt =
     flag "--external-ip" ~aliases:[ "external-ip" ]
@@ -1383,7 +1392,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
               ~f:(fun pk -> `Other pk)
           in
           let proposed_protocol_version_opt =
-            Mina_run.get_proposed_protocol_version_opt ~conf_dir ~logger
+            Mina_run.get_proposed_protocol_version_opt ~logger
               proposed_protocol_version
           in
           ( match
@@ -1529,7 +1538,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
              ~f:ignore ) ;
         Mina_run.setup_local_server ?client_trustlist ~rest_server_port
           ~insecure_rest_server ~open_limited_graphql_port ?limited_graphql_port
-          ?itn_graphql_port ?auth_keys:itn_keys mina ;
+          ?itn_graphql_port ?auth_keys:itn_keys ?graphql_auth_keys mina ;
         let%bind () =
           Option.map metrics_server_port ~f:(fun port ->
               let forward_uri =

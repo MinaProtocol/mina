@@ -9,7 +9,7 @@ ARG deb_arch="all"
 ARG version=latest
 
 # Profiled daemon image: the network-agnostic generic daemon base plus a baked
-# profile tent package (mina-${profile}-generic, or mina-lightnet / mina-dev for
+# profile tent package (mina-${profile}-generic, or mina-lightnet for
 # those profiles), which pulls in the profile hint package and drops
 # /etc/coda/build_config/PROFILE so the runtime selects this profile by default.
 # It is FROM the single network-free generic image,
@@ -29,13 +29,13 @@ WORKDIR /root/
 # scripts/docker/build.sh (DownloadOnly mode via read_all_from_cache.sh) and
 # installed directly from the local filesystem (no apt repo / no apt index); the
 # directory is bind-mounted for the install step only, never copied into a layer.
-# Devnet/Mainnet ship as mina-${deb_profile}-generic; Lightnet and Dev ship as
-# mina-${deb_profile} (no -generic suffix).
+# Devnet/Mainnet ship as mina-${deb_profile}-generic; Lightnet ships as
+# mina-lightnet (no -generic suffix).
 COPY scripts/install-mina-debs.sh /usr/local/bin/install-mina-debs.sh
 RUN --mount=type=bind,source=_debs,target=/opt/mina-local-debs \
   chmod +x /usr/local/bin/install-mina-debs.sh \
   && case "${deb_profile}" in \
-       lightnet|dev) profile_pkg="mina-${deb_profile}"; PROFILE_DEB="${profile_pkg}" ;; \
+       lightnet) profile_pkg="mina-${deb_profile}"; PROFILE_DEB="${profile_pkg}" ;; \
        *) profile_pkg="mina-${deb_profile}-generic"; PROFILE_DEB="mina-${deb_profile}-profile" ;; \
      esac \
   && /usr/local/bin/install-mina-debs.sh \

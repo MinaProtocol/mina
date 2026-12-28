@@ -1422,6 +1422,16 @@ let valid_size (type aux) ~(genesis_constants : Genesis_constants.t)
     in
     Error (Error.of_string err_msg)
 
+let has_timing_update
+    (t :
+      ( (Account_update.Body.t, 'p, 'aux) Account_update.Poly.t
+      , _
+      , _ )
+      Call_forest.t
+      Poly.t ) =
+  Call_forest.exists t.account_updates ~f:(fun p ->
+      Zkapp_basic.Set_or_keep.is_set p.body.update.timing )
+
 let has_zero_vesting_period
     (t :
       ( (Account_update.Body.t, 'p, 'aux) Account_update.Poly.t

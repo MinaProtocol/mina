@@ -17,6 +17,7 @@
   async_kernel
   core_kernel
   core
+  core_unix
   uri
   integers
   result
@@ -26,6 +27,7 @@
   yojson
   ppx_deriving_yojson.runtime
   ;; local libraries
+  bootstrap_status
   graphql_lib
   generated_graphql_queries
   mina_graphql

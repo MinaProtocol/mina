@@ -69,14 +69,13 @@ DISK_PRUNE_THRESHOLD=0 ./buildkite/scripts/docker/disk-cleanup.sh
 ./buildkite/scripts/docker/load_from_cache.sh "$ARCHIVE_IMAGE" \
   || echo "cache miss for $ARCHIVE_IMAGE"
 
-# Restore mina-test-executive and mina-logproc bare from the apps cache. Their
-# .deb comes from the packaging job, which the nightly no longer runs.
+# Restore mina-test-executive and mina-logproc from the apps cache.
 #
-# The bare binary carries no apt metadata, so nothing honours the package's
-# Depends. mina-test-executive declares "mina-logproc, python3, docker-ce,
-# libpq5" (scripts/debian/builder-helpers.sh, TEST_EXECUTIVE_DEPS): the agent
-# already provides python3 and docker-ce, mina-logproc is restored below, but
-# libpq5 is not on the agent, so test_executive aborts at start with
+# test_executive needs mina-logproc, python3, docker-ce and libpq5 at run time
+# (it reaches libpq through mina_graphql -> archive_lib ->
+# caqti-driver-postgresql). The agent provides python3 and docker-ce, and
+# mina-logproc is restored below, but libpq5 is not on the agent: without it
+# test_executive aborts at start with
 #   error while loading shared libraries: libpq.so.5
 # Install it here, the same way block-race-test.sh provisions its own python3.
 SUDO=""

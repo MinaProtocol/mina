@@ -28,10 +28,7 @@ let dirtyWhen =
       [ S.strictlyStart (S.contains "src")
       , S.exactly "buildkite/src/Jobs/Test/RosettaIntegrationTests" "dhall"
       , S.strictlyStart (S.contains "buildkite/scripts/tests/rosetta")
-      , S.exactly "buildkite/scripts/debian/install" "sh"
-      , S.exactly "buildkite/scripts/debian/restore-or-install" "sh"
       , S.strictlyStart (S.contains "buildkite/scripts/apps")
-      , S.strictlyStart (S.contains "scripts/debian")
       ]
 
 let bareBinaries =

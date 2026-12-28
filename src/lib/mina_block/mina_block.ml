@@ -48,13 +48,13 @@ let genesis ~precomputed_values : Block.with_hash * Validation.fully_valid =
           @@ Protocol_state.previous_state_hash protocol_state ) )
     , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
     , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
-    , (`Protocol_versions, Mina_stdlib.Truth.True ()) )
+    , (`Protocol_versions, Mina_stdlib.Truth.True ())
+    , (`Block_contents, Mina_stdlib.Truth.True ()) )
   in
   (block_with_hash, validation)
 
 let genesis_header ~precomputed_values =
-  let b, v = genesis ~precomputed_values in
-  (With_hash.map ~f:Block.header b, v)
+  genesis ~precomputed_values |> Validation.to_header
 
 let handle_dropped_transition ?pipe_name ?valid_cb ~logger block =
   [%log warn] "Dropping state_hash $state_hash from $pipe transition pipe"
@@ -84,16 +84,21 @@ module Proof_carrying = struct
     }
 end
 
-let verify_on_header ~verify
+let verify_on_header ~precomputed_values ~verify
     ( { Proof_carrying_data.proof = _, root_unverified
       ; data = best_tip_unverified
       } as pcd ) =
-  let%map.Async_kernel.Deferred.Or_error ( `Root root_header
-                                         , `Best_tip best_tip_header ) =
+  let open Async_kernel.Deferred.Or_error.Let_syntax in
+  let check_contents block =
+    Validation.check_contents ~precomputed_values block
+    |> Result.map_error ~f:Validation.block_contents_error_to_error
+    |> Async_kernel.Deferred.return
+  in
+  let%bind root_contents = check_contents root_unverified in
+  let%bind best_tip_contents = check_contents best_tip_unverified in
+  let%map `Root root_header, `Best_tip best_tip_header =
     verify (Proof_carrying.to_header_data ~to_header:header pcd)
   in
-  let root = Validation.with_body root_header (body root_unverified) in
-  let best_tip =
-    Validation.with_body best_tip_header (body best_tip_unverified)
-  in
+  let root = Validation.with_contents root_contents root_header in
+  let best_tip = Validation.with_contents best_tip_contents best_tip_header in
   (`Root root, `Best_tip best_tip)

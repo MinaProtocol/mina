@@ -40,7 +40,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> ( [ `Time_received ] * unit Mina_stdlib.Truth.true_t
          , 'genesis_state
@@ -48,7 +49,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t = function
     | ( (`Time_received, Mina_stdlib.Truth.False)
       , genesis_state
@@ -56,14 +58,16 @@ module Unsafe = struct
       , delta_block_chain
       , frontier_dependencies
       , staged_ledger_diff
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( (`Time_received, Mina_stdlib.Truth.True ())
         , genesis_state
         , proof
         , delta_block_chain
         , frontier_dependencies
         , staged_ledger_diff
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_proof :
          ( 'time_received
@@ -72,7 +76,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> ( 'time_received
          , 'genesis_state
@@ -80,7 +85,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t = function
     | ( time_received
       , genesis_state
@@ -88,14 +94,16 @@ module Unsafe = struct
       , delta_block_chain
       , frontier_dependencies
       , staged_ledger_diff
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( time_received
         , genesis_state
         , (`Proof, Mina_stdlib.Truth.True ())
         , delta_block_chain
         , frontier_dependencies
         , staged_ledger_diff
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_genesis_state :
          ( 'time_received
@@ -104,7 +112,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> ( 'time_received
          , [ `Genesis_state ] * unit Mina_stdlib.Truth.true_t
@@ -112,7 +121,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t = function
     | ( time_received
       , (`Genesis_state, Mina_stdlib.Truth.False)
@@ -120,14 +130,16 @@ module Unsafe = struct
       , delta_block_chain
       , frontier_dependencies
       , staged_ledger_diff
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( time_received
         , (`Genesis_state, Mina_stdlib.Truth.True ())
         , proof
         , delta_block_chain
         , frontier_dependencies
         , staged_ledger_diff
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_delta_block_chain :
          ( 'time_received
@@ -137,7 +149,8 @@ module Unsafe = struct
            * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.false_t
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> State_hash.t Mina_stdlib.Nonempty_list.t
       -> ( 'time_received
@@ -147,7 +160,8 @@ module Unsafe = struct
            * State_hash.t Mina_stdlib.Nonempty_list.t Mina_stdlib.Truth.true_t
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t =
    fun validation hashes ->
     match validation with
@@ -157,14 +171,16 @@ module Unsafe = struct
       , (`Delta_block_chain, Mina_stdlib.Truth.False)
       , frontier_dependencies
       , staged_ledger_diff
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( time_received
         , genesis_state
         , proof
         , (`Delta_block_chain, Mina_stdlib.Truth.True hashes)
         , frontier_dependencies
         , staged_ledger_diff
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_frontier_dependencies :
          ( 'time_received
@@ -173,7 +189,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.false_t
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> ( 'time_received
          , 'genesis_state
@@ -181,7 +198,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , [ `Frontier_dependencies ] * unit Mina_stdlib.Truth.true_t
          , 'staged_ledger_diff
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t = function
     | ( time_received
       , genesis_state
@@ -189,14 +207,16 @@ module Unsafe = struct
       , delta_block_chain
       , (`Frontier_dependencies, Mina_stdlib.Truth.False)
       , staged_ledger_diff
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( time_received
         , genesis_state
         , proof
         , delta_block_chain
         , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
         , staged_ledger_diff
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_staged_ledger_diff :
          ( 'time_received
@@ -205,7 +225,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.false_t
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t
       -> ( 'time_received
          , 'genesis_state
@@ -213,7 +234,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , [ `Staged_ledger_diff ] * unit Mina_stdlib.Truth.true_t
-         , 'protocol_versions )
+         , 'protocol_versions
+         , 'block_contents )
          t = function
     | ( time_received
       , genesis_state
@@ -221,14 +243,16 @@ module Unsafe = struct
       , delta_block_chain
       , frontier_dependencies
       , (`Staged_ledger_diff, Mina_stdlib.Truth.False)
-      , protocol_versions ) ->
+      , protocol_versions
+      , block_contents ) ->
         ( time_received
         , genesis_state
         , proof
         , delta_block_chain
         , frontier_dependencies
         , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
-        , protocol_versions )
+        , protocol_versions
+        , block_contents )
 
   let set_valid_protocol_versions :
          ( 'time_received
@@ -237,7 +261,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t )
+         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.false_t
+         , 'block_contents )
          t
       -> ( 'time_received
          , 'genesis_state
@@ -245,7 +270,8 @@ module Unsafe = struct
          , 'delta_block_chain
          , 'frontier_dependencies
          , 'staged_ledger_diff
-         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t )
+         , [ `Protocol_versions ] * unit Mina_stdlib.Truth.true_t
+         , 'block_contents )
          t = function
     | ( time_received
       , genesis_state
@@ -253,14 +279,52 @@ module Unsafe = struct
       , delta_block_chain
       , frontier_dependencies
       , staged_ledger_diff
-      , (`Protocol_versions, Mina_stdlib.Truth.False) ) ->
+      , (`Protocol_versions, Mina_stdlib.Truth.False)
+      , block_contents ) ->
         ( time_received
         , genesis_state
         , proof
         , delta_block_chain
         , frontier_dependencies
         , staged_ledger_diff
-        , (`Protocol_versions, Mina_stdlib.Truth.True ()) )
+        , (`Protocol_versions, Mina_stdlib.Truth.True ())
+        , block_contents )
+
+  let set_valid_block_contents :
+         ( 'time_received
+         , 'genesis_state
+         , 'proof
+         , 'delta_block_chain
+         , 'frontier_dependencies
+         , 'staged_ledger_diff
+         , 'protocol_versions
+         , [ `Block_contents ] * unit Mina_stdlib.Truth.false_t )
+         t
+      -> ( 'time_received
+         , 'genesis_state
+         , 'proof
+         , 'delta_block_chain
+         , 'frontier_dependencies
+         , 'staged_ledger_diff
+         , 'protocol_versions
+         , [ `Block_contents ] * unit Mina_stdlib.Truth.true_t )
+         t = function
+    | ( time_received
+      , genesis_state
+      , proof
+      , delta_block_chain
+      , frontier_dependencies
+      , staged_ledger_diff
+      , protocol_versions
+      , (`Block_contents, Mina_stdlib.Truth.False) ) ->
+        ( time_received
+        , genesis_state
+        , proof
+        , delta_block_chain
+        , frontier_dependencies
+        , staged_ledger_diff
+        , protocol_versions
+        , (`Block_contents, Mina_stdlib.Truth.True ()) )
 end
 
 let validate_time_received ~(precomputed_values : Precomputed_values.t)
@@ -307,7 +371,8 @@ let reset_genesis_protocol_state_validation (block_with_hash, validation) =
     , delta_block_chain
     , frontier_dependencies
     , staged_ledger_diff
-    , protocol_versions ) ->
+    , protocol_versions
+    , block_contents ) ->
       ( block_with_hash
       , ( time_received
         , (`Genesis_state, Mina_stdlib.Truth.False)
@@ -315,7 +380,8 @@ let reset_genesis_protocol_state_validation (block_with_hash, validation) =
         , delta_block_chain
         , frontier_dependencies
         , staged_ledger_diff
-        , protocol_versions ) )
+        , protocol_versions
+        , block_contents ) )
   | _ ->
       failwith "why can't this be refuted?"
 
@@ -368,6 +434,7 @@ let extract_delta_block_chain_witness = function
     , _
     , _
     , (`Delta_block_chain, Mina_stdlib.Truth.True delta_block_chain_witness)
+    , _
     , _
     , _
     , _ ) ->
@@ -456,7 +523,8 @@ let reset_frontier_dependencies_validation (transition_with_hash, validation) =
     , delta_block_chain
     , (`Frontier_dependencies, Mina_stdlib.Truth.True ())
     , staged_ledger_diff
-    , protocol_versions ) ->
+    , protocol_versions
+    , block_contents ) ->
       ( transition_with_hash
       , ( time_received
         , genesis_state
@@ -464,7 +532,8 @@ let reset_frontier_dependencies_validation (transition_with_hash, validation) =
         , delta_block_chain
         , (`Frontier_dependencies, Mina_stdlib.Truth.False)
         , staged_ledger_diff
-        , protocol_versions ) )
+        , protocol_versions
+        , block_contents ) )
   | _ ->
       failwith "why can't this be refuted?"
 
@@ -540,6 +609,104 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
           (Error.create "Protocol state differs from the expected state at"
              fields [%sexp_of: string list] )
 
+let body_matches_reference ~header body =
+  Blake2.equal
+    ( Header.protocol_state header
+    |> Protocol_state.blockchain_state |> Blockchain_state.body_reference )
+    (Staged_ledger_diff.Body.compute_reference
+       ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
+       body )
+
+(* The minimum fee is each node's own policy for the commands that it relays,
+   so it doesn't make a block invalid. *)
+let check_transactions_well_formed ~genesis_constants transactions =
+  let errors =
+    List.concat_map transactions ~f:(fun { With_status.data; _ } ->
+        Mina_transaction.Transaction.check_well_formedness ~genesis_constants
+          data
+        |> Result.error |> Option.value ~default:[] )
+    |> List.filter ~f:(function
+         | User_command.Well_formedness_error.Insufficient_fee ->
+             false
+         | _ ->
+             true )
+  in
+  if List.is_empty errors then Ok ()
+  else
+    Or_error.error "Ill-formed commands" errors
+      [%sexp_of: User_command.Well_formedness_error.t list]
+
+let check_timestamp header =
+  let timestamp =
+    Header.protocol_state header
+    |> Protocol_state.blockchain_state |> Blockchain_state.timestamp
+  in
+  match Block_time.to_time_opt timestamp with
+  | Some (_ : Time.t) ->
+      Ok ()
+  | None ->
+      Or_error.errorf "Timestamp %s is out of range"
+        (Block_time.to_string_exn timestamp)
+
+type checked_contents =
+  { header : Header.t; body : Staged_ledger_diff.Body.t Lazy.t }
+
+let check_contents_impl
+    ~precomputed_values:
+      { Precomputed_values.constraint_constants; genesis_constants; _ } block =
+  let open Result.Let_syntax in
+  let header = Block.Stable.Latest.header block in
+  let%bind () =
+    Result.ok_if_true
+      (body_matches_reference ~header (Block.Stable.Latest.body block))
+      ~error:`Invalid_body_reference
+  in
+  Result.map_error ~f:(fun error -> `Invalid_block_contents error)
+  @@ Or_error.try_with_join (fun () ->
+         let%bind.Or_error () = check_timestamp header in
+         let%bind.Or_error transactions =
+           Block.Stable.Latest.transactions_or_error ~constraint_constants block
+         in
+         check_transactions_well_formed ~genesis_constants transactions )
+
+let check_contents ~precomputed_values block =
+  let%map.Result () =
+    check_contents_impl ~precomputed_values
+      (Block.read_all_proofs_from_disk block)
+  in
+  { header = Block.header block; body = Lazy.from_val (Block.body block) }
+
+let check_stable_contents ~precomputed_values ~signature_kind ~proof_cache_db
+    block =
+  let%map.Result () = check_contents_impl ~precomputed_values block in
+  { header = Block.Stable.Latest.header block
+  ; body =
+      lazy
+        (Staged_ledger_diff.Body.write_all_proofs_to_disk ~signature_kind
+           ~proof_cache_db
+           (Block.Stable.Latest.body block) )
+  }
+
+let write_proofs_to_disk { body; _ } =
+  ignore (Lazy.force body : Staged_ledger_diff.Body.t)
+
+let with_contents { header; body } (header_with_hash, validation) =
+  if
+    not
+      (Protocol_state.Value.equal
+         (Header.protocol_state header)
+         (Header.protocol_state (With_hash.data header_with_hash)) )
+  then failwith "with_contents: the contents were checked for another header" ;
+  ( With_hash.map header_with_hash ~f:(fun header ->
+        Block.create ~header ~body:(Lazy.force body) )
+  , Unsafe.set_valid_block_contents validation )
+
+let block_contents_error_to_error = function
+  | `Invalid_body_reference ->
+      Error.of_string "invalid body reference"
+  | `Invalid_block_contents error ->
+      Error.tag error ~tag:"invalid block contents"
+
 let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
     ~get_completed_work ~precomputed_values ~verifier ~parent_staged_ledger
     ~parent_protocol_state ?transaction_pool_proxy (t, validation) =
@@ -552,27 +719,7 @@ let validate_staged_ledger_diff ?skip_staged_ledger_verification ~logger
   let global_slot = Consensus_state.global_slot_since_genesis consensus_state in
   let body = Block.body block in
   let apply_start_time = Core.Time.now () in
-  let%bind.Deferred.Result body_reference =
-    match skip_staged_ledger_verification with
-    | Some `All ->
-        (* Block was already validated before persistence; body reference
-           cannot have changed. Skip the expensive proof deserialization
-           and hashing. *)
-        Deferred.Result.return
-          (Blockchain_state.body_reference blockchain_state)
-    | _ ->
-        let body_ref_from_header =
-          Blockchain_state.body_reference blockchain_state
-        in
-        let body_ref_computed =
-          Staged_ledger_diff.Body.compute_reference
-            ~tag:Mina_net2.Bitswap_tag.(to_enum Body)
-          @@ Staged_ledger_diff.Body.read_all_proofs_from_disk body
-        in
-        if Blake2.equal body_ref_computed body_ref_from_header then
-          Deferred.Result.return body_ref_computed
-        else Deferred.Result.fail `Invalid_body_reference
-  in
+  let body_reference = Blockchain_state.body_reference blockchain_state in
   let parent_body_hash =
     Protocol_state.(Body.hash @@ body parent_protocol_state)
   in
@@ -721,7 +868,8 @@ let reset_staged_ledger_diff_validation (transition_with_hash, validation) =
     , delta_block_chain
     , frontier_dependencies
     , (`Staged_ledger_diff, Mina_stdlib.Truth.True ())
-    , protocol_versions ) ->
+    , protocol_versions
+    , block_contents ) ->
       ( transition_with_hash
       , ( time_received
         , genesis_state
@@ -729,7 +877,8 @@ let reset_staged_ledger_diff_validation (transition_with_hash, validation) =
         , delta_block_chain
         , frontier_dependencies
         , (`Staged_ledger_diff, Mina_stdlib.Truth.False)
-        , protocol_versions ) )
+        , protocol_versions
+        , block_contents ) )
   | _ ->
       failwith "why can't this be refuted?"
 
@@ -745,15 +894,31 @@ let skip_protocol_versions_validation `This_block_has_valid_protocol_versions
     (t, validation) =
   (t, Unsafe.set_valid_protocol_versions validation)
 
-let with_body (header_with_hash, validation) body =
-  ( With_hash.map ~f:(fun header -> Block.create ~header ~body) header_with_hash
-  , validation )
-
 let validate_genesis_protocol_state_block ~genesis_state_hash (b, v) =
-  validate_genesis_protocol_state ~genesis_state_hash
-    (With_hash.map ~f:Block.header b, v)
-  |> Result.map ~f:(Fn.flip with_body (Block.body @@ With_hash.data b))
+  let%map.Result _, v =
+    validate_genesis_protocol_state ~genesis_state_hash
+      (With_hash.map ~f:Block.header b, v)
+  in
+  (b, v)
 
 let wrap_header t : fully_invalid_with_header = (t, fully_invalid)
 
-let to_header (b, v) = (With_hash.map ~f:Block.header b, v)
+let to_header
+    ( b
+    , ( time_received
+      , genesis_state
+      , proof
+      , delta_block_chain
+      , frontier_dependencies
+      , staged_ledger_diff
+      , protocol_versions
+      , _ ) ) =
+  ( With_hash.map ~f:Block.header b
+  , ( time_received
+    , genesis_state
+    , proof
+    , delta_block_chain
+    , frontier_dependencies
+    , staged_ledger_diff
+    , protocol_versions
+    , (`Block_contents, Mina_stdlib.Truth.False) ) )

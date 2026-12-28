@@ -13,7 +13,7 @@ from typing import assert_never
 from analysis import Budget, Metric, RuleViolation, format_path
 from graph import DuneGraph, NodeId
 
-BASELINE_HINT = "run `make deps-baseline` and commit maintenance/deps/baseline.json"
+BASELINE_HINT = "run `make deps-baseline`"
 
 
 @dataclass(frozen=True, slots=True)

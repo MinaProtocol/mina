@@ -36,7 +36,7 @@ The Mina codebase has several categories of tests that range from fast in-proces
 | ZkApps examples unit tests | `zkapps_examples` app | ✅ (nightly in CI) | `dune runtest` |
 | Archive node unit tests | `archive` app | ✅ (needs PostgreSQL) | `dune runtest` |
 | Command-line / single-node tests | Daemon CLI | ✅ (needs app built) | `mina-command-line-tests` |
-| Integration tests (Lucy) | Full multi-node network | ✅ (needs Docker) | `mina-test-executive` |
+| Integration tests (Lucy) | Full multi-node network | ✅ (needs Docker) | `test_executive.exe` |
 | Rosetta tests | Rosetta API + daemon | ⚠️ (CI recommended) | custom scripts |
 | Replayer test | Archive replayer | ⚠️ (needs PostgreSQL) | `mina-replayer` |
 | Fuzzy ZkApp tests | ZkApp logic | ✅ | `dune exec` |
@@ -162,7 +162,7 @@ export MINA_PRIVKEY_PASS="naughty blue worm"
 ./_build/default/src/test/command_line_tests/command_line_tests.exe test -v
 ```
 
-In CI this is handled by `buildkite/scripts/single-node-tests.sh`, which installs the `mina-test-suite` and `mina-testnet-generic-lightnet` debian packages and then runs `mina-command-line-tests test -v`.
+In CI this is handled by `buildkite/scripts/single-node-tests.sh`, which restores the `mina`, `libp2p_helper`, `command_line_tests.exe` and `node_status_mock_server.exe` binaries from the apps cache of the build and then runs `mina-command-line-tests test -v`.
 
 ---
 
@@ -195,7 +195,7 @@ alias test_executive=./_build/default/src/app/test_executive/test_executive.exe
 alias logproc=./_build/default/src/app/logproc/logproc.exe
 ```
 
-Then run a test the same way as with the installed binary:
+Then run a test:
 
 ```bash
 export TEST_NAME=<test>
@@ -208,25 +208,6 @@ test_executive docker "$TEST_NAME" \
   --debug \
   | tee "$TEST_NAME.local.test.log" \
   | logproc -i inline -f '!(.level in ["Spam", "Debug"])'
-```
-
-**Alternatively, install the `mina-test-executive` debian package:**
-
-```bash
-echo "deb [trusted=yes] http://packages.o1test.net $(lsb_release -cs) stable" \
-  > /etc/apt/sources.list.d/o1.list
-apt-get update && apt-get install -y mina-test-executive
-```
-
-Then invoke the installed binary directly:
-
-```bash
-mina-test-executive docker "$TEST_NAME" \
-  --mina-image "$MINA_IMAGE" \
-  --archive-image "$ARCHIVE_IMAGE" \
-  --debug \
-  | tee "$TEST_NAME.local.test.log" \
-  | mina-logproc -i inline -f '!(.level in ["Spam", "Debug"])'
 ```
 
 **Available tests** (as of this writing):
@@ -271,12 +252,13 @@ make intgtest-native TEST=payments
 The test log goes to `<test>.native.test.log`, and each node's logs go to
 `<test>-<node>*.native.test.log` in the current directory.
 
-To run binaries that are already installed, call the test executive directly.
-Here `--mina-image` / `--archive-image` are paths to the binaries rather than
-image identifiers:
+To run binaries that are already installed, call the test executive directly
+(`test_executive` is the alias from the Docker engine section above). Here
+`--mina-image` / `--archive-image` are paths to the binaries rather than image
+identifiers:
 
 ```bash
-mina-test-executive native "$TEST_NAME" \
+test_executive native "$TEST_NAME" \
   --mina-image /usr/local/bin/mina \
   --archive-image /usr/local/bin/mina-archive
 ```
@@ -314,7 +296,7 @@ port).
 
 The Rosetta API has multiple test suites:
 
-1. **Indexer test** — Validates that the Rosetta indexer produces correct output. Requires a running PostgreSQL instance with archive data (`$PG_CONN`):
+1. **Indexer test** — Validates that the Rosetta indexer produces correct output. Requires a running PostgreSQL instance with archive data (`$PG_CONN`). The binary is not in any debian package; build it with `make build-test-utils` (`src/app/rosetta/indexer_test/indexer_test.exe`):
 
    ```bash
    mina-rosetta-indexer-test --archive_uri "$PG_CONN"

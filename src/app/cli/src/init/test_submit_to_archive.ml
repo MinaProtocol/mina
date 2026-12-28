@@ -236,6 +236,7 @@ let find_winning_slots ~context:(module Context : Consensus.Intf.CONTEXT)
     match%map
       Consensus.Data.Vrf.check
         ~context:(module Context)
+        ~should_stop:(fun () -> false)
         ~global_slot ~seed:epoch_seed
         ~get_delegators:(Public_key.Compressed.Table.find delegatee_table)
         ~producer_private_key:keypair.private_key
@@ -359,22 +360,25 @@ let build_breadcrumb ~transactions ~context ~precomputed_values ~verifier
      with validation. *)
   let transition =
     let open Result.Let_syntax in
-    V.wrap_header
-      { With_hash.hash = Protocol_state.hashes protocol_state; data = header }
-    |> V.skip_delta_block_chain_validation
-         `This_block_was_not_received_via_gossip
-    |> V.skip_time_received_validation `This_block_was_not_received_via_gossip
-    |> Fn.flip V.with_body body
-    |> V.skip_protocol_versions_validation
-         `This_block_has_valid_protocol_versions
-    |> V.validate_genesis_protocol_state_block
-         ~genesis_state_hash:
-           (Protocol_state.genesis_state_hash
-              ~state_hash:(Some previous_state_hash) previous_protocol_state )
-    >>| V.skip_proof_validation `This_block_was_generated_internally
-    >>= V.validate_frontier_dependencies ~to_header:Mina_block.header ~context
-          ~root_consensus_state:(Block.consensus_state_with_hashes previous)
-          ~is_block_in_frontier:(State_hash.equal previous_state_hash)
+    (let%bind contents =
+       V.check_contents ~precomputed_values (Mina_block.create ~header ~body)
+     in
+     V.wrap_header
+       { With_hash.hash = Protocol_state.hashes protocol_state; data = header }
+     |> V.skip_delta_block_chain_validation
+          `This_block_was_not_received_via_gossip
+     |> V.skip_time_received_validation `This_block_was_not_received_via_gossip
+     |> V.with_contents contents
+     |> V.skip_protocol_versions_validation
+          `This_block_has_valid_protocol_versions
+     |> V.validate_genesis_protocol_state_block
+          ~genesis_state_hash:
+            (Protocol_state.genesis_state_hash
+               ~state_hash:(Some previous_state_hash) previous_protocol_state )
+     >>| V.skip_proof_validation `This_block_was_generated_internally
+     >>= V.validate_frontier_dependencies ~to_header:Mina_block.header ~context
+           ~root_consensus_state:(Block.consensus_state_with_hashes previous)
+           ~is_block_in_frontier:(State_hash.equal previous_state_hash) )
     |> Result.map_error
          ~f:(const (Error.of_string "failed to validate just created block"))
     |> Or_error.ok_exn
@@ -737,7 +741,7 @@ let create_blocks_with_diffs ~logger
         in
         let diff =
           (* Copied from archive_client.ml *)
-          Archive_lib.Diff.Builder.breadcrumb_added ~precomputed_values ~logger
+          Archive_rpc.Diff.Builder.breadcrumb_added ~precomputed_values ~logger
             breadcrumb
         in
         (Block.of_breadcrumb breadcrumb, diff :: diffs) )
@@ -813,7 +817,7 @@ let run ~logger ~keypair ~archive_node_port ~config_file ~n_zkapp_txs
         [%log info] "Submit blocks to archive at port %d" port ;
         Deferred.List.iter diffs ~f:(fun diff ->
             (* Copied from archive_client.ml *)
-            Daemon_rpcs.Client.dispatch Archive_lib.Rpc.t
+            Daemon_rpcs.Client.dispatch Archive_rpc.Rpc.t
               (Transition_frontier diff)
               { host = "127.0.0.1"; port }
             >>| Or_error.ok_exn )
@@ -831,10 +835,10 @@ let run ~logger ~keypair ~archive_node_port ~config_file ~n_zkapp_txs
           Async.Writer.with_file file_path ~f:(fun writer ->
               List.iter diffs ~f:(fun diff ->
                   let archive_diff =
-                    Archive_lib.Diff.Transition_frontier diff
+                    Archive_rpc.Diff.Transition_frontier diff
                   in
                   let serialized =
-                    Bin_prot.Writer.to_bytes Archive_lib.Diff.bin_writer_t
+                    Bin_prot.Writer.to_bytes Archive_rpc.Diff.bin_writer_t
                       archive_diff
                   in
                   Async.Writer.write_bytes writer serialized ) ;

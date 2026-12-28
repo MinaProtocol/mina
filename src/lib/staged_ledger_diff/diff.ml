@@ -472,6 +472,11 @@ let commands (t : t) =
   (fst t.diff).commands
   @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d -> d.commands)
 
+let internal_command_statuses (t : t) =
+  (fst t.diff).internal_command_statuses
+  @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d ->
+        d.internal_command_statuses )
+
 let completed_works (t : t) =
   (fst t.diff).completed_works
   @ Option.value_map (snd t.diff) ~default:[] ~f:(fun d -> d.completed_works)

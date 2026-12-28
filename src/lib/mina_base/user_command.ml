@@ -428,6 +428,12 @@ let valid_size ~genesis_constants = function
   | Zkapp_command zkapp_command ->
       Zkapp_command.valid_size ~genesis_constants zkapp_command
 
+let has_timing_update = function
+  | Signed_command _ ->
+      false
+  | Zkapp_command p ->
+      Zkapp_command.has_timing_update p
+
 let has_zero_vesting_period = function
   | Signed_command _ ->
       false
@@ -456,6 +462,7 @@ module Well_formedness_error = struct
   (* syntactically-evident errors such that a user command can never succeed *)
   type t =
     | Insufficient_fee
+    | Timing_update_disabled
     | Zero_vesting_period
     | Zkapp_too_big of (Error.t[@to_yojson Error_json.error_to_yojson])
     | Zkapp_invalid_call_forest
@@ -466,6 +473,8 @@ module Well_formedness_error = struct
   let to_string = function
     | Insufficient_fee ->
         "Insufficient fee"
+    | Timing_update_disabled ->
+        "Timing updates are disabled"
     | Zero_vesting_period ->
         "Zero vesting period"
     | Zkapp_too_big err ->
@@ -487,6 +496,7 @@ let check_well_formedness (type aux) ~(genesis_constants : Genesis_constants.t)
     [ ( has_insufficient_fee
           ~minimum_fee:genesis_constants.minimum_user_command_fee
       , Insufficient_fee )
+    ; (has_timing_update, Timing_update_disabled)
     ; (has_zero_vesting_period, Zero_vesting_period)
     ; (is_incompatible_version, Incompatible_version)
     ; (is_disabled, Transaction_type_disabled)

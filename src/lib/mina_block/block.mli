@@ -16,6 +16,11 @@ module Stable : sig
          constraint_constants:Genesis_constants.Constraint_constants.t
       -> t
       -> Transaction.Stable.V3.t With_status.t list
+
+    val transactions_or_error :
+         constraint_constants:Genesis_constants.Constraint_constants.t
+      -> t
+      -> Transaction.Stable.V3.t With_status.t list Core_kernel.Or_error.t
   end
 end]
 

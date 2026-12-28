@@ -3,7 +3,6 @@
     "Mina, a cryptocurrency with a lightweight, constant-size blockchain";
   nixConfig = {
     allow-import-from-derivation = "true";
-    extra-substituters = [ "https://storage.googleapis.com/mina-nix-cache" ];
     extra-trusted-public-keys = [
       "nix-cache.minaprotocol.org:fdcuDzmnM0Kbf7yU4yywBuUEJWClySc1WIF6t6Mm8h4="
       "nix-cache.minaprotocol.org:D3B1W+V7ND1Fmfii8EhbAbF1JXoe2Ct4N34OKChwk2c="
@@ -39,8 +38,12 @@
   #   `nix flake update opam-repository`).
   # - scripts/update-opam-switch.sh
   inputs.opam-repository.url =
-    "github:ocaml/opam-repository/08d8c16c16dc6b23a5278b06dff0ac6c7a217356";
+    "github:ocaml/opam-repository/4cf5fbf0d0f7cf87a5896ea8e5da94f7ef678d2b";
   inputs.opam-repository.flake = false;
+
+  inputs.opam-repository-archive.url =
+    "github:ocaml/opam-repository-archive/f5b3f8867e235645eb04f5ddf94ac85bb34d9c23";
+  inputs.opam-repository-archive.flake = false;
 
   inputs.nixpkgs-mozilla.url = "github:mozilla/nixpkgs-mozilla";
   inputs.nixpkgs-mozilla.flake = false;
@@ -246,7 +249,6 @@
             };
         in {
           steps = flakeSteps {
-            derivationCache = "https://storage.googleapis.com/mina-nix-cache";
             reproduceRepo = "mina";
             commonExtraStepConfig = {
               agents = [ "nix" ];

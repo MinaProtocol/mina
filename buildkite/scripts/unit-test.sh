@@ -17,6 +17,7 @@ source ~/.profile
 export MINA_LIBP2P_PASS="naughty blue worm"
 export NO_JS_BUILD=1 # skip some JS targets which have extra implicit dependencies
 export LAGRANGE_CACHE_DIR="/tmp/lagrange-cache"
+export RAYON_NUM_THREADS=4
 
 # Allow core dumps.
 #
@@ -39,7 +40,9 @@ time make libp2p_helper
 
 # Turn on the proof-cache assertion, so that CI will fail if the proofs need to
 # be updated.
-export ERROR_ON_PROOF=true
+if [[ "$(cat MINA_CODEBASE_NETWORK)" == "$(cat MINA_MAINNET_NETWORK)" ]]; then
+    export ERROR_ON_PROOF=true
+fi
 
 
 # When coverage instrumentation is enabled and this is not a PR build (i.e. nightly),

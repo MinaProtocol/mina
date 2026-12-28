@@ -308,7 +308,7 @@ the CI apps cache instead:
 
 | From the image | From the repo / apps cache |
 | --- | --- |
-| `mina`, `mina-archive`, `mina-rosetta`, `libp2p_helper` | apps cache, via `buildkite/scripts/debian/restore-or-install.sh` |
+| `mina`, `mina-archive`, `mina-rosetta`, `libp2p_helper` | apps cache, via `buildkite/scripts/apps/restore_apps.sh` (no deb fallback) |
 | `/var/lib/coda/<network>.json` | `genesis_ledgers/<network>.json` (the config deb copies this file verbatim) |
 | `/etc/mina/archive/create_schema.sql` | `src/app/archive/create_schema.sql` |
 | `/etc/mina/archive/{upgrade,downgrade}.sql` | `src/app/archive/*.sql` |

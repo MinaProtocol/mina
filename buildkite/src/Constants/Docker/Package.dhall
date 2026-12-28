@@ -17,7 +17,6 @@ let Package =
       | Archive : { network : Network.Type }
       | RosettaGeneric
       | Rosetta : { network : Network.Type }
-      | TxTools
       | DelegationVerifier
       | Toolchain
       | Base
@@ -37,7 +36,6 @@ let capitalName =
             , Archive = \(args : { network : Network.Type }) -> "Archive"
             , RosettaGeneric = "RosettaGeneric"
             , Rosetta = \(args : { network : Network.Type }) -> "Rosetta"
-            , TxTools = "TxTools"
             , DelegationVerifier = "DelegationVerifier"
             , Toolchain = "Toolchain"
             , Base = "Base"
@@ -58,7 +56,6 @@ let lowerName =
             , Archive = \(args : { network : Network.Type }) -> "archive"
             , RosettaGeneric = "rosetta_profile"
             , Rosetta = \(args : { network : Network.Type }) -> "rosetta_config"
-            , TxTools = "tx_tools"
             , DelegationVerifier = "delegation_verifier"
             , Toolchain = "toolchain"
             , Base = "base"
@@ -77,7 +74,6 @@ let isEssential =
             , Archive = \(args : { network : Network.Type }) -> True
             , RosettaGeneric = True
             , Rosetta = \(args : { network : Network.Type }) -> True
-            , TxTools = False
             , DelegationVerifier = True
             , Toolchain = True
             , Base = True
@@ -96,7 +92,6 @@ let isGeneric =
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = True
             , Rosetta = \(args : { network : Network.Type }) -> False
-            , TxTools = False
             , DelegationVerifier = False
             , Toolchain = False
             , Base = False
@@ -115,7 +110,6 @@ let isNetworked =
             , Archive = \(args : { network : Network.Type }) -> True
             , RosettaGeneric = False
             , Rosetta = \(args : { network : Network.Type }) -> True
-            , TxTools = False
             , DelegationVerifier = False
             , Toolchain = False
             , Base = False
@@ -134,7 +128,6 @@ let isProfiled =
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = False
             , Rosetta = \(args : { network : Network.Type }) -> False
-            , TxTools = False
             , DelegationVerifier = False
             , Toolchain = False
             , Base = False
@@ -156,10 +149,9 @@ let pinnedByHashTag =
             , Archive = \(args : { network : Network.Type }) -> False
             , RosettaGeneric = False
             , Rosetta = \(args : { network : Network.Type }) -> False
-            , TxTools = False
             , DelegationVerifier = False
             , Toolchain = True
-            , Base = False
+            , Base = True
             }
             package
 
@@ -182,7 +174,6 @@ let serviceName =
             , Rosetta =
                     \(args : { network : Network.Type })
                 ->  "mina-rosetta-configured"
-            , TxTools = "mina-tx-tools"
             , DelegationVerifier = "mina-delegation-verifier"
             , Toolchain = "mina-toolchain"
             , Base = "mina-base"
@@ -205,7 +196,6 @@ let dockerName =
             , Archive = \(args : { network : Network.Type }) -> "mina-archive"
             , RosettaGeneric = "mina-rosetta"
             , Rosetta = \(args : { network : Network.Type }) -> "mina-rosetta"
-            , TxTools = "mina-tx-tools"
             , DelegationVerifier = "mina-delegation-verifier"
             , Toolchain = "mina-toolchain"
             , Base = "mina-base"
@@ -240,7 +230,6 @@ let dockerTag =
                         { Devnet = Network.toLabelSegment spec.network
                         , Mainnet = Network.toLabelSegment spec.network
                         , Lightnet = ""
-                        , Dev = ""
                         }
                         spec.profile
 
@@ -255,7 +244,6 @@ let dockerTag =
                         { Devnet = "-devnet-generic"
                         , Mainnet = "-mainnet-generic"
                         , Lightnet = "-lightnet"
-                        , Dev = "-dev"
                         }
                         spec.profile
 

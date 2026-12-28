@@ -56,8 +56,15 @@ run_test_in_subshell() {
 
   echo -n "TEST: ${test_name} ... "
 
-  local rc=0
-  ( set -e; "$test_name" ) || rc=$?
+  # The subshell must not be in a list ("( ... ) || rc=$?"): there bash
+  # ignores "set -e" in all of it, and a failed command in the test or in the
+  # build it calls does not stop it. "set +e" here keeps a failed test from
+  # stopping the suite.
+  local rc
+  set +e
+  ( set -e; "$test_name" )
+  rc=$?
+  set -e
 
   if [[ $rc -eq 0 ]]; then
     echo "OK"
@@ -157,9 +164,6 @@ teardown_parallel_test_env() {
 
 test_resolve_simple_tokens() {
   assert_eq "logproc"               "mina-logproc"            "$(resolve_deb_output logproc)"
-  assert_eq "tx_tools"              "mina-tx-tools"           "$(resolve_deb_output tx_tools)"
-  assert_eq "test_executive"        "mina-test-executive"     "$(resolve_deb_output test_executive)"
-  assert_eq "functional_test_suite" "mina-test-suite"         "$(resolve_deb_output functional_test_suite)"
   assert_eq "delegation_verify"     "mina-delegation-verify"  "$(resolve_deb_output delegation_verify)"
   assert_eq "daemon_storage_toolbox" "mina-daemon-storage-toolbox" "$(resolve_deb_output daemon_storage_toolbox)"
 }
@@ -195,7 +199,6 @@ test_resolve_profile_tokens() {
   assert_eq "profile_mainnet"         "mina-mainnet-profile"  "$(resolve_deb_output profile_mainnet)"
   assert_eq "profile_devnet"          "mina-devnet-profile"   "$(resolve_deb_output profile_devnet)"
   assert_eq "profile_lightnet"        "mina-lightnet"         "$(resolve_deb_output profile_lightnet)"
-  assert_eq "profile_dev"             "mina-dev"              "$(resolve_deb_output profile_dev)"
   assert_eq "profile_mainnet_generic" "mina-mainnet-generic"  "$(resolve_deb_output profile_mainnet_generic)"
   assert_eq "profile_devnet_generic"  "mina-devnet-generic"   "$(resolve_deb_output profile_devnet_generic)"
 }
@@ -265,7 +268,7 @@ test_validate_rejects_hardfork_config_duplicate() {
 }
 
 test_validate_accepts_distinct_tokens() {
-  local -a good=("logproc" "tx_tools" "daemon_mainnet" "archive_devnet")
+  local -a good=("logproc" "delegation_verify" "daemon_mainnet" "archive_devnet")
   if ! validate_unique_outputs good; then
     echo "FAIL: expected acceptance" >&2
     exit 1
@@ -302,13 +305,9 @@ EXE
   export BUILD_DEB_CAPTURE_DIR="$capture_dir"
   export MINA_DEB_JOBS=1
 
-  # main eventually calls build_deb which may exit; run in a subshell-caught block
-  if main logproc; then
-    :
-  else
-    echo "FAIL: main logproc failed" >&2
-    exit 1
-  fi
+  # A plain command, not "if main ...": in an "if" bash ignores "set -e" in
+  # the build. Here a failed command stops the test subshell.
+  main logproc
 
   if [[ -f "${capture_dir}/deb_name" ]]; then
     local captured_name
@@ -488,7 +487,8 @@ EXE
   mkdir -p "$worker_dir"
   export BUILDDIR="$worker_dir"
 
-  if build_logproc_deb; then
+  # build_deb stops with "exit 1", so it runs in a subshell here.
+  if (build_logproc_deb); then
     echo "FAIL: build_logproc_deb should have failed (pre-existing .deb)" >&2
     rm -f "$fake_deb" 2>/dev/null || true
     exit 1

@@ -350,7 +350,7 @@ let%test_module "Epoch ledger sync tests" =
       in
       (* create transition frontier *)
       let tr_tm0 = Unix.gettimeofday () in
-      let _valid_transitions, initialization_finish_signal =
+      let _valid_transitions, initialization_finish_signal, _stop =
         let notify_online () = Deferred.unit in
         let most_recent_valid_block_reader, most_recent_valid_block_writer =
           Broadcast_pipe.create
@@ -377,7 +377,7 @@ let%test_module "Epoch ledger sync tests" =
             (make_dirname "persistent_frontier_location")
           ~get_current_frontier
           ~frontier_broadcast_writer:frontier_broadcast_pipe_w
-          ~get_completed_work:(Fn.const None) ~catchup_mode:`Super
+          ~get_completed_work:(Fn.const None)
           ~network_transition_reader:block_reader ~producer_transition_reader
           ~get_most_recent_valid_block ~most_recent_valid_block_writer
           ~notify_online ?transaction_pool_proxy:None ~ledger_backing:Stable_db

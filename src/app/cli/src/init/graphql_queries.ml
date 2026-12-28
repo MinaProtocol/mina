@@ -190,8 +190,8 @@ mutation ($sender: PublicKey!,
 module Export_logs =
 [%graphql
 {|
-mutation ($basename: String) @encoders(module: "Encoders"){
-  exportLogs(basename: $basename) {
+mutation @encoders(module: "Encoders"){
+  exportLogs {
     exportLogs {
       tarfile
     }
@@ -242,6 +242,18 @@ query get_peers {
     host
     libp2pPort
     peerId
+  }
+}
+|}]
+
+module Protocol_version_signals =
+[%graphql
+{|
+query ($max_length: Int) {
+  bestChain(maxLength: $max_length) {
+    creatorAccount { publicKey }
+    protocolState { consensusState { blockHeight } }
+    proposedProtocolVersion { transaction network patch }
   }
 }
 |}]

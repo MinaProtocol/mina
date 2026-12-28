@@ -452,20 +452,20 @@ let zero_vesting_period_is_error () =
       ~genesis_constants:Genesis_constants.For_unit_tests.t
       (Zkapp_command zkapp_zero_vesting_period)
   with
-  | Error [ Zero_vesting_period ] ->
+  | Error [ Zero_vesting_period; Timing_update_disabled ] ->
       ()
   | Ok _ | Error _ ->
       assert false
 
 let zkapp_nonzero_vesting_period = mk_zkapp_with_vesting_period 1
 
-let nonzero_vesting_period_ok () =
+let nonzero_vesting_period_is_disabled () =
   match
     User_command.check_well_formedness
       ~genesis_constants:Genesis_constants.For_unit_tests.t
       (Zkapp_command zkapp_nonzero_vesting_period)
   with
-  | Ok () ->
+  | Error [ Timing_update_disabled ] ->
       ()
-  | Error _ ->
+  | Ok _ | Error _ ->
       assert false

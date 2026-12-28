@@ -57,6 +57,9 @@ var (
 	logger      = logging.Logger("codanet.Helper")
 	NoDHT       bool // option for testing to completely disable the DHT
 	WithPrivate bool // option for testing to allow private IPs
+	// option for testing to shrink the memtable that badger preallocates for
+	// each datastore; zero keeps go-ds-badger's default
+	BadgerMaxTableSize int64
 
 	privateCIDRs = []string{
 		"10.0.0.0/8",
@@ -245,6 +248,33 @@ type Helper struct {
 	MsgStats          *MessageStats
 	NodeStatus        []byte
 	HeartbeatPeer     func(peer.ID)
+	peerstoreDs       *dsb.Datastore
+	dhtDs             *dsb.Datastore
+	blockStorage      *BitswapStorageLmdb
+	closeOnce         sync.Once
+	closeErr          error
+}
+
+// Close shuts down bitswap, the DHT and the host, and then closes the
+// datastores they write to. It returns the first error it meets, but carries
+// on closing the rest. Calls after the first return the first call's result.
+func (h *Helper) Close() error {
+	h.closeOnce.Do(func() {
+		record := func(err error) {
+			if err != nil && h.closeErr == nil {
+				h.closeErr = err
+			}
+		}
+		record(h.Bitswap.Close())
+		if h.Dht != nil {
+			record(h.Dht.Close())
+		}
+		record(h.Host.Close())
+		h.blockStorage.Close()
+		record(h.peerstoreDs.Close())
+		record(h.dhtDs.Close())
+	})
+	return h.closeErr
 }
 
 type MessageStats struct {
@@ -688,6 +718,25 @@ func (h *Helper) TrimOpenConns(ctx context.Context) {
 	h.ConnectionManager.TrimOpenConns(ctx)
 }
 
+func containsAddr(addrs []ma.Multiaddr, addr ma.Multiaddr) bool {
+	for _, a := range addrs {
+		if a.Equal(addr) {
+			return true
+		}
+	}
+	return false
+}
+
+// appendExternalAddr adds externalAddr to addrs, unless addrs already contains
+// it. A duplicate address makes go-libp2p send a new address record to all
+// peers every 5 seconds.
+func appendExternalAddr(addrs []ma.Multiaddr, externalAddr ma.Multiaddr) []ma.Multiaddr {
+	if externalAddr == nil || containsAddr(addrs, externalAddr) {
+		return addrs
+	}
+	return append(addrs, externalAddr)
+}
+
 // MakeHelper does all the initialization to run one host
 func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Multiaddr, statedir string, pk crypto.PrivKey, networkID string, seeds []peer.AddrInfo, gatingConfig *CodaGatingConfig, minConnections, maxConnections int, peerProtectionRatio float32, grace time.Duration, knownPrivateIpNets []gonet.IPNet) (*Helper, error) {
 	me, err := peer.IDFromPrivateKey(pk)
@@ -698,6 +747,9 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 	initPrivateIpFilter()
 
 	dso := dsb.DefaultOptions
+	if BadgerMaxTableSize != 0 {
+		dso.MaxTableSize = BadgerMaxTableSize
+	}
 
 	ds, err := dsb.NewDatastore(path.Join(statedir, "libp2p-peerstore-v0"), &dso)
 	if err != nil {
@@ -705,12 +757,15 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 	}
 
 	dsoDht := dsb.DefaultOptions
+	if BadgerMaxTableSize != 0 {
+		dsoDht.MaxTableSize = BadgerMaxTableSize
+	}
 	dsDht, err := dsb.NewDatastore(path.Join(statedir, "libp2p-dht-v0"), &dsoDht)
 	if err != nil {
 		return nil, err
 	}
 
-	ps, err := pstoreds.NewPeerstore(ctx, ds, pstoreds.DefaultOpts())
+	ps, err := pstoreds.NewPeerstore(ctx, timedDatastore{ds}, pstoreds.DefaultOpts())
 	if err != nil {
 		return nil, err
 	}
@@ -755,11 +810,7 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 		p2p.ConnectionManager(connManager),
 		p2p.ListenAddrs(listenOn...),
 		p2p.AddrsFactory(func(as []ma.Multiaddr) []ma.Multiaddr {
-			if externalAddr != nil {
-				as = append(as, externalAddr)
-			}
-
-			return as
+			return appendExternalAddr(as, externalAddr)
 		}),
 		p2p.NATPortMap(),
 		p2p.Routing(
@@ -816,6 +867,9 @@ func MakeHelper(ctx context.Context, listenOn []ma.Multiaddr, externalAddr ma.Mu
 			lanPatcher.Heartbeat(p)
 			wanPatcher.Heartbeat(p)
 		},
+		peerstoreDs:  ds,
+		blockStorage: bstore,
+		dhtDs:        dsDht,
 	}
 
 	// The peerstore persists across restarts, so it may still hold

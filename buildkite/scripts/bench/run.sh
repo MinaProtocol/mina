@@ -79,18 +79,20 @@ run_ported_bench () {
   esac
 }
 
-# The stdout micro-benchmarks each invoke a single self-contained test-suite
-# executable; use the freshly-built bare binary from the apps cache when
-# available (no .deb required), else fall back to the .deb. The parse-only
-# benches (archive, ledger-apply) run no binary here -- their input file is
-# produced by the job's preCommands -- so they need neither.
+# The stdout micro-benchmarks each invoke a single self-contained executable,
+# restored from the apps cache of the build. Only the snark bench has a package
+# to fall back to: its binary is the daemon, which mina-generic also installs.
+# The other executables are in no package. The parse-only benches (archive,
+# ledger-apply) run no binary here -- their input file is produced by the job's
+# preCommands -- so they need neither.
 BARE_NONE=false
+HAS_PACKAGE=false
 case "$BENCHMARK" in
   mina-base)     BARE_EXE=benchmarks.exe;              BARE_AS=mina-benchmarks ;;
   heap-usage)    BARE_EXE=heap_usage.exe;              BARE_AS=mina-heap-usage ;;
   zkapp)         BARE_EXE=zkapp_limits.exe;            BARE_AS=mina-zkapp-limits ;;
   ledger-export) BARE_EXE=ledger_export_benchmark.exe; BARE_AS=mina-ledger-export-benchmark ;;
-  snark)         BARE_EXE=mina.exe;                    BARE_AS=mina ;;
+  snark)         BARE_EXE=mina.exe;                    BARE_AS=mina; HAS_PACKAGE=true ;;
   archive|ledger-apply) BARE_NONE=true ;;
   *)             BARE_EXE="" ;;
 esac
@@ -117,6 +119,10 @@ elif [[ -n "$BARE_EXE" ]]; then
 fi
 
 if [[ "$INSTALLED_BARE" == false ]]; then
+  if [[ "$HAS_PACKAGE" == false ]]; then
+    echo "run.sh: ${BARE_AS:-the $BENCHMARK bench binary} is not in the apps cache, and no package provides it" >&2
+    exit 1
+  fi
   source buildkite/scripts/bench/install.sh
 fi
 
