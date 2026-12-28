@@ -1,5 +1,7 @@
 -- Execute Docker artifact release script according to build scoped DOCKER_DEPLOY_ENV
 
+let Prelude = ../External/Prelude.dhall
+
 let B = ../External/Buildkite.dhall
 
 let B/If = B.definitions/commandStep/properties/if/Type
@@ -128,26 +130,26 @@ let stepLabel =
                                                                                                         spec.build_flags} ${Arch.capitalName
                                                                                                                               spec.arch}"
 
-let generateStep =
+let Step =
+    -- A release step builds the images in build_first, in order, and then
+    -- image, all in one job on one agent, so an image can be FROM one built
+    -- before it and reuse its layers. The step is image's: its key, label,
+    -- dependencies and condition, and the debs it downloads. Each image is
+    -- built and verified with its own options.
+      { Type = { build_first : List ReleaseSpec.Type, image : ReleaseSpec.Type }
+      , default.build_first = [] : List ReleaseSpec.Type
+      }
+
+let ownedRefsFile =
+    -- The images this job built or loaded. The EXIT trap removes
+    -- them from the agent after the verify, and also when the job
+    -- fails; disk-cleanup.sh keeps every tagged image.
+      "docker-owned-refs"
+
+let imageCommand =
           \(spec : ReleaseSpec.Type)
-      ->  let exportMinaDebCmd =
-                "export MINA_DEB_CODENAME=${DebianVersions.lowerName
-                                              spec.deb_codename}"
-
-          let exportBranchNameCmd = "export BRANCH_NAME=${spec.branch}"
-
-          let maybeCacheOption = if spec.no_cache then "--no-cache" else ""
-
-          let debVariant = CacheVariant.segment spec.build_flags spec.arch
-
-          let maybeFetchLocalDebs =
-                merge
-                  { DownloadOnly =
-                      " && ROOT=${spec.deb_root_folder} DEB_VARIANT=${debVariant} LOCAL_DEB_FOLDER=\"dockerfiles\" ./buildkite/scripts/debian/read_all_from_cache.sh "
-                  , NoInstall =
-                      " && echo Skipping local debian package download "
-                  }
-                  spec.deb_install_mode
+      ->  \(imageRefFile : Text)
+      ->  let maybeCacheOption = if spec.no_cache then "--no-cache" else ""
 
           let debSuffix =
                 merge
@@ -192,18 +194,6 @@ let generateStep =
                   }
                   spec.service
 
-          let imageRefFile = "docker-image-id"
-
-          let ownedRefsFile =
-              -- The images this job built or loaded. The EXIT trap removes
-              -- them from the agent after the verify, and also when the job
-              -- fails; disk-cleanup.sh keeps every tagged image.
-                "docker-owned-refs"
-
-          let removeOwnedImages =
-                    "trap './buildkite/scripts/docker/remove-owned-images.sh ${ownedRefsFile}' EXIT"
-                ++  " && "
-
           let verifies =
               -- The check runs on the image this step built, never a pulled
               -- one, so it does not depend on the image being pushed.
@@ -221,14 +211,6 @@ let generateStep =
                             }
 
                 else  ""
-
-          let pruneDockerImages =
-              -- Single source of truth for the prune (see disk-cleanup.sh).
-              -- THRESHOLD=0 forces it before every build (builds are the heavy
-              -- disk consumers); the script is concurrency-safe (dangling-only,
-              -- keeps tagged images for co-located jobs) and honours
-              -- SKIP_DOCKER_PRUNE itself.
-                "DISK_PRUNE_THRESHOLD=0 ./buildkite/scripts/docker/disk-cleanup.sh"
 
           let loadOnlyArg =
                       if DockerPublish.shouldPublish
@@ -324,6 +306,56 @@ let generateStep =
                       spec.base_cache_dir
                 ++  " --owned-refs-file ${ownedRefsFile}"
 
+          in  maybeLoadBaseImage ++ buildDockerCmd ++ maybeVerify
+
+let generateStepOf =
+          \(step : Step.Type)
+      ->  let spec = step.image
+
+          let exportMinaDebCmd =
+                "export MINA_DEB_CODENAME=${DebianVersions.lowerName
+                                              spec.deb_codename}"
+
+          let exportBranchNameCmd = "export BRANCH_NAME=${spec.branch}"
+
+          let debVariant = CacheVariant.segment spec.build_flags spec.arch
+
+          let maybeFetchLocalDebs =
+                merge
+                  { DownloadOnly =
+                      " && ROOT=${spec.deb_root_folder} DEB_VARIANT=${debVariant} LOCAL_DEB_FOLDER=\"dockerfiles\" ./buildkite/scripts/debian/read_all_from_cache.sh "
+                  , NoInstall =
+                      " && echo Skipping local debian package download "
+                  }
+                  spec.deb_install_mode
+
+          let imageRefFile = "docker-image-id"
+
+          let removeOwnedImages =
+                    "trap './buildkite/scripts/docker/remove-owned-images.sh ${ownedRefsFile}' EXIT"
+                ++  " && "
+
+          let pruneDockerImages =
+              -- Single source of truth for the prune (see disk-cleanup.sh).
+              -- THRESHOLD=0 forces it before every build (builds are the heavy
+              -- disk consumers); the script is concurrency-safe (dangling-only,
+              -- keeps tagged images for co-located jobs) and honours
+              -- SKIP_DOCKER_PRUNE itself.
+                "DISK_PRUNE_THRESHOLD=0 ./buildkite/scripts/docker/disk-cleanup.sh"
+
+          let buildFirstCmds =
+              -- Each image verifies its own ref file, named after its service.
+                Prelude.Text.concatMap
+                  ReleaseSpec.Type
+                  (     \(first : ReleaseSpec.Type)
+                    ->      imageCommand
+                              first
+                              "${imageRefFile}-${Docker.lowerName
+                                                   first.service}"
+                        ++  " && "
+                  )
+                  step.build_first
+
           let commands =
                 [ Cmd.run
                     (     removeOwnedImages
@@ -335,9 +367,8 @@ let generateStep =
                       ++  maybeFetchLocalDebs
                       ++  " && source ./buildkite/scripts/export-git-env-vars.sh "
                       ++  " && "
-                      ++  maybeLoadBaseImage
-                      ++  buildDockerCmd
-                      ++  maybeVerify
+                      ++  buildFirstCmds
+                      ++  imageCommand spec imageRefFile
                     )
                 ]
 
@@ -355,7 +386,12 @@ let generateStep =
                 , if_ = spec.if_
                 }
 
+let generateStep =
+      \(spec : ReleaseSpec.Type) -> generateStepOf Step::{ image = spec }
+
 in  { generateStep = generateStep
+    , generateStepOf = generateStepOf
+    , Step = Step
     , DebianInstallMode = DebianInstallMode
     , ReleaseSpec = ReleaseSpec
     , stepKey = stepKey
