@@ -7,11 +7,11 @@
 #
 #   memory-gate.sh run NAME COMMAND [ARGS...]
 #       Runs COMMAND from the repository root. On status 42 it writes
-#       NAME.memory-gate-failed in the repository root and exits 0, so that the
-#       perf upload after it still runs. Any other status is returned as is.
+#       NAME.memory-gate-failed in the repository root and exits 0, leaving
+#       `verdict` to fail the job. Any other status is returned as is.
 #
 #   memory-gate.sh verdict
-#       Run after the upload. Exits 42 if a gate failed in this job, else 0.
+#       Run after the benchmarks. Exits 42 if a gate failed in this job, else 0.
 
 set -uo pipefail
 
