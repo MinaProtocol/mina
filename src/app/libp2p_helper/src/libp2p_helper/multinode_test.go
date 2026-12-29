@@ -52,6 +52,10 @@ func beginAdvertisingOnNodes(t *testing.T, nodes []testNode) {
 }
 
 func initNodes(t *testing.T, numNodes int, upcallMask uint32) ([]testNode, []context.CancelFunc) {
+	return initNodesWithMaxConns(t, numNodes, upcallMask, CONNS_HI)
+}
+
+func initNodesWithMaxConns(t *testing.T, numNodes int, upcallMask uint32, maxConns int) ([]testNode, []context.CancelFunc) {
 	nodes := make([]testNode, numNodes)
 	cancels := make([]context.CancelFunc, numNodes)
 	keys := make([]crypto.PrivKey, numNodes)
@@ -68,7 +72,7 @@ func initNodes(t *testing.T, numNodes int, upcallMask uint32) ([]testNode, []con
 		trap := newUpcallTrap(fmt.Sprintf("node %d", ni), 64, upcallMask)
 		ctx, cancelF := context.WithCancel(topCtx)
 		cancels[ni] = cancelF
-		node := newTestAppWithMaxConnsAndCtx(t, keys[ni], nil, false, CONNS_LO, CONNS_HI, .2, nextPort(), ctx)
+		node := newTestAppWithMaxConnsAndCtx(t, keys[ni], nil, false, CONNS_LO, maxConns, .2, nextPort(), ctx)
 		node.NoMDNS = true
 		node.P2p.Logger = logging.Logger(fmt.Sprintf("node%d", ni))
 		node.SetConnectionHandlers()
