@@ -38,6 +38,13 @@ module type S = sig
       ledgers of former roots between them. *)
   val find_ledger_below_root : t -> Ledger_hash.t -> Mina_ledger.Ledger.t option
 
+  (** The snarked ledger with the given hash, if the frontier holds it: one of
+      the ledgers below the root, or a snarked ledger that a block above the
+      root ended when it completed a tree of the scan state. This includes the
+      snarked ledger of every block in the frontier whose snarked ledger is
+      not the root's. The ledger is the frontier's: read it, don't keep it. *)
+  val find_snarked_ledger : t -> Ledger_hash.t -> Mina_ledger.Ledger.t option
+
   val successors : t -> Breadcrumb.t -> Breadcrumb.t list
 
   val best_tip_path_length_exn : t -> int

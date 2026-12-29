@@ -12,6 +12,7 @@
   async_unix
   stdio
   alcotest
+  base64
   cmdliner
   cohttp
   cohttp-async

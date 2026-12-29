@@ -272,8 +272,8 @@ let default () = { config = Config.default (); executor = Executor.AutoDetect }
 
 let client t = Client.create ~port:t.config.client_port ~executor:t.executor ()
 
-let start ?hardfork_handling ?block_producer_key ?config_files ?env
-    ?peer_list_url ?node_status_url ?node_error_url ?simplified_node_stats
+let start ?hardfork_handling ?block_producer_key ?snark_worker_key ?config_files
+    ?env ?peer_list_url ?node_status_url ?node_error_url ?simplified_node_stats
     ?archive_address ?(start_filtered_logs = default_init_log_filters) t =
   let open Deferred.Let_syntax in
   let base_args =
@@ -324,6 +324,11 @@ let start ?hardfork_handling ?block_producer_key ?config_files ?env
     base_args
     @ opt_arg "--hardfork-handling" hardfork_handling
     @ opt_arg "--block-producer-key" block_producer_key
+    @ ( match snark_worker_key with
+      | None ->
+          []
+      | Some key ->
+          [ "--run-snark-worker"; key; "--snark-worker-fee"; "0" ] )
     @ opt_arg "--node-status-url" node_status_url
     @ opt_arg "--node-error-url" node_error_url
     @ bool_flag "--simplified-node-stats" simplified_node_stats

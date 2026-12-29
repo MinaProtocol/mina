@@ -1347,6 +1347,273 @@ module GraphqlTokenSymbolBytes = struct
         Mina_automation_fixture.Intf.Failed e
 end
 
+(** Snarked ledger membership: a node that produces blocks and does its own
+    snark work answers [encodedSnarkedLedgerAccountMembership] for every block
+    on its best chain, and every answer is a Merkle path from the account to
+    that block's snarked ledger hash. *)
+module SnarkedLedgerMembership = struct
+  module HC = Mina_healthcheck_lib
+
+  let logger = Logger.create ()
+
+  type t = Mina_automation_fixture.Daemon.before_bootstrap
+
+  (* Every account in the genesis ledger; the first one produces blocks and
+     does snark work. *)
+  let write_config daemon output =
+    let client = Daemon.client daemon in
+    let%map ledger_content = Daemon.Client.test_ledger client ~n:10 in
+    let accounts =
+      Yojson.Safe.from_string ledger_content
+      |> Runtime_config.Accounts.of_yojson |> Result.ok_or_failwith
+    in
+    let producer, others =
+      match accounts with
+      | first :: rest ->
+          ( { first with balance = Currency.Balance.of_mina_int_exn 10_000_000 }
+          , rest )
+      | [] ->
+          failwith "No accounts generated"
+    in
+    let keypair =
+      let public_key =
+        Public_key.Compressed.of_base58_check_exn producer.pk
+        |> Public_key.decompress
+        |> Option.value_exn ~message:"Invalid block producer public key"
+      in
+      let private_key =
+        Option.value_exn producer.sk ~message:"Block producer has no key"
+        |> Private_key.of_base58_check_exn
+      in
+      { Keypair.public_key; private_key }
+    in
+    let ledger : Runtime_config.Ledger.t =
+      { base = Accounts (producer :: others)
+      ; num_accounts = None
+      ; balances = []
+      ; hash = None
+      ; s3_data_hash = None
+      ; name = None
+      ; add_genesis_winner = Some true
+      }
+    in
+    let genesis : Runtime_config.Genesis.t =
+      { k = None
+      ; delta = None
+      ; slots_per_epoch = None
+      ; slots_per_sub_window = None
+      ; grace_period_slots = None
+      ; genesis_state_timestamp =
+          Some
+            ( Time.to_string_iso8601_basic ~zone:Time.Zone.utc
+            @@ Time.sub (Time.now ()) (Time.Span.of_sec 10.) )
+      }
+    in
+    (* Short slots: the first ledger proof lands about 200 slots in. *)
+    let proof =
+      Runtime_config.Proof_keys.make ~block_window_duration_ms:2_000 ()
+    in
+    Runtime_config.(to_yojson (make ~ledger ~genesis ~proof ()))
+    |> Yojson.Safe.to_file output ;
+    ( keypair
+    , List.map (producer :: others)
+        ~f:(fun (account : Runtime_config.Accounts.Single.t) -> account.pk) )
+
+  (* GraphQL over HTTP, so the test reads the scalars exactly as a client
+     such as a light node would. *)
+  let graphql node_uri ~query ~variables =
+    let body =
+      `Assoc [ ("query", `String query); ("variables", variables) ]
+      |> Yojson.Safe.to_string |> Cohttp_async.Body.of_string
+    in
+    let headers =
+      Cohttp.Header.of_list [ ("Content-Type", "application/json") ]
+    in
+    let%bind _response, body =
+      Cohttp_async.Client.post ~headers ~body node_uri
+    in
+    let%map body = Cohttp_async.Body.to_string body in
+    let json = Yojson.Safe.from_string body in
+    match Yojson.Safe.Util.member "errors" json with
+    | `Null ->
+        Ok (Yojson.Safe.Util.member "data" json)
+    | errors ->
+        Or_error.errorf "GraphQL error: %s" (Yojson.Safe.to_string errors)
+
+  type block = { state_hash : string; snarked_ledger_hash : string }
+
+  let best_chain node_uri =
+    let open Deferred.Or_error.Let_syntax in
+    let%map data =
+      graphql node_uri ~variables:`Null
+        ~query:
+          "{ bestChain { stateHash protocolState { blockchainState { \
+           snarkedLedgerHash } } } }"
+    in
+    Yojson.Safe.Util.(
+      member "bestChain" data |> to_list
+      |> List.map ~f:(fun block ->
+             { state_hash = member "stateHash" block |> to_string
+             ; snarked_ledger_hash =
+                 member "protocolState" block
+                 |> member "blockchainState" |> member "snarkedLedgerHash"
+                 |> to_string
+             } ))
+
+  (* The root the account and its path imply, for comparison with the
+     block's snarked ledger hash. *)
+  let implied_root membership =
+    let open Yojson.Safe.Util in
+    let field json = Mina_base.Zkapp_basic.F.of_string (to_string json) in
+    let account =
+      member "account" membership
+      |> to_string |> Base64.decode_exn
+      |> Binable.of_string (module Mina_base.Account.Binable_arg.Stable.Latest)
+    in
+    let leaf =
+      Mina_base.Ledger_hash.of_digest (Mina_base.Account.digest account)
+    in
+    let root, _height =
+      member "merklePath" membership
+      |> to_list
+      |> List.fold ~init:(leaf, 0) ~f:(fun (acc, height) element ->
+             let hash =
+               match (member "left" element, member "right" element) with
+               | (`String _ as h), `Null ->
+                   Mina_base.Ledger_hash.merge ~height acc
+                     (Mina_base.Ledger_hash.of_hash (field h))
+               | `Null, (`String _ as h) ->
+                   Mina_base.Ledger_hash.merge ~height
+                     (Mina_base.Ledger_hash.of_hash (field h))
+                     acc
+               | _ ->
+                   failwith "Merkle path element is neither left nor right"
+             in
+             (hash, height + 1) )
+    in
+    (account, root)
+
+  let check_block node_uri ~public_keys block =
+    let open Deferred.Or_error.Let_syntax in
+    let%bind data =
+      graphql node_uri
+        ~variables:
+          (`Assoc
+            [ ( "accounts"
+              , `List
+                  (List.map public_keys ~f:(fun pk ->
+                       `Assoc [ ("publicKey", `String pk) ] ) ) )
+            ; ("stateHash", `String block.state_hash)
+            ] )
+        ~query:
+          "query ($accounts: [AccountInput!]!, $stateHash: String!) { \
+           encodedSnarkedLedgerAccountMembership(accountInfos: $accounts, \
+           stateHash: $stateHash) { account merklePath { left right } } }"
+    in
+    let memberships =
+      Yojson.Safe.Util.(
+        member "encodedSnarkedLedgerAccountMembership" data |> to_list)
+    in
+    let expected =
+      Mina_base.Ledger_hash.of_base58_check_exn block.snarked_ledger_hash
+    in
+    if List.length memberships <> List.length public_keys then
+      Deferred.Or_error.errorf "Block %s: asked for %d accounts, got %d"
+        block.state_hash (List.length public_keys) (List.length memberships)
+    else
+      Deferred.return @@ Or_error.all_unit
+      @@ List.map2_exn public_keys memberships ~f:(fun pk membership ->
+             let account, root = implied_root membership in
+             if
+               not
+                 (Public_key.Compressed.equal account.public_key
+                    (Public_key.Compressed.of_base58_check_exn pk) )
+             then
+               Or_error.errorf "Block %s: asked for %s, got another account"
+                 block.state_hash pk
+             else if not (Mina_base.Ledger_hash.equal root expected) then
+               Or_error.errorf
+                 "Block %s: the path for %s leads to %s, not the snarked \
+                  ledger %s"
+                 block.state_hash pk
+                 (Mina_base.Ledger_hash.to_base58_check root)
+                 block.snarked_ledger_hash
+             else Ok () )
+
+  let distinct_snarked_ledgers chain =
+    List.map chain ~f:(fun block -> block.snarked_ledger_hash)
+    |> List.dedup_and_sort ~compare:String.compare
+    |> List.length
+
+  (* Wait until the best chain spans at least two snarked ledgers, so some
+     blocks' snarked ledgers are ahead of the frontier's root. *)
+  let rec wait_for_proofs node_uri ~deadline =
+    let open Deferred.Or_error.Let_syntax in
+    let%bind chain = best_chain node_uri in
+    if distinct_snarked_ledgers chain >= 2 then return chain
+    else if Time.( >= ) (Time.now ()) deadline then
+      Deferred.Or_error.errorf
+        "The best chain (%d blocks) still has one snarked ledger"
+        (List.length chain)
+    else
+      let%bind () =
+        Deferred.map (after (Time.Span.of_sec 10.)) ~f:Or_error.return
+      in
+      wait_for_proofs node_uri ~deadline
+
+  let test_case (test : t) =
+    let daemon = Daemon.of_config test.config in
+    let%bind () = Daemon.Config.generate_keys test.config in
+    let ledger_file = test.config.dirs.conf ^/ "daemon.json" in
+    let%bind keypair, public_keys = write_config daemon ledger_file in
+    let key_path = test.config.dirs.conf ^/ "bp-key" in
+    let%bind () =
+      Secrets.Keypair.write_exn keypair ~privkey_path:key_path
+        ~password:(lazy (Deferred.return (Bytes.of_string "naughty blue worm")))
+    in
+    let producer =
+      Public_key.compress keypair.public_key
+      |> Public_key.Compressed.to_base58_check
+    in
+    let%bind process =
+      Daemon.start ~block_producer_key:key_path ~snark_worker_key:producer
+        daemon
+    in
+    (* The daemon logs to its stdout for the whole run; keep reading it so a
+       full pipe doesn't block the daemon. *)
+    don't_wait_for (Reader.drain (Process.stdout process.process)) ;
+    don't_wait_for (Reader.drain (Process.stderr process.process)) ;
+    let node_uri =
+      Uri.make ~scheme:"http" ~host:"localhost" ~port:test.config.rest_port
+        ~path:"/graphql" ()
+    in
+    let run () =
+      let open Deferred.Or_error.Let_syntax in
+      let%bind _ =
+        HC.wait_for_graphql ~logger node_uri ~timeout:120 ~interval:5
+      in
+      let%bind _ =
+        HC.wait_for_ready ~logger node_uri ~min_peers:0 ~timeout:300 ~interval:5
+      in
+      let%bind chain =
+        wait_for_proofs node_uri
+          ~deadline:(Time.add (Time.now ()) (Time.Span.of_min 20.))
+      in
+      [%log info] "Checking %d blocks spanning %d snarked ledgers"
+        (List.length chain)
+        (distinct_snarked_ledgers chain) ;
+      Deferred.Or_error.List.iter chain ~how:`Sequential
+        ~f:(check_block node_uri ~public_keys)
+    in
+    let%bind result = run () in
+    let%map () = Daemon.Client.stop_daemon process.client in
+    match result with
+    | Ok () ->
+        Mina_automation_fixture.Intf.Passed
+    | Error e ->
+        Mina_automation_fixture.Intf.Failed e
+end
+
 let () =
   let open Alcotest in
   run "Test commadline."
@@ -1513,6 +1780,16 @@ let () =
                ( module Mina_automation_fixture.Daemon
                         .Make_FixtureWithoutBootstrap
                           (HealthcheckBootstrapLifecycle) ) )
+        ] )
+    ; ( "snarked-ledger-membership"
+      , [ test_case
+            "GraphQL proves accounts against the snarked ledger of every block \
+             on the best chain"
+            `Slow
+            (Mina_automation_runner.Runner.run_blocking
+               ( module Mina_automation_fixture.Daemon
+                        .Make_FixtureWithoutBootstrap
+                          (SnarkedLedgerMembership) ) )
         ] )
     ; ( "healthcheck-unreachable"
       , [ test_case "Healthcheck reports failure for unreachable daemon" `Quick

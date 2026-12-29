@@ -90,8 +90,10 @@ module Make (Inputs : Inputs_intf) :
       | Ledger_root ledger ->
           Some (Root_ledger.as_unmasked ledger)
     else
+      (* Also the snarked ledgers above the root, such as the best tip's, so
+         peers like light nodes can read accounts from a recent ledger. *)
       Option.map
-        (Transition_frontier.find_ledger_below_root frontier ledger_hash)
+        (Transition_frontier.find_snarked_ledger frontier ledger_hash)
         ~f:(Ledger.Any_ledger.cast (module Ledger))
 
   let answer_query :
