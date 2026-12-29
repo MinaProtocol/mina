@@ -71,7 +71,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
 
   let tx_delay_ms = 5000
 
-  let run ~config:_ network t =
+  let run ~config:Test_config.{ signature_kind; _ } network t =
     let open Malleable_error.Let_syntax in
     let logger = Logger.create () in
     let num_slots = slot_chain_end + 2 in
@@ -136,8 +136,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
            ~f:(fun keys node ->
              let keys0, rest = List.split_n keys keys_per_sender in
              Integration_test_lib.Graphql_requests.must_send_test_payments
-               ~repeat_count ~repeat_delay_ms ~logger ~senders:keys0
-               ~receiver_pub_key ~amount ~fee
+               ~repeat_count ~repeat_delay_ms ~logger ~signature_kind
+               ~senders:keys0 ~receiver_pub_key ~amount ~fee
                (Network.Node.get_ingress_uri node)
              >>| const rest )
          >>| const () )
