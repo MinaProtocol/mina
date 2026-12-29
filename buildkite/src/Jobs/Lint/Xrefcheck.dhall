@@ -47,7 +47,7 @@ in  Pipeline.build
                     ++  "! -path \"./src/lib/crypto/kimchi_bindings/*\" "
                     ++  "! -path \"./src/lib/crypto/proof-systems/*\" "
                     ++  "! -path \"./src/external/*\" "
-                    ++  "` "
+                    ++  "| paste -sd, ` "
                   )
               ]
             , label = "Verifies references in markdown"
