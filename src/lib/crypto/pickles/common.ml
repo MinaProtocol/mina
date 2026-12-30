@@ -210,8 +210,7 @@ let ft_comm ~add:( + ) ~scale ~negate
   let sigma_comm_last = reduce_chunks sigma_comm_last in
   let f_comm = List.reduce_exn ~f:( + ) [ scale sigma_comm_last plonk.perm ] in
   let chunked_t_comm = reduce_chunks t_comm in
-  f_comm + chunked_t_comm
-  + negate (scale chunked_t_comm plonk.zeta_to_domain_size)
+  f_comm + negate (scale chunked_t_comm plonk.zeta_to_domain_size_minus_one)
 
 let combined_evaluation (type f v)
     (module Impl : Snarky_backendless.Snark_intf.Run
