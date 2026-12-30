@@ -47,8 +47,7 @@ let suite () =
 
       (* check a signature on msg against a public key *)
       let check_sig pk msg sigma : Boolean.var Checked.t =
-        let%bind (module S) = Inner_curve.Checked.Shifted.create () in
-        Schnorr.Chunked.Checked.verifies ~signature_kind (module S) sigma pk msg
+        Schnorr.Chunked.Checked.verifies ~signature_kind sigma pk msg
 
       (* verify witness signatures against public keys *)
       let%snarkydef_ verify_sigs pubkeys commitment witness =
@@ -309,7 +308,9 @@ let suite () =
                Ledger.set ledger loc
                  { a with
                    permissions =
-                     { Permissions.user_default with set_permissions = Proof }
+                     { Permissions.Account.user_default with
+                       set_permissions = Proof
+                     }
                  ; zkapp =
                      Some
                        { (Option.value ~default:Zkapp_account.default a.zkapp) with
@@ -318,7 +319,8 @@ let suite () =
                  } ) ;
               let update_default_permissions =
                 let permissions =
-                  Zkapp_basic.Set_or_keep.Set Permissions.user_default
+                  Zkapp_basic.Set_or_keep.Set
+                    (Permissions.Update.of_account Permissions.user_default)
                 in
                 { Account_update.Update.noop with permissions }
               in

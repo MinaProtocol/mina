@@ -207,7 +207,9 @@ let update_of_id pool update_id =
               }
               : Permissions.t ) )
     in
-    Set_or_keep.of_option perms_opt
+    Set_or_keep.map
+      (Set_or_keep.of_option perms_opt)
+      ~f:Permissions.Update.of_account
   in
   let%bind zkapp_uri =
     Mina_caqti.get_zkapp_set_or_keep zkapp_uri_id
@@ -714,7 +716,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
             ; set_delegate
             ; set_permissions
             ; set_verification_key_auth
-            ; set_verification_key_txn_version
+            ; set_verification_key_txn_version = _
             ; set_zkapp_uri
             ; edit_action_state
             ; set_token_symbol
@@ -730,9 +732,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
       ; access
       ; set_delegate
       ; set_permissions
-      ; set_verification_key =
-          ( set_verification_key_auth
-          , Mina_numbers.Txn_version.of_int set_verification_key_txn_version )
+      ; set_verification_key = set_verification_key_auth
       ; set_zkapp_uri
       ; edit_action_state
       ; set_token_symbol
@@ -740,7 +740,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
       ; set_voting_for
       ; set_timing
       }
-      : Permissions.t )
+      : Permissions.Account.t )
   in
   let%bind zkapp_db =
     Mina_caqti.get_opt_item zkapp_id
@@ -751,7 +751,7 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
       ~f:(fun
            { app_state_id
            ; verification_key_id
-           ; zkapp_version
+           ; zkapp_version = _
            ; action_state_id
            ; last_action_slot
            ; proved_state
@@ -796,10 +796,6 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
               in
               Some ({ data; hash } : _ With_hash.t) )
         in
-        let zkapp_version =
-          zkapp_version |> Unsigned.UInt32.of_int64
-          |> Mina_numbers.Zkapp_version.of_uint32
-        in
         let%bind elements =
           query_db ~f:(fun db ->
               Processor.Zkapp_action_states.load db action_state_id )
@@ -823,7 +819,6 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
         Some
           ( { app_state
             ; verification_key
-            ; zkapp_version
             ; action_state
             ; last_action_slot
             ; proved_state
@@ -833,13 +828,14 @@ let get_account_accessed ~pool (account : Processor.Accounts_accessed.t) :
   in
   (* TODO: token permissions is going away *)
   let account =
-    ( { public_key
+    ( { public_key = Hashed_public_key.of_public_key public_key
       ; token_id
       ; token_symbol
       ; balance
       ; nonce
       ; receipt_chain_hash
       ; delegate
+      ; is_staking = true
       ; voting_for
       ; timing
       ; permissions

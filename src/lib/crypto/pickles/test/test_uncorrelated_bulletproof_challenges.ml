@@ -610,7 +610,7 @@ module M = struct
                     }
                     ~r ~xi ~zeta ~zetaw
                     ~old_bulletproof_challenges:prev_challenges ~env:tick_env
-                    ~domain:tick_domain ~ft_eval1:proof.proof.openings.ft_eval1
+                    ~ft_eval1:proof.proof.openings.ft_eval1
                     ~plonk:tick_plonk_minimal
                 in
                 let chal = Challenge.Constant.of_tick_field in

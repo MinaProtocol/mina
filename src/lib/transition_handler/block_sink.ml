@@ -397,23 +397,18 @@ let%test_module "malformed gossiped block is handled gracefully" =
 
     let time_controller = Block_time.Controller.basic ~logger
 
-    (* Coinbase pair (One, One) is rejected by [Pre_diff_info.check_coinbase]
-       before any coinbase arithmetic, so [get_transactions] returns
-       [Coinbase_error] regardless of ledger state. *)
+    (* A coinbase without a status is rejected by [Pre_diff_info], so
+       [get_transactions] returns [Internal_command_status_mismatch] regardless
+       of ledger state. *)
     let malformed_body () =
       let (sl_diff : Staged_ledger_diff.t) =
         { diff =
-            ( { completed_works = []
+            Some
+              { completed_works = []
               ; commands = []
-              ; coinbase = Staged_ledger_diff.At_most_two.One None
+              ; coinbase = None
               ; internal_command_statuses = []
               }
-            , Some
-                { completed_works = []
-                ; commands = []
-                ; coinbase = Staged_ledger_diff.At_most_one.One None
-                ; internal_command_statuses = []
-                } )
         }
       in
       Staged_ledger_diff.Body.create sl_diff

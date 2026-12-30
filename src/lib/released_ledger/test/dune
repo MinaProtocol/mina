@@ -1,0 +1,17 @@
+(tests
+ (names main)
+ (libraries
+  ;; opam libraries
+  alcotest
+  core
+  ;; local libraries
+  currency
+  mina_base
+  mina_base.import
+  mina_numbers
+  released_ledger
+  snark_params)
+ (preprocess
+  (pps mina_ppx))
+ (instrumentation
+  (backend bisect_ppx)))

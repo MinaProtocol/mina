@@ -25,11 +25,6 @@ in  Pipeline.build
           , S.exactly "scripts/tests/archive-node-test" "sh"
           , S.exactly "buildkite/src/Jobs/Test/ArchiveNodeTest" "dhall"
           , S.exactly "buildkite/src/Command/ArchiveNodeTest" "dhall"
-          , S.exactly "buildkite/src/Command/Bench/Base" "dhall"
-          , S.exactly "buildkite/scripts/bench/install" "sh"
-          , S.exactly "buildkite/scripts/bench/run" "sh"
-          , S.exactly "buildkite/src/Jobs/Bench/ArchiveStable" "dhall"
-          , S.exactly "buildkite/src/Jobs/Bench/ArchiveUnstable" "dhall"
           ]
         , path = "Test"
         , name = "ArchiveNodeTest"

@@ -731,20 +731,9 @@ let get_snarked_ledger_full t state_hash_opt =
                     t.config.precomputed_values.constraint_constants
               in
               let apply_second_pass = Ledger.apply_transaction_second_pass in
-              let apply_first_pass_sparse_ledger ~global_slot ~txn_state_view
-                  sparse_ledger txn =
-                let open Or_error.Let_syntax in
-                let%map _ledger, partial_txn =
-                  Mina_ledger.Sparse_ledger.apply_transaction_first_pass
-                    ~constraint_constants:
-                      t.config.precomputed_values.constraint_constants
-                    ~global_slot ~txn_state_view sparse_ledger txn
-                in
-                partial_txn
-              in
               Staged_ledger.Scan_state.get_snarked_ledger_async ~ledger
                 ~get_protocol_state ~apply_first_pass ~apply_second_pass
-                ~apply_first_pass_sparse_ledger ~signature_kind
+                ~signature_kind
                 (Staged_ledger.scan_state
                    (Transition_frontier.Breadcrumb.staged_ledger b) )
               |> Deferred.Result.map_error ~f:(fun e ->
@@ -1143,7 +1132,7 @@ let perform_compaction compaction_interval t =
   | Some compaction_interval_compiled ->
       let slot_duration_ms =
         let leeway = 1000 in
-        t.config.precomputed_values.constraint_constants
+        t.config.precomputed_values.genesis_constants.protocol
           .block_window_duration_ms + leeway
       in
       let expected_time_for_compaction =
@@ -1267,19 +1256,19 @@ let stop_long_running_daemon t =
   in
   go (Time.Span.of_ms (wait_mins * 60 * 1000 |> Float.of_int))
 
-let offline_time
-    { Genesis_constants.Constraint_constants.block_window_duration_ms; _ } =
+let offline_time ({ block_window_duration_ms; _ } : Genesis_constants.Protocol.t)
+    =
   (* This is a bit of a hack, see #3232. *)
   let inactivity_ms = block_window_duration_ms * 8 in
   Block_time.Span.of_ms @@ Int64.of_int inactivity_ms
 
-let setup_timer ~constraint_constants time_controller sync_state_broadcaster =
-  Block_time.Timeout.create time_controller (offline_time constraint_constants)
+let setup_timer ~protocol_constants time_controller sync_state_broadcaster =
+  Block_time.Timeout.create time_controller (offline_time protocol_constants)
     ~f:(fun _ ->
       Broadcast_pipe.Writer.write sync_state_broadcaster `Offline
       |> don't_wait_for )
 
-let online_broadcaster ~constraint_constants time_controller =
+let online_broadcaster ~protocol_constants time_controller =
   let online_reader, online_writer = Broadcast_pipe.create `Offline in
   let init =
     Block_time.Timeout.create time_controller
@@ -1291,7 +1280,7 @@ let online_broadcaster ~constraint_constants time_controller =
     let%map () = Broadcast_pipe.Writer.write online_writer `Online in
     Block_time.Timeout.cancel time_controller !current_timer () ;
     current_timer :=
-      setup_timer ~constraint_constants time_controller online_writer
+      setup_timer ~protocol_constants time_controller online_writer
   in
   (online_reader, notify_online)
 
@@ -2090,7 +2079,8 @@ let create ~commit_id ?wallets (config : Config.t) =
           let first_received_message_signal = Ivar.create () in
           let online_status, notify_online_impl =
             online_broadcaster
-              ~constraint_constants:Context.constraint_constants
+              ~protocol_constants:
+                Context.precomputed_values.genesis_constants.protocol
               config.time_controller
           in
           let on_first_received_message ~f =

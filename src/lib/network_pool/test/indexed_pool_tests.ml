@@ -22,8 +22,8 @@ let logger = Logger.null ()
 let time_controller = Block_time.Controller.basic ~logger
 
 let empty =
-  empty ~constraint_constants ~consensus_constants ~time_controller
-    ~slot_tx_end:None
+  empty ~constraint_constants ~fork:precomputed_values.genesis_constants.fork
+    ~consensus_constants ~time_controller ~slot_tx_end:None
 
 let empty_invariants () = assert_pool_consistency empty
 
@@ -413,7 +413,8 @@ let dummy_state_view =
           (Consensus.Genesis_data.Epoch.to_hashed
              Consensus.Genesis_data.Epoch.for_unit_tests )
         ~genesis_body_reference:Staged_ledger_diff.genesis_body_reference
-        ~constraint_constants ~consensus_constants
+        ~constraint_constants ~fork:precomputed_values.genesis_constants.fork
+        ~consensus_constants
     in
     compile_time_genesis.data |> Mina_state.Protocol_state.body
   in
@@ -446,7 +447,7 @@ let init_permissionless_ledger ledger account_info =
       (* The zkApp commands built by [make_zkapp_command_payment] debit the
          sender and increment nonces without any authorization. *)
       let permissions =
-        { Permissions.user_default with
+        { Permissions.Account.user_default with
           send = Permissions.Auth_required.None
         ; increment_nonce = None
         }
@@ -692,7 +693,7 @@ let transactions_from_single_sender_ordered_by_nonce () =
     let%bind receiver = Account.gen in
     let%map txns =
       Stateful_gen.eval_state
-        (gen_txns_from_single_sender_to receiver.public_key)
+        (gen_txns_from_single_sender_to (Account.public_key receiver))
         sender
     in
     (sender, txns))
@@ -732,7 +733,7 @@ let gen_accounts_and_transactions =
     List.map senders
       ~f:
         (Stateful_gen.eval_state
-           (gen_txns_from_single_sender_to receiver.public_key) )
+           (gen_txns_from_single_sender_to (Account.public_key receiver)) )
     |> Gen_ext.sequence
   in
   let%map shuffled = interleave_at_random @@ Array.of_list txns in
@@ -837,7 +838,7 @@ let transaction_replacement () =
     let%bind receiver = Account.gen in
     let%bind txns =
       Stateful_gen.eval_state
-        (gen_txns_from_single_sender_to receiver.public_key)
+        (gen_txns_from_single_sender_to (Account.public_key receiver))
         sender
     in
     let%map to_replace = Generator.of_list txns in
@@ -869,7 +870,7 @@ let transaction_replacement () =
       assert_pool_consistency pool ;
       let queue, _ =
         let open Account in
-        Public_key.decompress sender.public_key
+        Public_key.decompress (public_key sender)
         |> Option.value_exn |> Account_id.of_public_key
         |> Account_id.Map.find_exn (Indexed_pool.For_tests.all_by_sender pool')
       in
@@ -909,7 +910,7 @@ let transaction_replacement_insufficient_balance () =
                         Common.Poly.
                           { fee =
                               Fee.of_nanomina_int_exn 300_000_000 (* 0.3 Mina *)
-                          ; fee_payer_pk = sender.public_key
+                          ; fee_payer_pk = Account.public_key sender
                           ; nonce = Account_nonce.(add sender.nonce @@ of_int n)
                           ; valid_until = Global_slot_since_genesis.max_value
                           ; memo = Signed_command_memo.dummy
@@ -917,12 +918,13 @@ let transaction_replacement_insufficient_balance () =
                     ; body =
                         Body.Payment
                           Payment_payload.Poly.
-                            { receiver_pk = recv.public_key
+                            { receiver_pk = Account.public_key recv
                             ; amount = Amount.of_mina_int_exn 10
                             }
                     }
               ; signer =
-                  Option.value_exn @@ Public_key.decompress sender.public_key
+                  Option.value_exn
+                  @@ Public_key.decompress (Account.public_key sender)
               ; signature = Signature.dummy
               }
             |> Signed_command.to_valid_unsafe

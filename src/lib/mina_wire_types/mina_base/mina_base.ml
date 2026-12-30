@@ -10,6 +10,7 @@ module Minting_payload = Mina_base_minting_payload
 module Signature = Mina_base_signature
 module Signed_command_memo = Mina_base_signed_command_memo
 module Token_id = Mina_base_token_id
+module Public_key_hash = Mina_base_public_key_hash
 module Account_update = Mina_base_account_update
 module Zkapp_command = Mina_base_zkapp_command
 module Account_id = Mina_base_account_id

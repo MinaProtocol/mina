@@ -123,3 +123,5 @@ let zkapp_memo = create "MinaZkappMemo"
 let zkapp_test = create "MinaZkappTest"
 
 let derive_token_id = create "MinaDeriveTokenId"
+
+let public_key_hash = create "MinaPublicKeyHash"

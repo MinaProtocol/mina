@@ -324,7 +324,7 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         Sequence.range ~stop:`inclusive 0 (Addr.to_int last_addr)
         |> Sequence.map ~f:(fun i -> get_at_index_exn t i)
 
-  (** The tokens associated with each public key.
+  (** The tokens associated with the hash of each public key.
 
       These are represented as a [Token_id.Set.t], which is represented by an
       ordered list.
@@ -419,9 +419,10 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       update mdb pk ~f:(fun tids ->
           Set.union tids (Token_id.Set.of_list new_tids) )
 
-    let add_account (mdb : t) (aid : Account_id.t) : unit =
-      let token = Account_id.token_id aid in
-      let key = Account_id.public_key aid in
+    let add_account (mdb : t) (aid : Account_id.t)
+        (hashed_aid : Hashed_account_id.t) : unit =
+      let token = Hashed_account_id.token_id hashed_aid in
+      let key = Hashed_account_id.public_key_hash hashed_aid in
       add mdb key token ;
       (* TODO: The owner DB will store a lot of these unnecessarily since
          most accounts are not going to be managers. *)
@@ -445,15 +446,24 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         ~key_data_pairs:(add_batch_create mdb pks_to_tokens)
   end
 
-  let location_of_account t key =
+  let location_of_hashed_account t key =
     match Account_location.get t key with
     | Error _ ->
         None
     | Ok location ->
         Some location
 
-  let location_of_account_batch t keys =
+  let location_of_hashed_account_batch t keys =
     List.zip_exn keys (Account_location.get_batch t keys)
+
+  let location_of_account t account_id =
+    location_of_hashed_account t (Hashed_account_id.of_account_id account_id)
+
+  let location_of_account_batch t account_ids =
+    List.map account_ids ~f:Hashed_account_id.of_account_id
+    |> location_of_hashed_account_batch t
+    |> List.map2_exn account_ids ~f:(fun account_id (_, location) ->
+           (account_id, location) )
 
   let last_filled t = Account_location.last_location t
 
@@ -464,12 +474,14 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
 
   let token_owner = Tokens.Owner.get
 
-  let tokens = Tokens.get
+  let tokens t pk =
+    Tokens.get t (Hashed_account_id.Public_key_hash.of_public_key pk)
 
   include Util.Make_reindexing (struct
     module Key = Key
     module Token_id = Token_id
     module Account_id = Account_id
+    module Hashed_account_id = Hashed_account_id
     module Balance = Balance
     module Location = Location
     module Location_binable = Location_binable
@@ -503,13 +515,13 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         Mina_stdlib.Nonempty_list.to_list key_to_location_list
       in
       let account_tokens =
-        List.fold ~init:Key.Map.empty key_to_location_list
-          ~f:(fun map (aid, _) ->
-            Map.update map (Account_id.public_key aid) ~f:(function
+        List.fold ~init:Hashed_account_id.Public_key_hash.Map.empty
+          key_to_location_list ~f:(fun map (aid, _) ->
+            Map.update map (Hashed_account_id.public_key_hash aid) ~f:(function
               | Some set ->
-                  Set.add set (Account_id.token_id aid)
+                  Set.add set (Hashed_account_id.token_id aid)
               | None ->
-                  Token_id.Set.singleton (Account_id.token_id aid) ) )
+                  Token_id.Set.singleton (Hashed_account_id.token_id aid) ) )
       in
       let batched_changes =
         Account_location.serialize_last_account_kv ~ledger_depth:mdb.depth
@@ -574,27 +586,31 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
       let ledger_depth = mdb.depth in
       let occupants =
         List.filter_map (get_batch mdb locations) ~f:(fun (location, account) ->
-            Option.map account ~f:(fun account ->
-                (location, Account.identifier account) ) )
+            Option.map account ~f:(fun account -> (location, account)) )
       in
       let recorded_locations =
-        Account_location.get_batch mdb (List.map occupants ~f:snd)
+        Account_location.get_batch mdb
+          (List.map occupants ~f:(fun (_, account) ->
+               Account.hashed_identifier account ) )
       in
       let evicted =
         List.filter_map (List.zip_exn occupants recorded_locations)
-          ~f:(fun ((location, account_id), recorded) ->
+          ~f:(fun ((location, account), recorded) ->
             match recorded with
             | Some recorded when Location.equal recorded location ->
-                Some account_id
+                Some account
             | _ ->
                 None )
       in
       let tokens_to_remove =
-        List.fold evicted ~init:Key.Map.empty ~f:(fun map account_id ->
-            Map.update map (Account_id.public_key account_id) ~f:(fun tids ->
+        List.fold evicted ~init:Hashed_account_id.Public_key_hash.Map.empty
+          ~f:(fun map account ->
+            let aid = Account.hashed_identifier account in
+            Map.update map (Hashed_account_id.public_key_hash aid)
+              ~f:(fun tids ->
                 Set.add
                   (Option.value tids ~default:Token_id.Set.empty)
-                  (Account_id.token_id account_id) ) )
+                  (Hashed_account_id.token_id aid) ) )
       in
       let token_set_updates, emptied_token_sets =
         Map.fold tokens_to_remove ~init:([], [])
@@ -607,7 +623,8 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
               , emptied ) )
       in
       let removed_owners =
-        List.filter_map evicted ~f:(fun account_id ->
+        List.filter_map evicted ~f:(fun account ->
+            let account_id = Account.identifier account in
             let token_id = Account_id.derive_token_id ~owner:account_id in
             match Tokens.Owner.get mdb token_id with
             | Some owner when Account_id.equal owner account_id ->
@@ -619,7 +636,9 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
         List.map
           ~f:(Location.serialize ~ledger_depth)
           ( locations
-          @ List.map evicted ~f:Account_location.build_location
+          @ List.map evicted ~f:(fun account ->
+                Account_location.build_location
+                  (Account.hashed_identifier account) )
           @ emptied_token_sets @ removed_owners )
       in
       Kvdb.set_batch mdb.kvdb ~remove_keys ~key_data_pairs:token_set_updates ;
@@ -696,7 +715,8 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
             location )
     in
     let recorded_locations =
-      Account_location.get_batch mdb (List.map accounts ~f:Account.identifier)
+      Account_location.get_batch mdb
+        (List.map accounts ~f:Account.hashed_identifier)
     in
     let already_indexed =
       List.fold2_exn occupants recorded_locations ~init:Location.Set.empty
@@ -775,12 +795,13 @@ module Make (Inputs : Intf.Inputs.DATABASE) = struct
     List.map accts ~f:Account.identifier |> Account_id.Set.of_list
 
   let get_or_create_account mdb account_id account =
-    match Account_location.get mdb account_id with
+    let hashed_account_id = Hashed_account_id.of_account_id account_id in
+    match Account_location.get mdb hashed_account_id with
     | Error Db_error.Account_location_not_found -> (
-        match Account_location.allocate mdb account_id with
+        match Account_location.allocate mdb hashed_account_id with
         | Ok location ->
             set mdb location account ;
-            Tokens.add_account mdb account_id ;
+            Tokens.add_account mdb account_id hashed_account_id ;
             Ok (`Added, location)
         | Error err ->
             Error (Error.create "get_or_create_account" err Db_error.sexp_of_t)

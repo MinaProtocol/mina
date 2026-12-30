@@ -64,7 +64,7 @@ version changes their hashes.
   If a query type changes, the bytes on the wire change.
 - `Diff` types are not versioned. They derive bin_prot directly. Every change
   to them is a wire change.
-- `Extensional` types are versioned (`Stable.V2`, `Stable.V3`). Their JSON
+- `Extensional` types are versioned (`Stable.V2` to `Stable.V4`). Their JSON
   form is written by `mina-extract-blocks` and read by
   `mina-archive-blocks --extensional`. Old JSON files must stay readable.
 

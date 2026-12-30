@@ -184,6 +184,9 @@ module Checked = struct
       ~failure_status_tbl:(f (fun () () -> Impl.Boolean.true_))
       ~will_succeed:(f Impl.Boolean.equal)
 
+  let equal_ignoring_ledger' (t1 : t) (t2 : t) =
+    equal' { t1 with ledger = t2.ledger } t2
+
   let to_input
       ({ stack_frame
        ; call_stack

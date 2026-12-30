@@ -23,6 +23,8 @@ module type S = sig
 
   type account_id_set
 
+  type hashed_account_id
+
   module Location : Merkle_ledger.Location_intf.S
 
   module Addr = Location.Addr
@@ -49,6 +51,7 @@ module type S = sig
          and type token_id_set := token_id_set
          and type account_id := account_id
          and type account_id_set := account_id_set
+         and type hashed_account_id := hashed_account_id
 
     exception
       Dangling_parent_reference of

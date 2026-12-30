@@ -527,6 +527,7 @@ let write_coinbase w c =
       ; receiver_id = public_key_id w c.coinbase_receiver
       ; fee = Int.to_string c.coinbase_amount
       ; hash = coinbase_hash c
+      ; fee_remainder = None
       }
   in
   Hashtbl.set w.ids.coinbases ~key:(coinbase_hash c) ~data:internal_command_id ;

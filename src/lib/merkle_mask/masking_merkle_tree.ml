@@ -31,7 +31,7 @@ module Make (Inputs : Inputs_intf.S) = struct
       ; hashes = Map.merge_skewed ~combine base.hashes hashes
       ; locations = Map.merge_skewed ~combine base.locations locations
       ; non_existent_accounts =
-          Account_id.Set.(
+          Hashed_account_id.Set.(
             union
               (diff base.non_existent_accounts @@ of_map_keys locations)
               non_existent_accounts)
@@ -74,8 +74,8 @@ module Make (Inputs : Inputs_intf.S) = struct
     ( { accounts = Location.Map.empty
       ; token_owners = Token_id.Map.empty
       ; hashes = Addr.Map.empty
-      ; locations = Account_id.Map.empty
-      ; non_existent_accounts = Account_id.Set.empty
+      ; locations = Hashed_account_id.Map.empty
+      ; non_existent_accounts = Hashed_account_id.Set.empty
       }
       : maps_t )
 
@@ -206,12 +206,13 @@ module Make (Inputs : Inputs_intf.S) = struct
       update_maps t ~f:(fun maps ->
           { maps with hashes = Map.set maps.hashes ~key:address ~data:hash } )
 
-    let self_set_location t account_id location =
+    let self_set_location t hashed_account_id location =
       update_maps t ~f:(fun maps ->
           { maps with
-            locations = Map.set maps.locations ~key:account_id ~data:location
+            locations =
+              Map.set maps.locations ~key:hashed_account_id ~data:location
           ; non_existent_accounts =
-              Set.remove maps.non_existent_accounts account_id
+              Set.remove maps.non_existent_accounts hashed_account_id
           } ) ;
       (* if account is at a hitherto-unused location, that
          becomes the current location
@@ -228,7 +229,7 @@ module Make (Inputs : Inputs_intf.S) = struct
           { maps with
             accounts = Map.set maps.accounts ~key:location ~data:account
           } ) ;
-      self_set_location t (Account.identifier account) location
+      self_set_location t (Account.hashed_identifier account) location
 
     let self_set_token_owner t token_id account_id =
       update_maps t ~f:(fun maps ->
@@ -656,6 +657,7 @@ module Make (Inputs : Inputs_intf.S) = struct
       module Key = Key
       module Token_id = Token_id
       module Account_id = Account_id
+      module Hashed_account_id = Hashed_account_id
       module Account = Account
       module Hash = Hash
       module Balance = Balance
@@ -723,11 +725,16 @@ module Make (Inputs : Inputs_intf.S) = struct
     let tokens t pk =
       let t = repr t in
       let maps, ancestor = maps_and_ancestor t in
+      let public_key_hash =
+        Hashed_account_id.Public_key_hash.of_public_key pk
+      in
       let mask_tokens =
         Map.keys maps.locations
         |> List.filter_map ~f:(fun aid ->
-               if Key.equal pk (Account_id.public_key aid) then
-                 Some (Account_id.token_id aid)
+               if
+                 Hashed_account_id.Public_key_hash.equal public_key_hash
+                   (Hashed_account_id.public_key_hash aid)
+               then Some (Hashed_account_id.token_id aid)
                else None )
         |> Token_id.Set.of_list
       in
@@ -746,23 +753,33 @@ module Make (Inputs : Inputs_intf.S) = struct
               failwith "Expected mask current location to represent an account"
           )
 
-    let self_lookup_account ~(maps : maps_t) account_id =
-      if Set.mem maps.non_existent_accounts account_id then Some None
-      else Option.map ~f:Option.some @@ Map.find maps.locations account_id
+    let self_lookup_account ~(maps : maps_t) hashed_account_id =
+      if Set.mem maps.non_existent_accounts hashed_account_id then Some None
+      else
+        Option.map ~f:Option.some @@ Map.find maps.locations hashed_account_id
 
-    let location_of_account t account_id =
+    let location_of_hashed_account t hashed_account_id =
       let t = repr t in
       let maps, ancestor = maps_and_ancestor t in
-      match self_lookup_account ~maps account_id with
+      match self_lookup_account ~maps hashed_account_id with
       | Some r ->
           r
       | None ->
-          Base.location_of_account ancestor account_id
+          Base.location_of_hashed_account ancestor hashed_account_id
 
-    let location_of_account_batch t =
+    let location_of_hashed_account_batch t =
       self_find_or_batch_lookup
         (fun ~maps id -> (id, self_lookup_account ~maps id))
-        Base.location_of_account_batch (repr t)
+        Base.location_of_hashed_account_batch (repr t)
+
+    let location_of_account t account_id =
+      location_of_hashed_account t (Hashed_account_id.of_account_id account_id)
+
+    let location_of_account_batch t account_ids =
+      List.map account_ids ~f:Hashed_account_id.of_account_id
+      |> location_of_hashed_account_batch t
+      |> List.map2_exn account_ids ~f:(fun account_id (_, location) ->
+             (account_id, location) )
 
     (* Adds specified accounts to the mask by laoding them from parent ledger.
 
@@ -773,7 +790,10 @@ module Make (Inputs : Inputs_intf.S) = struct
     *)
     let unsafe_preload_accounts_from_parent t account_ids =
       assert_is_attached t ;
-      let locations = location_of_account_batch t account_ids in
+      let locations =
+        location_of_hashed_account_batch t
+          (List.map account_ids ~f:Hashed_account_id.of_account_id)
+      in
       let non_empty_locations, empty_keys =
         List.partition_map locations ~f:(function
           | _, Some loc ->
@@ -785,7 +805,7 @@ module Make (Inputs : Inputs_intf.S) = struct
           { maps with
             non_existent_accounts =
               Set.union maps.non_existent_accounts
-                (Account_id.Set.of_list empty_keys)
+                (Hashed_account_id.Set.of_list empty_keys)
           } ) ;
       let accounts = get_batch t non_empty_locations in
       let empty_locations =
@@ -973,12 +993,16 @@ module Make (Inputs : Inputs_intf.S) = struct
             set t location account ;
             Ok (`Added, location)
       in
-      match Map.find locations account_id with
+      let hashed_account_id = Hashed_account_id.of_account_id account_id in
+      match Map.find locations hashed_account_id with
       | None -> (
-          if Set.mem non_existent_accounts account_id then add_location ()
+          if Set.mem non_existent_accounts hashed_account_id then
+            add_location ()
           else
             (* not in mask, maybe in parent *)
-            match Base.location_of_account ancestor account_id with
+            match
+              Base.location_of_hashed_account ancestor hashed_account_id
+            with
             | Some location ->
                 Ok (`Existed, location)
             | None ->

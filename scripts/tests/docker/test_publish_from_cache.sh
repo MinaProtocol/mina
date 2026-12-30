@@ -166,11 +166,13 @@ t_publishes_release_services_only () {
   # The auto-hardfork image and the delegation verifier are in the cache, as
   # the packaging stage builds them, but a release does not push them.
   archive pkg mina-daemon reg/mina-daemon:1.0.0-devnet
+  archive pkg mina-rosetta-slim reg/mina-rosetta-slim:1.0.0-devnet
   archive pkg mina-daemon-auto-hardfork reg/mina-daemon-auto-hardfork:1.0.0-devnet
   archive gen mina-delegation-verifier reg/mina-delegation-verifier:1.0.0-bookworm
   run MINA_GENERIC_CACHE_ROOT=gen
   expect "exit $RC: $OUT" test $RC -eq 0
   expect "release image not pushed" called "push reg/mina-daemon:1.0.0-devnet"
+  expect "rosetta slim image not pushed" called "push reg/mina-rosetta-slim:1.0.0-devnet"
   expect "auto-hardfork image must not be pushed" not called "push reg/mina-daemon-auto-hardfork:1.0.0-devnet"
   expect "delegation verifier must not be pushed" not called "push reg/mina-delegation-verifier:1.0.0-bookworm"
   expect "skipped archives must be listed" grep -q "mina-daemon-auto-hardfork/1.0.0-devnet" <<< "$OUT"

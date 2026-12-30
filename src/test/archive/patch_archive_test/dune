@@ -24,7 +24,8 @@
   base.caml
   result
   mina_automation
-  mina_stdlib)
+  mina_stdlib
+  released_fixture)
  (instrumentation
   (backend bisect_ppx))
  (preprocess

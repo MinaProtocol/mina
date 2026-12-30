@@ -19,10 +19,6 @@ let%test_module "state operations" =
       let s = empty ~max_base_jobs:32 ~delay:0 in
       [%test_eq: int] (free_space s) 32
 
-    let%test_unit "empty state sequence number is zero" =
-      let s = empty ~max_base_jobs:8 ~delay:1 in
-      [%test_eq: int] (current_job_sequence_number s) 0
-
     let%test_unit "empty state has no pending data" =
       let s = empty ~max_base_jobs:8 ~delay:1 in
       let pending = pending_data s in
@@ -47,15 +43,6 @@ let%test_module "state operations" =
       let s = empty ~max_base_jobs:8 ~delay:1 in
       let p = partition_if_overflowing s in
       assert (Int.( > ) (fst p.first) 0)
-
-    (* --- sequence number increases --- *)
-    let%test_unit "sequence number increases after update" =
-      let s = empty ~max_base_jobs:4 ~delay:0 in
-      let data = [ 1; 2; 3; 4 ] in
-      let jobs = List.concat (jobs_for_slots s ~slots:(List.length data)) in
-      let completed = List.map jobs ~f:job_done in
-      let _, s' = Or_error.ok_exn (update ~data ~completed_jobs:completed s) in
-      assert (current_job_sequence_number s' > current_job_sequence_number s)
 
     (* --- validate --- *)
     let full_state ~max_base_jobs ~delay ~blocks =
@@ -135,11 +122,13 @@ let%test_module "state operations" =
     (** Serialization drops the completed merge jobs. *)
     let serialize_and_deserialize s =
       let open State.Stable.Latest in
+      let s = State.to_stable s in
       let buf =
         Bin_prot.Common.create_buf (bin_size_t Int.bin_size_t Int.bin_size_t s)
       in
       ignore (bin_write_t Int.bin_write_t Int.bin_write_t buf ~pos:0 s : int) ;
-      bin_read_t Int.bin_read_t Int.bin_read_t buf ~pos_ref:(ref 0)
+      State.of_stable
+        (bin_read_t Int.bin_read_t Int.bin_read_t buf ~pos_ref:(ref 0))
 
     let%test_unit "validate accepts every state that updates produce" =
       List.iter

@@ -329,7 +329,8 @@ CREATE TABLE public.internal_commands (
     command_type public.internal_command_type NOT NULL,
     receiver_id integer NOT NULL,
     fee text NOT NULL,
-    hash text NOT NULL
+    hash text NOT NULL,
+    fee_remainder text
 );
 
 

@@ -13,7 +13,6 @@
   async
   digestif
   core
-  lens
   async_kernel
   bin_prot.shape
   base.caml
@@ -23,7 +22,7 @@
   pipe_lib
   ppx_version.runtime)
  (preprocess
-  (pps mina_ppx lens.ppx_deriving))
+  (pps mina_ppx))
  (instrumentation
   (backend bisect_ppx))
  (synopsis "Parallel scan over an infinite stream (incremental map-reduce)"))

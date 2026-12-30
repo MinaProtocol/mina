@@ -112,7 +112,7 @@ let%snarkydef_ modify_account_send ~depth t aid ~is_writeable ~f =
             Account_id.Checked.equal (Account.identifier_of_var account) aid
           in
           let%bind account_not_there =
-            Public_key.Compressed.Checked.equal account.public_key
+            Public_key.Compressed.Checked.equal account.public_key.curve_point
               Public_key.Compressed.(var_of_t empty)
           in
           let%bind not_there_but_writeable =
@@ -143,7 +143,7 @@ let%snarkydef_ modify_account_recv ~depth t aid ~f =
             Account_id.Checked.equal (Account.identifier_of_var account) aid
           in
           let%bind account_not_there =
-            Public_key.Compressed.Checked.equal account.public_key
+            Public_key.Compressed.Checked.equal account.public_key.curve_point
               Public_key.Compressed.(var_of_t empty)
           in
           let%bind () =

@@ -487,8 +487,7 @@ struct
         let ft_eval0 =
           Plonk_checks.Type2.ft_eval0
             (module Tock.Field)
-            ~domain:tock_domain ~env:tock_env tock_plonk_minimal
-            tock_combined_evals [| x_hat_1 |]
+            ~env:tock_env tock_plonk_minimal tock_combined_evals [| x_hat_1 |]
         in
         let open Tock.Field in
         combine ~which_eval:`Fst ~ft_eval:ft_eval0 As_field.zeta

@@ -12,10 +12,16 @@ module Scan_state : sig
   module Stable : sig
     [@@@no_toplevel_latest_type]
 
-    module V3 : sig
+    module V4 : sig
       type t
 
       val hash : t -> Staged_ledger_hash.Aux_hash.t
+    end
+
+    module V3 : sig
+      type t
+
+      val to_latest : t -> V4.t
     end
   end]
 
@@ -99,13 +105,6 @@ module Scan_state : sig
          (   Ledger.t
           -> Ledger.Transaction_partially_applied.t
           -> Mina_transaction_logic.Transaction_applied.t Or_error.t )
-    -> apply_first_pass_sparse_ledger:
-         (   global_slot:Mina_numbers.Global_slot_since_genesis.t
-          -> txn_state_view:Mina_base.Zkapp_precondition.Protocol_state.View.t
-          -> Mina_ledger.Sparse_ledger.t
-          -> Mina_transaction.Transaction.t
-          -> Mina_ledger.Sparse_ledger.T.Transaction_partially_applied.t
-             Or_error.t )
     -> signature_kind:Mina_signature_kind.t
     -> t
     -> unit Deferred.Or_error.t
@@ -186,6 +185,7 @@ val apply :
   -> supercharge_coinbase:bool
   -> zkapp_cmd_limit_hardcap:int
   -> signature_kind:Mina_signature_kind.t
+  -> snarked_up_to_height:Mina_numbers.Length.t
   -> ?transaction_pool_proxy:Check_commands.transaction_pool_proxy
   -> t
   -> Staged_ledger_diff.t
@@ -193,6 +193,7 @@ val apply :
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 
@@ -206,12 +207,14 @@ val apply_diff_unchecked :
   -> supercharge_coinbase:bool
   -> zkapp_cmd_limit_hardcap:int
   -> signature_kind:Mina_signature_kind.t
+  -> snarked_up_to_height:Mina_numbers.Length.t
   -> t
   -> Staged_ledger_diff.With_valid_signatures_and_proofs.t
   -> ( [ `Ledger_proof of Ledger_proof.Cached.t option ]
        * [ `Staged_ledger of t ]
        * [ `Accounts_created of Account_id.t list ]
        * [ `Pending_coinbase_update of bool * Pending_coinbase.Update.t ]
+       * [ `Staged_total_supply of Currency.Amount.t ]
      , Staged_ledger_error.t )
      Deferred.Result.t
 
@@ -269,6 +272,27 @@ val of_scan_state_pending_coinbases_and_snarked_ledger_unchecked :
   -> signature_kind:Mina_signature_kind.t
   -> t Or_error.t Deferred.t
 
+(** Rebuild a staged ledger from its serialized parts and the snarked ledger
+    below it, failing if its ledger doesn't have the hash in [expected_hash].
+
+    [`Untrusted] is for parts received from a peer. It also checks the scan state
+    with [Scan_state.validate], that the parts have the hash [expected_hash],
+    that [protocol_states] are exactly those the scan state needs, and the scan
+    state's statements and proofs. *)
+val of_stable :
+     logger:Logger.t
+  -> constraint_constants:Genesis_constants.Constraint_constants.t
+  -> signature_kind:Mina_signature_kind.t
+  -> proof_cache_db:Proof_cache_tag.cache_db
+  -> check:[ `Trusted | `Untrusted of Verifier.t ]
+  -> snarked_ledger:Ledger.t
+  -> expected_hash:Staged_ledger_hash.t
+  -> protocol_states:
+       Mina_state.Protocol_state.value State_hash.With_state_hashes.t list
+  -> pending_coinbases:Pending_coinbase.t
+  -> Scan_state.Stable.Latest.t
+  -> t Or_error.t Deferred.t
+
 (** All the pending work in t and the data required to generate proofs. *)
 val all_work_pairs :
      t
@@ -316,6 +340,17 @@ module For_tests : sig
   module Application_state = Application_state
 end
 
+(** The register values a base statement carries forward from the one before
+    it, as opposed to those that follow from the ledger or the transaction. *)
+module Carried_registers : sig
+  type t =
+    { total_currency : Currency.Amount.t
+    ; ledger_after_coinbase : Frozen_ledger_hash.t
+    ; total_supply_after_coinbase : Currency.Amount.t
+    ; blockchain_snarked_up_to_height : Mina_numbers.Length.t
+    }
+end
+
 module Test_helpers : sig
   val dummy_state_and_view :
        ?global_slot:Mina_numbers.Global_slot_since_genesis.t
@@ -338,8 +373,8 @@ module Test_helpers : sig
     -> global_slot:Mina_numbers.Global_slot_since_genesis.t
     -> first_partition_slots:int
     -> no_second_partition:bool
-    -> is_new_stack:bool
     -> signature_kind:Mina_signature_kind.t
+    -> init_carried:Carried_registers.t
     -> Mina_ledger.Mutable_ledger.t
     -> Pending_coinbase.t
     -> Transaction.t With_status.t list
@@ -356,6 +391,7 @@ module Test_helpers : sig
              Pending_coinbase.Stack_versioned.t
              * Pending_coinbase.Stack_versioned.t ]
          * [> `First_pass_ledger_end of Frozen_ledger_hash.t ]
+         * [> `Carried_end of Carried_registers.t ]
          * (Mina_ledger.Immutable_ledger.t * Mina_ledger.Immutable_ledger.t)
        , Staged_ledger_error.t )
        Deferred.Result.t

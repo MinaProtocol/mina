@@ -59,6 +59,10 @@ let main ~db_uri ~network_data_folder () =
     Psql.run_script ~connection ~db:source_db_name
       (network_data.folder ^ "/" ^ network_data.init_script)
   in
+  let%bind () =
+    Released_fixture.patch_db ~connection ~db:source_db_name
+      (Network_data.create network_data_folder)
+  in
   let%bind () = Psql.create_mina_db ~connection ~db:target_db_name in
 
   let source_db = db_uri ^ "/" ^ source_db_name in
