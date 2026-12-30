@@ -154,10 +154,13 @@ var linearization_feature_flag_of_json = function (json) {
 // Provides: linearization_constant_term_of_json
 // Requires: linearization_variant_of_json, caml_string_of_jsstring
 var linearization_constant_term_of_json = function (json) {
-  var non_constants = ['Mds', 'Literal'];
+  var non_constants = ['Mds', 'PermutationShift', 'Literal'];
   var args_of_json = {
     Mds: function (row_col) {
       return [row_col[0], row_col[1]];
+    },
+    PermutationShift: function (i) {
+      return [i];
     },
     Literal: function (hex) {
       return [caml_string_of_jsstring(hex)];
@@ -228,6 +231,7 @@ var linearization_polish_token_for_ocaml_evaluation_order_of_json = function (
     [
       'VanishesOnZeroKnowledgeAndPreviousRows',
       'PermutationVanishingPolynomial',
+      'Identity',
       'Double',
       'Square',
       'AddSecondAndFirst',
@@ -249,8 +253,8 @@ var linearization_tokens_of_json = function (json) {
       tokens.map(linearization_polish_token_for_ocaml_evaluation_order_of_json)
     );
   };
-  var constant_and_index_terms = JSON.parse(json);
-  var index_terms = constant_and_index_terms[1].map(function (column_tokens) {
+  var terms = JSON.parse(json);
+  var index_terms = terms[2].map(function (column_tokens) {
     return [
       0,
       caml_string_of_jsstring(column_tokens[0]),
@@ -259,7 +263,8 @@ var linearization_tokens_of_json = function (json) {
   });
   return [
     0,
-    tokens_of_json(constant_and_index_terms[0]),
+    tokens_of_json(terms[0]),
+    tokens_of_json(terms[1]),
     [0].concat(index_terms),
   ];
 };

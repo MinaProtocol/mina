@@ -293,12 +293,14 @@ let scalars_env (type boolean t) (module B : Bool_intf with type t = boolean)
   ; field = field_of_hex
   ; cell = Fn.id
   ; double = (fun x -> of_int 2 * x)
+  ; zeta
   ; zk_polynomial
   ; omega_to_minus_zk_rows = omega_to_zk
   ; zeta_to_n_minus_1 = domain#vanishing_polynomial zeta
   ; zeta_to_srs_length = lazy (pow2pow (module F) zeta srs_length_log2)
   ; endo_coefficient = endo
   ; mds = (fun (row, col) -> mds.(row).(col))
+  ; permutation_shift = (fun i -> domain#shifts.(i))
   ; srs_length_log2
   ; vanishes_on_zero_knowledge_and_previous_rows =
       ( match joint_combiner with
@@ -351,15 +353,18 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
   (** Computes the ft evaluation at zeta.
   (see https://o1-labs.github.io/mina-book/crypto/plonk/maller_15.html#the-evaluation-of-l)
   *)
-  let ft_eval0 (type t) (module F : Field_intf with type t = t) ~domain
+  let ft_eval0 (type t) (module F : Field_intf with type t = t)
       ~(env : t Scalars.Env.t)
-      ({ alpha = _; beta; gamma; zeta; joint_combiner = _; feature_flags = _ } :
+      ({ alpha = _
+       ; beta = _
+       ; gamma = _
+       ; zeta
+       ; joint_combiner = _
+       ; feature_flags = _
+       } :
         _ Minimal.t ) (e : (_ * _, _) Plonk_types.Evals.In_circuit.t) p_eval0 =
     let open Plonk_types.Evals.In_circuit in
     let e0 field = fst (field e) in
-    let e1 field = snd (field e) in
-    let e0_s = Vector.map e.s ~f:fst in
-    let zkp = env.zk_polynomial in
     let alpha_pow = env.alpha_pow in
     let zeta1m1 = env.zeta_to_n_minus_1 in
     let p_eval0 =
@@ -373,24 +378,10 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
                  Some F.(p_eval0 + (zeta1 * acc)) ) )
     in
     let open F in
-    let w0 = Vector.to_array e.w |> Array.map ~f:fst in
-    let ft_eval0 =
-      let a0 = alpha_pow perm_alpha0 in
-      let w_n = w0.(Nat.to_int Plonk_types.Permuts_minus_1.n) in
-      let init = (w_n + gamma) * e1 z * a0 * zkp in
-      (* TODO: This shares some computation with the permutation scalar in
-         derive_plonk. Could share between them. *)
-      Vector.foldi e0_s ~init ~f:(fun i acc s ->
-          ((beta * s) + w0.(i) + gamma) * acc )
-    in
-    let shifts = domain#shifts in
-    let ft_eval0 = ft_eval0 - p_eval0 in
-    let ft_eval0 =
-      ft_eval0
-      - Array.foldi shifts
-          ~init:(alpha_pow perm_alpha0 * zkp * e0 z)
-          ~f:(fun i acc s -> acc * (gamma + (beta * zeta * s) + w0.(i)))
-    in
+    (* TODO: This shares some computation with the permutation scalar in
+       derive_plonk. Could share between them. *)
+    let permutation_constant_term = Sc.permutation_constant_term env in
+    let ft_eval0 = negate (p_eval0 + permutation_constant_term) in
     let nominator =
       ( zeta1m1
         * alpha_pow Int.(perm_alpha0 + 1)
