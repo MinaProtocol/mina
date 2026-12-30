@@ -547,7 +547,7 @@ let send_payment_graphql =
       receiver_flag amount_flag
   in
   Command.async ~summary:"Send payment to an address"
-    (Cli_lib.Background_daemon.admin_graphql_init args
+    (Cli_lib.Background_daemon.graphql_init args
        ~f:(fun
             graphql_endpoint
             ({ Cli_lib.Flag.sender; fee; nonce; memo }, receiver, amount)
@@ -585,7 +585,7 @@ let delegate_stake_graphql =
       receiver_flag
   in
   Command.async ~summary:"Delegate your stake to another public key"
-    (Cli_lib.Background_daemon.admin_graphql_init args
+    (Cli_lib.Background_daemon.graphql_init args
        ~f:(fun
             graphql_endpoint
             ({ Cli_lib.Flag.sender; fee; nonce; memo }, receiver)
@@ -612,7 +612,7 @@ let cancel_transaction_graphql =
     ~summary:
       "Cancel a transaction -- this submits a replacement transaction with a \
        fee larger than the cancelled transaction."
-    (Cli_lib.Background_daemon.admin_graphql_init txn_id_flag
+    (Cli_lib.Background_daemon.graphql_init txn_id_flag
        ~f:(fun graphql_endpoint user_command ->
          let receiver_pk = Signed_command.receiver_pk user_command in
          let cancel_sender_pk = Signed_command.fee_payer_pk user_command in
@@ -686,7 +686,7 @@ module Export_logs = struct
 
   let export_via_graphql =
     Command.async ~summary:"Export daemon logs to tar archive"
-      (Cli_lib.Background_daemon.admin_graphql_init (Command.Param.return ())
+      (Cli_lib.Background_daemon.graphql_init (Command.Param.return ())
          ~f:(fun graphql_endpoint () ->
            let%map response =
              Graphql_client.query_exn
@@ -1167,7 +1167,7 @@ let set_coinbase_receiver_graphql =
       ]
   in
   Command.async ~summary:"Set the coinbase receiver"
-    (Cli_lib.Background_daemon.admin_graphql_init pk_flag
+    (Cli_lib.Background_daemon.graphql_init pk_flag
        ~f:(fun graphql_endpoint public_key ->
          let print_pk_opt () = function
            | None ->
@@ -1199,7 +1199,7 @@ let set_snark_worker =
   in
   Command.async
     ~summary:"Set key you wish to snark work with or disable snark working"
-    (Cli_lib.Background_daemon.admin_graphql_init public_key_flag
+    (Cli_lib.Background_daemon.graphql_init public_key_flag
        ~f:(fun graphql_endpoint optional_public_key ->
          let graphql =
            Graphql_queries.Set_snark_worker.(
@@ -1221,7 +1221,7 @@ let set_snark_worker =
 
 let set_snark_work_fee =
   Command.async ~summary:"Set fee reward for doing transaction snark work"
-  @@ Cli_lib.Background_daemon.admin_graphql_init
+  @@ Cli_lib.Background_daemon.graphql_init
        Command.Param.(anon @@ ("fee" %: Cli_lib.Arg_type.txn_fee))
        ~f:(fun graphql_endpoint fee ->
          let graphql =
@@ -1350,7 +1350,7 @@ let import_key =
            print_result res
        | `None -> (
            let default_graphql_endpoint =
-             Cli_lib.Flag.(Uri.Client.{ Types.name; value = default_admin })
+             Cli_lib.Flag.(Uri.Client.{ Types.name; value = default })
            in
            match%bind do_graphql default_graphql_endpoint with
            | Ok res ->
@@ -1522,7 +1522,7 @@ let list_accounts =
            do_local conf_dir
        | `None -> (
            let default_graphql_endpoint =
-             Cli_lib.Flag.(Uri.Client.{ Types.name; value = default_admin })
+             Cli_lib.Flag.(Uri.Client.{ Types.name; value = default })
            in
            match%bind do_graphql default_graphql_endpoint with
            | Ok () ->
@@ -1539,7 +1539,7 @@ let list_accounts =
 let create_account =
   let open Command.Param in
   Command.async ~summary:"Create new account"
-    (Cli_lib.Background_daemon.admin_graphql_init (return ())
+    (Cli_lib.Background_daemon.graphql_init (return ())
        ~f:(fun graphql_endpoint () ->
          let%bind password =
            Secrets.Keypair.Terminal_stdin.prompt_password
@@ -1559,8 +1559,8 @@ let create_account =
 
 let create_hd_account =
   Command.async ~summary:Secrets.Hardware_wallets.create_hd_account_summary
-    (Cli_lib.Background_daemon.admin_graphql_init
-       Cli_lib.Flag.Signed_command.hd_index ~f:(fun graphql_endpoint hd_index ->
+    (Cli_lib.Background_daemon.graphql_init Cli_lib.Flag.Signed_command.hd_index
+       ~f:(fun graphql_endpoint hd_index ->
          let%map response =
            Graphql_client.(
              query_exn
@@ -1584,7 +1584,7 @@ let unlock_account =
       (required Cli_lib.Arg_type.public_key_compressed)
   in
   Command.async ~summary:"Unlock a tracked account"
-    (Cli_lib.Background_daemon.admin_graphql_init pk_flag
+    (Cli_lib.Background_daemon.graphql_init pk_flag
        ~f:(fun graphql_endpoint pk_str ->
          let password =
            Deferred.map ~f:Or_error.return
@@ -1620,7 +1620,7 @@ let lock_account =
       (required Cli_lib.Arg_type.public_key_compressed)
   in
   Command.async ~summary:"Lock a tracked account"
-    (Cli_lib.Background_daemon.admin_graphql_init pk_flag
+    (Cli_lib.Background_daemon.graphql_init pk_flag
        ~f:(fun graphql_endpoint pk ->
          let%map response =
            Graphql_client.query_exn
@@ -1899,7 +1899,7 @@ let add_peers_graphql =
     ~summary:
       "Add peers to the daemon\n\n\
        Addresses take the format /ip4/IPADDR/tcp/PORT/p2p/PEERID"
-    (Cli_lib.Background_daemon.admin_graphql_init (Param.both peers seed)
+    (Cli_lib.Background_daemon.graphql_init (Param.both peers seed)
        ~f:(fun graphql_endpoint (input_peers, seed) ->
          let open Deferred.Let_syntax in
          let peers =
@@ -2112,7 +2112,7 @@ let archive_blocks =
        If an archive address is given, this process will communicate with the \
        archive node directly; otherwise it will communicate through the daemon \
        over the rest-server"
-    (Cli_lib.Background_daemon.admin_graphql_init params
+    (Cli_lib.Background_daemon.graphql_init params
        ~f:(fun
             graphql_endpoint
             ( files
@@ -2355,7 +2355,7 @@ let thread_graph =
     ~summary:
       "Return a Graphviz Dot graph representation of the internal thread \
        hierarchy"
-    (Cli_lib.Background_daemon.admin_graphql_init (Command.Param.return ())
+    (Cli_lib.Background_daemon.graphql_init (Command.Param.return ())
        ~f:(fun graphql_endpoint () ->
          match%bind
            Graphql_client.query

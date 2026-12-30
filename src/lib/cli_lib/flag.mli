@@ -35,14 +35,11 @@ module Uri : sig
   module Client : sig
     val rest_graphql : Uri.t Types.with_name Command.Param.t
 
-    (** Like [rest_graphql], but it defaults to the admin GraphQL server. *)
-    val admin_graphql : Uri.t Types.with_name Command.Param.t
-
     val rest_graphql_opt : Uri.t Types.with_name option Command.Param.t
 
     val name : string
 
-    val default_admin : Uri.t
+    val default : Uri.t
   end
 
   module Archive : sig
@@ -54,8 +51,6 @@ module Port : sig
   val default_client : int
 
   val default_libp2p : int
-
-  val default_rest : int
 
   module Daemon : sig
     val external_ : int Types.with_name_and_displayed_default Command.Param.t

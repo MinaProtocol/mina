@@ -286,17 +286,6 @@ module Uri = struct
         ~arg_type:(arg_type ~path:"graphql") doc_builder
         (Resolve_with_default default)
 
-    let default_admin = Port.to_uri ~path:"graphql" Port.default_admin_graphql
-
-    (* The same flag as [rest_graphql], since the REST server also has the admin
-       operations. *)
-    let admin_graphql =
-      create ~name:"--rest-server" ~aliases:[ "rest-server" ]
-        ~arg_type:(arg_type ~path:"graphql")
-        (Doc_builder.create ~display:to_string "URI/LOCALHOST-PORT"
-           "admin graphql server of the daemon" )
-        (Resolve_with_default default_admin)
-
     let rest_graphql_opt =
       create ~name:"--rest-server" ~aliases:[ "rest-server" ]
         ~arg_type:(arg_type ~path:"graphql") doc_builder Optional
