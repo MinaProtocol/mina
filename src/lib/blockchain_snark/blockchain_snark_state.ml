@@ -159,24 +159,22 @@ let txn_statement_ledger_hashes_equal
 
       Impl.Boolean.all [ source_eq; target_eq; left_ledger_eq; right_ledger_eq ] )
 
-(* Blockchain_snark ~old ~nonce ~ledger_snark ~ledger_hash ~timestamp ~new_hash
+(* Blockchain_snark ~old ~nonce ~ledger_snark ~ledger_hash ~new_hash
       Input:
         old : Blockchain.t
         old_snark : proof
         nonce : int
         work_snark : proof
         ledger_hash : Ledger_hash.t
-        timestamp : Time.t
       Output:
         new_hash : State_hash.t
       Witness:
         transition : Transition.t
       such that
         the old_snark verifies against old
-        new = update_with_asserts(old, nonce, timestamp, ledger_hash)
+        new = update_with_asserts(old, nonce, ledger_hash)
         hash(new) = new_hash
         the work_snark verifies against the old.ledger_hash and new_ledger_hash
-        new.timestamp > old.timestamp
         transition consensus data is valid
         new consensus state is a function of the old consensus state
 *)
@@ -356,7 +354,6 @@ let%snarkydef_ step ~(logger : Logger.t)
         ; staged_ledger_ledger_hash
         ; staged_total_supply
         ; pending_coinbase_stack_index
-        ; timestamp
         ; body_reference
         } =
       Snark_transition.blockchain_state transition
@@ -374,7 +371,6 @@ let%snarkydef_ step ~(logger : Logger.t)
               Blockchain_state.genesis_ledger_hash
                 (Protocol_state.blockchain_state previous_state)
           ; ledger_proof_statement
-          ; timestamp
           ; body_reference
           }
         ~consensus_state

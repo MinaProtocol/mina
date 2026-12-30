@@ -246,7 +246,7 @@ parameters are identical.
 ## Protocol state
 
 The consensus-critical state of the chain at a given block. Contains the
-state hash, blockchain state (ledger hash, previous state hash, timestamp),
+state hash, blockchain state (ledger hash, previous state hash),
 and consensus state (epoch data, [VRF](#vrf) outputs, etc.). The protocol
 state is what pickles' blockchain SNARK proves valid.
 

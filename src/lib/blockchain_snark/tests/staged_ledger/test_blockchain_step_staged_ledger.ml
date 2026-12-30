@@ -225,7 +225,6 @@ let produce ?staged_ledger_hash ~prev_state ~staged_ledger ~staged_total_supply
         (Pending_coinbase.current_index
            (Sl.pending_coinbase_collection staged_ledger) )
       ~genesis_ledger_hash
-      ~timestamp:(Blockchain_state.timestamp prev_blockchain_state)
       ~body_reference:(Blockchain_state.body_reference prev_blockchain_state)
       ~ledger_proof_statement
   in

@@ -381,7 +381,6 @@ let protocol_state =
         "connecting_ledger_right": "jwGo7QJzxT2STkRzevRYQ1d79WAzYsFSgEFpSZZwcdptR7BWbZ7",
         "sok_digest": null
       },
-      "timestamp": "1681333381000",
       "body_reference": "3adcbf1033e561e2db28eb5504b7245328f3a092aafd327a2ec306231ab8efb5"
     },
     "consensus_state": {

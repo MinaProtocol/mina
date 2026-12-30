@@ -7,7 +7,6 @@
   alcotest
   blake2
   blockchain_snark
-  block_time
   coda_genesis_ledger
   consensus
   core_kernel

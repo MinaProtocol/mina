@@ -93,8 +93,10 @@ let precomputed_of_breadcrumb ?with_parent_statehash ~accounts_created
   let scheduled_time =
     Mina_block.Stable.Latest.header block
     |> Mina_block.Header.protocol_state
-    |> Mina_state.Protocol_state.blockchain_state
-    |> Mina_state.Blockchain_state.timestamp
+    |> Mina_state.Protocol_state.consensus_state
+    |> Consensus.Data.Consensus_state.consensus_time
+    |> Consensus.Data.Consensus_time.start_time
+         ~constants:precomputed_values.consensus_constants
   in
   Mina_block.Precomputed.of_block ~logger ~constraint_constants ~staged_ledger
     ~scheduled_time

@@ -27,14 +27,12 @@ module Blockchain_state_inputs = struct
              , 'ledger_hash
              , 'amount
              , 'pending_coinbase_stack_index
-             , 'time
              , 'body_reference )
              t =
           { non_snark_staged_ledger_hash : 'non_snark_staged_ledger_hash
           ; staged_ledger_ledger_hash : 'ledger_hash
           ; staged_total_supply : 'amount
           ; pending_coinbase_stack_index : 'pending_coinbase_stack_index
-          ; timestamp : 'time
           ; body_reference : 'body_reference
           }
         [@@deriving to_yojson, sexp, hlist]
@@ -51,7 +49,6 @@ module Blockchain_state_inputs = struct
           , Ledger_hash.Stable.V1.t
           , Currency.Amount.Stable.V1.t
           , Mina_numbers.Index.Stable.V1.t
-          , Block_time.Stable.V1.t
           , Consensus.Body_reference.Stable.V1.t )
           Poly.Stable.V1.t
         [@@deriving sexp, to_yojson]
@@ -66,7 +63,6 @@ module Blockchain_state_inputs = struct
     , Ledger_hash.var
     , Currency.Amount.var
     , Mina_numbers.Index.Checked.t
-    , Block_time.Checked.t
     , Consensus.Body_reference.var )
     Poly.t
 
@@ -76,7 +72,6 @@ module Blockchain_state_inputs = struct
       ; Ledger_hash.typ
       ; Currency.Amount.typ
       ; Mina_numbers.Index.typ
-      ; Block_time.Checked.typ
       ; Consensus.Body_reference.typ
       ]
       ~var_to_hlist:Poly.to_hlist ~var_of_hlist:Poly.of_hlist
@@ -89,7 +84,6 @@ module Blockchain_state_inputs = struct
         Staged_ledger_hash.ledger_hash t.staged_ledger_hash
     ; staged_total_supply = t.staged_total_supply
     ; pending_coinbase_stack_index = t.pending_coinbase_stack_index
-    ; timestamp = t.timestamp
     ; body_reference = t.body_reference
     }
 end
@@ -155,16 +149,15 @@ let create_value ~blockchain_state ~consensus_transition
   ; pending_coinbase_update
   }
 
-let genesis ~constraint_constants ~consensus_constants ~genesis_ledger
-    ~genesis_body_reference : value =
+let genesis ~constraint_constants ~genesis_ledger ~genesis_body_reference :
+    value =
   let genesis_total_currency =
     Consensus.Genesis_data.genesis_ledger_total_currency ~ledger:genesis_ledger
   in
   let genesis_ledger = Lazy.force genesis_ledger in
   { Poly.blockchain_state =
       Blockchain_state_inputs.of_blockchain_state
-        (Blockchain_state.genesis ~constraint_constants ~consensus_constants
-           ~fork:None
+        (Blockchain_state.genesis ~constraint_constants ~fork:None
            ~genesis_ledger_hash:(Mina_ledger.Ledger.merkle_root genesis_ledger)
            ~genesis_total_currency ~genesis_body_reference )
   ; consensus_transition = Consensus.Data.Consensus_transition.genesis

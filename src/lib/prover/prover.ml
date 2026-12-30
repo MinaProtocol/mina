@@ -627,8 +627,8 @@ let create_genesis_block_inputs (genesis_inputs : Genesis_proof.Inputs.t) =
   in
   let snark_transition =
     let open Staged_ledger_diff in
-    Snark_transition.genesis ~constraint_constants ~consensus_constants
-      ~genesis_ledger ~genesis_body_reference
+    Snark_transition.genesis ~constraint_constants ~genesis_ledger
+      ~genesis_body_reference
   in
   let pending_coinbase =
     { Mina_base.Pending_coinbase_witness.pending_coinbases =

@@ -186,19 +186,18 @@ let create_handler_or_raise ~context:(module Context : CONTEXT) ~trust_system
                   ; ("header", Mina_block.Header.to_yojson header)
                   ] ) )
         in
-        ( match
-            Block_time.to_time_exn
-              ( Mina_block.Header.protocol_state header
-              |> Protocol_state.blockchain_state |> Blockchain_state.timestamp
-              )
-          with
-        | transition_time ->
-            Perf_histograms.add_span ~name:"accepted_transition_remote_latency"
-              (Core_kernel.Time.diff
-                 Block_time.(now time_controller |> to_time_exn)
-                 transition_time )
-        | exception _ ->
-            () ) ;
+        let transition_time =
+          Mina_block.Header.protocol_state header
+          |> Protocol_state.consensus_state
+          |> Consensus.Data.Consensus_state.consensus_time
+          |> Consensus.Data.Consensus_time.start_time
+               ~constants:consensus_constants
+          |> Block_time.to_time_exn
+        in
+        Perf_histograms.add_span ~name:"accepted_transition_remote_latency"
+          (Core_kernel.Time.diff
+             Block_time.(now time_controller |> to_time_exn)
+             transition_time ) ;
         [%log internal] "Validate_transition_done" ;
         on_valid b_or_h'
     | Error err -> (

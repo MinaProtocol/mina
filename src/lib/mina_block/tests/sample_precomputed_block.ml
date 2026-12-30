@@ -91,7 +91,6 @@ let sample_block_sexp =
          (connecting_ledger_right
           4958998934359971061501155897206360741418847934692582646141869034661458403276)
          (sok_digest ())))
-       (timestamp 1690219472442)
        (body_reference
         "\130h\232\132\244\205\245\213\210an\175CO\200v\238\197\218R\031[\232\180Jb\152\223\148/CE")))
      (consensus_state
@@ -620,7 +619,6 @@ let sample_block_json =
             "connecting_ledger_right": "jxeqCMyTEzGxMEgbKQCQo7YDfaXujF2LNaD7UQTpBt5oDPf3pTj",
             "sok_digest": null
           },
-          "timestamp": "1690219472442",
           "body_reference": "8268e884f4cdf5d5d2616eaf434fc876eec5da521f5be8b44a6298df942f4345"
         },
         "consensus_state": {

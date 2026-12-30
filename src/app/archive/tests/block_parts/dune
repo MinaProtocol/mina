@@ -3,6 +3,7 @@
  (libraries
   alcotest
   archive_lib
+  block_time
   core_kernel
   currency
   genesis_constants
@@ -12,7 +13,9 @@
   proof_cache_tag
   yojson)
  (deps
-  ../../../../lib/mina_block/tests/mainnet-545000-3NKc1wHM45SweeqiCZyNwmNJQnT4vjzJmeCYkG83YqXNgDPY57ZD.json)
+  ../../../../lib/mina_block/tests/mainnet-2-3NKaTb2EEadeFbv9MyCbHZckWvroG9SdtMBdoMB4asExPEy4Vhw3.json
+  ../../../../lib/mina_block/tests/mainnet-545000-3NKc1wHM45SweeqiCZyNwmNJQnT4vjzJmeCYkG83YqXNgDPY57ZD.json
+  ../../../../lib/mina_block/tests/regtest-devnet-319281-3NKq8WXEzMFJH3VdmK4seCTpciyjSY2Rf39K7q1Yyt1p4HkqSzqA.json)
  (instrumentation
   (backend bisect_ppx))
  (preprocess

@@ -10,7 +10,6 @@ module Poly = struct
       type ( 'staged_ledger_hash
            , 'snarked_ledger_hash
            , 'local_state
-           , 'time
            , 'body_reference
            , 'signed_amount
            , 'pending_coinbase_stack
@@ -22,7 +21,6 @@ module Poly = struct
             ( 'staged_ledger_hash
             , 'snarked_ledger_hash
             , 'local_state
-            , 'time
             , 'body_reference
             , 'signed_amount
             , 'pending_coinbase_stack
@@ -49,7 +47,6 @@ module Poly = struct
             , 'local_state
             , 'length )
             Snarked_ledger_state.Poly.Stable.V3.t
-        ; timestamp : 'time
         ; body_reference : 'body_reference
         }
       [@@deriving sexp, fields, equal, compare, hash, yojson, hlist]
@@ -100,7 +97,6 @@ Poly.
   , staged_total_supply
   , pending_coinbase_stack_index
   , genesis_ledger_hash
-  , timestamp
   , body_reference
   , ledger_proof_statement
   , to_hlist
@@ -120,7 +116,6 @@ module Value = struct
         ( Staged_ledger_hash.Stable.V2.t
         , Frozen_ledger_hash.Stable.V1.t
         , Local_state.Stable.V2.t
-        , Block_time.Stable.V1.t
         , Consensus.Body_reference.Stable.V1.t
         , Amount.Stable.V1.t
         , Pending_coinbase.Stack_versioned.Stable.V1.t
@@ -152,7 +147,7 @@ module Value = struct
           ({ staged_ledger_hash
            ; genesis_ledger_hash
            ; ledger_proof_statement
-           ; timestamp
+           ; timestamp = _
            ; body_reference
            } :
             t ) : Latest.t =
@@ -166,7 +161,6 @@ module Value = struct
         ; pending_coinbase_stack_index = Mina_numbers.Index.zero
         ; genesis_ledger_hash
         ; ledger_proof_statement
-        ; timestamp
         ; body_reference
         }
 
@@ -194,7 +188,6 @@ type var =
   ( Staged_ledger_hash.var
   , Frozen_ledger_hash.var
   , Local_state.Checked.t
-  , Block_time.Checked.t
   , Consensus.Body_reference.var
   , Currency.Amount.var
   , Pending_coinbase.Stack.var
@@ -211,12 +204,11 @@ let blockchain_snarked_up_to_height (t : Value.t) =
   t.ledger_proof_statement.target.blockchain_snarked_up_to_height
 
 let create_value ~staged_ledger_hash ~staged_total_supply
-    ~pending_coinbase_stack_index ~genesis_ledger_hash ~timestamp
-    ~body_reference ~ledger_proof_statement =
+    ~pending_coinbase_stack_index ~genesis_ledger_hash ~body_reference
+    ~ledger_proof_statement =
   { Poly.staged_ledger_hash
   ; staged_total_supply
   ; pending_coinbase_stack_index
-  ; timestamp
   ; genesis_ledger_hash
   ; body_reference
   ; ledger_proof_statement
@@ -229,7 +221,6 @@ let typ : (var, Value.t) Typ.t =
     ; Mina_numbers.Index.typ
     ; Frozen_ledger_hash.typ
     ; Snarked_ledger_state.typ
-    ; Block_time.Checked.typ
     ; Consensus.Body_reference.typ
     ]
     ~var_to_hlist:to_hlist ~var_of_hlist:of_hlist ~value_to_hlist:to_hlist
@@ -242,7 +233,6 @@ let var_to_input
      ; staged_total_supply
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
-     ; timestamp
      ; body_reference
      ; ledger_proof_statement
      } :
@@ -258,7 +248,6 @@ let var_to_input
     ; Mina_numbers.Index.Checked.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.var_to_input genesis_ledger_hash
     ; ledger_proof_statement
-    ; Block_time.Checked.to_input timestamp
     ; Consensus.Body_reference.var_to_input body_reference
     ]
 
@@ -267,7 +256,6 @@ let to_input
      ; staged_total_supply
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
-     ; timestamp
      ; body_reference
      ; ledger_proof_statement
      } :
@@ -279,15 +267,11 @@ let to_input
     ; Mina_numbers.Index.to_input pending_coinbase_stack_index
     ; Frozen_ledger_hash.to_input genesis_ledger_hash
     ; Snarked_ledger_state.to_input ledger_proof_statement
-    ; Block_time.to_input timestamp
     ; Consensus.Body_reference.to_input body_reference
     ]
 
-let set_timestamp t timestamp = { t with Poly.timestamp }
-
 let negative_one
     ~(constraint_constants : Genesis_constants.Constraint_constants.t)
-    ~(consensus_constants : Consensus.Constants.t)
     ~(fork : Genesis_constants.Fork_constants.t option) ~genesis_ledger_hash
     ~genesis_total_currency ~genesis_body_reference : Value.t =
   { staged_ledger_hash =
@@ -304,7 +288,6 @@ let negative_one
           (Mina_numbers.Length.succ
              (Option.value_map fork ~default:Mina_numbers.Length.zero
                 ~f:(fun { blockchain_length; _ } -> blockchain_length) ) )
-  ; timestamp = consensus_constants.genesis_state_timestamp
   ; body_reference = genesis_body_reference
   }
 
@@ -315,7 +298,6 @@ type display =
   ( string
   , string
   , Local_state.display
-  , string
   , string
   , string
   , string
@@ -332,7 +314,6 @@ let display
      ; pending_coinbase_stack_index
      ; genesis_ledger_hash
      ; ledger_proof_statement
-     ; timestamp
      ; body_reference
      } :
       Value.t ) : display =
@@ -346,12 +327,6 @@ let display
       Visualization.display_prefix_of_string
       @@ Frozen_ledger_hash.to_base58_check @@ genesis_ledger_hash
   ; ledger_proof_statement = Snarked_ledger_state.display ledger_proof_statement
-  ; timestamp =
-      ( match Block_time.to_time_exn timestamp with
-      | t ->
-          Time.to_string_trimmed ~zone:Time.Zone.utc t
-      | exception _ ->
-          Block_time.to_string_exn timestamp )
   ; body_reference =
       Visualization.display_prefix_of_string
       @@ Consensus.Body_reference.to_hex body_reference

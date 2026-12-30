@@ -492,10 +492,7 @@ let rec json_diff_paths ~path (expected : Yojson.Safe.t) (actual : Yojson.Safe.t
     check is redundant while the proof system is sound; it guards the chain
     if that assumption fails. The genesis ledger hash is not constrained by
     the SNARK; it is checked against the parent's, which is what
-    [Block_producer.generate_next_state] sets. The timestamp is not
-    constrained either, and is taken from the block: block producers usually
-    set it to the start of the block's slot, but canonical mainnet blocks
-    exist that do not.
+    [Block_producer.generate_next_state] sets.
 *)
 let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
     ~parent_state_hash ~ledger_proof_statement ~staged_ledger_hash
@@ -518,9 +515,6 @@ let check_protocol_state ~logger ~constraint_constants ~parent_protocol_state
       ~pending_coinbase_stack_index
       ~genesis_ledger_hash:
         (Blockchain_state.genesis_ledger_hash parent_blockchain_state)
-      ~timestamp:
-        (Blockchain_state.timestamp
-           (Protocol_state.blockchain_state protocol_state) )
       ~body_reference ~ledger_proof_statement
   in
   match

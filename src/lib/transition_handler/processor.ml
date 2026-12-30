@@ -403,7 +403,10 @@ let create_handler ~context:(module Context : CONTEXT) ~verifier ~trust_system
               Transition_frontier.Breadcrumb.validated_transition
                 (Cached.peek breadcrumb)
               |> Mina_block.Validated.header |> Mina_block.Header.protocol_state
-              |> Protocol_state.blockchain_state |> Blockchain_state.timestamp
+              |> Protocol_state.consensus_state
+              |> Consensus.Data.Consensus_state.consensus_time
+              |> Consensus.Data.Consensus_time.start_time
+                   ~constants:consensus_constants
               |> Block_time.to_time_exn
             in
             Perf_histograms.add_span ~name:"accepted_transition_local_latency"

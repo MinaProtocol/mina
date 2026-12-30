@@ -151,6 +151,17 @@ let of_latest ~constraint_constants ~state_hash
     ~(staged_ledger_diff : Staged_ledger_diff.t) ~protocol_version
     ~proposed_protocol_version =
   let blockchain_state = Protocol_state.blockchain_state protocol_state in
+  let consensus_constants =
+    Consensus.Constants.create ~constraint_constants
+      ~protocol_constants:
+        ( Protocol_state.constants protocol_state
+        |> Protocol_constants_checked.t_of_value )
+  in
+  let slot_start_time =
+    Protocol_state.consensus_state protocol_state
+    |> Consensus.Data.Consensus_state.consensus_time
+    |> Consensus.Data.Consensus_time.start_time ~constants:consensus_constants
+  in
   of_protocol_state
     ~transaction_of:
       (transaction_of_latest
@@ -158,7 +169,7 @@ let of_latest ~constraint_constants ~state_hash
     ~state_hash ~protocol_state
     ~snarked_ledger_hash:(Blockchain_state.snarked_ledger_hash blockchain_state)
     ~staged_ledger_hash:(Blockchain_state.staged_ledger_hash blockchain_state)
-    ~timestamp:(Blockchain_state.timestamp blockchain_state)
+    ~timestamp:slot_start_time
     ~get_transactions:(fun ~coinbase_receiver ~supercharge_coinbase ->
       Staged_ledger.Pre_diff_info.get_transactions ~constraint_constants
         ~coinbase_receiver ~supercharge_coinbase staged_ledger_diff )
