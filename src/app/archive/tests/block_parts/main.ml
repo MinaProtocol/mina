@@ -50,11 +50,14 @@ let v3_transactions_match_archive () =
       | Command _ | Fee_transfer _ ->
           () )
 
+let v5_block_file =
+  "../../../../lib/mina_block/tests/regtest-devnet-319281-3NKq8WXEzMFJH3VdmK4seCTpciyjSY2Rf39K7q1Yyt1p4HkqSzqA.json"
+
 let v5_timestamp_is_slot_start () =
   let (module G) = Genesis_constants.profiled () in
   let block =
     Mina_block.Precomputed.Versioned.of_yojson
-      (Yojson.Safe.from_string Sample_precomputed_block.sample_block_json)
+      (Yojson.Safe.from_file v5_block_file)
     |> Result.ok_or_failwith
   in
   let parts =
@@ -63,11 +66,12 @@ let v5_timestamp_is_slot_start () =
       ~proof_cache_db:(Proof_cache_tag.create_identity_db ())
       block
   in
-  let genesis_state_timestamp = 1548878400000L in
-  let slot = 6L in
+  let genesis_state_timestamp = 1712696400000L in
+  let slot_since_hard_fork = 33947L in
   let block_window_duration_ms = 180000L in
   [%test_eq: Int64.t]
-    Int64.(genesis_state_timestamp + (slot * block_window_duration_ms))
+    Int64.(
+      genesis_state_timestamp + (slot_since_hard_fork * block_window_duration_ms))
     (Block_time.to_int64 parts.timestamp)
 
 let () =

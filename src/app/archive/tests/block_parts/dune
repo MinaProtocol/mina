@@ -1,6 +1,3 @@
-(copy_files
- ../../../../lib/mina_block/tests/sample_precomputed_block.ml)
-
 (test
  (name main)
  (libraries
@@ -16,7 +13,8 @@
   proof_cache_tag
   yojson)
  (deps
-  ../../../../lib/mina_block/tests/mainnet-545000-3NKc1wHM45SweeqiCZyNwmNJQnT4vjzJmeCYkG83YqXNgDPY57ZD.json)
+  ../../../../lib/mina_block/tests/mainnet-545000-3NKc1wHM45SweeqiCZyNwmNJQnT4vjzJmeCYkG83YqXNgDPY57ZD.json
+  ../../../../lib/mina_block/tests/regtest-devnet-319281-3NKq8WXEzMFJH3VdmK4seCTpciyjSY2Rf39K7q1Yyt1p4HkqSzqA.json)
  (instrumentation
   (backend bisect_ppx))
  (preprocess
