@@ -1,0 +1,23 @@
+(library
+ (name graphql_auth_tests)
+ (inline_tests
+  (flags -verbose -show-counts))
+ (libraries
+  ;; opam libraries
+  async
+  async_kernel
+  async_unix
+  core
+  core_kernel
+  cohttp
+  cohttp-async
+  graphql-async
+  uri
+  ppx_inline_test.config
+  ;; local libraries
+  init
+  itn_crypto)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))
