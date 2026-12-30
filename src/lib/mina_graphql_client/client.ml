@@ -27,10 +27,7 @@ let exec_graphql_request ?(num_tries = 10) ?(retry_delay_sec = 30.0)
     ; ("query_obj", `String query_obj#query)
     ]
   in
-  [%log info]
-    "Attempting to send GraphQL request \"$query_obj\" to \"$uri\" after \
-     $init_delay sec"
-    ~metadata ;
+  [%log info] "Sending GraphQL request \"$query\" to \"$uri\"" ~metadata ;
   let past_deadline () =
     match deadline with None -> false | Some d -> Time.( >= ) (Time.now ()) d
   in
@@ -100,13 +97,10 @@ let exec_graphql_request ?(num_tries = 10) ?(retry_delay_sec = 30.0)
 
 let get_peer_id ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting node's peer_id, and the peer_ids of node's peers"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Query_peer_id.(make @@ makeVariables ()) in
   let%bind query_result_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"query_peer_id" query_obj
   in
-  [%log info] "get_peer_id, finished exec_graphql_request" ;
   let self_id_obj = query_result_obj.daemonStatus.addrsAndPorts.peer in
   let%map self_id =
     match self_id_obj with
@@ -124,8 +118,6 @@ let get_peer_id ~logger node_uri =
 
 let get_network_id ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting network ID from daemon"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Query_network_id.(make @@ makeVariables ()) in
   let%map query_result_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"query_network_id"
@@ -137,8 +129,6 @@ let get_network_id ~logger node_uri =
 
 let get_fork_config ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting fork_config from daemon"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Genesis_ledger_export.(make @@ makeVariables ()) in
   let%map query_result_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"query_fork_config"
@@ -203,8 +193,6 @@ let send_raw_query ~logger node_uri ~query =
 
 let get_global_slot_since_hard_fork ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting global slot since hard fork from daemon status"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj =
     Queries.Global_slot_since_hard_fork.(make @@ makeVariables ())
   in
@@ -212,7 +200,6 @@ let get_global_slot_since_hard_fork ~logger node_uri =
     exec_graphql_request ~logger ~node_uri
       ~query_name:"global_slot_since_hard_fork" query_obj
   in
-  [%log info] "global_slot_since_hard_fork, finished exec_graphql_request" ;
   let res : Mina_numbers.Global_slot_since_hard_fork.t =
     query_result_obj.daemonStatus.consensusTimeNow.globalSlot
   in
@@ -286,9 +273,6 @@ let get_account_data ~logger node_uri ~account_id =
   let open Deferred.Or_error.Let_syntax in
   let public_key = Mina_base.Account_id.public_key account_id in
   let token = Mina_base.Account_id.token_id account_id in
-  [%log info] "Getting account data, which is its balances and nonce"
-    ~metadata:
-      [ ("pub_key", Signature_lib.Public_key.Compressed.to_yojson public_key) ] ;
   let%bind account_obj = get_account ~logger node_uri ~account_id in
   match account_obj.account with
   | None ->
@@ -517,11 +501,6 @@ let send_online_payment ?(node_password = default_node_password) ~logger
       ; ("node_uri", `String (Uri.to_string node_uri))
       ] ;
   let open Deferred.Or_error.Let_syntax in
-  let sender_pk_str =
-    Signature_lib.Public_key.Compressed.to_string sender_pub_key
-  in
-  [%log info] "send_payment: unlocking account"
-    ~metadata:[ ("sender_pk", `String sender_pk_str) ] ;
   let unlock_sender_account_graphql () =
     let unlock_account_obj =
       Queries.Unlock_account.(
@@ -576,8 +555,6 @@ let send_zkapp ~logger node_uri ~(zkapp_command : Zkapp_command.Stable.Latest.t)
 (** Send [zkapp_commands] in order, stopping at the first one that fails. *)
 let send_zkapp_batch ~logger node_uri
     ~(zkapp_commands : Zkapp_command.Stable.Latest.t list) =
-  [%log info] "Sending zkapp transactions"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   Deferred.Or_error.List.map ~how:`Sequential zkapp_commands
     ~f:(fun zkapp_command -> send_zkapp ~logger node_uri ~zkapp_command)
 
@@ -621,11 +598,6 @@ let send_delegation ?(node_password = default_node_password) ~logger node_uri
       ; ("node_uri", `String (Uri.to_string node_uri))
       ] ;
   let open Deferred.Or_error.Let_syntax in
-  let sender_pk_str =
-    Signature_lib.Public_key.Compressed.to_string sender_pub_key
-  in
-  [%log info] "send_delegation: unlocking account"
-    ~metadata:[ ("sender_pk", `String sender_pk_str) ] ;
   let unlock_sender_account_graphql () =
     let unlock_account_obj =
       Queries.Unlock_account.(
@@ -667,12 +639,6 @@ let send_delegation ?(node_password = default_node_password) ~logger node_uri
 let send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
     ~amount ~fee ~nonce ~memo
     ~(valid_until : Mina_numbers.Global_slot_since_genesis.t) ~raw_signature =
-  [%log info] "Sending a payment with raw signature"
-    ~metadata:
-      [ ( "sender_pub_key"
-        , Signature_lib.Public_key.Compressed.to_yojson sender_pub_key )
-      ; ("node_uri", `String (Uri.to_string node_uri))
-      ] ;
   let open Deferred.Or_error.Let_syntax in
   let send_payment_graphql () =
     let open Queries.Send_payment_with_raw_sig in
@@ -808,13 +774,10 @@ let set_snark_work_fee ~logger node_uri ~new_snark_work_fee =
 
 let get_metrics ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting node's metrics"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Query_metrics.make () in
   let%bind query_result_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"query_metrics" query_obj
   in
-  [%log info] "get_metrics, finished exec_graphql_request" ;
   let block_production_delay =
     Array.to_list @@ query_result_obj.daemonStatus.metrics.blockProductionDelay
   in
@@ -1037,8 +1000,6 @@ let parse_sync_status = function
 (** Get the node's sync status. *)
 let get_sync_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting sync status"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Sync_status.(make @@ makeVariables ()) in
   let%map result =
     exec_graphql_request ?num_tries ?retry_delay_sec ?deadline ~logger ~node_uri
@@ -1050,8 +1011,6 @@ let get_sync_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri =
     uptime, commit, and connected peers. *)
 let get_daemon_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting daemon status"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Daemon_status.(make @@ makeVariables ()) in
   let%map result =
     exec_graphql_request ?num_tries ?retry_delay_sec ?deadline ~logger ~node_uri
@@ -1078,8 +1037,6 @@ let get_daemon_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri =
 let get_bootstrap_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri
     =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Getting bootstrap status"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Bootstrap_status.(make @@ makeVariables ()) in
   let%map result =
     exec_graphql_request ?num_tries ?retry_delay_sec ?deadline ~logger ~node_uri
@@ -1154,8 +1111,6 @@ let get_bootstrap_status ?num_tries ?retry_delay_sec ?deadline ~logger node_uri
 let get_readiness ?num_tries ?retry_delay_sec ?deadline ~logger node_uri
     ~min_peers =
   let open Deferred.Or_error.Let_syntax in
-  [%log info] "Checking readiness"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   let query_obj = Queries.Daemon_readiness.(make @@ makeVariables ()) in
   let%map result =
     exec_graphql_request ?num_tries ?retry_delay_sec ?deadline ~logger ~node_uri
