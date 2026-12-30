@@ -366,137 +366,6 @@ module Mutations = struct
     | `Bootstrapping ->
         return (Error "Daemon is bootstrapping")
 
-  let internal_send_zkapp_commands mina zkapp_commands =
-    match Mina_commands.setup_and_submit_zkapp_commands mina zkapp_commands with
-    | `Active f -> (
-        match%map f with
-        | Ok zkapp_commands ->
-            let cmds_with_hash =
-              List.map zkapp_commands ~f:(fun zkapp_command ->
-                  let cmd =
-                    { Types.Zkapp_command.With_status.data = zkapp_command
-                    ; status = Enqueued
-                    }
-                  in
-                  Types.Zkapp_command.With_status.map cmd ~f:(fun cmd ->
-                      { With_hash.data = cmd
-                      ; hash = Transaction_hash.hash_zkapp_command cmd
-                      } ) )
-            in
-            Ok cmds_with_hash
-        | Error e ->
-            Error
-              (sprintf "Couldn't send zkApp commands: %s"
-                 (Error.to_string_hum e) ) )
-    | `Bootstrapping ->
-        return (Error "Daemon is bootstrapping")
-
-  let mock_zkapp_command mina (zkapp_command : Zkapp_command.Stable.Latest.t) :
-      ( (Zkapp_command.Stable.Latest.t, Transaction_hash.t) With_hash.t
-        Types.Zkapp_command.With_status.t
-      , string )
-      result
-      Io.t =
-    let signature_kind = Mina_lib.signature_kind mina in
-    (* instead of adding the zkapp_command to the transaction pool, as we would for an actual zkapp,
-       apply the zkapp using an ephemeral ledger
-    *)
-    match Mina_lib.best_tip mina with
-    | `Active breadcrumb -> (
-        let best_tip_ledger =
-          Transition_frontier.Breadcrumb.staged_ledger breadcrumb
-          |> Staged_ledger.ledger
-        in
-        let%bind accounts = Ledger.to_list best_tip_ledger in
-        let { Precomputed_values.constraint_constants; _ } =
-          (Mina_lib.config mina).precomputed_values
-        in
-        let depth = constraint_constants.ledger_depth in
-        let ledger = Ledger.create_ephemeral ~depth () in
-        (* Ledger.copy doesn't actually copy
-           N.B.: The time for this copy grows with the number of accounts
-        *)
-        List.iter accounts ~f:(fun account ->
-            let pk = Account.public_key account in
-            let token = Account.token_id account in
-            let account_id = Account_id.create pk token in
-            match Ledger.get_or_create_account ledger account_id account with
-            | Ok (`Added, _loc) ->
-                ()
-            | Ok (`Existed, _loc) ->
-                (* should be unreachable *)
-                failwithf
-                  "When creating ledger for mock zkApp, account with public \
-                   key %s and token %s already existed"
-                  (Signature_lib.Public_key.Compressed.to_string pk)
-                  (Token_id.to_string token) ()
-            | Error err ->
-                (* should be unreachable *)
-                Error.tag_arg err
-                  "When creating ledger for mock zkApp, error when adding \
-                   account"
-                  (("public_key", pk), ("token", token))
-                  [%sexp_of:
-                    (string * Signature_lib.Public_key.Compressed.t)
-                    * (string * Token_id.t)]
-                |> Error.raise ) ;
-        match
-          Pipe_lib.Broadcast_pipe.Reader.peek
-            (Mina_lib.transition_frontier mina)
-        with
-        | None ->
-            (* should be unreachable *)
-            return (Error "Transition frontier not available")
-        | Some tf -> (
-            let parent_hash =
-              Transition_frontier.Breadcrumb.parent_hash breadcrumb
-            in
-            match Transition_frontier.find_protocol_state tf parent_hash with
-            | None ->
-                (* should be unreachable *)
-                return (Error "Could not get parent breadcrumb")
-            | Some prev_state ->
-                let state_view =
-                  Mina_state.Protocol_state.body prev_state
-                  |> Mina_state.Protocol_state.Body.view
-                in
-                let applied =
-                  Ledger.apply_zkapp_command_unchecked ~signature_kind
-                    ~constraint_constants
-                    ~global_slot:
-                      ( Transition_frontier.Breadcrumb.consensus_state breadcrumb
-                      |> Consensus.Data.Consensus_state
-                         .global_slot_since_genesis )
-                    ~state_view ledger
-                    (Zkapp_command.write_all_proofs_to_disk ~signature_kind
-                       ~proof_cache_db:(Mina_lib.proof_cache_db mina)
-                       zkapp_command )
-                in
-                (* rearrange data to match result type of `send_zkapp_command` *)
-                let applied_ok =
-                  Result.map applied
-                    ~f:(fun (zkapp_command_applied, _local_state_and_amount) ->
-                      let status = zkapp_command_applied.command.status in
-                      let hash =
-                        Transaction_hash.hash_zkapp_command zkapp_command
-                      in
-                      let (with_hash : _ With_hash.t) =
-                        { data = zkapp_command; hash }
-                      in
-                      let (status : Types.Command_status.t) =
-                        match status with
-                        | Applied ->
-                            Applied
-                        | Failed failure ->
-                            Included_but_failed failure
-                      in
-                      ( { data = with_hash; status }
-                        : _ Types.Zkapp_command.With_status.t ) )
-                in
-                return @@ Result.map_error applied_ok ~f:Error.to_string_hum ) )
-    | `Bootstrapping ->
-        return (Error "Daemon is bootstrapping")
-
   let find_identity ~public_key mina =
     Result.of_option
       (Secrets.Wallets.find_identity (Mina_lib.wallets mina) ~needle:public_key)
@@ -649,104 +518,14 @@ module Mutations = struct
               ~signature
             |> Deferred.Result.map ~f:Types.User_command.mk_user_command )
 
-  let make_zkapp_endpoint ~name ~doc ~f =
-    io_field name ~doc
+  let send_zkapp =
+    io_field "sendZkapp" ~doc:"Send a zkApp transaction"
       ~typ:(non_null Types.Payload.send_zkapp)
       ~args:
         Arg.[ arg "input" ~typ:(non_null Types.Input.SendZkappInput.arg_typ) ]
       ~resolve:(fun { ctx = mina; _ } () zkapp_command ->
-        f mina zkapp_command (* TODO: error handling? *) )
-
-  let send_zkapp =
-    make_zkapp_endpoint ~name:"sendZkapp" ~doc:"Send a zkApp transaction"
-      ~f:Zkapps.send_zkapp_command
-
-  let mock_zkapp =
-    make_zkapp_endpoint ~name:"mockZkapp"
-      ~doc:"Mock a zkApp transaction, no effect on blockchain"
-      ~f:mock_zkapp_command
-
-  let internal_send_zkapp =
-    io_field "internalSendZkapp"
-      ~doc:"Send zkApp transactions (for internal testing purposes)"
-      ~args:
-        Arg.
-          [ arg "zkappCommands"
-              ~typ:
-                ( non_null @@ list
-                @@ non_null Types.Input.SendTestZkappInput.arg_typ )
-          ]
-      ~typ:(non_null @@ list @@ non_null Types.Payload.send_zkapp)
-      ~resolve:(fun { ctx = mina; _ } () zkapp_commands ->
-        internal_send_zkapp_commands mina zkapp_commands )
-
-  let send_test_payments =
-    io_field "sendTestPayments" ~doc:"Send a series of test payments"
-      ~typ:(non_null int)
-      ~args:
-        Types.Input.Fields.
-          [ senders
-          ; receiver ~doc:"The receiver of the payments"
-          ; amount ~doc:"The amount of each payment"
-          ; fee ~doc:"The fee of each payment"
-          ; repeat_count
-          ; repeat_delay_ms
-          ]
-      ~resolve:(fun { ctx = mina; _ } () senders_list receiver_pk amount fee
-                    repeat_count repeat_delay_ms ->
-        let { Precomputed_values.genesis_constants; _ } =
-          (Mina_lib.config mina).precomputed_values
-        in
-        let dumb_password = lazy (return (Bytes.of_string "dumb")) in
-        let senders = Array.of_list senders_list in
-        let repeat_delay =
-          Time.Span.of_ms @@ float_of_int
-          @@ Unsigned.UInt32.to_int repeat_delay_ms
-        in
-        let start = Time.now () in
-        let send_tx i =
-          let source_privkey = senders.(i % Array.length senders) in
-          let source_pk_decompressed =
-            Signature_lib.Public_key.of_private_key_exn source_privkey
-          in
-          let source_pk =
-            Signature_lib.Public_key.compress source_pk_decompressed
-          in
-          let body =
-            Signed_command_payload.Body.Payment
-              { receiver_pk; amount = Amount.of_uint64 amount }
-          in
-          let memo = "" in
-          let kp =
-            Keypair.
-              { private_key = source_privkey
-              ; public_key = source_pk_decompressed
-              }
-          in
-          let%bind _ =
-            Secrets.Wallets.import_keypair (Mina_lib.wallets mina) kp
-              ~password:dumb_password
-          in
-          send_unsigned_user_command ~mina ~genesis_constants ~nonce_opt:None
-            ~signer:source_pk ~memo:(Some memo) ~fee ~fee_payer_pk:source_pk
-            ~valid_until:None ~body
-          |> Deferred.Result.map ~f:(const 0)
-        in
-
-        let do_ i =
-          let pause =
-            Time.diff
-              (Time.add start @@ Time.Span.scale repeat_delay @@ float_of_int i)
-            @@ Time.now ()
-          in
-          (if Time.Span.(pause > zero) then after pause else Deferred.unit)
-          >>= fun () -> send_tx i >>| const ()
-        in
-        for i = 2 to Unsigned.UInt32.to_int repeat_count do
-          don't_wait_for (do_ i)
-        done ;
-        (* don't_wait_for (Deferred.for_ 2 ~to_:repeat_count ~do_) ; *)
-        send_tx 1 )
+        Zkapps.send_zkapp_command mina zkapp_command (* TODO: error handling? *)
+        )
 
   let send_rosetta_transaction =
     io_field "sendRosettaTransaction"
@@ -1059,11 +838,8 @@ module Mutations = struct
     ; import_account
     ; reload_wallets
     ; send_payment
-    ; send_test_payments
     ; send_delegation
     ; send_zkapp
-    ; mock_zkapp
-    ; internal_send_zkapp
     ; export_logs
     ; set_coinbase_receiver
     ; set_snark_worker

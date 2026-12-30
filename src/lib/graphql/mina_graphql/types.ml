@@ -3026,19 +3026,6 @@ module Input = struct
         ~doc:"uint64 encoded as a json string representing a fee"
   end
 
-  module SendTestZkappInput = struct
-    type input = Mina_base.Zkapp_command.Stable.Latest.t
-
-    let arg_typ =
-      scalar "SendTestZkappInput" ~doc:"zkApp command for a test zkApp"
-        ~coerce:(fun json ->
-          let json = Utils.to_yojson json in
-          Result.try_with (fun () -> Mina_base.Zkapp_command.of_json json)
-          |> Result.map_error ~f:(fun ex -> Exn.to_string ex) )
-        ~to_json:(fun (x : input) ->
-          Yojson.Safe.to_basic @@ Mina_base.Zkapp_command.to_json x )
-  end
-
   module ProofBundleInput = struct
     type input = Ledger_proof.t Snark_work_lib.Result.Without_metrics.t
 
@@ -3317,8 +3304,6 @@ module Input = struct
     let token_owner ~doc =
       arg "tokenOwner" ~typ:(non_null PublicKey.arg_typ) ~doc
 
-    let receiver ~doc = arg "receiver" ~typ:(non_null PublicKey.arg_typ) ~doc
-
     let receiver_opt ~doc = arg "receiver" ~typ:PublicKey.arg_typ ~doc
 
     let fee_payer_opt ~doc = arg "feePayer" ~typ:PublicKey.arg_typ ~doc
@@ -3349,19 +3334,6 @@ module Input = struct
           "If a signature is provided, this transaction is considered signed \
            and will be broadcasted to the network without requiring a private \
            key"
-
-    let senders =
-      arg "senders"
-        ~typ:(non_null (list (non_null PrivateKey.arg_typ)))
-        ~doc:"The private keys from which to sign the payments"
-
-    let repeat_count =
-      arg "repeat_count" ~typ:(non_null UInt32.arg_typ)
-        ~doc:"How many times shall transaction be repeated"
-
-    let repeat_delay_ms =
-      arg "repeat_delay_ms" ~typ:(non_null UInt32.arg_typ)
-        ~doc:"Delay with which a transaction shall be repeated"
   end
 
   module SendPaymentInput = struct
@@ -3398,7 +3370,7 @@ module Input = struct
   end
 
   module SendZkappInput = struct
-    type input = SendTestZkappInput.input
+    type input = Mina_base.Zkapp_command.Stable.Latest.t
 
     let arg_typ =
       let conv
