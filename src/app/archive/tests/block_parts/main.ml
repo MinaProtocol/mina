@@ -74,14 +74,40 @@ let v5_timestamp_is_slot_start () =
       genesis_state_timestamp + (slot_since_hard_fork * block_window_duration_ms))
     (Block_time.to_int64 parts.timestamp)
 
+let v4_block_file =
+  "../../../../lib/mina_block/tests/mainnet-2-3NKaTb2EEadeFbv9MyCbHZckWvroG9SdtMBdoMB4asExPEy4Vhw3.json"
+
+let keeps_carried_timestamp ~block_file ~timestamp () =
+  let (module G) = Genesis_constants.profiled () in
+  let block =
+    Mina_block.Precomputed.Versioned.of_yojson
+      (Yojson.Safe.from_file block_file)
+    |> Result.ok_or_failwith
+  in
+  let parts =
+    Archive_lib.Block_parts.of_precomputed
+      ~constraint_constants:G.constraint_constants
+      ~proof_cache_db:(Proof_cache_tag.create_identity_db ())
+      block
+  in
+  [%test_eq: Int64.t] timestamp (Block_time.to_int64 parts.timestamp)
+
 let () =
   Alcotest.run "Block parts"
     [ ( "version 5"
       , [ Alcotest.test_case "timestamp is the start of the slot" `Quick
             v5_timestamp_is_slot_start
         ] )
+    ; ( "version 4"
+      , [ Alcotest.test_case "timestamp is the one the block carries" `Quick
+            (keeps_carried_timestamp ~block_file:v4_block_file
+               ~timestamp:1763913188357L )
+        ] )
     ; ( "version 3"
       , [ Alcotest.test_case "transactions match the archive's" `Quick
             v3_transactions_match_archive
+        ; Alcotest.test_case "timestamp is the one the block carries" `Quick
+            (keeps_carried_timestamp ~block_file:v3_block_file
+               ~timestamp:1787057280000L )
         ] )
     ]
