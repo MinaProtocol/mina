@@ -219,6 +219,7 @@ type nonrec challenge_term = Alpha | Beta | Gamma | JointCombiner
 type nonrec constant_term =
   | EndoCoefficient
   | Mds of int * int
+  | PermutationShift of int
   | Literal of string
 
 type nonrec polish_token_for_ocaml_evaluation_order =
@@ -229,6 +230,7 @@ type nonrec polish_token_for_ocaml_evaluation_order =
   | VanishesOnZeroKnowledgeAndPreviousRows
   | PermutationVanishingPolynomial
   | UnnormalizedLagrangeBasis of bool * int
+  | Identity
   | Pow of int
   | Double
   | Square

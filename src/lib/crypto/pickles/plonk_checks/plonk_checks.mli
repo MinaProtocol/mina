@@ -89,7 +89,11 @@ val scalars_env :
   -> endo:'t
   -> mds:'t array array
   -> field_of_hex:(string -> 't)
-  -> domain:< generator : 't ; vanishing_polynomial : 't -> 't ; .. >
+  -> domain:
+       < generator : 't
+       ; shifts : 't array
+       ; vanishing_polynomial : 't -> 't
+       ; .. >
   -> zk_rows:int
   -> srs_length_log2:int
   -> ( 't
@@ -102,7 +106,6 @@ val scalars_env :
 module Make (Shifted_value : Pickles_types.Shifted_value.S) (_ : Scalars.S) : sig
   val ft_eval0 :
        't field
-    -> domain:< shifts : 't array ; .. >
     -> env:'t Scalars.Env.t
     -> ( 't
        , 't
