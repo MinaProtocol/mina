@@ -61,7 +61,7 @@
     |  +------------------+      |      Step 6: Handle lookups (optional)     |
     |  | Lookup tables    |------+      - runtime tables                      |
     |  | (if present)     |      |      - joint_combiner challenge            |
-    |  +------------------+      |      - sorted commitments                  |
+    |  +------------------+      |      - multiplicity commitment             |
     |                            v                                            |
     |                      +----------+                                       |
     |                      | beta,    |  Step 7: Squeeze beta, gamma          |
@@ -342,7 +342,7 @@ val assert_n_bits : n:int -> Impl.Field.t -> unit
     4. {b Apply blinding and absorb x_hat}: Blind x_hat, absorb into sponge
     5. {b Absorb w_comm}: Absorb witness polynomial commitments
     6. {b Handle lookup arguments}: If lookups enabled, absorb runtime tables,
-       sample joint_combiner, absorb sorted commitments
+       sample joint_combiner, absorb multiplicity commitment
     7. {b Sample beta and gamma}: Squeeze permutation argument challenges
     8. {b Absorb lookup aggregation}: If lookups present, absorb aggregation
     9. {b Absorb z_comm}: Absorb permutation commitment

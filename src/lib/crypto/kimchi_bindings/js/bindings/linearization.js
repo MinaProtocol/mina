@@ -79,16 +79,12 @@ var linearization_lookup_pattern_of_json = function (json) {
 var linearization_column_of_json = function (json) {
   var non_constants = [
     'Witness',
-    'LookupSorted',
     'Index',
     'Coefficient',
     'Permutation',
   ];
   var args_of_json = {
     Witness: function (i) {
-      return [i];
-    },
-    LookupSorted: function (i) {
       return [i];
     },
     Index: function (gate_type) {
@@ -104,6 +100,7 @@ var linearization_column_of_json = function (json) {
   return linearization_variant_of_json(
     [
       'Z',
+      'LookupMultiplicity',
       'LookupAggreg',
       'LookupTable',
       'LookupRuntimeSelector',
@@ -118,15 +115,12 @@ var linearization_column_of_json = function (json) {
 // Provides: linearization_feature_flag_of_json
 // Requires: linearization_variant_of_json, linearization_lookup_pattern_of_json
 var linearization_feature_flag_of_json = function (json) {
-  var non_constants = ['LookupPattern', 'TableWidth', 'LookupsPerRow'];
+  var non_constants = ['LookupPattern', 'TableWidth'];
   var args_of_json = {
     LookupPattern: function (pattern) {
       return [linearization_lookup_pattern_of_json(pattern)];
     },
     TableWidth: function (i) {
-      return [i];
-    },
-    LookupsPerRow: function (i) {
       return [i];
     },
   };

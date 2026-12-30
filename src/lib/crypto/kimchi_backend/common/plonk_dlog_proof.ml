@@ -297,7 +297,7 @@ module Make (Inputs : Inputs_intf) = struct
        ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
-       ; lookup_sorted
+       ; lookup_multiplicity
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
        } :
@@ -321,9 +321,7 @@ module Make (Inputs : Inputs_intf) = struct
     ; lookup_gate_selector
     ; lookup_aggregation
     ; lookup_table
-    ; lookup_sorted =
-        Vector.init Nat.N5.n ~f:(fun i ->
-            Option.try_with_join (fun () -> lookup_sorted.(i)) )
+    ; lookup_multiplicity
     ; runtime_lookup_table
     ; runtime_lookup_table_selector
     }
@@ -354,15 +352,7 @@ module Make (Inputs : Inputs_intf) = struct
         ; lookup =
             Option.map t.commitments.lookup
               ~f:(fun l : _ Plonk_types.Messages.Lookup.t ->
-                { sorted =
-                    Vector.init Plonk_types.Lookup_sorted_minus_1.n ~f:(fun i ->
-                        wo l.sorted.(i) )
-                ; sorted_5th_column =
-                    (* TODO: This is ugly and error-prone *)
-                    Option.try_with (fun () ->
-                        wo
-                          l.sorted.(Nat.to_int
-                                      Plonk_types.Lookup_sorted_minus_1.n) )
+                { multiplicity = wo l.multiplicity
                 ; aggreg = wo l.aggreg
                 ; runtime = Option.map ~f:wo l.runtime
                 } )
@@ -395,7 +385,7 @@ module Make (Inputs : Inputs_intf) = struct
       ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
-      ; lookup_sorted
+      ; lookup_multiplicity
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
       } : Evaluations_backend.t =
@@ -418,7 +408,7 @@ module Make (Inputs : Inputs_intf) = struct
     ; lookup_gate_selector
     ; lookup_aggregation
     ; lookup_table
-    ; lookup_sorted = Vector.to_array lookup_sorted
+    ; lookup_multiplicity
     ; runtime_lookup_table
     ; runtime_lookup_table_selector
     }
@@ -449,10 +439,7 @@ module Make (Inputs : Inputs_intf) = struct
         ; t_comm = pcwo t_comm
         ; lookup =
             Option.map lookup ~f:(fun t : _ Kimchi_types.lookup_commitments ->
-                { sorted =
-                    Array.map ~f:pcwo
-                      (Array.append (Vector.to_array t.sorted)
-                         (Option.to_array t.sorted_5th_column) )
+                { multiplicity = pcwo t.multiplicity
                 ; aggreg = pcwo t.aggreg
                 ; runtime = Option.map ~f:pcwo t.runtime
                 } )
