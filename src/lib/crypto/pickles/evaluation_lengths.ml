@@ -23,7 +23,7 @@ let default =
     ; lookup_gate_selector = None
     ; lookup_aggregation = None
     ; lookup_table = None
-    ; lookup_sorted = Vector.init Nat.N5.n ~f:(fun _ -> None)
+    ; lookup_multiplicity = None
     ; runtime_lookup_table = None
     ; runtime_lookup_table_selector = None
     }

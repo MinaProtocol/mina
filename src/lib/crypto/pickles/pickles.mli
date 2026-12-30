@@ -313,8 +313,8 @@
     - {b t_comm:} Quotient polynomial commitment. The commitment to the
       quotient polynomial t(X) = (constraint polynomial) / Z_H(X) where Z_H
       is the vanishing polynomial.
-    - {b lookup_sorted:} Sorted lookup polynomial commitments (when lookups
-      are enabled).
+    - {b lookup_multiplicity:} Lookup multiplicity polynomial commitment (when
+      lookups are enabled).
     - {b lookup_aggreg:} Lookup aggregation polynomial commitment.
     - {b runtime_tables:} Runtime lookup table commitments (for dynamic lookups).
 

@@ -30,8 +30,6 @@ module Permuts = Plonkish_prelude.Nat.N7
 module Permuts_vec = Plonkish_prelude.Vector.Vector_7
 module Lookup_sorted_minus_1 = Plonkish_prelude.Nat.N4
 module Lookup_sorted_minus_1_vec = Plonkish_prelude.Vector.Vector_4
-module Lookup_sorted = Plonkish_prelude.Nat.N5
-module Lookup_sorted_vec = Plonkish_prelude.Vector.Vector_5
 
 module Features = struct
   module Full = struct
@@ -81,12 +79,6 @@ module Features = struct
       | TableWidth i when i <= 1 ->
           Some feature_flags.table_width_at_least_1
       | TableWidth _ ->
-          None
-      | LookupsPerRow 4 ->
-          Some feature_flags.lookups_per_row_4
-      | LookupsPerRow i when i <= 3 ->
-          Some feature_flags.lookups_per_row_3
-      | LookupsPerRow _ ->
           None
       | LookupPattern Lookup ->
           Some feature_flags.lookup
@@ -506,7 +498,7 @@ module Evals = struct
         ; lookup_gate_selector : 'a option
         ; lookup_aggregation : 'a option
         ; lookup_table : 'a option
-        ; lookup_sorted : 'a option Lookup_sorted_vec.Stable.V1.t
+        ; lookup_multiplicity : 'a option
         ; runtime_lookup_table : 'a option
         ; runtime_lookup_table_selector : 'a option
         }
@@ -535,17 +527,15 @@ module Evals = struct
       ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
-      ; lookup_sorted
+      ; lookup_multiplicity
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
       } =
     let enable_if x flag = Bool.(Option.is_some x = flag) in
     let range_check_lookup = f.range_check0 || f.range_check1 || f.rot in
-    let lookups_per_row_4 =
-      f.xor || range_check_lookup || f.foreign_field_mul
+    let uses_lookups =
+      f.xor || range_check_lookup || f.foreign_field_mul || f.lookup
     in
-    let lookups_per_row_3 = lookups_per_row_4 || f.lookup in
-    let lookups_per_row_2 = lookups_per_row_3 in
     Array.reduce_exn ~f:( && )
       [| enable_if range_check0_selector f.range_check0
        ; enable_if range_check1_selector f.range_check1
@@ -554,23 +544,9 @@ module Evals = struct
        ; enable_if xor_selector f.xor
        ; enable_if rot_selector f.rot
        ; enable_if lookup_gate_selector f.lookup
-       ; enable_if lookup_aggregation lookups_per_row_2
-       ; enable_if lookup_table lookups_per_row_2
-       ; Plonkish_prelude.Vector.foldi lookup_sorted ~init:true
-           ~f:(fun i acc x ->
-             let flag =
-               (* NB: lookups_per_row + 1 in sorted, due to the lookup table. *)
-               match i with
-               | 0 | 1 | 2 ->
-                   lookups_per_row_2
-               | 3 ->
-                   lookups_per_row_3
-               | 4 ->
-                   lookups_per_row_4
-               | _ ->
-                   assert false
-             in
-             acc && enable_if x flag )
+       ; enable_if lookup_aggregation uses_lookups
+       ; enable_if lookup_table uses_lookups
+       ; enable_if lookup_multiplicity uses_lookups
        ; enable_if runtime_lookup_table f.runtime_tables
        ; enable_if runtime_lookup_table_selector f.runtime_tables
       |]
@@ -595,7 +571,7 @@ module Evals = struct
       ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
-      ; lookup_sorted
+      ; lookup_multiplicity
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
       } : _ list =
@@ -623,15 +599,14 @@ module Evals = struct
         ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
+        ; lookup_multiplicity
         ]
     in
     let lookup_final_terms =
       List.filter_map ~f:Fn.id
         [ runtime_lookup_table; runtime_lookup_table_selector ]
     in
-    always_present @ optional_gates
-    @ List.filter_map ~f:Fn.id (Plonkish_prelude.Vector.to_list lookup_sorted)
-    @ lookup_final_terms
+    always_present @ optional_gates @ lookup_final_terms
 
   module In_circuit = struct
     type ('f, 'bool) t =
@@ -654,7 +629,7 @@ module Evals = struct
       ; lookup_gate_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_aggregation : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; lookup_sorted : ('f, 'bool) Plonkish_prelude.Opt.t Lookup_sorted_vec.t
+      ; lookup_multiplicity : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       }
@@ -680,7 +655,7 @@ module Evals = struct
          ; lookup_gate_selector
          ; lookup_aggregation
          ; lookup_table
-         ; lookup_sorted
+         ; lookup_multiplicity
          ; runtime_lookup_table
          ; runtime_lookup_table_selector
          } :
@@ -708,10 +683,7 @@ module Evals = struct
       ; lookup_gate_selector = Plonkish_prelude.Opt.map ~f lookup_gate_selector
       ; lookup_aggregation = Plonkish_prelude.Opt.map ~f lookup_aggregation
       ; lookup_table = Plonkish_prelude.Opt.map ~f lookup_table
-      ; lookup_sorted =
-          Plonkish_prelude.Vector.map
-            ~f:(Plonkish_prelude.Opt.map ~f)
-            lookup_sorted
+      ; lookup_multiplicity = Plonkish_prelude.Opt.map ~f lookup_multiplicity
       ; runtime_lookup_table = Plonkish_prelude.Opt.map ~f runtime_lookup_table
       ; runtime_lookup_table_selector =
           Plonkish_prelude.Opt.map ~f runtime_lookup_table_selector
@@ -737,7 +709,7 @@ module Evals = struct
         ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
-        ; lookup_sorted
+        ; lookup_multiplicity
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
         } =
@@ -766,8 +738,8 @@ module Evals = struct
         ]
       in
       always_present @ optional_gates
-      @ Plonkish_prelude.Vector.to_list lookup_sorted
-      @ [ lookup_aggregation
+      @ [ lookup_multiplicity
+        ; lookup_aggregation
         ; lookup_table
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
@@ -793,7 +765,7 @@ module Evals = struct
         ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
-        ; lookup_sorted
+        ; lookup_multiplicity
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
         } : _ Plonkish_prelude.Opt.Early_stop_sequence.t =
@@ -825,8 +797,10 @@ module Evals = struct
 
       List.map ~f:Plonkish_prelude.Opt.just always_present
       @ optional_gates
-      @ Plonkish_prelude.Vector.to_list lookup_sorted
-      @ [ runtime_lookup_table; runtime_lookup_table_selector ]
+      @ [ lookup_multiplicity
+        ; runtime_lookup_table
+        ; runtime_lookup_table_selector
+        ]
 
     (* NB: Equivalent checks are done out-of-circuit above. *)
     let validate_feature_flags ~true_ ~false_ ~or_:( ||| ) ~assert_equal
@@ -850,7 +824,7 @@ module Evals = struct
         ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
-        ; lookup_sorted
+        ; lookup_multiplicity
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
         } =
@@ -864,11 +838,9 @@ module Evals = struct
       in
       let enable_if x flag = assert_equal (opt_flag x) flag in
       let range_check_lookup = f.range_check0 ||| f.range_check1 ||| f.rot in
-      let lookups_per_row_4 =
-        f.xor ||| range_check_lookup ||| f.foreign_field_mul
+      let uses_lookups =
+        f.xor ||| range_check_lookup ||| f.foreign_field_mul ||| f.lookup
       in
-      let lookups_per_row_3 = lookups_per_row_4 ||| f.lookup in
-      let lookups_per_row_2 = lookups_per_row_3 in
       enable_if range_check0_selector f.range_check0 ;
       enable_if range_check1_selector f.range_check1 ;
       enable_if foreign_field_add_selector f.foreign_field_add ;
@@ -876,22 +848,9 @@ module Evals = struct
       enable_if xor_selector f.xor ;
       enable_if rot_selector f.rot ;
       enable_if lookup_gate_selector f.lookup ;
-      enable_if lookup_aggregation lookups_per_row_2 ;
-      enable_if lookup_table lookups_per_row_2 ;
-      Plonkish_prelude.Vector.iteri lookup_sorted ~f:(fun i x ->
-          let flag =
-            (* NB: lookups_per_row + 1 in sorted, due to the lookup table. *)
-            match i with
-            | 0 | 1 | 2 ->
-                lookups_per_row_2
-            | 3 ->
-                lookups_per_row_3
-            | 4 ->
-                lookups_per_row_4
-            | _ ->
-                assert false
-          in
-          enable_if x flag ) ;
+      enable_if lookup_aggregation uses_lookups ;
+      enable_if lookup_table uses_lookups ;
+      enable_if lookup_multiplicity uses_lookups ;
       enable_if runtime_lookup_table f.runtime_tables ;
       enable_if runtime_lookup_table_selector f.runtime_tables
   end
@@ -916,7 +875,7 @@ module Evals = struct
        ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
-       ; lookup_sorted
+       ; lookup_multiplicity
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
        } :
@@ -944,9 +903,7 @@ module Evals = struct
     ; lookup_gate_selector = Plonkish_prelude.Opt.of_option lookup_gate_selector
     ; lookup_aggregation = Plonkish_prelude.Opt.of_option lookup_aggregation
     ; lookup_table = Plonkish_prelude.Opt.of_option lookup_table
-    ; lookup_sorted =
-        Plonkish_prelude.Vector.map ~f:Plonkish_prelude.Opt.of_option
-          lookup_sorted
+    ; lookup_multiplicity = Plonkish_prelude.Opt.of_option lookup_multiplicity
     ; runtime_lookup_table = Plonkish_prelude.Opt.of_option runtime_lookup_table
     ; runtime_lookup_table_selector =
         Plonkish_prelude.Opt.of_option runtime_lookup_table_selector
@@ -972,7 +929,7 @@ module Evals = struct
        ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
-       ; lookup_sorted
+       ; lookup_multiplicity
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
        } :
@@ -996,8 +953,7 @@ module Evals = struct
     ; lookup_gate_selector = Option.map ~f lookup_gate_selector
     ; lookup_aggregation = Option.map ~f lookup_aggregation
     ; lookup_table = Option.map ~f lookup_table
-    ; lookup_sorted =
-        Plonkish_prelude.Vector.map ~f:(Option.map ~f) lookup_sorted
+    ; lookup_multiplicity = Option.map ~f lookup_multiplicity
     ; runtime_lookup_table = Option.map ~f runtime_lookup_table
     ; runtime_lookup_table_selector =
         Option.map ~f runtime_lookup_table_selector
@@ -1034,9 +990,8 @@ module Evals = struct
     ; lookup_aggregation =
         Option.map2 ~f t1.lookup_aggregation t2.lookup_aggregation
     ; lookup_table = Option.map2 ~f t1.lookup_table t2.lookup_table
-    ; lookup_sorted =
-        Plonkish_prelude.Vector.map2 ~f:(Option.map2 ~f) t1.lookup_sorted
-          t2.lookup_sorted
+    ; lookup_multiplicity =
+        Option.map2 ~f t1.lookup_multiplicity t2.lookup_multiplicity
     ; runtime_lookup_table =
         Option.map2 ~f t1.runtime_lookup_table t2.runtime_lookup_table
     ; runtime_lookup_table_selector =
@@ -1063,7 +1018,7 @@ module Evals = struct
      - s (sigma columns)
 
      then optionally:
-     - lookup sorted
+     - lookup multiplicity
      - lookup aggreg
      - lookup table
      - lookup runtime
@@ -1089,7 +1044,7 @@ module Evals = struct
       ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
-      ; lookup_sorted
+      ; lookup_multiplicity
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
       } =
@@ -1118,32 +1073,19 @@ module Evals = struct
         ]
     in
     always_present @ optional_gates
-    @ List.filter_map ~f:Fn.id (Plonkish_prelude.Vector.to_list lookup_sorted)
     @ List.filter_map ~f:Fn.id
-        [ lookup_aggregation
+        [ lookup_multiplicity
+        ; lookup_aggregation
         ; lookup_table
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
         ]
 
   let typ (type a_var a) ~dummy e
-      ({ uses_lookups; lookups_per_row_3; lookups_per_row_4; _ } as
-       feature_flags :
-        _ Features.Full.t ) :
+      ({ uses_lookups; _ } as feature_flags : _ Features.Full.t) :
       ((a_var, Step_impl.Boolean.var) In_circuit.t, a t) Step_impl.Typ.t =
     let open Step_impl in
     let opt flag = Plonkish_prelude.Opt.typ flag e ~dummy in
-    let lookup_sorted =
-      let lookups_per_row_3 = opt lookups_per_row_3 in
-      let lookups_per_row_4 = opt lookups_per_row_4 in
-      Plonkish_prelude.Vector.typ'
-        [ lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_4
-        ]
-    in
     Typ.of_hlistable
       [ Plonkish_prelude.Vector.typ e Columns.n
       ; Plonkish_prelude.Vector.typ e Columns.n
@@ -1164,7 +1106,7 @@ module Evals = struct
       ; opt feature_flags.lookup
       ; opt uses_lookups
       ; opt uses_lookups
-      ; lookup_sorted
+      ; opt uses_lookups
       ; opt feature_flags.runtime_tables
       ; opt feature_flags.runtime_tables
       ]
@@ -1172,23 +1114,10 @@ module Evals = struct
       ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
 
   let wrap_typ (type a_var a) ~dummy e
-      ({ uses_lookups; lookups_per_row_3; lookups_per_row_4; _ } as
-       feature_flags :
-        _ Features.Full.t ) :
+      ({ uses_lookups; _ } as feature_flags : _ Features.Full.t) :
       ((a_var, Wrap_impl.Boolean.var) In_circuit.t, a t) Wrap_impl.Typ.t =
     let open Wrap_impl in
     let opt flag = Plonkish_prelude.Opt.wrap_typ flag e ~dummy in
-    let lookup_sorted =
-      let lookups_per_row_3 = opt lookups_per_row_3 in
-      let lookups_per_row_4 = opt lookups_per_row_4 in
-      Plonkish_prelude.Vector.wrap_typ'
-        [ lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_3
-        ; lookups_per_row_4
-        ]
-    in
     Typ.of_hlistable
       [ Plonkish_prelude.Vector.wrap_typ e Columns.n
       ; Plonkish_prelude.Vector.wrap_typ e Columns.n
@@ -1209,7 +1138,7 @@ module Evals = struct
       ; opt feature_flags.lookup
       ; opt uses_lookups
       ; opt uses_lookups
-      ; lookup_sorted
+      ; opt uses_lookups
       ; opt feature_flags.runtime_tables
       ; opt feature_flags.runtime_tables
       ]
@@ -1478,71 +1407,46 @@ module Messages = struct
       module V1 = struct
         type 'g t =
               'g Mina_wire_types.Pickles_types.Plonk_types.Messages.Lookup.V1.t =
-          { sorted : 'g Mina_stdlib.Bounded_types.ArrayN16.Stable.V1.t
-          ; aggreg : 'g
-          ; runtime : 'g option
-          }
+          { multiplicity : 'g; aggreg : 'g; runtime : 'g option }
         [@@deriving fields, sexp, compare, yojson, hash, equal, hlist]
       end
     end]
 
-    type 'g t =
-      { sorted : 'g Lookup_sorted_minus_1_vec.t
-      ; sorted_5th_column : 'g option
-      ; aggreg : 'g
-      ; runtime : 'g option
-      }
+    type 'g t = { multiplicity : 'g; aggreg : 'g; runtime : 'g option }
     [@@deriving fields, sexp, compare, yojson, hash, equal, hlist]
 
     module In_circuit = struct
       type ('g, 'bool) t =
-        { sorted : 'g Lookup_sorted_minus_1_vec.t
-        ; sorted_5th_column : ('g, 'bool) Plonkish_prelude.Opt.t
+        { multiplicity : 'g
         ; aggreg : 'g
         ; runtime : ('g, 'bool) Plonkish_prelude.Opt.t
         }
       [@@deriving hlist]
     end
 
-    let dummy z =
-      { aggreg = z
-      ; sorted =
-          Plonkish_prelude.Vector.init Lookup_sorted_minus_1.n ~f:(fun _ -> z)
-      ; sorted_5th_column = None
-      ; runtime = None
-      }
+    let dummy z = { multiplicity = z; aggreg = z; runtime = None }
 
-    let typ e ~lookups_per_row_4 ~runtime_tables ~dummy =
+    let typ e ~runtime_tables ~dummy =
       Step_impl.Typ.of_hlistable
-        [ Plonkish_prelude.Vector.typ e Lookup_sorted_minus_1.n
-        ; Plonkish_prelude.Opt.typ lookups_per_row_4 e ~dummy
-        ; e
-        ; Plonkish_prelude.Opt.typ runtime_tables e ~dummy
-        ]
+        [ e; e; Plonkish_prelude.Opt.typ runtime_tables e ~dummy ]
         ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
         ~var_to_hlist:In_circuit.to_hlist ~var_of_hlist:In_circuit.of_hlist
 
     let opt_typ ~(uses_lookup : Plonkish_prelude.Opt.Flag.t)
-        ~(lookups_per_row_4 : Plonkish_prelude.Opt.Flag.t)
         ~(runtime_tables : Plonkish_prelude.Opt.Flag.t) ~dummy:z elt =
       Plonkish_prelude.Opt.typ uses_lookup ~dummy:(dummy z)
-        (typ ~lookups_per_row_4 ~runtime_tables ~dummy:z elt)
+        (typ ~runtime_tables ~dummy:z elt)
 
-    let wrap_typ e ~lookups_per_row_4 ~runtime_tables ~dummy =
+    let wrap_typ e ~runtime_tables ~dummy =
       Wrap_impl.Typ.of_hlistable
-        [ Plonkish_prelude.Vector.wrap_typ e Lookup_sorted_minus_1.n
-        ; Plonkish_prelude.Opt.wrap_typ lookups_per_row_4 e ~dummy
-        ; e
-        ; Plonkish_prelude.Opt.wrap_typ runtime_tables e ~dummy
-        ]
+        [ e; e; Plonkish_prelude.Opt.wrap_typ runtime_tables e ~dummy ]
         ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
         ~var_to_hlist:In_circuit.to_hlist ~var_of_hlist:In_circuit.of_hlist
 
     let wrap_opt_typ ~(uses_lookup : Plonkish_prelude.Opt.Flag.t)
-        ~(lookups_per_row_4 : Plonkish_prelude.Opt.Flag.t)
         ~(runtime_tables : Plonkish_prelude.Opt.Flag.t) ~dummy:z elt =
       Plonkish_prelude.Opt.wrap_typ uses_lookup ~dummy:(dummy z)
-        (wrap_typ ~lookups_per_row_4 ~runtime_tables ~dummy:z elt)
+        (wrap_typ ~runtime_tables ~dummy:z elt)
   end
 
   [%%versioned
@@ -1582,7 +1486,7 @@ module Messages = struct
   end
 
   let typ (type n) g
-      ({ runtime_tables; uses_lookups; lookups_per_row_4; _ } :
+      ({ runtime_tables; uses_lookups; _ } :
         Plonkish_prelude.Opt.Flag.t Features.Full.t ) ~dummy
       ~(commitment_lengths :
          (((int, n) Plonkish_prelude.Vector.t as 'v), int, int) Poly.t ) =
@@ -1599,8 +1503,8 @@ module Messages = struct
         ~dummy_group_element:dummy
     in
     let lookup =
-      Lookup.opt_typ ~uses_lookup:uses_lookups ~lookups_per_row_4
-        ~runtime_tables ~dummy:[| dummy |]
+      Lookup.opt_typ ~uses_lookup:uses_lookups ~runtime_tables
+        ~dummy:[| dummy |]
         (wo [ z ])
     in
     of_hlistable
@@ -1613,7 +1517,7 @@ module Messages = struct
       ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
 
   let wrap_typ (type n) g
-      ({ runtime_tables; uses_lookups; lookups_per_row_4; _ } :
+      ({ runtime_tables; uses_lookups; _ } :
         Plonkish_prelude.Opt.Flag.t Features.Full.t ) ~dummy
       ~(commitment_lengths :
          (((int, n) Plonkish_prelude.Vector.t as 'v), int, int) Poly.t ) =
@@ -1630,8 +1534,8 @@ module Messages = struct
         ~dummy_group_element:dummy
     in
     let lookup =
-      Lookup.wrap_opt_typ ~uses_lookup:uses_lookups ~lookups_per_row_4
-        ~runtime_tables ~dummy:[| dummy |]
+      Lookup.wrap_opt_typ ~uses_lookup:uses_lookups ~runtime_tables
+        ~dummy:[| dummy |]
         (wo [ z ])
     in
     of_hlistable

@@ -125,7 +125,7 @@ module Evaluations = struct
     ; lookup_gate_selector = None
     ; lookup_aggregation = None
     ; lookup_table = None
-    ; lookup_sorted = [ None; None; None; None; None ]
+    ; lookup_multiplicity = None
     ; runtime_lookup_table = None
     ; runtime_lookup_table_selector = None
     }
@@ -150,7 +150,7 @@ module Evaluations = struct
        ; lookup_gate_selector = _
        ; lookup_aggregation = _
        ; lookup_table = _
-       ; lookup_sorted = _
+       ; lookup_multiplicity = _
        ; runtime_lookup_table = _
        ; runtime_lookup_table_selector = _
        } :

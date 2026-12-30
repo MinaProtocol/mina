@@ -35,11 +35,11 @@ export declare class WasmFpGateVector {
 export type NapiFpGateVector = WasmFpGateVector
 
 export declare class WasmFpLookupCommitments {
-  constructor(sorted: NapiVector<WasmFpPolyComm>, aggreg: WasmFpPolyComm, runtime?: WasmFpPolyComm | undefined | null)
-  get sorted(): NapiVector<WasmFpPolyComm>
+  constructor(multiplicity: WasmFpPolyComm, aggreg: WasmFpPolyComm, runtime?: WasmFpPolyComm | undefined | null)
+  get multiplicity(): WasmFpPolyComm
   get aggreg(): WasmFpPolyComm
   get runtime(): WasmFpPolyComm | null
-  set set_sorted(s: NapiVector<WasmFpPolyComm>)
+  set set_multiplicity(m: WasmFpPolyComm)
   set set_aggreg(a: WasmFpPolyComm)
   set set_runtime(r?: WasmFpPolyComm | undefined | null)
 }
@@ -144,11 +144,11 @@ export declare class WasmFqGateVector {
 export type NapiFqGateVector = WasmFqGateVector
 
 export declare class WasmFqLookupCommitments {
-  constructor(sorted: NapiVector<WasmFqPolyComm>, aggreg: WasmFqPolyComm, runtime?: WasmFqPolyComm | undefined | null)
-  get sorted(): NapiVector<WasmFqPolyComm>
+  constructor(multiplicity: WasmFqPolyComm, aggreg: WasmFqPolyComm, runtime?: WasmFqPolyComm | undefined | null)
+  get multiplicity(): WasmFqPolyComm
   get aggreg(): WasmFqPolyComm
   get runtime(): WasmFqPolyComm | null
-  set set_sorted(s: NapiVector<WasmFqPolyComm>)
+  set set_multiplicity(m: WasmFqPolyComm)
   set set_aggreg(a: WasmFqPolyComm)
   set set_runtime(r?: WasmFqPolyComm | undefined | null)
 }
@@ -660,7 +660,7 @@ export interface WasmFpProofEvaluationsObject {
   lookupGateSelector?: NapiPointEvaluations
   lookupAggregation?: NapiPointEvaluations
   lookupTable?: NapiPointEvaluations
-  lookupSorted: NapiVector<NapiPointEvaluations | undefined | null>
+  lookupMultiplicity?: NapiPointEvaluations
   runtimeLookupTable?: NapiPointEvaluations
   runtimeLookupTableSelector?: NapiPointEvaluations
 }
@@ -755,7 +755,7 @@ export interface WasmFqProofEvaluationsObject {
   lookupGateSelector?: NapiPointEvaluations
   lookupAggregation?: NapiPointEvaluations
   lookupTable?: NapiPointEvaluations
-  lookupSorted: NapiVector<NapiPointEvaluations | undefined | null>
+  lookupMultiplicity?: NapiPointEvaluations
   runtimeLookupTable?: NapiPointEvaluations
   runtimeLookupTableSelector?: NapiPointEvaluations
 }

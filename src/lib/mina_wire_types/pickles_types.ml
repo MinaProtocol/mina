@@ -77,7 +77,7 @@ module Plonk_types = struct
         ; lookup_gate_selector : 'a option
         ; lookup_aggregation : 'a option
         ; lookup_table : 'a option
-        ; lookup_sorted : ('a option, Nat.five) Vector.t
+        ; lookup_multiplicity : 'a option
         ; runtime_lookup_table : 'a option
         ; runtime_lookup_table_selector : 'a option
         }
@@ -134,7 +134,7 @@ module Plonk_types = struct
   module Messages = struct
     module Lookup = struct
       module V1 = struct
-        type 'g t = { sorted : 'g array; aggreg : 'g; runtime : 'g option }
+        type 'g t = { multiplicity : 'g; aggreg : 'g; runtime : 'g option }
       end
     end
 

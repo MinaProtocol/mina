@@ -126,8 +126,6 @@ module Permuts_minus_1 = Plonkish_prelude.Nat.N6
 module Permuts_minus_1_vec = Plonkish_prelude.Vector.Vector_6
 module Lookup_sorted_minus_1 = Plonkish_prelude.Nat.N4
 module Lookup_sorted_minus_1_vec = Plonkish_prelude.Vector.Vector_4
-module Lookup_sorted = Plonkish_prelude.Nat.N5
-module Lookup_sorted_vec = Plonkish_prelude.Vector.Vector_5
 
 (** Messages involved in the polynomial IOP *)
 module Messages : sig
@@ -143,22 +141,16 @@ module Messages : sig
       module V1 : sig
         type 'g t =
               'g Mina_wire_types.Pickles_types.Plonk_types.Messages.Lookup.V1.t =
-          { sorted : 'g array; aggreg : 'g; runtime : 'g option }
+          { multiplicity : 'g; aggreg : 'g; runtime : 'g option }
         [@@deriving fields, sexp, compare, yojson, hash, equal, hlist]
       end
     end
 
-    type 'g t =
-      { sorted : 'g Lookup_sorted_minus_1_vec.t
-      ; sorted_5th_column : 'g option
-      ; aggreg : 'g
-      ; runtime : 'g option
-      }
+    type 'g t = { multiplicity : 'g; aggreg : 'g; runtime : 'g option }
 
     module In_circuit : sig
       type ('g, 'bool) t =
-        { sorted : 'g Lookup_sorted_minus_1_vec.t
-        ; sorted_5th_column : ('g, 'bool) Plonkish_prelude.Opt.t
+        { multiplicity : 'g
         ; aggreg : 'g
         ; runtime : ('g, 'bool) Plonkish_prelude.Opt.t
         }
@@ -248,7 +240,7 @@ module Evals : sig
       ; lookup_gate_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_aggregation : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; lookup_sorted : ('f, 'bool) Plonkish_prelude.Opt.t Lookup_sorted_vec.t
+      ; lookup_multiplicity : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       }
@@ -295,7 +287,7 @@ module Evals : sig
     ; lookup_gate_selector : 'a option
     ; lookup_aggregation : 'a option
     ; lookup_table : 'a option
-    ; lookup_sorted : 'a option Lookup_sorted_vec.t
+    ; lookup_multiplicity : 'a option
     ; runtime_lookup_table : 'a option
     ; runtime_lookup_table_selector : 'a option
     }

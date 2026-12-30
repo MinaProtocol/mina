@@ -75,7 +75,7 @@ type nonrec 'caml_f proof_evaluations =
   ; lookup_gate_selector : 'caml_f array point_evaluations option
   ; lookup_aggregation : 'caml_f array point_evaluations option
   ; lookup_table : 'caml_f array point_evaluations option
-  ; lookup_sorted : 'caml_f array point_evaluations option array
+  ; lookup_multiplicity : 'caml_f array point_evaluations option
   ; runtime_lookup_table : 'caml_f array point_evaluations option
   ; runtime_lookup_table_selector : 'caml_f array point_evaluations option
   }
@@ -90,7 +90,7 @@ type nonrec ('g, 'f) opening_proof =
   { lr : ('g * 'g) array; delta : 'g; z1 : 'f; z2 : 'f; sg : 'g }
 
 type nonrec 'caml_g lookup_commitments =
-  { sorted : 'caml_g poly_comm array
+  { multiplicity : 'caml_g poly_comm
   ; aggreg : 'caml_g poly_comm
   ; runtime : 'caml_g poly_comm option
   }
@@ -188,7 +188,6 @@ type nonrec feature_flag =
   | RuntimeLookupTables
   | LookupPattern of lookup_pattern
   | TableWidth of int
-  | LookupsPerRow of int
 
 type nonrec 'f circuit_gate =
   { typ : gate_type
@@ -201,7 +200,7 @@ type nonrec curr_or_next = Curr | Next
 type nonrec column =
   | Witness of int
   | Z
-  | LookupSorted of int
+  | LookupMultiplicity
   | LookupAggreg
   | LookupTable
   | LookupRuntimeSelector

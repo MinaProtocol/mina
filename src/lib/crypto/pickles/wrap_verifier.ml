@@ -963,7 +963,7 @@ struct
         Vector.iter ~f:absorb_g w_comm ;
         (* == IVC Step 6: Handle lookup arguments (if present) ==
            Extract and process lookup-related commitments. This section handles
-           runtime tables, sorted columns, and the joint_combiner challenge. *)
+           runtime tables, multiplicities, and the joint_combiner challenge. *)
         let runtime_comm =
           match messages.lookup with
           | Nothing
@@ -993,55 +993,32 @@ struct
         absorb_runtime_tables () ;
         let joint_combiner =
           let compute_joint_combiner (l : _ Messages.Lookup.In_circuit.t) =
-            let absorb_sorted_1 sponge =
-              let (first :: _) = l.sorted in
-              let z = Array.map first ~f:(fun z -> (Boolean.true_, z)) in
+            let absorb_multiplicity sponge =
+              let z =
+                Array.map l.multiplicity ~f:(fun z -> (Boolean.true_, z))
+              in
               absorb sponge Without_degree_bound z
-            in
-            let absorb_sorted_2_to_4 () =
-              let (_ :: rest) = l.sorted in
-              Vector.iter rest ~f:(fun z ->
-                  let z = Array.map z ~f:(fun z -> (Boolean.true_, z)) in
-                  absorb sponge Without_degree_bound z )
-            in
-            let absorb_sorted_5 () =
-              match l.sorted_5th_column with
-              | Nothing ->
-                  ()
-              | Maybe (b, z) ->
-                  let z = Array.map z ~f:(fun z -> (b, z)) in
-                  absorb sponge Without_degree_bound z
-              | Just z ->
-                  let z = Array.map z ~f:(fun z -> (Boolean.true_, z)) in
-                  absorb sponge Without_degree_bound z
             in
             match[@warning "-4"]
               (m.lookup_table_comm, m.runtime_tables_selector)
             with
             | _ :: Just _ :: _, _ | _, Just _ ->
                 let joint_combiner = Opt.scalar_challenge sponge in
-                absorb_sorted_1 sponge ;
-                absorb_sorted_2_to_4 () ;
-                absorb_sorted_5 () ;
-                joint_combiner
+                absorb_multiplicity sponge ; joint_combiner
             | _ :: Nothing :: _, Nothing ->
-                absorb_sorted_1 sponge ;
-                absorb_sorted_2_to_4 () ;
-                absorb_sorted_5 () ;
-                { inner = Field.zero }
+                absorb_multiplicity sponge ; { inner = Field.zero }
             | _ :: Maybe (b1, _) :: _, Maybe (b2, _) ->
                 let b = Boolean.(b1 ||| b2) in
                 let sponge2 = Opt.copy sponge in
                 let joint_combiner_if_true =
                   let joint_combiner = Opt.scalar_challenge sponge in
-                  absorb_sorted_1 sponge ; joint_combiner
+                  absorb_multiplicity sponge ; joint_combiner
                 in
                 let joint_combiner_if_false : Scalar_challenge.t =
-                  absorb_sorted_1 sponge2 ; { inner = Field.zero }
+                  absorb_multiplicity sponge2 ;
+                  { inner = Field.zero }
                 in
                 Opt.recombine b ~original_sponge:sponge2 sponge ;
-                absorb_sorted_2_to_4 () ;
-                absorb_sorted_5 () ;
                 { inner =
                     Field.if_ b ~then_:joint_combiner_if_true.inner
                       ~else_:joint_combiner_if_false.inner
@@ -1050,14 +1027,13 @@ struct
                 let sponge2 = Opt.copy sponge in
                 let joint_combiner_if_true =
                   let joint_combiner = Opt.scalar_challenge sponge in
-                  absorb_sorted_1 sponge ; joint_combiner
+                  absorb_multiplicity sponge ; joint_combiner
                 in
                 let joint_combiner_if_false : Scalar_challenge.t =
-                  absorb_sorted_1 sponge2 ; { inner = Field.zero }
+                  absorb_multiplicity sponge2 ;
+                  { inner = Field.zero }
                 in
                 Opt.recombine b ~original_sponge:sponge2 sponge ;
-                absorb_sorted_2_to_4 () ;
-                absorb_sorted_5 () ;
                 { inner =
                     Field.if_ b ~then_:joint_combiner_if_true.inner
                       ~else_:joint_combiner_if_false.inner
@@ -1226,22 +1202,6 @@ struct
             , (Types.Opt.Nothing | Maybe _ | Just _) ) ->
               assert false
         in
-        let lookup_sorted =
-          let lookup_sorted_minus_1 =
-            Nat.to_int Plonk_types.Lookup_sorted_minus_1.n
-          in
-          Vector.init Plonk_types.Lookup_sorted.n ~f:(fun i ->
-              match messages.lookup with
-              | Types.Opt.Nothing ->
-                  Types.Opt.Nothing
-              | Types.Opt.Maybe (b, l) ->
-                  if i = lookup_sorted_minus_1 then l.sorted_5th_column
-                  else
-                    Types.Opt.Maybe (b, Option.value_exn (Vector.nth l.sorted i))
-              | Types.Opt.Just l ->
-                  if i = lookup_sorted_minus_1 then l.sorted_5th_column
-                  else Types.Opt.Just (Option.value_exn (Vector.nth l.sorted i)) )
-        in
         (* == IVC Step 7: Sample beta and gamma challenges ==
            These challenges are used in the permutation argument. *)
         let beta = Opt.challenge sponge in
@@ -1339,12 +1299,8 @@ struct
           let len_1, len_1_add = Plonk_types.(Columns.add Permuts_minus_1.n) in
           let len_2, len_2_add = Plonk_types.(Columns.add len_1) in
           let _len_3, len_3_add = Nat.N9.add len_2 in
-          let _len_4, len_4_add = Nat.N7.add Plonk_types.Lookup_sorted.n in
-          let len_5, len_5_add =
-            (* NB: Using explicit 12 because we can't get add on len_4 *)
-            Nat.N12.add Nat.N4.n
-          in
-          let len_6, len_6_add = Nat.N45.add len_5 in
+          let len_4, len_4_add = Nat.N7.add Nat.N5.n in
+          let len_5, len_5_add = Nat.N45.add len_4 in
           let without_degree_bound =
             let append_chain len second first =
               Vector.append first second len
@@ -1361,7 +1317,7 @@ struct
             Vector.map sg_old ~f:(fun (keep, p) ->
                 Pickles_types.Opt.Maybe (keep, [| p |]) )
             |> append_chain
-                 (snd (Max_proofs_verified.add len_6))
+                 (snd (Max_proofs_verified.add len_5))
                  ( [ x_hat
                    ; [| ft_comm |]
                    ; z_comm
@@ -1378,7 +1334,7 @@ struct
                             len_1_add )
                          len_2_add )
                  |> Vector.map ~f:Pickles_types.Opt.just
-                 |> append_chain len_6_add
+                 |> append_chain len_5_add
                       ( [ m.range_check0_comm
                         ; m.range_check1_comm
                         ; m.foreign_field_add_comm
@@ -1387,9 +1343,10 @@ struct
                         ; m.rot_comm
                         ; m.lookup_gate_comm
                         ]
-                      |> append_chain len_4_add lookup_sorted
-                      |> append_chain len_5_add
+                      |> append_chain len_4_add
                            [ Pickles_types.Opt.map messages.lookup ~f:(fun l ->
+                                 l.multiplicity )
+                           ; Pickles_types.Opt.map messages.lookup ~f:(fun l ->
                                  l.aggreg )
                            ; lookup_table_comm
                            ; runtime_comm
