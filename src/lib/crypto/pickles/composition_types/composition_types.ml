@@ -114,7 +114,7 @@ module Wrap = struct
                      Try to get rid of it when you can.
                   *)
             ; zeta_to_srs_length : 'fp
-            ; zeta_to_domain_size : 'fp
+            ; zeta_to_domain_size_minus_one : 'fp
             ; perm : 'fp
                   (** scalar used on one of the permutation polynomial commitments. *)
             ; feature_flags : 'bool Plonk_types.Features.t
@@ -134,7 +134,7 @@ module Wrap = struct
           let map_fields t ~f =
             { t with
               zeta_to_srs_length = f t.zeta_to_srs_length
-            ; zeta_to_domain_size = f t.zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one = f t.zeta_to_domain_size_minus_one
             ; perm = f t.perm
             }
 
@@ -798,7 +798,7 @@ module Wrap = struct
                        ; gamma
                        ; zeta
                        ; zeta_to_srs_length
-                       ; zeta_to_domain_size
+                       ; zeta_to_domain_size_minus_one
                        ; perm
                        ; feature_flags
                        ; joint_combiner
@@ -817,7 +817,7 @@ module Wrap = struct
           [ combined_inner_product
           ; b
           ; zeta_to_srs_length
-          ; zeta_to_domain_size
+          ; zeta_to_domain_size_minus_one
           ; perm
           ]
         in
@@ -857,7 +857,7 @@ module Wrap = struct
         let [ combined_inner_product
             ; b
             ; zeta_to_srs_length
-            ; zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one
             ; perm
             ] =
           fp
@@ -885,7 +885,7 @@ module Wrap = struct
                     ; gamma
                     ; zeta
                     ; zeta_to_srs_length
-                    ; zeta_to_domain_size
+                    ; zeta_to_domain_size_minus_one
                     ; perm
                     ; feature_flags
                     ; joint_combiner =
@@ -987,7 +987,7 @@ module Step = struct
                      Try to get rid of it when you can.
                   *)
             ; zeta_to_srs_length : 'fp
-            ; zeta_to_domain_size : 'fp
+            ; zeta_to_domain_size_minus_one : 'fp
             ; perm : 'fp
                   (** scalar used on one of the permutation polynomial commitments. *)
             }
@@ -999,7 +999,7 @@ module Step = struct
               ; gamma
               ; zeta
               ; zeta_to_srs_length
-              ; zeta_to_domain_size
+              ; zeta_to_domain_size_minus_one
               ; perm
               } : _ Wrap.Proof_state.Deferred_values.Plonk.In_circuit.t =
             { alpha
@@ -1007,7 +1007,7 @@ module Step = struct
             ; gamma
             ; zeta
             ; zeta_to_srs_length
-            ; zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one
             ; perm
             ; feature_flags =
                 { range_check0 = false_
@@ -1028,7 +1028,7 @@ module Step = struct
                ; gamma
                ; zeta
                ; zeta_to_srs_length
-               ; zeta_to_domain_size
+               ; zeta_to_domain_size_minus_one
                ; perm
                ; feature_flags
                ; joint_combiner
@@ -1061,7 +1061,7 @@ module Step = struct
             ; gamma
             ; zeta
             ; zeta_to_srs_length
-            ; zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one
             ; perm
             }
 
@@ -1076,7 +1076,7 @@ module Step = struct
           let map_fields t ~f =
             { t with
               zeta_to_srs_length = f t.zeta_to_srs_length
-            ; zeta_to_domain_size = f t.zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one = f t.zeta_to_domain_size_minus_one
             ; perm = f t.perm
             }
         end
@@ -1232,7 +1232,7 @@ module Step = struct
                      ; gamma
                      ; zeta
                      ; zeta_to_srs_length
-                     ; zeta_to_domain_size
+                     ; zeta_to_domain_size_minus_one
                      ; perm
                      }
                  }
@@ -1245,7 +1245,7 @@ module Step = struct
             [ combined_inner_product
             ; b
             ; zeta_to_srs_length
-            ; zeta_to_domain_size
+            ; zeta_to_domain_size_minus_one
             ; perm
             ]
           in
@@ -1268,7 +1268,7 @@ module Step = struct
                   [ combined_inner_product
                   ; b
                   ; zeta_to_srs_length
-                  ; zeta_to_domain_size
+                  ; zeta_to_domain_size_minus_one
                   ; perm
                   ]
               ; Vector.[ sponge_digest_before_evaluations ]
@@ -1288,7 +1288,7 @@ module Step = struct
                   ; gamma
                   ; zeta
                   ; zeta_to_srs_length
-                  ; zeta_to_domain_size
+                  ; zeta_to_domain_size_minus_one
                   ; perm
                   }
               }

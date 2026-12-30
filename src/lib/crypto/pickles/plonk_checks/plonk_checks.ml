@@ -422,7 +422,7 @@ module Make (Shifted_value : Shifted_value.S) (Sc : Scalars.S) = struct
         ; beta
         ; gamma
         ; zeta
-        ; zeta_to_domain_size = env.zeta_to_n_minus_1
+        ; zeta_to_domain_size_minus_one = env.zeta_to_n_minus_1
         ; zeta_to_srs_length = Lazy.force env.zeta_to_srs_length
         ; perm
         ; joint_combiner = Opt.of_option joint_combiner

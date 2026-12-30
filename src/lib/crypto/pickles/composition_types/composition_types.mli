@@ -115,7 +115,7 @@ module Wrap : sig
             ; gamma : 'challenge
             ; zeta : 'scalar_challenge
             ; zeta_to_srs_length : 'fp
-            ; zeta_to_domain_size : 'fp
+            ; zeta_to_domain_size_minus_one : 'fp
             ; perm : 'fp
                   (** scalar used on one of the permutation polynomial commitments. *)
             ; feature_flags : 'bool Plonk_types.Features.t
@@ -946,7 +946,7 @@ module Step : sig
             ; gamma : 'challenge
             ; zeta : 'scalar_challenge
             ; zeta_to_srs_length : 'fp
-            ; zeta_to_domain_size : 'fp
+            ; zeta_to_domain_size_minus_one : 'fp
             ; perm : 'fp
                   (** scalar used on one of the permutation polynomial commitments. *)
             }
