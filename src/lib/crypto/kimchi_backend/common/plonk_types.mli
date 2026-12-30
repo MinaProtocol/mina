@@ -19,8 +19,6 @@ module Features : sig
       ; table_width_at_least_1 : 'bool
       ; table_width_at_least_2 : 'bool
       ; table_width_3 : 'bool
-      ; lookups_per_row_3 : 'bool
-      ; lookups_per_row_4 : 'bool
       ; lookup_pattern_xor : 'bool
       ; lookup_pattern_range_check : 'bool
       }

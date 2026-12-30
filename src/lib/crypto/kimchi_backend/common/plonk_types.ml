@@ -46,8 +46,6 @@ module Features = struct
       ; table_width_at_least_1 : 'bool
       ; table_width_at_least_2 : 'bool
       ; table_width_3 : 'bool
-      ; lookups_per_row_3 : 'bool
-      ; lookups_per_row_4 : 'bool
       ; lookup_pattern_xor : 'bool
       ; lookup_pattern_range_check : 'bool
       }
@@ -102,8 +100,6 @@ module Features = struct
         ; table_width_at_least_1
         ; table_width_at_least_2
         ; table_width_3
-        ; lookups_per_row_3
-        ; lookups_per_row_4
         ; lookup_pattern_xor
         ; lookup_pattern_range_check
         } ~f =
@@ -119,8 +115,6 @@ module Features = struct
       ; table_width_at_least_1 = f table_width_at_least_1
       ; table_width_at_least_2 = f table_width_at_least_2
       ; table_width_3 = f table_width_3
-      ; lookups_per_row_3 = f lookups_per_row_3
-      ; lookups_per_row_4 = f lookups_per_row_4
       ; lookup_pattern_xor = f lookup_pattern_xor
       ; lookup_pattern_range_check = f lookup_pattern_range_check
       }
@@ -140,8 +134,6 @@ module Features = struct
       ; table_width_at_least_2 =
           f x1.table_width_at_least_2 x2.table_width_at_least_2
       ; table_width_3 = f x1.table_width_3 x2.table_width_3
-      ; lookups_per_row_3 = f x1.lookups_per_row_3 x2.lookups_per_row_3
-      ; lookups_per_row_4 = f x1.lookups_per_row_4 x2.lookups_per_row_4
       ; lookup_pattern_xor = f x1.lookup_pattern_xor x2.lookup_pattern_xor
       ; lookup_pattern_range_check =
           f x1.lookup_pattern_range_check x2.lookup_pattern_range_check
@@ -160,8 +152,6 @@ module Features = struct
       ; table_width_at_least_1 = Plonkish_prelude.Opt.Flag.No
       ; table_width_at_least_2 = Plonkish_prelude.Opt.Flag.No
       ; table_width_3 = Plonkish_prelude.Opt.Flag.No
-      ; lookups_per_row_3 = Plonkish_prelude.Opt.Flag.No
-      ; lookups_per_row_4 = Plonkish_prelude.Opt.Flag.No
       ; lookup_pattern_xor = Plonkish_prelude.Opt.Flag.No
       ; lookup_pattern_range_check = Plonkish_prelude.Opt.Flag.No
       }
@@ -179,8 +169,6 @@ module Features = struct
       ; table_width_at_least_1 = Plonkish_prelude.Opt.Flag.Maybe
       ; table_width_at_least_2 = Plonkish_prelude.Opt.Flag.Maybe
       ; table_width_3 = Plonkish_prelude.Opt.Flag.Maybe
-      ; lookups_per_row_3 = Plonkish_prelude.Opt.Flag.Maybe
-      ; lookups_per_row_4 = Plonkish_prelude.Opt.Flag.Maybe
       ; lookup_pattern_xor = Plonkish_prelude.Opt.Flag.Maybe
       ; lookup_pattern_range_check = Plonkish_prelude.Opt.Flag.Maybe
       }
@@ -198,8 +186,6 @@ module Features = struct
       ; table_width_at_least_1 = false
       ; table_width_at_least_2 = false
       ; table_width_3 = false
-      ; lookups_per_row_3 = false
-      ; lookups_per_row_4 = false
       ; lookup_pattern_xor = false
       ; lookup_pattern_range_check = false
       }
@@ -236,8 +222,6 @@ module Features = struct
        ; table_width_at_least_1 = _
        ; table_width_at_least_2 = _
        ; table_width_3 = _
-       ; lookups_per_row_3 = _
-       ; lookups_per_row_4 = _
        ; lookup_pattern_xor = _
        ; lookup_pattern_range_check = _
        } :
@@ -287,20 +271,18 @@ module Features = struct
         ; foreign_field_mul
         ]
     in
-    let lookups_per_row_4 =
-      (* Xor, RangeCheckGate, ForeignFieldMul, have max_lookups_per_row = 4 *)
-      any [ lookup_pattern_xor; lookup_pattern_range_check; foreign_field_mul ]
+    let uses_lookups =
+      any
+        [ lookup_pattern_xor
+        ; lookup_pattern_range_check
+        ; foreign_field_mul
+        ; lookup
+        ]
     in
-    let lookups_per_row_3 =
-      (* Lookup has max_lookups_per_row = 3 *)
-      lookups_per_row_4 ||| lookup
-    in
-    { uses_lookups = lookups_per_row_3
+    { uses_lookups
     ; table_width_at_least_1
     ; table_width_at_least_2
     ; table_width_3
-    ; lookups_per_row_3
-    ; lookups_per_row_4
     ; lookup_pattern_xor
     ; lookup_pattern_range_check
     ; range_check0

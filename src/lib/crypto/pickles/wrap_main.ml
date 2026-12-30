@@ -254,8 +254,6 @@ let wrap_main
                 ; table_width_at_least_1
                 ; table_width_at_least_2
                 ; table_width_3
-                ; lookups_per_row_3
-                ; lookups_per_row_4
                 ; lookup_pattern_xor = _
                 ; lookup_pattern_range_check = _
                 } =
