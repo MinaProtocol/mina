@@ -3,6 +3,7 @@ open Core_kernel
 module Node_ports = struct
   type t =
     { rest_port : int
+    ; admin_graphql_port : int
     ; client_port : int
     ; metrics_port : int
     ; external_port : int
@@ -44,13 +45,20 @@ module PortManager = struct
         t.available_ports <- rest ;
         if port_is_free port then port else allocate_port t
 
-  (** Allocate 4 ports for a mina node: rest, client, metrics, external *)
+  (** Allocate 5 ports for a mina node: rest, admin graphql, client, metrics,
+      external *)
   let allocate_ports_for_node t =
     let rest_port = allocate_port t in
+    let admin_graphql_port = allocate_port t in
     let client_port = allocate_port t in
     let metrics_port = allocate_port t in
     let external_port = allocate_port t in
-    { Node_ports.rest_port; client_port; metrics_port; external_port }
+    { Node_ports.rest_port
+    ; admin_graphql_port
+    ; client_port
+    ; metrics_port
+    ; external_port
+    }
 end
 
 module Seed_config = struct
@@ -102,6 +110,8 @@ module Base_node_config = struct
       ; Int.to_string ports.client_port
       ; "-rest-port"
       ; Int.to_string ports.rest_port
+      ; "-admin-graphql-port"
+      ; Int.to_string ports.admin_graphql_port
       ; "-external-port"
       ; Int.to_string ports.external_port
       ; "-metrics-port"

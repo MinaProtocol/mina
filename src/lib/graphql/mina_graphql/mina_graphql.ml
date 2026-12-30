@@ -853,6 +853,35 @@ module Mutations = struct
     ; add_snark_work
     ]
 
+  (* Mutations that change the node's settings or use its keys. *)
+  let admin_commands =
+    [ add_wallet
+    ; start_filtered_log
+    ; create_account
+    ; create_hd_account
+    ; unlock_account
+    ; unlock_wallet
+    ; lock_account
+    ; lock_wallet
+    ; delete_account
+    ; delete_wallet
+    ; reload_accounts
+    ; import_account
+    ; reload_wallets
+    ; send_payment
+    ; send_delegation
+    ; export_logs
+    ; set_coinbase_receiver
+    ; set_snark_worker
+    ; set_snark_work_fee
+    ; set_connection_gating_config
+    ; add_peer
+    ; archive_precomputed_block
+    ; archive_versioned_precomputed_block
+    ; archive_extensional_block
+    ; add_snark_work
+    ]
+
   module Itn = struct
     (* ITN-specific mutations *)
 
@@ -3045,6 +3074,20 @@ module Queries = struct
     ; account_actions
     ]
 
+  (* Queries about the node's own keys, settings and internals. *)
+  let admin_commands =
+    [ get_filtered_log_entries
+    ; owned_wallets (* deprecated *)
+    ; tracked_accounts
+    ; wallet (* deprecated *)
+    ; connection_gating_config
+    ; trust_status
+    ; trust_status_all
+    ; evaluate_vrf
+    ; fork_config
+    ; thread_graph
+    ]
+
   module Itn = struct
     (* incentivized testnet-specific queries *)
 
@@ -3124,6 +3167,11 @@ let schema =
   Graphql_async.Schema.(
     schema Queries.commands ~mutations:Mutations.commands
       ~subscriptions:Subscriptions.commands)
+
+let schema_admin =
+  Graphql_async.Schema.(
+    schema Queries.admin_commands ~mutations:Mutations.admin_commands
+      ~subscriptions:[])
 
 let schema_limited =
   (* including version because that's the default query *)

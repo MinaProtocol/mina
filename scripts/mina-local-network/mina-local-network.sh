@@ -315,6 +315,11 @@ exec-daemon() {
     common_extra_args+=( --itn-graphql-port "${ITN_GRAPHQL_PORT}" )
   fi
 
+  # The hard fork tests also run older binaries, which do not have this flag
+  if [[ "$(${MINA_EXE} daemon -help 2>&1)" == *--admin-graphql-port* ]]; then
+    common_extra_args+=( --admin-graphql-port "$((BASE_PORT + 10000))" )
+  fi
+
   if [ -n "$NODE_STATUS_URL" ]; then
     common_extra_args+=( --node-status-url "$NODE_STATUS_URL" )
   fi

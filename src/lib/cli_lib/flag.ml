@@ -133,6 +133,8 @@ module Port = struct
 
   let default_archive = default_rest + 1
 
+  let default_admin_graphql = 3089
+
   let default_libp2p = 8302
 
   let of_raw raw =
@@ -163,6 +165,12 @@ module Port = struct
     let rest_server =
       create ~name:"--rest-port" ~aliases:[ "rest-port" ] ~default:default_rest
         "local REST-server for daemon interaction"
+
+    let admin_graphql_server =
+      create ~name:"--admin-graphql-port" ~aliases:[ "admin-graphql-port" ]
+        ~default:default_admin_graphql
+        "local GraphQL-server for operations that change the node's settings \
+         or use its keys"
 
     let limited_graphql_server =
       create_optional ~name:"--limited-graphql-port"

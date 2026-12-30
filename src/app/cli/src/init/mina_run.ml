@@ -294,8 +294,9 @@ let make_report exn_json ~conf_dir ~top_logger coda_ref =
 
 (* TODO: handle participation_status more appropriately than doing participate_exn *)
 let setup_local_server ?(client_trustlist = []) ~rest_server_port
-    ?limited_graphql_port ?itn_graphql_port ?auth_keys ?graphql_auth_keys
-    ?(open_limited_graphql_port = false) ?(insecure_rest_server = false) mina =
+    ~admin_graphql_port ?limited_graphql_port ?itn_graphql_port ?auth_keys
+    ?graphql_auth_keys ?(open_limited_graphql_port = false)
+    ?(insecure_rest_server = false) mina =
   let compile_config = (Mina_lib.config mina).compile_config in
   let itn_features = (Mina_lib.config mina).itn_features in
   let client_trustlist =
@@ -583,6 +584,16 @@ let setup_local_server ?(client_trustlist = []) ~rest_server_port
             if insecure_rest_server then All_addresses else Localhost)
         ~schema:Mina_graphql.schema ~server_description:"GraphQL server"
         ~require_auth:false rest_server_port ) ;
+  (* GraphQL server with the admin operations. [insecure_rest_server] does not
+     open it to other machines. *)
+  O1trace.background_thread "serve_admin_graphql" (fun () ->
+      create_graphql_server_with_auth
+        ~mk_context:(fun ~with_seq_no:_ _req -> mina)
+        ?auth_keys:graphql_auth_keys
+        ~bind_to_address:Tcp.Bind_to_address.Localhost
+        ~schema:Mina_graphql.schema_admin
+        ~server_description:"admin GraphQL server" ~require_auth:false
+        admin_graphql_port ) ;
   (* Second graphql server with limited queries exposed *)
   Option.iter limited_graphql_port ~f:(fun rest_server_port ->
       O1trace.background_thread "serve_limited_graphql" (fun () ->

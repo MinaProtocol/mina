@@ -9,6 +9,7 @@ type mina_initialization =
   { mina : Mina_lib.t
   ; client_trustlist : Unix.Cidr.t list option
   ; rest_server_port : int
+  ; admin_graphql_port : int
   ; limited_graphql_port : int option
   ; itn_graphql_port : int option
   }
@@ -203,9 +204,10 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
       (optional string)
       ~doc:
         "PUBLICKEYS A comma-delimited list of Ed25519 public keys that are \
-         permitted to send requests to the GraphQL server (--rest-port). \
-         Requests to /graphql must be signed the same way as requests to the \
-         incentivized testnet GraphQL server. Default: no authentication"
+         permitted to send requests to the GraphQL servers (--rest-port and \
+         --admin-graphql-port). Requests to /graphql must have the header \
+         `Authorization: Signature PUBLICKEY SIGNATURE`, where SIGNATURE is \
+         the base64 signature of the request body. Default: no authentication"
   and itn_keys =
     if itn_features then
       flag "--itn-keys" ~aliases:[ "itn-keys" ] (optional string)
@@ -272,6 +274,7 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
   and libp2p_port = Flag.Port.Daemon.external_
   and client_port = Flag.Port.Daemon.client
   and rest_server_port = Flag.Port.Daemon.rest_server
+  and admin_graphql_port = Flag.Port.Daemon.admin_graphql_server
   and limited_graphql_port = Flag.Port.Daemon.limited_graphql_server
   and itn_graphql_port =
     if itn_features then
@@ -914,6 +917,7 @@ let setup_daemon logger ~itn_features ~default_snark_worker_fee =
           in
           let libp2p_port = get_port libp2p_port in
           let rest_server_port = get_port rest_server_port in
+          let admin_graphql_port = get_port admin_graphql_port in
           let limited_graphql_port =
             let ({ value; name } : int option Flag.Types.with_name) =
               limited_graphql_port
@@ -1498,6 +1502,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
           { mina
           ; client_trustlist
           ; rest_server_port
+          ; admin_graphql_port
           ; limited_graphql_port
           ; itn_graphql_port
           }
@@ -1522,6 +1527,7 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
         let%bind { mina
                  ; client_trustlist
                  ; rest_server_port
+                 ; admin_graphql_port
                  ; limited_graphql_port
                  ; itn_graphql_port
                  } =
@@ -1537,8 +1543,9 @@ Pass one of -peer, -peer-list-file, -seed, -peer-list-url.|} ;
              (Mina_lib.validated_transitions mina)
              ~f:ignore ) ;
         Mina_run.setup_local_server ?client_trustlist ~rest_server_port
-          ~insecure_rest_server ~open_limited_graphql_port ?limited_graphql_port
-          ?itn_graphql_port ?auth_keys:itn_keys ?graphql_auth_keys mina ;
+          ~admin_graphql_port ~insecure_rest_server ~open_limited_graphql_port
+          ?limited_graphql_port ?itn_graphql_port ?auth_keys:itn_keys
+          ?graphql_auth_keys mina ;
         let%bind () =
           Option.map metrics_server_port ~f:(fun port ->
               let forward_uri =
