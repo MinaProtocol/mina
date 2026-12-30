@@ -176,9 +176,7 @@ Consensus_state_hooks.generate_transition
 
 This call produces the next `Protocol_state` (combining `Blockchain_state` and
 `Consensus_state`) together with the `Consensus_transition_data` needed for
-the SNARK.  The blockchain state timestamp is set to the **beginning** of the
-scheduled slot (not the current wall-clock time) so that minor delays do not
-shift the producer into the next slot.
+the SNARK.
 
 The resulting structures are packaged into an `Internal_transition` and a
 `Snark_transition`.
