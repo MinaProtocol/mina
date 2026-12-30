@@ -6,7 +6,7 @@
 # $PG_CONN. archive_blocks is installed from the apps cache by the job's
 # restore step (APPS_BARE_BINARIES), so this script only builds the bench and
 # runs it, against that binary. It replays the zkApp-heavy corpus and writes an InfluxDB line-protocol
-# perf file to /workdir for buildkite/scripts/bench/send.sh. Its memory gate
+# perf file to /workdir. Its memory gate
 # (--assert-bounded-statements) fails if the ingest session keeps preparing new
 # statements; see buildkite/scripts/bench/memory-gate.sh for how CI reports it.
 #

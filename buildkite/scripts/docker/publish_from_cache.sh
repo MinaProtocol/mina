@@ -14,9 +14,9 @@
 # Only the release images are pushed, as select_release_packages.sh keeps only
 # the release packages. An archive is <service>/<tag>.tar.zst, and it is
 # published when its service is in MINA_RELEASE_DOCKERS (comma separated, by
-# default the daemon, the archive and rosetta) and its tag matches one of the
-# patterns in MINA_RELEASE_DOCKER_TAGS (comma separated globs, by default every
-# tag). The rest is listed and left in the cache: the auto-hardfork image, the
+# default the daemon, the archive, rosetta and rosetta slim) and its tag
+# matches one of the patterns in MINA_RELEASE_DOCKER_TAGS (comma separated
+# globs, by default every tag). The rest is listed and left in the cache: the auto-hardfork image, the
 # delegation verifier, or with MINA_RELEASE_DOCKER_TAGS="*-noble-devnet" every
 # other codename and variant.
 #
@@ -87,7 +87,7 @@ if [[ "${MINA_PUBLISH_MIRROR:-0}" == "1" ]]; then
 else
   TAG_SELECTION="${MINA_RELEASE_DOCKER_TAGS:-*}"
 fi
-IFS=',' read -ra SERVICES <<< "${MINA_RELEASE_DOCKERS:-mina-daemon,mina-archive,mina-rosetta}"
+IFS=',' read -ra SERVICES <<< "${MINA_RELEASE_DOCKERS:-mina-daemon,mina-archive,mina-rosetta,mina-rosetta-slim}"
 IFS=',' read -ra TAG_PATTERNS <<< "$TAG_SELECTION"
 
 # is_release_image <service> <tag>
