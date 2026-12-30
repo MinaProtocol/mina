@@ -73,7 +73,6 @@ let mk_scan_state_base_node
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) :
     Transaction_snark_scan_state.Transaction_with_witness.t Parallel_scan.Base.t
     =
-  let weight : Parallel_scan.Weight.t = { base = 42; merge = 99 } in
   let job :
       Transaction_snark_scan_state.Transaction_with_witness.t
       Parallel_scan.Base.Job.t =
@@ -134,18 +133,17 @@ let mk_scan_state_base_node
         ~second_pass_ledger_witness:ledger_witness
         ~block_global_slot:Mina_numbers.Global_slot_since_genesis.zero
     in
-    let record : _ Parallel_scan.Base.Record.t =
-      { job; seq_no = 1; status = Todo }
-    in
+    let record : _ Parallel_scan.Base.Record.t = { job; status = Todo } in
     Full record
   in
-  (weight, job)
+  job
 
 let scan_state_base_node_coinbase =
   let varying : Mina_transaction_logic.Transaction_applied.Varying.t =
     let coinbase =
       Mina_base.Coinbase.create ~amount:Currency.Amount.zero
         ~receiver:sample_pk_compressed ~fee_transfer:None
+        ~fee_remainder:Currency.Fee.zero
       |> Or_error.ok_exn
     in
     Coinbase
@@ -229,8 +227,6 @@ let scan_state_base_node_zkapp ~constraint_constants ~zkapp_command =
 let scan_state_merge_node ~proof_cache_db :
     Transaction_snark_scan_state.Ledger_proof_with_hash.t Parallel_scan.Merge.t
     =
-  let weight1 : Parallel_scan.Weight.t = { base = 42; merge = 99 } in
-  let weight2 : Parallel_scan.Weight.t = { base = 88; merge = 77 } in
   let job :
       Transaction_snark_scan_state.Ledger_proof_with_hash.t
       Parallel_scan.Merge.Job.t =
@@ -267,9 +263,9 @@ let scan_state_merge_node ~proof_cache_db :
       Transaction_snark_scan_state.Ledger_proof_with_hash.create
         (Ledger_proof.Cached.write_proof_to_disk ~proof_cache_db ledger_proof)
     in
-    Full { left; right; seq_no = 1; status = Todo }
+    Full { left; right; status = Todo }
   in
-  ((weight1, weight2), job)
+  job
 
 let protocol_state =
   (* size is fixed *)
@@ -283,12 +279,14 @@ let protocol_state =
     "blockchain_state": {
       "staged_ledger_hash": {
         "non_snark": {
-          "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
           "aux_hash": "VP3JQqSRC89B9jssP8oDX5otYuiK2gjqDjxnu2rLu2YmUPMnjF",
           "pending_coinbase_aux": "Wb66BTQUERqbNyqudPDrKUuxeUPAUDCFDnRFcp8psdDp9J6aWj"
         },
+        "ledger_hash": "jweiMPcLyK5S9gojzFySVNU7QFYqNkzd2KDd4WoHzJ5QDk6iUvv",
         "pending_coinbase_hash": "2n1wauVtowJ7AK4VM77uePevFi9VawJjpdx8Ld8f9PNDwrMBFRCQ"
       },
+      "staged_total_supply": "1014488754000001000",
+      "pending_coinbase_stack_index": "0",
       "genesis_ledger_hash": "jxx14ajKiweveJ7iAxtzTiLfAm3KXj5Y4MMvkbLc2qhi2LYnzLS",
       "ledger_proof_statement": {
         "source": {
@@ -323,7 +321,17 @@ let protocol_state =
             "account_update_index": "0",
             "failure_status_tbl": [],
             "will_succeed": true
-          }
+          },
+          "fee_excess": {
+            "magnitude": "0",
+            "sgn": [
+              "Pos"
+            ]
+          },
+          "total_currency": "1014480845000001000",
+          "ledger_after_coinbase": "jw8by1TB1dqKwsj5NnPBZXiYnb291qe952gA7dhoeDo1VbzAAnB",
+          "total_supply_after_coinbase": "1014480845000001000",
+          "blockchain_snarked_up_to_height": "1653"
         },
         "target": {
           "first_pass_ledger": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
@@ -357,36 +365,20 @@ let protocol_state =
             "account_update_index": "0",
             "failure_status_tbl": [],
             "will_succeed": true
-          }
+          },
+          "fee_excess": {
+            "magnitude": "0",
+            "sgn": [
+              "Pos"
+            ]
+          },
+          "total_currency": "1014488754000001000",
+          "ledger_after_coinbase": "jwDuoXtzggxSeFpfepCqHAvoqnp7feWUPjRx5n8e2ToHey5qk59",
+          "total_supply_after_coinbase": "1014488754000001000",
+          "blockchain_snarked_up_to_height": "1654"
         },
         "connecting_ledger_left": "jxmWGjNGaQNfoSuCfKamSGASFso7Xvbcqzzn1E3aA9iwwPV77Zq",
         "connecting_ledger_right": "jwGo7QJzxT2STkRzevRYQ1d79WAzYsFSgEFpSZZwcdptR7BWbZ7",
-        "supply_increase": {
-          "magnitude": "7909000000000",
-          "sgn": [
-            "Pos"
-          ]
-        },
-        "fee_excess": [
-          {
-            "token": "wSHV2S4qX9jFsLjQo8r1BsMLH2ZRKsZx6EJd1sbozGPieEC4Jf",
-            "amount": {
-              "magnitude": "0",
-              "sgn": [
-                "Pos"
-              ]
-            }
-          },
-          {
-            "token": "wSHV2S4qX9jFsLjQo8r1BsMLH2ZRKsZx6EJd1sbozGPieEC4Jf",
-            "amount": {
-              "magnitude": "0",
-              "sgn": [
-                "Pos"
-              ]
-            }
-          }
-        ],
         "sok_digest": null
       },
       "timestamp": "1681333381000",
@@ -448,7 +440,8 @@ let protocol_state =
       "slots_per_sub_window": "7",
       "grace_period_slots": "2160",
       "delta": "0",
-      "genesis_state_timestamp": "1680823801000"
+      "genesis_state_timestamp": "1680823801000",
+      "block_window_duration_ms": "180000"
     }
   }
 }
@@ -460,7 +453,12 @@ let pending_coinbase
     ~(constraint_constants : Genesis_constants.Constraint_constants.t) =
   (* size is fixed, given a particular depth *)
   let depth = constraint_constants.pending_coinbase_depth in
-  Mina_base.Pending_coinbase.create ~depth () |> Or_error.ok_exn
+  Mina_base.Pending_coinbase.create ~depth
+    ~ring_size:
+      (Genesis_constants.Constraint_constants.pending_coinbase_ring_size
+         constraint_constants )
+    ()
+  |> Or_error.ok_exn
 
 let staged_ledger_diff =
   (* size varies, depending on number and size of commands *)
@@ -468,8 +466,7 @@ let staged_ledger_diff =
     Yojson.Safe.from_string
       {json|
   {
-      "diff": [
-        {
+      "diff": {
           "completed_works": [],
           "commands": [
             {
@@ -669,18 +666,13 @@ let staged_ledger_diff =
               ]
             }
           ],
-          "coinbase": [
-            "One",
-            null
-          ],
+          "coinbase": null,
           "internal_command_statuses": [
             [
               "Applied"
             ]
           ]
-        },
-        null
-      ]
+        }
     }
       |json}
   in

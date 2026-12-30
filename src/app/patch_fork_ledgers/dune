@@ -1,0 +1,20 @@
+(executable
+ (name patch_fork_ledgers)
+ (libraries
+  ;; opam libraries
+  async
+  async.async_command
+  core
+  yojson
+  ;; local libraries
+  genesis_constants
+  genesis_ledger_helper
+  logger
+  mina_base
+  mina_ledger
+  mina_stdlib_unix
+  released_ledger)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))

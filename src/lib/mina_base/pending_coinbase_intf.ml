@@ -32,11 +32,17 @@ module type S = sig
   type t [@@deriving sexp, to_yojson]
 
   module Stable : sig
-    module V2 : sig
+    module V3 : sig
       type nonrec t = t [@@deriving bin_io, sexp, to_yojson, version]
     end
 
-    module Latest = V2
+    module V2 : sig
+      type t [@@deriving bin_io, sexp, to_yojson, version]
+
+      val to_latest : t -> V3.t
+    end
+
+    module Latest = V3
   end
 
   module Coinbase_data : sig
@@ -105,6 +111,25 @@ module type S = sig
         type nonrec t = Hash.t [@@deriving sexp, compare, equal, yojson, hash]
       end
     end]
+  end
+
+  (** What a block asserts about itself, recorded by the coinbase that ends
+      it. *)
+  module Block_commitment : sig
+    type t =
+      { height : Mina_numbers.Length.t
+      ; staged_ledger_hash : Field.t
+      ; total_supply : Amount.t
+      }
+
+    type var =
+      { height : Mina_numbers.Length.Checked.t
+      ; staged_ledger_hash : Field.Var.t
+      ; total_supply : Amount.var
+      }
+
+    (** For tests and fixtures, where no block is making a claim. *)
+    val dummy : t
   end
 
   module Coinbase_stack : sig
@@ -178,7 +203,7 @@ module type S = sig
     check one transaction snark statement follow the other.*)
     val connected : ?prev:t option -> first:t -> second:t -> unit -> bool
 
-    val push_coinbase : Coinbase.t -> t -> t
+    val push_coinbase : Coinbase.t -> block:Block_commitment.t -> t -> t
 
     val push_state :
       State_body_hash.t -> Mina_numbers.Global_slot_since_genesis.t -> t -> t
@@ -186,7 +211,8 @@ module type S = sig
     module Checked : sig
       type t = var
 
-      val push_coinbase : Coinbase_data.var -> t -> t Tick.Checked.t
+      val push_coinbase :
+        Coinbase_data.var -> block:Block_commitment.var -> t -> t Tick.Checked.t
 
       val push_state :
            State_body_hash.var
@@ -209,6 +235,11 @@ module type S = sig
     module Action : sig
       [%%versioned:
       module Stable : sig
+        module V2 : sig
+          type t = Update_none | Update_one | Update_two_coinbase_in_second
+          [@@deriving sexp, to_yojson]
+        end
+
         module V1 : sig
           type t =
             | Update_none
@@ -216,6 +247,8 @@ module type S = sig
             | Update_two_coinbase_in_first
             | Update_two_coinbase_in_second
           [@@deriving sexp, to_yojson]
+
+          val to_latest : t -> V2.t
         end
       end]
 
@@ -239,9 +272,16 @@ module type S = sig
 
     [%%versioned:
     module Stable : sig
+      module V2 : sig
+        type t = (Action.Stable.V2.t, Amount.Stable.V1.t) Poly.Stable.V1.t
+        [@@deriving sexp, to_yojson]
+      end
+
       module V1 : sig
         type t = (Action.Stable.V1.t, Amount.Stable.V1.t) Poly.Stable.V1.t
         [@@deriving sexp, to_yojson]
+
+        val to_latest : t -> V2.t
       end
     end]
 
@@ -254,29 +294,39 @@ module type S = sig
     val var_of_t : t -> var
   end
 
-  val create : depth:int -> unit -> t Or_error.t
+  (** [ring_size] is the number of stacks, one per scan state tree. *)
+  val create : depth:int -> ring_size:int -> unit -> t Or_error.t
 
   (** Delete the oldest stack *)
-  val remove_coinbase_stack : depth:int -> t -> (Stack.t * t) Or_error.t
+  val remove_coinbase_stack : ring_size:int -> t -> (Stack.t * t) Or_error.t
 
   (** Root of the merkle tree that has stacks as leaves *)
   val merkle_root : t -> Hash.t
 
-  val handler :
-    depth:int -> t -> is_new_stack:bool -> (request -> response) Staged.t
+  val handler : t -> (request -> response) Staged.t
 
-  (** Update the current working stack or if [is_new_stack] add as the new
-      working stack *)
-  val update_coinbase_stack :
-    depth:int -> t -> Stack.t -> is_new_stack:bool -> t Or_error.t
+  (** Replace the current stack, the one for the newest scan state tree *)
+  val update_current_stack : t -> Stack.t -> t Or_error.t
 
-  (** Stack that is currently being updated. if [is_new_stack] then a new stack
-      is returned *)
-  val latest_stack : t -> is_new_stack:bool -> Stack.t Or_error.t
+  (** The ring slot of the current stack *)
+  val current_index : t -> Mina_numbers.Index.t
+
+  (** The stack for the newest scan state tree. This is [Stack.empty] until
+      transactions are added to that tree. *)
+  val current_stack : t -> Stack.t Or_error.t
+
+  (** The stack allocated before the current one, or [Stack.empty] if there is
+      none *)
+  val previous_stack : ring_size:int -> t -> Stack.t Or_error.t
+
+  (** Allocate the next stack as the current one, when the scan state allocates
+      a new tree. A fresh stack is [Stack.empty]; this fails if the slot it
+      takes is still in use. *)
+  val advance : ring_size:int -> t -> t Or_error.t
 
   (** The stack that corresponds to the next ledger proof that is to be
       generated *)
-  val oldest_stack : t -> Stack.t Or_error.t
+  val oldest_stack : ring_size:int -> t -> Stack.t Or_error.t
 
   (** Hash of the auxiliary data (everything except the merkle root (Hash.t)) *)
   val hash_extra : t -> string
@@ -299,20 +349,17 @@ module type S = sig
       | Get_coinbase_stack : Address.value -> (Stack.t * path) Request.t
       | Set_coinbase_stack : Address.value * Stack.t -> unit Request.t
       | Set_oldest_coinbase_stack : Address.value * Stack.t -> unit Request.t
-      | Find_index_of_newest_stacks :
-          Update.Action.t
-          -> (Address.value * Address.value) Request.t
-      | Find_index_of_oldest_stack : Address.value Request.t
-      | Get_previous_stack : State_stack.t Request.t
 
     val get : depth:int -> var -> Address.var -> Stack.var Tick.Checked.t
 
     (**
-       [update_stack t ~is_new_stack updated_stack] implements the following
-       spec:
-       - gets the address[addr] of the latest stack or a new stack
-       - finds a coinbase stack in [t] at path [addr] and pushes the
-         coinbase_data on to the stack
+       [add_coinbase t update ~current ~next] implements the following spec:
+       - [current] is the ring slot of the current stack before the block, and
+         [next] its slot after the block: [current] or the slot after it
+       - pushes the block's state, and its coinbase if any, on to the stack at
+         [current]
+       - if [next] is the slot after [current], checks that the stack there is
+         empty, and pushes on to it what [update] puts in a second stack
        - returns a root [t'] of the tree
     *)
     val add_coinbase :
@@ -321,6 +368,9 @@ module type S = sig
       -> Update.var
       -> coinbase_receiver:Public_key.Compressed.var
       -> supercharge_coinbase:Boolean.var
+      -> current:Mina_numbers.Index.Checked.t
+      -> next:Mina_numbers.Index.Checked.t
+      -> block:Block_commitment.var
       -> State_body_hash.var
       -> Mina_numbers.Global_slot_since_genesis.Checked.t
       -> var Tick.Checked.t
@@ -328,7 +378,8 @@ module type S = sig
     (**
        [pop_coinbases t pk updated_stack] implements the following spec:
 
-       - gets the address[addr] of the oldest stack.
+       - the address[addr] of the oldest stack is the ring slot after
+         [current], the slot of the current stack
        - finds a coinbase stack in [t] at path [addr] and replaces it with empty
          stack if a [proof_emitted] is true
        - returns a root [t'] of the tree
@@ -336,6 +387,7 @@ module type S = sig
     val pop_coinbases :
          constraint_constants:Genesis_constants.Constraint_constants.t
       -> var
+      -> current:Mina_numbers.Index.Checked.t
       -> proof_emitted:Boolean.var
       -> (var * Stack.var) Tick.Checked.t
   end

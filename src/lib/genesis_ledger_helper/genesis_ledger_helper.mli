@@ -6,7 +6,9 @@ open Mina_base
 module Accounts : sig
   module Single : sig
     (** Convert a stable account and its optional private key into the
-        [Runtime_config.Accounts.Single.t] JSON layout format *)
+        [Runtime_config.Accounts.Single.t] JSON layout format. Throws an
+        exception if the account is not staking, since the format cannot
+        represent that. *)
     val of_account :
       Account.t -> Private_key.t option -> Runtime_config.Accounts.Single.t
   end
@@ -21,7 +23,8 @@ end
     overrides *)
 val make_constraint_constants :
      default:Genesis_constants.Constraint_constants.t
-  -> Runtime_config.Proof_keys.t
+  -> protocol_constants:Genesis_constants.Protocol.t
+  -> Runtime_config.t
   -> Genesis_constants.Constraint_constants.t
 
 (** Update the [default] genesis constants value with any runtime config
@@ -39,6 +42,11 @@ exception Genesis_state_initialization_error
 val sha3_hash : string -> string Deferred.t
 
 module Ledger : sig
+  (** The name of the tar file of the ledger with root hash [string], whose
+      empty account serialises to [account_hash]. *)
+  val hash_filename :
+    string -> ledger_name_prefix:string -> account_hash:string -> string
+
   (** Create a genesis ledger database [tar.gz] file in [genesis_dir] from the
       contents of the directory at [ledger_dirname] and return a [string] path
       to the resulting file. The tar file name is of the form
@@ -105,6 +113,15 @@ module Ledger : sig
     -> (Private_key.t option * Account.t) list Lazy.t
     -> Genesis_ledger.Packed.t
 
+  (** The accounts of the ledger that [load] gives for a config, in ledger
+      order, or [None] if the config only has a hash or an unknown name. *)
+  val padded_accounts_from_runtime_config_opt :
+       logger:Logger.t
+    -> proof_level:Genesis_constants.Proof_level.t
+    -> ledger_name_prefix:string
+    -> Runtime_config.Ledger.t
+    -> (Private_key.t option * Account.t) list Lazy.t option
+
   (** Take a JSON [Runtime_config.Ledger.t] and initialize a genesis ledger
       using its content. This method will create a new ledger database tar file
       if the ledger is given inline in the input. Otherwise, this method will
@@ -118,7 +135,6 @@ module Ledger : sig
     -> constraint_constants:Genesis_constants.Constraint_constants.t
     -> genesis_backing_type:Mina_ledger.Root.Config.backing_type
     -> ?ledger_name_prefix:string
-    -> ?overwrite_version:Mina_numbers.Txn_version.t
     -> Runtime_config.Ledger.t
     -> (Genesis_ledger.Packed.t * Runtime_config.Ledger.t * string) Or_error.t
        Deferred.t
@@ -153,7 +169,6 @@ val init_from_config_file :
   -> constraint_constants:Genesis_constants.Constraint_constants.t
   -> logger:Logger.t
   -> proof_level:Genesis_constants.Proof_level.t
-  -> ?overwrite_version:Mina_numbers.Txn_version.t
   -> ?genesis_dir:string
   -> Runtime_config.t
   -> Precomputed_values.t Or_error.t Deferred.t

@@ -103,7 +103,7 @@ module Utils = struct
     let private_key = Option.value_exn private_key ~message:sk_error_msg in
     let public_key =
       Option.value_exn
-        (Public_key.decompress account.public_key)
+        (Public_key.decompress (public_key account))
         ~message:pk_error_msg
     in
     { Keypair.public_key; private_key }

@@ -20,7 +20,7 @@ in  { step =
               , commands =
                 [ RunWithPostgres.runInToolchainWithPostgresAndDebs
                     [ "APPS_BUILD_FLAG=instrumented"
-                    , "APPS_BARE_BINARIES=replayer.exe:mina-replayer"
+                    , "APPS_BARE_BINARIES=replayer.exe:mina-replayer,patch_archive_fixture.exe:mina-patch-archive-fixture"
                     ]
                     ( Some
                         ( RunWithPostgres.ScriptOrArchive.Script

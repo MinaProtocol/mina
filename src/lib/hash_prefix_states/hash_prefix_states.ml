@@ -137,3 +137,5 @@ let zkapp_memo = salt zkapp_memo
 let zkapp_test = salt zkapp_test
 
 let derive_token_id = salt derive_token_id
+
+let public_key_hash = salt public_key_hash

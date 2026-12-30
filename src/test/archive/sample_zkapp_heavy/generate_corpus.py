@@ -390,22 +390,20 @@ def submit_load(
 def zkapp_totals(block):
     """Count zkApp commands and their event/action fields in one block."""
     commands = events = actions = 0
-    for part in block.get("staged_ledger_diff", {}).get("diff", []):
-        if not part:
+    diff = block.get("staged_ledger_diff", {}).get("diff") or {}
+    for command in diff.get("commands", []):
+        data = command.get("data")
+        if not (isinstance(data, list) and data and data[0] == "Zkapp_command"):
             continue
-        for command in part.get("commands", []):
-            data = command.get("data")
-            if not (isinstance(data, list) and data and data[0] == "Zkapp_command"):
-                continue
-            commands += 1
-            for update in data[1].get("account_updates") or []:
-                body = (
-                    update["elt"]["account_update"]["body"]
-                    if "elt" in update
-                    else update.get("body", {})
-                )
-                events += sum(len(x) for x in body.get("events") or [])
-                actions += sum(len(x) for x in body.get("actions") or [])
+        commands += 1
+        for update in data[1].get("account_updates") or []:
+            body = (
+                update["elt"]["account_update"]["body"]
+                if "elt" in update
+                else update.get("body", {})
+            )
+            events += sum(len(x) for x in body.get("events") or [])
+            actions += sum(len(x) for x in body.get("actions") or [])
     return commands, events, actions
 
 

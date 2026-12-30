@@ -265,6 +265,7 @@ build-test-utils: ocaml_checks reformat-diff ## Build test utilities
 		src/app/zkapp_limits/zkapp_limits.exe \
 		src/lib/snark_worker/standalone/run_snark_worker.exe \
 		src/test/command_line_tests/command_line_tests.exe \
+		src/test/archive/patch_archive_fixture/patch_archive_fixture.exe \
 		src/test/archive/patch_archive_test/patch_archive_test.exe \
 		src/test/archive/archive_node_tests/archive_node_tests.exe \
 		src/test/node_status_mock_server/node_status_mock_server.exe \

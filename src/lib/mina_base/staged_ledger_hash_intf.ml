@@ -24,12 +24,20 @@ module type Full = sig
     -> t
 
   module Stable : sig
-    module V1 : sig
+    module V2 : sig
       type nonrec t = t
       [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
     end
 
-    module Latest : module type of V1
+    module V1 : sig
+      type t [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+
+      val to_latest : t -> V2.t
+
+      val to_input : t -> Field.t Random_oracle.Input.Chunked.t
+    end
+
+    module Latest : module type of V2
   end
 
   module Aux_hash : sig
@@ -82,7 +90,37 @@ module type Full = sig
     val dummy : t
   end
 
+  module Non_snark : sig
+    type t [@@deriving sexp, equal, compare, hash, yojson]
+
+    module Stable : sig
+      module V2 : sig
+        type nonrec t = t
+        [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+      end
+
+      module V1 : sig
+        type t [@@deriving bin_io, sexp, equal, compare, hash, yojson, version]
+
+        val to_latest : t -> V2.t
+      end
+
+      module Latest : module type of V2
+    end
+
+    type var
+
+    val typ : (var, t) Typ.t
+  end
+
+  val non_snark : t -> Non_snark.t
+
   val ledger_hash : t -> Ledger_hash.t
+
+  val ledger_hash_var : var -> Ledger_hash.var
+
+  (** Replace the ledger hash, keeping the other components. *)
+  val with_ledger_hash : t -> Ledger_hash.t -> t
 
   val aux_hash : t -> Aux_hash.t
 
@@ -91,6 +129,12 @@ module type Full = sig
   val pending_coinbase_hash : t -> Pending_coinbase.Hash.t
 
   val pending_coinbase_hash_var : var -> Pending_coinbase.Hash.var
+
+  val create_var :
+       non_snark:Non_snark.var
+    -> ledger_hash:Ledger_hash.var
+    -> pending_coinbase_hash:Pending_coinbase.Hash.var
+    -> var
 
   val of_aux_ledger_and_coinbase_hash :
     Aux_hash.t -> Ledger_hash.t -> Pending_coinbase.t -> t

@@ -61,11 +61,27 @@ let genesis_state_body =
       ~genesis_epoch_data:
         (Consensus.Genesis_data.Epoch.to_hashed
            Consensus.Genesis_data.Epoch.for_unit_tests )
-      ~constraint_constants ~consensus_constants ~genesis_body_reference
+      ~constraint_constants ~fork:genesis_constants.fork ~consensus_constants
+      ~genesis_body_reference
   in
   compile_time_genesis.data |> Mina_state.Protocol_state.body
 
 let genesis_state_view = Mina_state.Protocol_state.Body.view genesis_state_body
+
+(*The transaction snark now checks a block's staged ledger hash against the
+  [ledger_after_coinbase] register, so a hand-built protocol state has to name
+  the ledger the transactions are proved over.*)
+let state_body_for_ledger state_body ledger_hash =
+  let blockchain_state =
+    Mina_state.Protocol_state.Body.blockchain_state state_body
+  in
+  let staged_ledger_hash =
+    Staged_ledger_hash.with_ledger_hash
+      (Mina_state.Blockchain_state.staged_ledger_hash blockchain_state)
+      ledger_hash
+  in
+  Mina_state.Protocol_state.Body.For_tests.with_blockchain_state state_body
+    { blockchain_state with staged_ledger_hash }
 
 let genesis_state_body_hash =
   Mina_state.Protocol_state.Body.hash genesis_state_body
@@ -91,8 +107,23 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
     ?(state_body = genesis_state_body) ledger zkapp_commands =
   let module T = (val Lazy.force snark_module) in
   let ignore_outside_snark = Option.value ~default:false ignore_outside_snark in
+  (*A block's coinbase is its last transaction, so the ledger as of the latest
+    coinbase is the one the block starts from, and it is the same for every
+    transaction in the block.*)
+  let ledger_after_coinbase = Ledger.merkle_root ledger in
+  let state_body = state_body_for_ledger state_body ledger_after_coinbase in
+  let blockchain_snarked_up_to_height =
+    Mina_state.Protocol_state.Body.blockchain_length state_body
+  in
   let state_view = Mina_state.Protocol_state.Body.view state_body in
   let state_body_hash = Mina_state.Protocol_state.Body.hash state_body in
+  (*The registers record the total currency the transaction starts from, and a
+    zkApp command that creates an account burns the creation fee. Starting from
+    zero would underflow, so start from the protocol's total currency, which is
+    what the block producer carries in.*)
+  let total_currency =
+    state_view.Zkapp_precondition.Protocol_state.Poly.total_currency
+  in
   let global_slot =
     Option.value global_slot
       ~default:
@@ -157,7 +188,9 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
             Or_error.try_with (fun () ->
                 Transaction_snark.zkapp_command_witnesses_exn ~signature_kind
                   ~constraint_constants ~global_slot ~state_body
-                  ~fee_excess:Amount.Signed.zero
+                  ~fee_excess:Amount.Signed.zero ~total_currency
+                  ~ledger_after_coinbase ~blockchain_snarked_up_to_height
+                  ~total_supply_after_coinbase:Amount.zero
                   [ ( `Pending_coinbase_init_stack init_stack
                     , `Pending_coinbase_of_statement
                         (pending_coinbase_state_stack ~state_body_hash
@@ -206,13 +239,18 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                   in
                   (*Expected transaction statement*)
                   let stmt : Transaction_snark.Statement.t =
-                    { Mina_wire_types.Mina_state_snarked_ledger_state.Poly.V2
+                    { Mina_wire_types.Mina_state_snarked_ledger_state.Poly.V3
                       .source =
                         { first_pass_ledger =
                             Sparse_ledger.merkle_root first_pass_ledger_witness
                         ; second_pass_ledger = second_pass_ledger_source_hash
                         ; pending_coinbase_stack = init_stack
                         ; local_state = Mina_state.Local_state.empty ()
+                        ; fee_excess = Fee_excess.zero
+                        ; total_currency
+                        ; ledger_after_coinbase
+                        ; total_supply_after_coinbase = Currency.Amount.zero
+                        ; blockchain_snarked_up_to_height
                         }
                     ; target =
                         { first_pass_ledger = first_pass_ledger_target_hash
@@ -221,14 +259,24 @@ let check_zkapp_command_with_merges_exn ?(logger = logger_null)
                             Pending_coinbase.Stack.push_state state_body_hash
                               global_slot init_stack
                         ; local_state = Mina_state.Local_state.empty ()
+                        ; fee_excess = Zkapp_command.fee_excess zkapp_command
+                        ; total_currency =
+                            (let supply_increase =
+                               Mina_transaction_logic.Transaction_applied
+                               .supply_increase ~constraint_constants
+                                 applied_txn
+                               |> Or_error.ok_exn
+                             in
+                             fst
+                               (Currency.Amount.add_signed_flagged
+                                  total_currency supply_increase ) )
+                            (*A zkApp command is never a coinbase.*)
+                        ; ledger_after_coinbase
+                        ; total_supply_after_coinbase = Currency.Amount.zero
+                        ; blockchain_snarked_up_to_height
                         }
                     ; connecting_ledger_left = connecting_ledger
                     ; connecting_ledger_right = connecting_ledger
-                    ; fee_excess = Zkapp_command.fee_excess zkapp_command
-                    ; supply_increase =
-                        Mina_transaction_logic.Transaction_applied
-                        .supply_increase ~constraint_constants applied_txn
-                        |> Or_error.ok_exn
                     ; sok_digest = ()
                     }
                   in
@@ -411,10 +459,8 @@ let test_snapp_update ?expected_failure ?state_body ?snapp_permissions ~vk
           check_zkapp_command_with_merges_exn ?expected_failure ?state_body
             ledger [ zkapp_command ] ) )
 
-let permissions_from_update ~auth
-    ?(txn_version = Mina_numbers.Txn_version.current)
-    (update : Account_update.Update.t) =
-  let default = Permissions.user_default in
+let permissions_from_update ~auth (update : Account_update.Update.t) =
+  let default = Permissions.Account.user_default in
   { default with
     edit_state =
       ( if
@@ -429,7 +475,7 @@ let permissions_from_update ~auth
   ; set_verification_key =
       ( if Zkapp_basic.Set_or_keep.is_keep update.verification_key then
         default.set_verification_key
-      else (auth, txn_version) )
+      else auth )
   ; set_permissions =
       ( if Zkapp_basic.Set_or_keep.is_keep update.permissions then
         default.set_permissions
@@ -536,7 +582,8 @@ let pending_coinbase_stack_target (t : Mina_transaction.Transaction.Valid.t)
   in
   match t with
   | Coinbase c ->
-      Pending_coinbase.(Stack.push_coinbase c stack_with_state)
+      Pending_coinbase.(
+        Stack.push_coinbase c ~block:Block_commitment.dummy stack_with_state)
   | _ ->
       stack_with_state
 
@@ -563,7 +610,7 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
   let source_first_pass_ledger = Ledger.merkle_root ledger in
   let pending_coinbase_stack = Pending_coinbase.Stack.empty in
   let txn_unchecked = Transaction.forget txn in
-  let state_body, state_body_hash =
+  let state_body, _state_body_hash =
     match txn_global_slot with
     | None ->
         (genesis_state_body, genesis_state_body_hash)
@@ -602,22 +649,18 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
     Option.value txn_global_slot
       ~default:Mina_numbers.Global_slot_since_genesis.zero
   in
-  let mentioned_keys, pending_coinbase_stack_target =
-    let pending_coinbase_stack =
-      Pending_coinbase.Stack.push_state state_body_hash global_slot
-        pending_coinbase_stack
-    in
+  (*The pending coinbase transition is derived by [check_transaction] itself,
+    so only the accounts the transaction touches are needed here.*)
+  let mentioned_keys =
     match txn_unchecked with
     | Command (Signed_command uc) ->
-        ( Signed_command.accounts_referenced (uc :> Signed_command.t)
-        , pending_coinbase_stack )
+        Signed_command.accounts_referenced (uc :> Signed_command.t)
     | Command (Zkapp_command _) ->
         failwith "Zkapp_command commands not supported here"
     | Fee_transfer ft ->
-        (Fee_transfer.receivers ft, pending_coinbase_stack)
+        Fee_transfer.receivers ft
     | Coinbase cb ->
-        ( Coinbase.accounts_referenced cb
-        , Pending_coinbase.Stack.push_coinbase cb pending_coinbase_stack )
+        Coinbase.accounts_referenced cb
   in
   let sok_signer =
     match to_preunion txn_unchecked with
@@ -691,12 +734,7 @@ let test_transaction_union ?expected_failure ?txn_global_slot ledger txn =
     Transaction_snark.check_transaction ~constraint_constants ~sok_message
       ~source_first_pass_ledger ~target_first_pass_ledger
       ~init_stack:pending_coinbase_stack
-      ~pending_coinbase_stack_state:
-        { Transaction_snark.Pending_coinbase_stack_state.source =
-            pending_coinbase_stack
-        ; target = pending_coinbase_stack_target
-        }
-      ~supply_increase
+      ~pending_coinbase_stack_source:pending_coinbase_stack ~supply_increase
       { transaction = txn; block_data = state_body; global_slot }
       (unstage @@ Sparse_ledger.handler sparse_ledger)
       ~signature_kind

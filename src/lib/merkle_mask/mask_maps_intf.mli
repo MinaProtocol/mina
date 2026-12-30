@@ -3,7 +3,9 @@ open Core_kernel
 module type Inputs_intf = sig
   module Account : T
 
-  module Account_id : Comparable.S
+  module Account_id : T
+
+  module Hashed_account_id : Comparable.S
 
   module Hash : T
 
@@ -21,9 +23,9 @@ module type S = sig
 
   type account_id
 
-  type 'a account_id_map
+  type 'a hashed_account_id_map
 
-  type account_id_set
+  type hashed_account_id_set
 
   type 'a address_map
 
@@ -39,7 +41,7 @@ module type S = sig
     { accounts : account location_map
     ; token_owners : account_id token_id_map
     ; hashes : hash address_map
-    ; locations : location account_id_map
-    ; non_existent_accounts : account_id_set
+    ; locations : location hashed_account_id_map
+    ; non_existent_accounts : hashed_account_id_set
     }
 end

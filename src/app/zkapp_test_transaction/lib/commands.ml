@@ -92,9 +92,9 @@ let gen_proof ?(zkapp_account = None) (zkapp_command : Zkapp_command.t)
         Ledger.get_or_create_account ledger id
           { (Account.create id Currency.Balance.(of_mina_int_exn 1_000)) with
             permissions =
-              { Permissions.user_default with
+              { Permissions.Account.user_default with
                 edit_state = Proof
-              ; set_verification_key = (Proof, Mina_numbers.Txn_version.current)
+              ; set_verification_key = Proof
               ; set_zkapp_uri = Proof
               ; set_token_symbol = Proof
               }
@@ -117,7 +117,8 @@ let gen_proof ?(zkapp_account = None) (zkapp_command : Zkapp_command.t)
         ~genesis_epoch_data:
           (Consensus.Genesis_data.Epoch.to_hashed
              Consensus.Genesis_data.Epoch.for_unit_tests )
-        ~constraint_constants ~consensus_constants ~genesis_body_reference
+        ~constraint_constants ~fork:genesis_constants.fork ~consensus_constants
+        ~genesis_body_reference
     in
     compile_time_genesis.data |> Mina_state.Protocol_state.body
   in
@@ -144,6 +145,12 @@ let gen_proof ?(zkapp_account = None) (zkapp_command : Zkapp_command.t)
     Transaction_snark.zkapp_command_witnesses_exn ~signature_kind
       ~constraint_constants ~global_slot ~state_body
       ~fee_excess:Currency.Amount.Signed.zero
+      ~total_currency:Currency.Amount.zero
+      ~ledger_after_coinbase:
+        (Frozen_ledger_hash.of_ledger_hash
+           (Mina_ledger.Ledger.merkle_root ledger) )
+      ~total_supply_after_coinbase:Currency.Amount.zero
+      ~blockchain_snarked_up_to_height:Mina_numbers.Length.zero
       [ ( `Pending_coinbase_init_stack pending_coinbase_init_stack
         , `Pending_coinbase_of_statement pending_coinbase_state_stack
         , `Ledger ledger
@@ -182,7 +189,8 @@ let generate_zkapp_txn (keypair : Signature_lib.Keypair.t) (ledger : Ledger.t)
       ~genesis_epoch_data:
         (Consensus.Genesis_data.Epoch.to_hashed
            Consensus.Genesis_data.Epoch.for_unit_tests )
-      ~constraint_constants ~consensus_constants ~genesis_body_reference
+      ~constraint_constants ~fork:genesis_constants.fork ~consensus_constants
+      ~genesis_body_reference
   in
   let protocol_state_predicate =
     let protocol_state_predicate_view =
@@ -234,6 +242,12 @@ let generate_zkapp_txn (keypair : Signature_lib.Keypair.t) (ledger : Ledger.t)
     Transaction_snark.zkapp_command_witnesses_exn ~signature_kind
       ~constraint_constants ~global_slot ~state_body
       ~fee_excess:Currency.Amount.Signed.zero
+      ~total_currency:Currency.Amount.zero
+      ~ledger_after_coinbase:
+        (Frozen_ledger_hash.of_ledger_hash
+           (Mina_ledger.Ledger.merkle_root ledger) )
+      ~total_supply_after_coinbase:Currency.Amount.zero
+      ~blockchain_snarked_up_to_height:Mina_numbers.Length.zero
       [ ( `Pending_coinbase_init_stack pending_coinbase_init_stack
         , `Pending_coinbase_of_statement pending_coinbase_state_stack
         , `Ledger ledger

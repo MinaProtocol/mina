@@ -10,6 +10,7 @@ module Make (Inputs : Intf.Inputs.Intf) : sig
        and type token_id_set := Inputs.Token_id.Set.t
        and type account_id := Inputs.Account_id.t
        and type account_id_set := Inputs.Account_id.Set.t
+       and type hashed_account_id := Inputs.Hashed_account_id.t
        and type hash := Inputs.Hash.t
        and type root_hash := Inputs.Hash.t
        and type account := Inputs.Account.t
@@ -123,6 +124,10 @@ end = struct
 
   let location_of_account_batch _t accts =
     List.map accts ~f:(fun acct -> (acct, None))
+
+  let location_of_hashed_account _t _ = None
+
+  let location_of_hashed_account_batch = location_of_account_batch
 
   let accounts _t = Async.Deferred.return Account_id.Set.empty
 

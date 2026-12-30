@@ -103,3 +103,5 @@ val zkapp_memo : Field.t State.t
 val zkapp_test : Field.t State.t
 
 val derive_token_id : Field.t State.t
+
+val public_key_hash : Field.t State.t

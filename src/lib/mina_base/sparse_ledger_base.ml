@@ -4,6 +4,17 @@ open Snark_params.Tick
 
 [%%versioned
 module Stable = struct
+  module V4 = struct
+    type t =
+      ( Ledger_hash.Stable.V1.t
+      , Account_id.Stable.V2.t
+      , Account.Stable.V4.t )
+      Sparse_ledger_lib.Sparse_ledger.T.Stable.V2.t
+    [@@deriving yojson, sexp]
+
+    let to_latest = Fn.id
+  end
+
   module V3 = struct
     type t =
       ( Ledger_hash.Stable.V1.t
@@ -12,7 +23,9 @@ module Stable = struct
       Sparse_ledger_lib.Sparse_ledger.T.Stable.V2.t
     [@@deriving yojson, sexp]
 
-    let to_latest = Fn.id
+    let to_latest : t -> Latest.t =
+      Sparse_ledger_lib.Sparse_ledger.T.map_accounts
+        ~f:Account.Stable.V3.to_latest
   end
 end]
 
@@ -61,7 +74,8 @@ module L = struct
    fun t loc ->
     Option.try_with (fun () ->
         let account = M.get_exn !t loc in
-        if Public_key.Compressed.(equal empty account.public_key) then None
+        if Public_key.Compressed.(equal empty (Account.public_key account)) then
+          None
         else Some account )
     |> Option.bind ~f:Fn.id
 
@@ -70,7 +84,8 @@ module L = struct
     try
       let loc = M.find_index_exn !t id in
       let account = M.get_exn !t loc in
-      if Public_key.Compressed.(equal empty account.public_key) then None
+      if Public_key.Compressed.(equal empty (Account.public_key account)) then
+        None
       else Some loc
     with _ -> None
 
@@ -82,12 +97,12 @@ module L = struct
    fun t id ->
     let loc = M.find_index_exn !t id in
     let account = M.get_exn !t loc in
-    if Public_key.Compressed.(equal empty account.public_key) then (
+    if Public_key.Compressed.(equal empty (Account.public_key account)) then (
       let public_key = Account_id.public_key id in
       let account' : Account.t =
         { account with
           delegate = Some public_key
-        ; public_key
+        ; public_key = Hashed_public_key.of_public_key public_key
         ; token_id = Account_id.token_id id
         }
       in
@@ -103,7 +118,7 @@ module L = struct
     Or_error.try_with (fun () ->
         let loc = M.find_index_exn !t id in
         let a = M.get_exn !t loc in
-        if Public_key.Compressed.(equal empty a.public_key) then (
+        if Public_key.Compressed.(equal empty (Account.public_key a)) then (
           set t loc to_set ;
           (`Added, loc) )
         else (`Existed, loc) )
@@ -159,7 +174,7 @@ let of_root ~depth (h : Ledger_hash.t) =
 
 let get_or_initialize_exn account_id t idx =
   let account = get_exn t idx in
-  if Public_key.Compressed.(equal empty account.public_key) then
+  if Public_key.Compressed.(equal empty (Account.public_key account)) then
     let public_key = Account_id.public_key account_id in
     let token_id = Account_id.token_id account_id in
     let delegate =
@@ -169,7 +184,7 @@ let get_or_initialize_exn account_id t idx =
     ( `Added
     , { account with
         delegate
-      ; public_key
+      ; public_key = Hashed_public_key.of_public_key public_key
       ; token_id = Account_id.token_id account_id
       } )
   else (`Existed, account)

@@ -49,7 +49,9 @@ module type Blockchain_state = sig
          , 'signed_amount
          , 'pending_coinbase_stack
          , 'fee_excess
-         , 'sok_digest )
+         , 'sok_digest
+         , 'pending_coinbase_stack_index
+         , 'length )
          t
     [@@deriving sexp]
   end
@@ -61,10 +63,12 @@ module type Blockchain_state = sig
       , Mina_transaction_logic.Zkapp_command_logic.Local_state.Value.t
       , Block_time.t
       , Body_reference.t
-      , Amount.Signed.t
+      , Amount.t
       , Pending_coinbase.Stack_versioned.Stable.V1.t
-      , Fee_excess.Stable.V1.t
-      , unit )
+      , Fee_excess.Stable.V2.t
+      , unit
+      , Mina_numbers.Index.t
+      , Length.t )
       Poly.t
     [@@deriving sexp]
   end
@@ -75,25 +79,30 @@ module type Blockchain_state = sig
     , Mina_transaction_logic.Zkapp_command_logic.Local_state.Checked.t
     , Block_time.Checked.t
     , Body_reference.var
-    , Currency.Amount.Signed.var
+    , Currency.Amount.var
     , Pending_coinbase.Stack.var
     , Fee_excess.var
-    , unit )
+    , unit
+    , Mina_numbers.Index.Checked.t
+    , Length.Checked.t )
     Poly.t
 
   val staged_ledger_hash :
-    ('staged_ledger_hash, _, _, _, _, _, _, _, _) Poly.t -> 'staged_ledger_hash
+       ('staged_ledger_hash, _, _, _, _, _, _, _, _, _, _) Poly.t
+    -> 'staged_ledger_hash
 
   val snarked_ledger_hash :
-    (_, 'frozen_ledger_hash, _, _, _, _, _, _, _) Poly.t -> 'frozen_ledger_hash
+       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
+    -> 'frozen_ledger_hash
 
   val genesis_ledger_hash :
-    (_, 'frozen_ledger_hash, _, _, _, _, _, _, _) Poly.t -> 'frozen_ledger_hash
+       (_, 'frozen_ledger_hash, _, _, _, _, _, _, _, _, _) Poly.t
+    -> 'frozen_ledger_hash
 
-  val timestamp : (_, _, _, 'time, _, _, _, _, _) Poly.t -> 'time
+  val timestamp : (_, _, _, 'time, _, _, _, _, _, _, _) Poly.t -> 'time
 
   val body_reference :
-    (_, _, _, _, 'body_reference, _, _, _, _) Poly.t -> 'body_reference
+    (_, _, _, _, 'body_reference, _, _, _, _, _, _) Poly.t -> 'body_reference
 end
 
 module type Protocol_state = sig
@@ -120,7 +129,7 @@ module type Protocol_state = sig
         ( State_hash.t
         , blockchain_state
         , consensus_state
-        , Protocol_constants_checked.Value.Stable.V1.t )
+        , Protocol_constants_checked.Value.Stable.V2.t )
         Poly.t
       [@@deriving sexp, to_yojson]
     end
@@ -223,7 +232,7 @@ module type State_hooks = sig
     -> supercharge_coinbase:bool
     -> snarked_ledger_hash:Mina_base.Frozen_ledger_hash.t
     -> genesis_ledger_hash:Mina_base.Frozen_ledger_hash.t
-    -> supply_increase:Currency.Amount.Signed.t
+    -> total_currency:Currency.Amount.t
     -> logger:Logger.t
     -> constraint_constants:Genesis_constants.Constraint_constants.t
     -> protocol_state * consensus_transition
@@ -244,7 +253,7 @@ module type State_hooks = sig
     -> previous_protocol_state:protocol_state
     -> previous_protocol_state_hash:Mina_base.State_hash.t
     -> blockchain_state:blockchain_state
-    -> supply_increase:Currency.Amount.Signed.t
+    -> total_currency:Currency.Amount.t
     -> candidate:protocol_state
     -> logger:Logger.t
     -> protocol_state Or_error.t
@@ -258,7 +267,7 @@ module type State_hooks = sig
     -> prev_state:protocol_state_var
     -> prev_state_hash:Mina_base.State_hash.var
     -> snark_transition_var
-    -> Currency.Amount.Signed.var
+    -> Currency.Amount.var
     -> ([ `Success of Snark_params.Tick.Boolean.var ] * consensus_state_var)
        Snark_params.Tick.Checked.t
 
@@ -275,7 +284,7 @@ module type State_hooks = sig
           -> snarked_ledger_hash:Mina_base.Frozen_ledger_hash.t
           -> coinbase_receiver:Public_key.Compressed.t
           -> supercharge_coinbase:bool
-          -> supply_increase:Currency.Amount.Signed.t
+          -> total_currency:Currency.Amount.t
           -> consensus_state )
          Quickcheck.Generator.t
   end
@@ -317,6 +326,9 @@ module type S = sig
   end
 
   module Genesis_data : sig
+    val genesis_ledger_total_currency :
+      ledger:Mina_ledger.Ledger.t Lazy.t -> Currency.Amount.t
+
     module Hashed : sig
       type t =
         { total_currency : Currency.Amount.t
@@ -485,10 +497,16 @@ module type S = sig
       module Stable : sig
         [@@@no_toplevel_latest_type]
 
-        module V3 : sig
+        module V4 : sig
           type t
 
           val to_latest : t -> t
+        end
+
+        module V3 : sig
+          type t
+
+          val to_latest : t -> V4.t
         end
       end]
 
@@ -591,7 +609,7 @@ module type S = sig
            genesis_ledger:Genesis_data.Hashed.t
         -> genesis_epoch_data:Genesis_data.Hashed.t Genesis_data.Epoch.t
         -> constants:Constants.t
-        -> constraint_constants:Genesis_constants.Constraint_constants.t
+        -> fork:Genesis_constants.Fork_constants.t option
         -> Value.t
 
       val create_genesis_from_transition :
@@ -600,6 +618,7 @@ module type S = sig
         -> genesis_ledger:Genesis_data.Hashed.t
         -> genesis_epoch_data:Genesis_data.Hashed.t Genesis_data.Epoch.t
         -> constraint_constants:Genesis_constants.Constraint_constants.t
+        -> fork:Genesis_constants.Fork_constants.t option
         -> constants:Constants.t
         -> Value.t
 
@@ -608,6 +627,7 @@ module type S = sig
         -> genesis_ledger:Genesis_data.Hashed.t
         -> genesis_epoch_data:Genesis_data.Hashed.t Genesis_data.Epoch.t
         -> constraint_constants:Genesis_constants.Constraint_constants.t
+        -> fork:Genesis_constants.Fork_constants.t option
         -> constants:Constants.t
         -> Value.t
 
@@ -699,7 +719,7 @@ module type S = sig
     module Epoch_data_for_vrf : sig
       [%%versioned:
       module Stable : sig
-        module V3 : sig
+        module V4 : sig
           type t =
             { epoch_ledger : Mina_base.Epoch_ledger.Value.Stable.V1.t
             ; epoch_seed : Mina_base.Epoch_seed.Stable.V1.t
@@ -708,7 +728,7 @@ module type S = sig
             ; global_slot_since_genesis :
                 Mina_numbers.Global_slot_since_genesis.Stable.V1.t
             ; delegatee_table :
-                Mina_base.Account.Stable.V3.t
+                Mina_base.Account.Stable.V4.t
                 Mina_base.Account.Index.Stable.V1.Table.t
                 Public_key.Compressed.Stable.V1.Table.t
             }
@@ -888,9 +908,7 @@ module type S = sig
                              and type consensus_state := Consensus_state.Value.t
                              and type consensus_state_var := Consensus_state.var)
         (Snark_transition : Snark_transition
-                              with type blockchain_state_var :=
-                                Blockchain_state.var
-                               and type consensus_transition_var :=
+                              with type consensus_transition_var :=
                                 Consensus_transition.var) :
       State_hooks
         with type blockchain_state := Blockchain_state.Value.t

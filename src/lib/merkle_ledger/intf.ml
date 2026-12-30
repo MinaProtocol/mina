@@ -114,6 +114,29 @@ module type Account_id = sig
   include Comparable.S with type t := t
 end
 
+module type LOOKUP_KEY_IDS = sig
+  module Key : sig
+    type t [@@deriving sexp]
+
+    module Stable : sig
+      module V1 : sig
+        type t [@@deriving bin_io]
+      end
+    end
+    with type V1.t = t
+  end
+
+  module Token_id : Token_id
+
+  module Account_id : sig
+    type t
+
+    val public_key : t -> Key.t
+
+    val token_id : t -> Token_id.t
+  end
+end
+
 (** The keys under which a database stores its lookup indices, as the payloads
     of generic locations. *)
 module type LOOKUP_KEYS = sig
@@ -137,6 +160,40 @@ module type LOOKUP_KEYS = sig
   val tokens : key -> Bigstring.t
 end
 
+(** An account id with the public key replaced by its hash. *)
+module type Hashed_account_id = sig
+  type key
+
+  type token_id
+
+  type account_id
+
+  module Public_key_hash : sig
+    type t [@@deriving sexp]
+
+    module Stable : sig
+      module V1 : sig
+        type t [@@deriving bin_io]
+      end
+    end
+    with type V1.t = t
+
+    val of_public_key : key -> t
+
+    include Comparable.S with type t := t
+  end
+
+  type t [@@deriving sexp]
+
+  val of_account_id : account_id -> t
+
+  val public_key_hash : t -> Public_key_hash.t
+
+  val token_id : t -> token_id
+
+  include Comparable.S with type t := t
+end
+
 module type Balance = sig
   type t [@@deriving equal]
 
@@ -152,11 +209,15 @@ module type Account = sig
 
   type account_id
 
+  type hashed_account_id
+
   type balance
 
   val token : t -> token_id
 
   val identifier : t -> account_id
+
+  val hashed_identifier : t -> hashed_account_id
 
   val balance : t -> balance
 
@@ -280,12 +341,19 @@ module Inputs = struct
     module Account_id :
       Account_id with type key := Key.t and type token_id := Token_id.t
 
+    module Hashed_account_id :
+      Hashed_account_id
+        with type key := Key.t
+         and type token_id := Token_id.t
+         and type account_id := Account_id.t
+
     module Balance : Balance
 
     module Account :
       Account
         with type token_id := Token_id.t
          and type account_id := Account_id.t
+         and type hashed_account_id := Hashed_account_id.t
          and type balance := Balance.t
 
     module Hash : Hash with type account := Account.t
@@ -302,9 +370,9 @@ module Inputs = struct
 
     module Lookup_keys :
       LOOKUP_KEYS
-        with type key := Key.t
+        with type key := Hashed_account_id.Public_key_hash.t
          and type token_id := Token_id.t
-         and type account_id := Account_id.t
+         and type account_id := Hashed_account_id.t
   end
 end
 
@@ -327,6 +395,8 @@ module Ledger = struct
     type account_id
 
     type account_id_set
+
+    type hashed_account_id
 
     type index = int
 
@@ -402,6 +472,15 @@ module Ledger = struct
 
     val location_of_account_batch :
       t -> account_id list -> (account_id * Location.t option) list
+
+    (** [location_of_account], for a caller that has the hash of the public
+        key. *)
+    val location_of_hashed_account : t -> hashed_account_id -> Location.t option
+
+    val location_of_hashed_account_batch :
+         t
+      -> hashed_account_id list
+      -> (hashed_account_id * Location.t option) list
 
     (** This may return an error if the ledger is full. *)
     val get_or_create_account :
@@ -490,6 +569,8 @@ module Ledger = struct
 
     type account_id_set
 
+    type hashed_account_id
+
     type account
 
     type hash
@@ -509,6 +590,7 @@ module Ledger = struct
          and type token_id_set := token_id_set
          and type account_id := account_id
          and type account_id_set := account_id_set
+         and type hashed_account_id := hashed_account_id
          and type hash := hash
          and type root_hash := hash
          and type account := account

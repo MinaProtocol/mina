@@ -244,15 +244,17 @@ module Json_layout = struct
             ; ("set_timing", Auth_required.to_yojson t.set_timing)
             ]
 
-        let of_permissions (perm : Mina_base.Permissions.t) =
+        let of_permissions (perm : Mina_base.Permissions.Account.t) =
           { edit_state = Auth_required.of_account_perm perm.edit_state
           ; send = Auth_required.of_account_perm perm.send
           ; receive = Auth_required.of_account_perm perm.receive
           ; set_delegate = Auth_required.of_account_perm perm.set_delegate
           ; set_permissions = Auth_required.of_account_perm perm.set_permissions
           ; set_verification_key =
-              (let auth, txn_version = perm.set_verification_key in
-               { auth = Auth_required.of_account_perm auth; txn_version } )
+              { auth = Auth_required.of_account_perm perm.set_verification_key
+              ; txn_version =
+                  snd Mina_base.Permissions.user_default.set_verification_key
+              }
           ; set_token_symbol =
               Auth_required.of_account_perm perm.set_token_symbol
           ; access = Auth_required.of_account_perm perm.access
@@ -300,19 +302,9 @@ module Json_layout = struct
                    Zkapp_account.verification_key, expected string"
         end
 
-        module Zkapp_version = struct
-          type t = Mina_numbers.Zkapp_version.Stable.Latest.t
-          [@@deriving bin_io_unversioned]
-
-          include (
-            Mina_numbers.Zkapp_version :
-              module type of Mina_numbers.Zkapp_version with type t := t )
-        end
-
         type t =
           { app_state : Field.t list
           ; verification_key : Verification_key.t option [@default None]
-          ; zkapp_version : Zkapp_version.t
           ; action_state : Field.t list
           ; last_action_slot : int
           ; proved_state : bool
@@ -329,7 +321,6 @@ module Json_layout = struct
           { app_state = Mina_base.Zkapp_state.V.to_list zkapp.app_state
           ; verification_key =
               Option.map zkapp.verification_key ~f:With_hash.data
-          ; zkapp_version = zkapp.zkapp_version
           ; action_state =
               Pickles_types.Vector.Vector_5.to_list zkapp.action_state
           ; last_action_slot =
@@ -451,6 +442,7 @@ module Json_layout = struct
       ; slots_per_epoch : int option [@default None]
       ; slots_per_sub_window : int option [@default None]
       ; grace_period_slots : int option [@default None]
+      ; block_window_duration_ms : int option [@default None]
       ; genesis_state_timestamp : string option [@default None]
       }
     [@@deriving yojson, fields]
@@ -541,13 +533,12 @@ end
   { "daemon":
       { "txpool_max_size": 1
       , "peer_list_url": "https://www.example.com/peer-list.txt" }
-  , "genesis": { "k": 1, "delta": 1 }
+  , "genesis": { "k": 1, "delta": 1, "block_window_duration_ms": 120000 }
   , "proof":
       { "level": "check"
       , "sub_windows_per_window": 8
       , "ledger_depth": 14
       , "work_delay": 2
-      , "block_window_duration_ms": 120000
       , "transaction_capacity": {"txns_per_second_x10": 2}
       , "coinbase_amount": "200"
       , "supercharged_coinbase_factor": 2
@@ -620,8 +611,19 @@ module Accounts = struct
     let of_account (a : Mina_base.Account.t) : t Or_error.t =
       let open Result.Let_syntax in
       let open Signature_lib in
+      let%bind () =
+        if a.is_staking then Ok ()
+        else
+          Or_error.errorf
+            "account %s is not staking, which the runtime config cannot \
+             represent"
+            (Public_key.Compressed.to_base58_check
+               (Mina_base.Account.public_key a) )
+      in
       return
-        { pk = Public_key.Compressed.to_base58_check a.public_key
+        { pk =
+            Public_key.Compressed.to_base58_check
+              (Mina_base.Account.public_key a)
         ; sk = None
         ; balance = a.balance
         ; delegate =
@@ -675,7 +677,7 @@ module Accounts = struct
               }
       in
       let to_permissions (perms : Permissions.t) =
-        Mina_base.Permissions.Poly.
+        Mina_base.Permissions.Account.Poly.
           { edit_state =
               Json_layout.Accounts.Single.Permissions.Auth_required
               .to_account_perm perms.edit_state
@@ -695,9 +697,8 @@ module Accounts = struct
               Json_layout.Accounts.Single.Permissions.Auth_required
               .to_account_perm perms.set_permissions
           ; set_verification_key =
-              ( Json_layout.Accounts.Single.Permissions.Auth_required
-                .to_account_perm perms.set_verification_key.auth
-              , perms.set_verification_key.txn_version )
+              Json_layout.Accounts.Single.Permissions.Auth_required
+              .to_account_perm perms.set_verification_key.auth
           ; set_zkapp_uri =
               Json_layout.Accounts.Single.Permissions.Auth_required
               .to_account_perm perms.set_zkapp_uri
@@ -725,7 +726,7 @@ module Accounts = struct
         | false, None ->
             failwithf "no permissions set for account %s" a.pk ()
         | true, _ ->
-            Mina_base.Permissions.user_default
+            Mina_base.Permissions.Account.user_default
       in
       let pad_app_state_do app_state =
         if pad_app_state then
@@ -744,7 +745,6 @@ module Accounts = struct
       let mk_zkapp (app : Zkapp_account.t) :
           ( Mina_base.Zkapp_state.Value.t
           , Mina_base.Verification_key_wire.t option
-          , Zkapp_account.Zkapp_version.t
           , Zkapp_account.Field.t
           , Mina_numbers.Global_slot_since_genesis.t
           , bool
@@ -757,7 +757,6 @@ module Accounts = struct
               @@ pad_app_state_do app.app_state
           ; verification_key =
               Option.map ~f:With_hash.(of_data ~hash_data) app.verification_key
-          ; zkapp_version = app.zkapp_version
           ; action_state =
               Pickles_types.Vector.Vector_5.of_list_exn app.action_state
           ; last_action_slot =
@@ -785,7 +784,9 @@ module Accounts = struct
         | true, _ ->
             Mina_base.State_hash.dummy
       in
-      { public_key = Public_key.Compressed.of_base58_check_exn a.pk
+      { public_key =
+          Mina_base.Hashed_public_key.of_public_key
+            (Public_key.Compressed.of_base58_check_exn a.pk)
       ; token_id =
           Mina_base.Token_id.(Option.value_map ~default ~f:of_string a.token)
       ; token_symbol = Option.value ~default:"" a.token_symbol
@@ -794,6 +795,7 @@ module Accounts = struct
       ; receipt_chain_hash
       ; delegate =
           Option.map ~f:Public_key.Compressed.of_base58_check_exn a.delegate
+      ; is_staking = true
       ; voting_for
       ; timing
       ; permissions
@@ -1064,7 +1066,6 @@ module Proof_keys = struct
     ; sub_windows_per_window : int option
     ; ledger_depth : int option
     ; work_delay : int option
-    ; block_window_duration_ms : int option
     ; transaction_capacity : Transaction_capacity.t option
     ; coinbase_amount : Currency.Amount.Stable.Latest.t option
     ; supercharged_coinbase_factor : int option
@@ -1074,13 +1075,12 @@ module Proof_keys = struct
   [@@deriving bin_io_unversioned, yojson]
 
   let make ?level ?sub_windows_per_window ?ledger_depth ?work_delay
-      ?block_window_duration_ms ?transaction_capacity ?coinbase_amount
-      ?supercharged_coinbase_factor ?account_creation_fee ?fork () =
+      ?transaction_capacity ?coinbase_amount ?supercharged_coinbase_factor
+      ?account_creation_fee ?fork () =
     { level
     ; sub_windows_per_window
     ; ledger_depth
     ; work_delay
-    ; block_window_duration_ms
     ; transaction_capacity
     ; coinbase_amount
     ; supercharged_coinbase_factor
@@ -1093,7 +1093,6 @@ module Proof_keys = struct
       ; sub_windows_per_window
       ; ledger_depth
       ; work_delay
-      ; block_window_duration_ms
       ; transaction_capacity
       ; coinbase_amount
       ; supercharged_coinbase_factor
@@ -1104,7 +1103,7 @@ module Proof_keys = struct
     ; sub_windows_per_window
     ; ledger_depth
     ; work_delay
-    ; block_window_duration_ms
+    ; block_window_duration_ms = None
     ; transaction_capacity =
         Option.map ~f:Transaction_capacity.to_json_layout transaction_capacity
     ; coinbase_amount
@@ -1126,6 +1125,17 @@ module Proof_keys = struct
       ; fork
       } =
     let open Result.Let_syntax in
+    let%bind () =
+      match block_window_duration_ms with
+      | None ->
+          Ok ()
+      | Some _ ->
+          Error
+            "Runtime_config.Proof_keys.of_json_layout: \
+             proof.block_window_duration_ms must be read as part of a whole \
+             runtime config, which moves it to \
+             genesis.block_window_duration_ms"
+    in
     let%map level = result_opt ~f:Level.of_json_layout level
     and transaction_capacity =
       result_opt ~f:Transaction_capacity.of_json_layout transaction_capacity
@@ -1134,7 +1144,6 @@ module Proof_keys = struct
     ; sub_windows_per_window
     ; ledger_depth
     ; work_delay
-    ; block_window_duration_ms
     ; transaction_capacity
     ; coinbase_amount
     ; supercharged_coinbase_factor
@@ -1154,9 +1163,6 @@ module Proof_keys = struct
           t2.sub_windows_per_window
     ; ledger_depth = opt_fallthrough ~default:t1.ledger_depth t2.ledger_depth
     ; work_delay = opt_fallthrough ~default:t1.work_delay t2.work_delay
-    ; block_window_duration_ms =
-        opt_fallthrough ~default:t1.block_window_duration_ms
-          t2.block_window_duration_ms
     ; transaction_capacity =
         opt_fallthrough ~default:t1.transaction_capacity t2.transaction_capacity
     ; coinbase_amount =
@@ -1175,7 +1181,6 @@ module Proof_keys = struct
     let%bind sub_windows_per_window = Int.gen_incl 0 1000 in
     let%bind ledger_depth = Int.gen_incl 0 64 in
     let%bind work_delay = Int.gen_incl 0 1000 in
-    let%bind block_window_duration_ms = Int.gen_incl 1_000 360_000 in
     let%bind transaction_capacity = Transaction_capacity.gen in
     let%bind coinbase_amount =
       Currency.Amount.(gen_incl zero (of_mina_int_exn 1))
@@ -1192,7 +1197,6 @@ module Proof_keys = struct
     ; sub_windows_per_window = Some sub_windows_per_window
     ; ledger_depth = Some ledger_depth
     ; work_delay = Some work_delay
-    ; block_window_duration_ms = Some block_window_duration_ms
     ; transaction_capacity = Some transaction_capacity
     ; coinbase_amount = Some coinbase_amount
     ; supercharged_coinbase_factor = Some supercharged_coinbase_factor
@@ -1210,6 +1214,7 @@ module Genesis = struct
     ; slots_per_epoch : int option
     ; slots_per_sub_window : int option
     ; grace_period_slots : int option
+    ; block_window_duration_ms : int option
     ; genesis_state_timestamp : string option
     }
   [@@deriving bin_io_unversioned]
@@ -1233,6 +1238,9 @@ module Genesis = struct
         opt_fallthrough ~default:t1.slots_per_sub_window t2.slots_per_sub_window
     ; grace_period_slots =
         opt_fallthrough ~default:t1.grace_period_slots t2.grace_period_slots
+    ; block_window_duration_ms =
+        opt_fallthrough ~default:t1.block_window_duration_ms
+          t2.block_window_duration_ms
     ; genesis_state_timestamp =
         opt_fallthrough ~default:t1.genesis_state_timestamp
           t2.genesis_state_timestamp
@@ -1250,6 +1258,7 @@ module Genesis = struct
         ; Quickcheck.Generator.map ~f:Option.some @@ Int.gen_incl 0 1000
         ]
     in
+    let%bind block_window_duration_ms = Int.gen_incl 1_000 360_000 in
     let%map genesis_state_timestamp =
       Time.(gen_incl epoch (of_string "2050-01-01 00:00:00Z"))
       |> Quickcheck.Generator.map ~f:Time.to_string
@@ -1259,6 +1268,7 @@ module Genesis = struct
     ; slots_per_epoch = Some slots_per_epoch
     ; slots_per_sub_window = Some slots_per_sub_window
     ; grace_period_slots
+    ; block_window_duration_ms = Some block_window_duration_ms
     ; genesis_state_timestamp = Some genesis_state_timestamp
     }
 end
@@ -1467,8 +1477,61 @@ let to_json_layout { daemon; genesis; proof; ledger; epoch_data } =
   ; epoch_data = Option.map ~f:Epoch_data.to_json_layout epoch_data
   }
 
-let of_json_layout { Json_layout.daemon; genesis; proof; ledger; epoch_data } =
+let move_legacy_block_window_duration_ms (layout : Json_layout.t) :
+    (Json_layout.t, string) Result.t =
+  match
+    Option.bind layout.proof ~f:(fun proof -> proof.block_window_duration_ms)
+  with
+  | None ->
+      Ok layout
+  | Some block_window_duration_ms -> (
+      let genesis =
+        Option.value layout.genesis
+          ~default:
+            { k = None
+            ; delta = None
+            ; slots_per_epoch = None
+            ; slots_per_sub_window = None
+            ; grace_period_slots = None
+            ; block_window_duration_ms = None
+            ; genesis_state_timestamp = None
+            }
+      in
+      match genesis.block_window_duration_ms with
+      | Some _ ->
+          Error
+            "The configuration sets both proof.block_window_duration_ms and \
+             genesis.block_window_duration_ms. proof.block_window_duration_ms \
+             is deprecated; remove it."
+      | None ->
+          Ok
+            { layout with
+              genesis =
+                Some
+                  { genesis with
+                    block_window_duration_ms = Some block_window_duration_ms
+                  }
+            ; proof =
+                Option.map layout.proof ~f:(fun proof ->
+                    { proof with block_window_duration_ms = None } )
+            } )
+
+let sets_legacy_block_window_duration_ms (json : Yojson.Safe.t) =
+  match json with
+  | `Assoc fields -> (
+      match List.Assoc.find fields ~equal:String.equal "proof" with
+      | Some (`Assoc proof) ->
+          List.Assoc.mem proof ~equal:String.equal "block_window_duration_ms"
+      | _ ->
+          false )
+  | _ ->
+      false
+
+let of_json_layout layout =
   let open Result.Let_syntax in
+  let%bind { Json_layout.daemon; genesis; proof; ledger; epoch_data } =
+    move_legacy_block_window_duration_ms layout
+  in
   let%map daemon = result_opt ~f:Daemon.of_json_layout daemon
   and genesis = result_opt ~f:Genesis.of_json_layout genesis
   and proof = result_opt ~f:Proof_keys.of_json_layout proof
@@ -1648,6 +1711,7 @@ let make_fork_config ~staged_ledger ~genesis_state_timestamp
       ; slots_per_epoch = None
       ; slots_per_sub_window = None
       ; grace_period_slots = None
+      ; block_window_duration_ms = None
       }
       (* add_genesis_winner must be set to false, because this
          config effectively creates a continuation of the current
@@ -1717,6 +1781,7 @@ let make_automatic_fork_config ~genesis_state_timestamp ~genesis_ledger_config
       ; slots_per_epoch = None
       ; slots_per_sub_window = None
       ; grace_period_slots = None
+      ; block_window_duration_ms = None
       }
   in
   let global_slot_since_genesis =

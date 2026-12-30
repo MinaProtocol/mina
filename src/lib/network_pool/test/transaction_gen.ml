@@ -66,7 +66,7 @@ let gen_amount : (uint64, Account.t) Stateful_gen.t =
   Amount.to_uint64 amt
 
 let accounts_map accounts =
-  List.map accounts ~f:Account.(fun a -> (a.public_key, a))
+  List.map accounts ~f:Account.(fun a -> (public_key a, a))
   |> Public_key.Compressed.Map.of_alist_exn
 
 let with_accounts ~f ~account_map ~init txns =
@@ -118,7 +118,7 @@ let rec gen_txns_from_single_sender_to receiver_public_key =
               { common =
                   Common.Poly.
                     { fee = txn_fee
-                    ; fee_payer_pk = sender.public_key
+                    ; fee_payer_pk = Account.public_key sender
                     ; nonce = sender.nonce
                     ; valid_until = Global_slot_since_genesis.max_value
                     ; memo = Signed_command_memo.dummy
@@ -128,7 +128,9 @@ let rec gen_txns_from_single_sender_to receiver_public_key =
                     Payment_payload.Poly.
                       { receiver_pk = receiver_public_key; amount = txn_amt }
               }
-        ; signer = Option.value_exn @@ Public_key.decompress sender.public_key
+        ; signer =
+            Option.value_exn
+            @@ Public_key.decompress (Account.public_key sender)
         ; signature = Signature.dummy
         }
     in

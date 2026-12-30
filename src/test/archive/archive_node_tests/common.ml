@@ -9,13 +9,15 @@ open Mina_automation
   that target state hash. It verifies that the output ledger's target epoch
   ledgers state hash matches the latest state hash from the database.
 
-  @param replayer_input_file_path Path to the replayer input configuration file
+  The blocks get current ledger hashes first, see [Released_fixture].
+
+  @param network_data The released archive data that the archive holds
   @param archive_uri URI connection string for the archive database
   @param output Output directory path where the ledger will be written
   @return Unit deferred that completes when assertion passes *)
-let assert_replayer_run_against_last_block ~replayer_input_file_path archive_uri
-    output =
+let assert_replayer_run_against_last_block ~network_data archive_uri output =
   let connection = Psql.Conn_str archive_uri in
+  let%bind () = Released_fixture.patch_db ~connection network_data in
   let%bind latest_state_hash =
     Psql.run_command ~connection
       "SELECT state_hash FROM blocks ORDER BY id DESC LIMIT 1"
@@ -31,7 +33,8 @@ let assert_replayer_run_against_last_block ~replayer_input_file_path archive_uri
   let output_ledger = output ^/ "output_ledger.json" in
   let replayer = Replayer.default in
   let%map replayer_output =
-    Replayer.run replayer ~archive_uri ~input_config:replayer_input_file_path
+    Replayer.run replayer ~archive_uri
+      ~input_config:(Network_data.replayer_input_file_path network_data)
       ~target_state_hash:latest_state_hash ~interval_checkpoint:10
       ~output_ledger ()
   in
