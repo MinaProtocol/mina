@@ -107,19 +107,9 @@ module Json = struct
     { max_per_row : int; max_joint_size : int; features : lookup_features }
   [@@deriving to_yojson]
 
-  type 't lookup_selectors =
-        't Kimchi_types.VerifierIndex.Lookup.lookup_selectors =
-    { lookup : 't option
-    ; xor : 't option
-    ; range_check : 't option
-    ; ffmul : 't option
-    }
-  [@@deriving to_yojson]
-
   type 'poly_comm lookup = 'poly_comm Kimchi_types.VerifierIndex.Lookup.t =
     { joint_lookup_used : bool
     ; lookup_table : 'poly_comm array
-    ; lookup_selectors : 'poly_comm lookup_selectors
     ; table_ids : 'poly_comm option
     ; lookup_info : lookup_info
     ; runtime_tables_selector : 'poly_comm option
@@ -146,6 +136,7 @@ module Json = struct
     ; foreign_field_add_comm : 'poly_comm option [@default None]
     ; foreign_field_mul_comm : 'poly_comm option [@default None]
     ; rot_comm : 'poly_comm option [@default None]
+    ; lookup_gate_comm : 'poly_comm option [@default None]
     }
   [@@deriving to_yojson]
 

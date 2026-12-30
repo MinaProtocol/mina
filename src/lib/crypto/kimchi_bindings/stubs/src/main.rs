@@ -24,8 +24,8 @@ use kimchi_stubs::{
     pasta_fq_plonk_proof::*,
     pasta_fq_plonk_verifier_index::*,
     plonk_verifier_index::{
-        CamlLookupInfo, CamlLookupSelectors, CamlLookupVerifierIndex, CamlLookupsUsed,
-        CamlPlonkDomain, CamlPlonkVerificationEvals, CamlPlonkVerifierIndex,
+        CamlLookupInfo, CamlLookupVerifierIndex, CamlLookupsUsed, CamlPlonkDomain,
+        CamlPlonkVerificationEvals, CamlPlonkVerifierIndex,
     },
     projective::{pallas::*, vesta::*},
     srs::{fp::*, fq::*},
@@ -138,7 +138,6 @@ fn generate_types_bindings(mut w: impl std::io::Write, env: &mut Env) {
         decl_module!(w, env, "Lookup", {
             decl_type!(w, env, CamlLookupsUsed => "lookups_used");
             decl_type!(w, env, CamlLookupInfo => "lookup_info");
-            decl_type!(w, env, CamlLookupSelectors<T1> => "lookup_selectors");
             decl_type!(w, env, CamlLookupVerifierIndex<T1> => "t");
         });
         decl_type!(w, env, CamlPlonkDomain<T1> => "domain");

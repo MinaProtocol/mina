@@ -229,6 +229,7 @@ let wrap_main
                 ; foreign_field_add_comm
                 ; foreign_field_mul_comm
                 ; rot_comm
+                ; lookup_gate_comm
                 ; lookup_table_comm =
                     [ lookup_table_comm0
                     ; lookup_table_comm1
@@ -238,10 +239,6 @@ let wrap_main
                 ; lookup_table_ids =
                     _ (* Unconstrained, doesn't affect the flags. *)
                 ; runtime_tables_selector
-                ; lookup_selector_lookup
-                ; lookup_selector_xor
-                ; lookup_selector_range_check
-                ; lookup_selector_ffmul
                 } =
               step_plonk_index
             in
@@ -259,8 +256,8 @@ let wrap_main
                 ; table_width_3
                 ; lookups_per_row_3
                 ; lookups_per_row_4
-                ; lookup_pattern_xor
-                ; lookup_pattern_range_check
+                ; lookup_pattern_xor = _
+                ; lookup_pattern_range_check = _
                 } =
               Plonk_checks.expand_feature_flags
                 ( module struct
@@ -287,16 +284,12 @@ let wrap_main
             assert_consistent foreign_field_add_comm foreign_field_add ;
             assert_consistent foreign_field_mul_comm foreign_field_mul ;
             assert_consistent rot_comm rot ;
+            assert_consistent lookup_gate_comm lookup ;
             assert_consistent lookup_table_comm0 table_width_at_least_1 ;
             assert_consistent lookup_table_comm1 table_width_at_least_2 ;
             assert_consistent lookup_table_comm2 table_width_3 ;
             assert_consistent lookup_table_comm3 (lazy Boolean.false_) ;
-            assert_consistent runtime_tables_selector runtime_tables ;
-            assert_consistent lookup_selector_lookup lookup ;
-            assert_consistent lookup_selector_xor lookup_pattern_xor ;
-            assert_consistent lookup_selector_range_check
-              lookup_pattern_range_check ;
-            assert_consistent lookup_selector_ffmul foreign_field_mul
+            assert_consistent runtime_tables_selector runtime_tables
           in
           let prev_step_accs =
             with_label __LOC__ (fun () ->

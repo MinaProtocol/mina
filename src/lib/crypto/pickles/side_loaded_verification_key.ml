@@ -212,6 +212,7 @@ module Stable = struct
                    ; foreign_field_add_comm = None
                    ; foreign_field_mul_comm = None
                    ; rot_comm = None
+                   ; lookup_gate_comm = None
                    } )
               ; shifts = Common.tock_shifts ~log2_size
               ; lookup_index = None
@@ -321,6 +322,7 @@ let dummy_wrap_vk :
               ; foreign_field_add_comm = None
               ; foreign_field_mul_comm = None
               ; rot_comm = None
+              ; lookup_gate_comm = None
               } )
          ; shifts = Common.tock_shifts ~log2_size
          ; lookup_index = None

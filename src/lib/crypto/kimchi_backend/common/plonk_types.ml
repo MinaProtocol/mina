@@ -503,15 +503,12 @@ module Evals = struct
         ; foreign_field_mul_selector : 'a option
         ; xor_selector : 'a option
         ; rot_selector : 'a option
+        ; lookup_gate_selector : 'a option
         ; lookup_aggregation : 'a option
         ; lookup_table : 'a option
         ; lookup_sorted : 'a option Lookup_sorted_vec.Stable.V1.t
         ; runtime_lookup_table : 'a option
         ; runtime_lookup_table_selector : 'a option
-        ; xor_lookup_selector : 'a option
-        ; lookup_gate_lookup_selector : 'a option
-        ; range_check_lookup_selector : 'a option
-        ; foreign_field_mul_lookup_selector : 'a option
         }
       [@@deriving fields, sexp, compare, yojson, hash, equal, hlist]
     end
@@ -535,15 +532,12 @@ module Evals = struct
       ; foreign_field_mul_selector
       ; xor_selector
       ; rot_selector
+      ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
       ; lookup_sorted
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
-      ; xor_lookup_selector
-      ; lookup_gate_lookup_selector
-      ; range_check_lookup_selector
-      ; foreign_field_mul_lookup_selector
       } =
     let enable_if x flag = Bool.(Option.is_some x = flag) in
     let range_check_lookup = f.range_check0 || f.range_check1 || f.rot in
@@ -559,6 +553,7 @@ module Evals = struct
        ; enable_if foreign_field_mul_selector f.foreign_field_mul
        ; enable_if xor_selector f.xor
        ; enable_if rot_selector f.rot
+       ; enable_if lookup_gate_selector f.lookup
        ; enable_if lookup_aggregation lookups_per_row_2
        ; enable_if lookup_table lookups_per_row_2
        ; Plonkish_prelude.Vector.foldi lookup_sorted ~init:true
@@ -578,10 +573,6 @@ module Evals = struct
              acc && enable_if x flag )
        ; enable_if runtime_lookup_table f.runtime_tables
        ; enable_if runtime_lookup_table_selector f.runtime_tables
-       ; enable_if xor_lookup_selector f.xor
-       ; enable_if lookup_gate_lookup_selector f.lookup
-       ; enable_if range_check_lookup_selector range_check_lookup
-       ; enable_if foreign_field_mul_lookup_selector f.foreign_field_mul
       |]
 
   let to_absorption_sequence
@@ -601,15 +592,12 @@ module Evals = struct
       ; foreign_field_mul_selector
       ; xor_selector
       ; rot_selector
+      ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
       ; lookup_sorted
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
-      ; xor_lookup_selector
-      ; lookup_gate_lookup_selector
-      ; range_check_lookup_selector
-      ; foreign_field_mul_lookup_selector
       } : _ list =
     let always_present =
       [ z
@@ -632,19 +620,14 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
         ]
     in
     let lookup_final_terms =
       List.filter_map ~f:Fn.id
-        [ runtime_lookup_table
-        ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
-        ]
+        [ runtime_lookup_table; runtime_lookup_table_selector ]
     in
     always_present @ optional_gates
     @ List.filter_map ~f:Fn.id (Plonkish_prelude.Vector.to_list lookup_sorted)
@@ -668,15 +651,12 @@ module Evals = struct
       ; foreign_field_mul_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; xor_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; rot_selector : ('f, 'bool) Plonkish_prelude.Opt.t
+      ; lookup_gate_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_aggregation : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; lookup_sorted : ('f, 'bool) Plonkish_prelude.Opt.t Lookup_sorted_vec.t
       ; runtime_lookup_table : ('f, 'bool) Plonkish_prelude.Opt.t
       ; runtime_lookup_table_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; xor_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; lookup_gate_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; range_check_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
-      ; foreign_field_mul_lookup_selector : ('f, 'bool) Plonkish_prelude.Opt.t
       }
     [@@deriving hlist, fields]
 
@@ -697,15 +677,12 @@ module Evals = struct
          ; foreign_field_mul_selector
          ; xor_selector
          ; rot_selector
+         ; lookup_gate_selector
          ; lookup_aggregation
          ; lookup_table
          ; lookup_sorted
          ; runtime_lookup_table
          ; runtime_lookup_table_selector
-         ; xor_lookup_selector
-         ; lookup_gate_lookup_selector
-         ; range_check_lookup_selector
-         ; foreign_field_mul_lookup_selector
          } :
           (a, bool) t ) ~(f : a -> b) : (b, bool) t =
       { w = Plonkish_prelude.Vector.map w ~f
@@ -728,6 +705,7 @@ module Evals = struct
           Plonkish_prelude.Opt.map ~f foreign_field_mul_selector
       ; xor_selector = Plonkish_prelude.Opt.map ~f xor_selector
       ; rot_selector = Plonkish_prelude.Opt.map ~f rot_selector
+      ; lookup_gate_selector = Plonkish_prelude.Opt.map ~f lookup_gate_selector
       ; lookup_aggregation = Plonkish_prelude.Opt.map ~f lookup_aggregation
       ; lookup_table = Plonkish_prelude.Opt.map ~f lookup_table
       ; lookup_sorted =
@@ -737,13 +715,6 @@ module Evals = struct
       ; runtime_lookup_table = Plonkish_prelude.Opt.map ~f runtime_lookup_table
       ; runtime_lookup_table_selector =
           Plonkish_prelude.Opt.map ~f runtime_lookup_table_selector
-      ; xor_lookup_selector = Plonkish_prelude.Opt.map ~f xor_lookup_selector
-      ; lookup_gate_lookup_selector =
-          Plonkish_prelude.Opt.map ~f lookup_gate_lookup_selector
-      ; range_check_lookup_selector =
-          Plonkish_prelude.Opt.map ~f range_check_lookup_selector
-      ; foreign_field_mul_lookup_selector =
-          Plonkish_prelude.Opt.map ~f foreign_field_mul_lookup_selector
       }
 
     let to_list
@@ -763,15 +734,12 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
         ; lookup_sorted
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
         } =
       let always_present =
         List.map ~f:Plonkish_prelude.Opt.just
@@ -794,6 +762,7 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ]
       in
       always_present @ optional_gates
@@ -802,10 +771,6 @@ module Evals = struct
         ; lookup_table
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
         ]
 
     let to_absorption_sequence
@@ -825,15 +790,12 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
         ; lookup_sorted
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
         } : _ Plonkish_prelude.Opt.Early_stop_sequence.t =
       let always_present =
         [ z
@@ -855,6 +817,7 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
         ]
@@ -863,13 +826,7 @@ module Evals = struct
       List.map ~f:Plonkish_prelude.Opt.just always_present
       @ optional_gates
       @ Plonkish_prelude.Vector.to_list lookup_sorted
-      @ [ runtime_lookup_table
-        ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
-        ]
+      @ [ runtime_lookup_table; runtime_lookup_table_selector ]
 
     (* NB: Equivalent checks are done out-of-circuit above. *)
     let validate_feature_flags ~true_ ~false_ ~or_:( ||| ) ~assert_equal
@@ -890,15 +847,12 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ; lookup_aggregation
         ; lookup_table
         ; lookup_sorted
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
         } =
       let opt_flag = function
         | Plonkish_prelude.Opt.Just _ ->
@@ -921,6 +875,7 @@ module Evals = struct
       enable_if foreign_field_mul_selector f.foreign_field_mul ;
       enable_if xor_selector f.xor ;
       enable_if rot_selector f.rot ;
+      enable_if lookup_gate_selector f.lookup ;
       enable_if lookup_aggregation lookups_per_row_2 ;
       enable_if lookup_table lookups_per_row_2 ;
       Plonkish_prelude.Vector.iteri lookup_sorted ~f:(fun i x ->
@@ -938,11 +893,7 @@ module Evals = struct
           in
           enable_if x flag ) ;
       enable_if runtime_lookup_table f.runtime_tables ;
-      enable_if runtime_lookup_table_selector f.runtime_tables ;
-      enable_if xor_lookup_selector f.xor ;
-      enable_if lookup_gate_lookup_selector f.lookup ;
-      enable_if range_check_lookup_selector range_check_lookup ;
-      enable_if foreign_field_mul_lookup_selector f.foreign_field_mul
+      enable_if runtime_lookup_table_selector f.runtime_tables
   end
 
   let to_in_circuit (type bool a)
@@ -962,15 +913,12 @@ module Evals = struct
        ; foreign_field_mul_selector
        ; xor_selector
        ; rot_selector
+       ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
        ; lookup_sorted
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
-       ; xor_lookup_selector
-       ; lookup_gate_lookup_selector
-       ; range_check_lookup_selector
-       ; foreign_field_mul_lookup_selector
        } :
         a t ) : (a, bool) In_circuit.t =
     { w
@@ -993,6 +941,7 @@ module Evals = struct
         Plonkish_prelude.Opt.of_option foreign_field_mul_selector
     ; xor_selector = Plonkish_prelude.Opt.of_option xor_selector
     ; rot_selector = Plonkish_prelude.Opt.of_option rot_selector
+    ; lookup_gate_selector = Plonkish_prelude.Opt.of_option lookup_gate_selector
     ; lookup_aggregation = Plonkish_prelude.Opt.of_option lookup_aggregation
     ; lookup_table = Plonkish_prelude.Opt.of_option lookup_table
     ; lookup_sorted =
@@ -1001,13 +950,6 @@ module Evals = struct
     ; runtime_lookup_table = Plonkish_prelude.Opt.of_option runtime_lookup_table
     ; runtime_lookup_table_selector =
         Plonkish_prelude.Opt.of_option runtime_lookup_table_selector
-    ; xor_lookup_selector = Plonkish_prelude.Opt.of_option xor_lookup_selector
-    ; lookup_gate_lookup_selector =
-        Plonkish_prelude.Opt.of_option lookup_gate_lookup_selector
-    ; range_check_lookup_selector =
-        Plonkish_prelude.Opt.of_option range_check_lookup_selector
-    ; foreign_field_mul_lookup_selector =
-        Plonkish_prelude.Opt.of_option foreign_field_mul_lookup_selector
     }
 
   let map (type a b)
@@ -1027,15 +969,12 @@ module Evals = struct
        ; foreign_field_mul_selector
        ; xor_selector
        ; rot_selector
+       ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
        ; lookup_sorted
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
-       ; xor_lookup_selector
-       ; lookup_gate_lookup_selector
-       ; range_check_lookup_selector
-       ; foreign_field_mul_lookup_selector
        } :
         a t ) ~(f : a -> b) : b t =
     { w = Plonkish_prelude.Vector.map w ~f
@@ -1054,6 +993,7 @@ module Evals = struct
     ; foreign_field_mul_selector = Option.map ~f foreign_field_mul_selector
     ; xor_selector = Option.map ~f xor_selector
     ; rot_selector = Option.map ~f rot_selector
+    ; lookup_gate_selector = Option.map ~f lookup_gate_selector
     ; lookup_aggregation = Option.map ~f lookup_aggregation
     ; lookup_table = Option.map ~f lookup_table
     ; lookup_sorted =
@@ -1061,11 +1001,6 @@ module Evals = struct
     ; runtime_lookup_table = Option.map ~f runtime_lookup_table
     ; runtime_lookup_table_selector =
         Option.map ~f runtime_lookup_table_selector
-    ; xor_lookup_selector = Option.map ~f xor_lookup_selector
-    ; lookup_gate_lookup_selector = Option.map ~f lookup_gate_lookup_selector
-    ; range_check_lookup_selector = Option.map ~f range_check_lookup_selector
-    ; foreign_field_mul_lookup_selector =
-        Option.map ~f foreign_field_mul_lookup_selector
     }
 
   let map2 (type a b c) (t1 : a t) (t2 : b t) ~(f : a -> b -> c) : c t =
@@ -1094,6 +1029,8 @@ module Evals = struct
           t2.foreign_field_mul_selector
     ; xor_selector = Option.map2 ~f t1.xor_selector t2.xor_selector
     ; rot_selector = Option.map2 ~f t1.rot_selector t2.rot_selector
+    ; lookup_gate_selector =
+        Option.map2 ~f t1.lookup_gate_selector t2.lookup_gate_selector
     ; lookup_aggregation =
         Option.map2 ~f t1.lookup_aggregation t2.lookup_aggregation
     ; lookup_table = Option.map2 ~f t1.lookup_table t2.lookup_table
@@ -1105,17 +1042,6 @@ module Evals = struct
     ; runtime_lookup_table_selector =
         Option.map2 ~f t1.runtime_lookup_table_selector
           t2.runtime_lookup_table_selector
-    ; xor_lookup_selector =
-        Option.map2 ~f t1.xor_lookup_selector t2.xor_lookup_selector
-    ; lookup_gate_lookup_selector =
-        Option.map2 ~f t1.lookup_gate_lookup_selector
-          t2.lookup_gate_lookup_selector
-    ; range_check_lookup_selector =
-        Option.map2 ~f t1.range_check_lookup_selector
-          t2.range_check_lookup_selector
-    ; foreign_field_mul_lookup_selector =
-        Option.map2 ~f t1.foreign_field_mul_lookup_selector
-          t2.foreign_field_mul_lookup_selector
     }
 
   (*
@@ -1160,15 +1086,12 @@ module Evals = struct
       ; foreign_field_mul_selector
       ; xor_selector
       ; rot_selector
+      ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
       ; lookup_sorted
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
-      ; xor_lookup_selector
-      ; lookup_gate_lookup_selector
-      ; range_check_lookup_selector
-      ; foreign_field_mul_lookup_selector
       } =
     let always_present =
       [ z
@@ -1191,6 +1114,7 @@ module Evals = struct
         ; foreign_field_mul_selector
         ; xor_selector
         ; rot_selector
+        ; lookup_gate_selector
         ]
     in
     always_present @ optional_gates
@@ -1200,10 +1124,6 @@ module Evals = struct
         ; lookup_table
         ; runtime_lookup_table
         ; runtime_lookup_table_selector
-        ; xor_lookup_selector
-        ; lookup_gate_lookup_selector
-        ; range_check_lookup_selector
-        ; foreign_field_mul_lookup_selector
         ]
 
   let typ (type a_var a) ~dummy e
@@ -1241,15 +1161,12 @@ module Evals = struct
       ; opt feature_flags.foreign_field_mul
       ; opt feature_flags.xor
       ; opt feature_flags.rot
+      ; opt feature_flags.lookup
       ; opt uses_lookups
       ; opt uses_lookups
       ; lookup_sorted
       ; opt feature_flags.runtime_tables
       ; opt feature_flags.runtime_tables
-      ; opt feature_flags.lookup_pattern_xor
-      ; opt feature_flags.lookup
-      ; opt feature_flags.lookup_pattern_range_check
-      ; opt feature_flags.foreign_field_mul
       ]
       ~var_to_hlist:In_circuit.to_hlist ~var_of_hlist:In_circuit.of_hlist
       ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist
@@ -1289,15 +1206,12 @@ module Evals = struct
       ; opt feature_flags.foreign_field_mul
       ; opt feature_flags.xor
       ; opt feature_flags.rot
+      ; opt feature_flags.lookup
       ; opt uses_lookups
       ; opt uses_lookups
       ; lookup_sorted
       ; opt feature_flags.runtime_tables
       ; opt feature_flags.runtime_tables
-      ; opt feature_flags.lookup_pattern_xor
-      ; opt feature_flags.lookup
-      ; opt feature_flags.lookup_pattern_range_check
-      ; opt feature_flags.foreign_field_mul
       ]
       ~var_to_hlist:In_circuit.to_hlist ~var_of_hlist:In_circuit.of_hlist
       ~value_to_hlist:to_hlist ~value_of_hlist:of_hlist

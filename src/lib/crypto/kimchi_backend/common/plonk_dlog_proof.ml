@@ -294,15 +294,12 @@ module Make (Inputs : Inputs_intf) = struct
        ; foreign_field_mul_selector
        ; xor_selector
        ; rot_selector
+       ; lookup_gate_selector
        ; lookup_aggregation
        ; lookup_table
        ; lookup_sorted
        ; runtime_lookup_table
        ; runtime_lookup_table_selector
-       ; xor_lookup_selector
-       ; lookup_gate_lookup_selector
-       ; range_check_lookup_selector
-       ; foreign_field_mul_lookup_selector
        } :
         Evaluations_backend.t ) : _ Plonk_types.Evals.t =
     { w = tuple15_to_vec w
@@ -321,6 +318,7 @@ module Make (Inputs : Inputs_intf) = struct
     ; foreign_field_mul_selector
     ; xor_selector
     ; rot_selector
+    ; lookup_gate_selector
     ; lookup_aggregation
     ; lookup_table
     ; lookup_sorted =
@@ -328,10 +326,6 @@ module Make (Inputs : Inputs_intf) = struct
             Option.try_with_join (fun () -> lookup_sorted.(i)) )
     ; runtime_lookup_table
     ; runtime_lookup_table_selector
-    ; xor_lookup_selector
-    ; lookup_gate_lookup_selector
-    ; range_check_lookup_selector
-    ; foreign_field_mul_lookup_selector
     }
 
   let evals_to_tuple ({ zeta; zeta_omega } : _ Kimchi_types.point_evaluations) =
@@ -398,15 +392,12 @@ module Make (Inputs : Inputs_intf) = struct
       ; foreign_field_mul_selector
       ; xor_selector
       ; rot_selector
+      ; lookup_gate_selector
       ; lookup_aggregation
       ; lookup_table
       ; lookup_sorted
       ; runtime_lookup_table
       ; runtime_lookup_table_selector
-      ; xor_lookup_selector
-      ; lookup_gate_lookup_selector
-      ; range_check_lookup_selector
-      ; foreign_field_mul_lookup_selector
       } : Evaluations_backend.t =
     { w = tuple15_of_vec w
     ; coefficients = tuple15_of_vec coefficients
@@ -424,15 +415,12 @@ module Make (Inputs : Inputs_intf) = struct
     ; foreign_field_mul_selector
     ; xor_selector
     ; rot_selector
+    ; lookup_gate_selector
     ; lookup_aggregation
     ; lookup_table
     ; lookup_sorted = Vector.to_array lookup_sorted
     ; runtime_lookup_table
     ; runtime_lookup_table_selector
-    ; xor_lookup_selector
-    ; lookup_gate_lookup_selector
-    ; range_check_lookup_selector
-    ; foreign_field_mul_lookup_selector
     }
 
   let vec_to_array (type t elt)

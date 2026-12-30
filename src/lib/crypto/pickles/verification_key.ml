@@ -5,15 +5,6 @@ open Kimchi_pasta.Pasta
 
 module Verifier_index_json = struct
   module Lookup = struct
-    type 't lookup_selectors =
-          't Kimchi_types.VerifierIndex.Lookup.lookup_selectors =
-      { lookup : 't option
-      ; xor : 't option
-      ; range_check : 't option
-      ; ffmul : 't option
-      }
-    [@@deriving yojson]
-
     type lookup_pattern = Kimchi_types.lookup_pattern =
       | Xor
       | Lookup
@@ -43,7 +34,6 @@ module Verifier_index_json = struct
     type 'polyComm t = 'polyComm Kimchi_types.VerifierIndex.Lookup.t =
       { joint_lookup_used : bool
       ; lookup_table : 'polyComm array
-      ; lookup_selectors : 'polyComm lookup_selectors
       ; table_ids : 'polyComm option
       ; lookup_info : lookup_info
       ; runtime_tables_selector : 'polyComm option
@@ -71,6 +61,7 @@ module Verifier_index_json = struct
     ; foreign_field_add_comm : 'polyComm option
     ; foreign_field_mul_comm : 'polyComm option
     ; rot_comm : 'polyComm option
+    ; lookup_gate_comm : 'polyComm option
     }
   [@@deriving yojson]
 
@@ -194,6 +185,7 @@ module Stable = struct
              ; foreign_field_add_comm = None
              ; foreign_field_mul_comm = None
              ; rot_comm = None
+             ; lookup_gate_comm = None
              } )
         ; shifts = Common.tock_shifts ~log2_size
         ; lookup_index = None
@@ -250,13 +242,10 @@ let dummy_step_commitments g =
   ; foreign_field_add_comm = None
   ; foreign_field_mul_comm = None
   ; rot_comm = None
+  ; lookup_gate_comm = None
   ; lookup_table_comm = Vector.init Lookup_sorted_minus_1.n ~f:(fun _ -> None)
   ; lookup_table_ids = None
   ; runtime_tables_selector = None
-  ; lookup_selector_lookup = None
-  ; lookup_selector_xor = None
-  ; lookup_selector_range_check = None
-  ; lookup_selector_ffmul = None
   }
 
 let dummy =

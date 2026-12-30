@@ -742,13 +742,10 @@ struct
         ; foreign_field_add_comm
         ; xor_comm
         ; rot_comm
+        ; lookup_gate_comm
         ; lookup_table_comm
         ; lookup_table_ids
         ; runtime_tables_selector
-        ; lookup_selector_xor
-        ; lookup_selector_lookup
-        ; lookup_selector_range_check
-        ; lookup_selector_ffmul
         } =
       m
     in
@@ -771,15 +768,10 @@ struct
       ; g_opt foreign_field_add_comm
       ; g_opt xor_comm
       ; g_opt rot_comm
+      ; g_opt lookup_gate_comm
       ]
     @ List.map ~f:g_opt (Vector.to_list lookup_table_comm)
-    @ [ g_opt lookup_table_ids
-      ; g_opt runtime_tables_selector
-      ; g_opt lookup_selector_xor
-      ; g_opt lookup_selector_lookup
-      ; g_opt lookup_selector_range_check
-      ; g_opt lookup_selector_ffmul
-      ]
+    @ [ g_opt lookup_table_ids; g_opt runtime_tables_selector ]
 
   (** Simulate an [Opt_sponge.t] locally in a block, but without running the
       expensive optional logic that is otherwise required.
@@ -1347,10 +1339,10 @@ struct
           let len_1, len_1_add = Plonk_types.(Columns.add Permuts_minus_1.n) in
           let len_2, len_2_add = Plonk_types.(Columns.add len_1) in
           let _len_3, len_3_add = Nat.N9.add len_2 in
-          let _len_4, len_4_add = Nat.N6.add Plonk_types.Lookup_sorted.n in
+          let _len_4, len_4_add = Nat.N7.add Plonk_types.Lookup_sorted.n in
           let len_5, len_5_add =
-            (* NB: Using explicit 11 because we can't get add on len_4 *)
-            Nat.N11.add Nat.N8.n
+            (* NB: Using explicit 12 because we can't get add on len_4 *)
+            Nat.N12.add Nat.N4.n
           in
           let len_6, len_6_add = Nat.N45.add len_5 in
           let without_degree_bound =
@@ -1393,6 +1385,7 @@ struct
                         ; m.foreign_field_mul_comm
                         ; m.xor_comm
                         ; m.rot_comm
+                        ; m.lookup_gate_comm
                         ]
                       |> append_chain len_4_add lookup_sorted
                       |> append_chain len_5_add
@@ -1401,10 +1394,6 @@ struct
                            ; lookup_table_comm
                            ; runtime_comm
                            ; m.runtime_tables_selector
-                           ; m.lookup_selector_xor
-                           ; m.lookup_selector_lookup
-                           ; m.lookup_selector_range_check
-                           ; m.lookup_selector_ffmul
                            ] ) )
           in
           check_bulletproof ~sponge:sponge_before_evaluations ~xi ~advice
