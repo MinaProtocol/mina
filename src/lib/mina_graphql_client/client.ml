@@ -560,12 +560,10 @@ let send_online_payment ?(node_password = default_node_password) ~logger
       ] ;
   res
 
-let send_zkapp ~logger node_uri ~(zkapp_command : Mina_base.Zkapp_command.t) =
+let send_zkapp ~logger node_uri ~(zkapp_command : Zkapp_command.Stable.Latest.t)
+    =
   let open Deferred.Or_error.Let_syntax in
-  let send_zkapp_obj =
-    Queries.Send_zkapp.make
-      (Zkapp_command.read_all_proofs_from_disk zkapp_command)
-  in
+  let send_zkapp_obj = Queries.Send_zkapp.make zkapp_command in
   let%map sent_zkapp_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"send_zkapp_graphql"
       send_zkapp_obj
@@ -577,7 +575,7 @@ let send_zkapp ~logger node_uri ~(zkapp_command : Mina_base.Zkapp_command.t) =
 
 (** Send [zkapp_commands] in order, stopping at the first one that fails. *)
 let send_zkapp_batch ~logger node_uri
-    ~(zkapp_commands : Mina_base.Zkapp_command.t list) =
+    ~(zkapp_commands : Zkapp_command.Stable.Latest.t list) =
   [%log info] "Sending zkapp transactions"
     ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
   Deferred.Or_error.List.map ~how:`Sequential zkapp_commands

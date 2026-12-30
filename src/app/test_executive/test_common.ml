@@ -248,7 +248,9 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
             ] ) ;
     match%bind.Deferred
       Integration_test_lib.Graphql_requests.send_zkapp_batch ~logger node_uri
-        ~zkapp_commands
+        ~zkapp_commands:
+          (List.map zkapp_commands
+             ~f:Mina_base.Zkapp_command.read_all_proofs_from_disk )
     with
     | Ok _zkapp_ids ->
         [%log info] "ZkApp transactions sent" ;
@@ -267,7 +269,8 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
     [%log info] "Sending zkApp, expected to fail" ;
     match%bind.Deferred
       Integration_test_lib.Graphql_requests.send_zkapp_batch ~logger node_uri
-        ~zkapp_commands:[ zkapp_command ]
+        ~zkapp_commands:
+          [ Mina_base.Zkapp_command.read_all_proofs_from_disk zkapp_command ]
     with
     | Ok _zkapp_ids ->
         [%log error] "ZkApp transaction succeeded, expected error \"%s\""

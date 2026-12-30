@@ -41,8 +41,9 @@ let must_send_payment_with_raw_sig ~logger node_uri ~sender_pub_key
   |> lift
 
 (** Sign and send [repeat_count] payments, one every [repeat_delay_ms], taking
-    the [senders] in turn. Returns once the first payment is sent. The others
-    are sent in the background, and one that fails is logged and skipped. *)
+    the [senders] in turn. Returns once all of them are sent. One that fails is
+    logged and skipped, except for the first: if it fails, so does the whole
+    call. *)
 let send_test_payments ~(repeat_count : Unsigned.UInt32.t)
     ~(repeat_delay_ms : Unsigned.UInt32.t) ~logger ~signature_kind node_uri
     ~(senders : Signature_lib.Private_key.t list)
@@ -51,7 +52,8 @@ let send_test_payments ~(repeat_count : Unsigned.UInt32.t)
   let open Async in
   [%log info] "Sending a series of test payments"
     ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
-  (* thousands of payments, each logged several times by the request itself *)
+  (* Use a null logger, to avoid logging each request several times, for
+     potentially thousands of payments. *)
   let request_logger = Logger.null () in
   (* each sender has its own queue holding its next nonce, if known, so that
      its payments are sent in nonce order *)
@@ -96,22 +98,26 @@ let send_test_payments ~(repeat_count : Unsigned.UInt32.t)
   let repeat_delay =
     Time.Span.of_ms (Float.of_int (Unsigned.UInt32.to_int repeat_delay_ms))
   in
-  for i = 1 to Unsigned.UInt32.to_int repeat_count - 1 do
-    don't_wait_for
-      (let%bind.Deferred () =
-         at (Time.add start (Time.Span.scale repeat_delay (Float.of_int i)))
-       in
-       match%map.Deferred send_payment i with
-       | Ok () ->
-           ()
-       | Error err ->
-           [%log warn] "Could not send test payment $index: $error"
-             ~metadata:
-               [ ("index", `Int i); ("error", Error_json.error_to_yojson err) ]
-      )
-  done ;
-  let%map.Deferred.Or_error () = send_payment 0 in
-  [%log info] "Sent the first test payment"
+  let%bind.Deferred.Or_error () = send_payment 0 in
+  [%log info] "Sent the first test payment" ;
+  let%map.Deferred () =
+    Deferred.List.iter ~how:`Parallel
+      (List.range 1 (Unsigned.UInt32.to_int repeat_count))
+      ~f:(fun i ->
+        let%bind.Deferred () =
+          at (Time.add start (Time.Span.scale repeat_delay (Float.of_int i)))
+        in
+        match%map.Deferred send_payment i with
+        | Ok () ->
+            ()
+        | Error err ->
+            [%log warn] "Could not send test payment $index: $error"
+              ~metadata:
+                [ ("index", `Int i); ("error", Error_json.error_to_yojson err) ]
+        )
+  in
+  [%log info] "Finished sending test payments" ;
+  Ok ()
 
 let must_send_test_payments ~repeat_count ~repeat_delay_ms ~logger
     ~signature_kind t ~senders ~receiver_pub_key ~amount ~fee =
