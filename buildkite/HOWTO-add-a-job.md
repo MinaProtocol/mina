@@ -79,7 +79,7 @@ Defined at [`buildkite/src/Pipeline/JobSpec.dhall:9-25`](./src/Pipeline/JobSpec.
 
 | Field        | Type                       | Default          | What it controls |
 |---|---|---|---|
-| `path`       | `Text`                     | `"."`            | Directory under `buildkite/src/Jobs/` (`"Test"`, `"Release"`, `"Lint"`, `"Bench"`). Used to compute the Buildkite step key. |
+| `path`       | `Text`                     | `"."`            | Directory under `buildkite/src/Jobs/` (`"Test"`, `"Release"`, `"Lint"`). Used to compute the Buildkite step key. |
 | `name`       | `Text`                     | *(required)*     | Globally unique job name. `check_dups` enforces uniqueness. |
 | `scope`      | `List Scope.Type`          | `Scope.Full`     | Which top-level run scopes (PullRequest / Nightly / MainlineNightly / Release) include this job. |
 | `tags`       | `List PipelineTag.Type`    | `[Fast]`         | Filter labels. `BUILDKITE_PIPELINE_FILTER` selects by tag. |
@@ -206,7 +206,7 @@ Heuristics for picking tags:
 
 - Always include exactly one of `Fast` / `Long` / `VeryLong` so
   `BUILDKITE_PIPELINE_FILTER=FastOnly` can shed the slow ones in PR runs.
-- Add a category tag: `Test`, `Release`, `Lint`, `Bench`.
+- Add a category tag: `Test`, `Release`, `Lint`.
 - Add the matrix axis tags that apply: `Devnet`/`Mainnet`,
   `Bullseye`/`Bookworm`/…, `Amd64`/`Arm64`. The lint targets
   cross-validate that names match the tag set.
@@ -216,7 +216,7 @@ Heuristics for picking tags:
 ## Triage / how the job gets picked up
 
 There is **no central registry** of jobs. `Prepare.dhall` walks the
-filesystem under `buildkite/src/Jobs/{Test,Release,Lint,Bench}/` and
+filesystem under `buildkite/src/Jobs/{Test,Release,Lint}/` and
 includes everything it finds. Adding a job means adding a file; deleting
 a job means deleting a file.
 
