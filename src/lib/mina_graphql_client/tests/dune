@@ -1,0 +1,26 @@
+(library
+ (name mina_graphql_client_tests)
+ (inline_tests
+  (flags -verbose -show-counts))
+ (libraries
+  ;; opam libraries
+  async
+  async_kernel
+  async_unix
+  core
+  core_kernel
+  graphql-async
+  graphql_parser
+  yojson
+  ppx_inline_test.config
+  ;; local libraries
+  currency
+  mina_base
+  mina_graphql
+  mina_graphql_client
+  mina_signature_kind
+  mina_transaction)
+ (instrumentation
+  (backend bisect_ppx))
+ (preprocess
+  (pps mina_ppx)))

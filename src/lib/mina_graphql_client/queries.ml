@@ -21,22 +21,6 @@ module Unlock_account =
 |}
 [@encoders Encoders] )]
 
-module Send_test_payments =
-[%graphql
-{|
-  mutation ($senders: [PrivateKey!]!,
-  $receiver: PublicKey!,
-  $amount: UInt64!,
-  $fee: UInt64!,
-  $repeat_count: UInt32!,
-  $repeat_delay_ms: UInt32!) @encoders(module: "Encoders"){
-    sendTestPayments(
-      senders: $senders, receiver: $receiver, amount: $amount, fee: $fee,
-      repeat_count: $repeat_count,
-      repeat_delay_ms: $repeat_delay_ms)
-  }
-|}]
-
 module Send_payment =
 [%graphql
 {|
@@ -123,8 +107,35 @@ module Get_account_data =
   }
 |}]
 
-(* TODO: temporary version *)
-module Send_test_zkapp = Generated_graphql_queries.Send_test_zkapp
+module Send_zkapp = struct
+  module Query =
+  [%graphql
+  {|
+  mutation ($input: SendZkappInput!) {
+    sendZkapp(input: $input) {
+      zkapp {
+        id
+      }
+    }
+  }
+|}]
+
+  (* The generated [makeVariables] with [Encoders] needs an encoder for every type
+     in the zkApp command. The one for the whole input is enough here. *)
+  let make (zkapp_command : Encoders.SendZkappInput.input) =
+    object
+      method query = Query.query
+
+      method variables : Yojson.Basic.t =
+        `Assoc
+          [ ( "input"
+            , Encoders.SendZkappInput.arg_typ.to_json (Some zkapp_command) )
+          ]
+
+      method parse response = Query.parse (Query.unsafe_fromJson response)
+    end
+end
+
 module Pooled_zkapp_commands = Generated_graphql_queries.Pooled_zkapp_commands
 
 module Query_peer_id =

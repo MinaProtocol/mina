@@ -71,7 +71,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
 
   let tx_delay_ms = 5000
 
-  let run ~config:_ network t =
+  let run ~config:Test_config.{ signature_kind; _ } network t =
     let open Malleable_error.Let_syntax in
     let logger = Logger.create () in
     let num_slots = slot_chain_end + 2 in
@@ -121,8 +121,11 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
       Mina_numbers.Global_slot_since_hard_fork.of_int slot_chain_end
     in
     let%bind () =
-      section_hard "spawn transaction sending"
-        (let num_payments = num_slots * window_ms / tx_delay_ms in
+      section_hard "send transactions"
+        (let time_left = Time.diff end_t (Time.now ()) in
+         let num_payments =
+           Int.max 1 (Float.to_int (Time.Span.to_ms time_left) / tx_delay_ms)
+         in
          let repeat_count = Unsigned.UInt32.of_int num_payments in
          let repeat_delay_ms = Unsigned.UInt32.of_int tx_delay_ms in
          let num_sender_keys = List.length sender_priv_keys in
@@ -132,15 +135,17 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
            "will now send %d payments from as many accounts. %d nodes will \
             send %d payments each from distinct keys"
            num_payments n_bp_senders keys_per_sender ;
-         Malleable_error.List.fold ~init:sender_priv_keys bp_senders
-           ~f:(fun keys node ->
-             let keys0, rest = List.split_n keys keys_per_sender in
+         (* all nodes send at the same time *)
+         List.mapi bp_senders ~f:(fun i node ->
+             let senders =
+               List.sub sender_priv_keys ~pos:(i * keys_per_sender)
+                 ~len:keys_per_sender
+             in
              Integration_test_lib.Graphql_requests.must_send_test_payments
-               ~repeat_count ~repeat_delay_ms ~logger ~senders:keys0
+               ~repeat_count ~repeat_delay_ms ~logger ~signature_kind ~senders
                ~receiver_pub_key ~amount ~fee
-               (Network.Node.get_ingress_uri node)
-             >>| const rest )
-         >>| const () )
+               (Network.Node.get_ingress_uri node) )
+         |> Malleable_error.all_unit )
     in
     let%bind () =
       section

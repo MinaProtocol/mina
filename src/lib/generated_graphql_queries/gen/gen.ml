@@ -16,23 +16,6 @@ module Zkapp_command_templates = struct
         zkappCommand %s
       }
     }|graphql}
-
-  let internal_send_zkapp =
-    sprintf
-      {graphql|
-         mutation ($zkapp_commands: [SendTestZkappInput!]!) {
-            internalSendZkapp(zkappCommands: $zkapp_commands) {
-               zkapp { id
-                       hash
-                       failureReason {
-                         index
-                         failures
-                       }
-                       zkappCommand %s
-                     }
-             }
-         }
-      |graphql}
 end
 
 let account_update_query_expr template ~loc =
@@ -53,12 +36,8 @@ let structure ~loc =
     E.pmod_extension (E.Located.mk "graphql", PStr str)
   in
   let m1_node = node_builder Zkapp_command_templates.pooled_zkapp_commands in
-  let m2_node = node_builder Zkapp_command_templates.internal_send_zkapp in
   let modname s = E.Located.mk (Some s) in
-  E.
-    [ module_binding ~name:(modname "Pooled_zkapp_commands") ~expr:m1_node
-    ; module_binding ~name:(modname "Send_test_zkapp") ~expr:m2_node
-    ]
+  E.[ module_binding ~name:(modname "Pooled_zkapp_commands") ~expr:m1_node ]
   |> List.map ~f:E.pstr_module
 
 let main () =

@@ -69,7 +69,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
 
   let min_resulting_blocks = 12
 
-  let run ~config:_ network t =
+  let run ~config:Test_config.{ signature_kind; _ } network t =
     let open Malleable_error.Let_syntax in
     let logger = Logger.create () in
     let receiver = Network.block_producer_exn network "receiver" in
@@ -129,7 +129,7 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
         (Time.Span.of_ms @@ float_of_int (num_slots * window_ms))
     in
     let%bind () =
-      section_hard "spawn transaction sending"
+      section_hard "send transactions"
         (let num_payments = num_slots * window_ms / tx_delay_ms in
          let repeat_count = Unsigned.UInt32.of_int num_payments in
          let repeat_delay_ms = Unsigned.UInt32.of_int tx_delay_ms in
@@ -139,15 +139,17 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
            "will now send %d payments from as many accounts.  %d nodes will \
             send %d payments each from distinct keys"
            num_payments (List.length empty_bps) keys_per_sender ;
-         Malleable_error.List.fold ~init:sender_priv_keys empty_bps
-           ~f:(fun keys node ->
-             let keys0, rest = List.split_n keys keys_per_sender in
+         (* all nodes send at the same time *)
+         List.mapi empty_bps ~f:(fun i node ->
+             let senders =
+               List.sub sender_priv_keys ~pos:(i * keys_per_sender)
+                 ~len:keys_per_sender
+             in
              Integration_test_lib.Graphql_requests.must_send_test_payments
-               ~repeat_count ~repeat_delay_ms ~logger ~senders:keys0
+               ~repeat_count ~repeat_delay_ms ~logger ~signature_kind ~senders
                ~receiver_pub_key ~amount ~fee
-               (Network.Node.get_ingress_uri node)
-             >>| const rest )
-         >>| const () )
+               (Network.Node.get_ingress_uri node) )
+         |> Malleable_error.all_unit )
     in
     let%bind () =
       section "wait for payments to be processed"

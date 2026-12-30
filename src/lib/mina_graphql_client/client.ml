@@ -560,55 +560,26 @@ let send_online_payment ?(node_password = default_node_password) ~logger
       ] ;
   res
 
-let send_zkapp_batch ~logger node_uri
-    ~(zkapp_commands : Mina_base.Zkapp_command.t list) =
-  [%log info] "Sending zkapp transactions"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
+let send_zkapp ~logger node_uri ~(zkapp_command : Zkapp_command.Stable.Latest.t)
+    =
   let open Deferred.Or_error.Let_syntax in
-  let zkapp_commands_json =
-    List.map zkapp_commands ~f:(fun zkapp_command ->
-        Zkapp_command.read_all_proofs_from_disk zkapp_command
-        |> Mina_base.Zkapp_command.to_json |> Yojson.Safe.to_basic )
-    |> Array.of_list
-  in
-  let send_zkapp_graphql () =
-    let send_zkapp_obj =
-      Queries.Send_test_zkapp.(
-        make @@ makeVariables ~zkapp_commands:zkapp_commands_json ())
-    in
+  let send_zkapp_obj = Queries.Send_zkapp.make zkapp_command in
+  let%map sent_zkapp_obj =
     exec_graphql_request ~logger ~node_uri ~query_name:"send_zkapp_graphql"
       send_zkapp_obj
   in
-  let%bind sent_zkapp_obj = send_zkapp_graphql () in
-  let%bind zkapp_ids =
-    Deferred.Array.fold ~init:(Ok []) sent_zkapp_obj.internalSendZkapp
-      ~f:(fun acc (zkapp_obj : Queries.Send_test_zkapp.t_internalSendZkapp) ->
-        let%bind res =
-          match zkapp_obj.zkapp.failureReason with
-          | None ->
-              let zkapp_id = transaction_id_to_string zkapp_obj.zkapp.id in
-              [%log info] "Sent zkapp transaction"
-                ~metadata:[ ("zkapp_id", `String zkapp_id) ] ;
-              return zkapp_id
-          | Some s ->
-              Deferred.Or_error.errorf "Zkapp failed, reason: %s"
-                ( Array.fold ~init:[] s ~f:(fun acc f ->
-                      match f with
-                      | None ->
-                          acc
-                      | Some f ->
-                          let t =
-                            ( Option.value_exn f.index
-                            , f.failures |> Array.to_list |> List.rev )
-                          in
-                          t :: acc )
-                |> Mina_base.Transaction_status.Failure.Collection.Display
-                   .to_yojson |> Yojson.Safe.to_string )
-        in
-        let%map acc = Deferred.return acc in
-        res :: acc )
-  in
-  return (List.rev zkapp_ids)
+  let zkapp_id = transaction_id_to_string sent_zkapp_obj.sendZkapp.zkapp.id in
+  [%log info] "Sent zkapp transaction"
+    ~metadata:[ ("zkapp_id", `String zkapp_id) ] ;
+  zkapp_id
+
+(** Send [zkapp_commands] in order, stopping at the first one that fails. *)
+let send_zkapp_batch ~logger node_uri
+    ~(zkapp_commands : Zkapp_command.Stable.Latest.t list) =
+  [%log info] "Sending zkapp transactions"
+    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
+  Deferred.Or_error.List.map ~how:`Sequential zkapp_commands
+    ~f:(fun zkapp_command -> send_zkapp ~logger node_uri ~zkapp_command)
 
 let get_pooled_zkapp_commands ~logger node_uri
     ~(pk : Signature_lib.Public_key.Compressed.t) =
@@ -776,28 +747,6 @@ let sign_and_send_payment ~logger node_uri
   in
   send_payment_with_raw_sig ~logger node_uri ~sender_pub_key ~receiver_pub_key
     ~amount ~fee ~nonce ~memo ~valid_until ~raw_signature
-
-let send_test_payments ~(repeat_count : Unsigned.UInt32.t)
-    ~(repeat_delay_ms : Unsigned.UInt32.t) ~logger node_uri
-    ~(senders : Signature_lib.Private_key.t list)
-    ~(receiver_pub_key : Account.key) ~amount ~fee =
-  [%log info] "Sending a series of test payments"
-    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
-  let open Deferred.Or_error.Let_syntax in
-  let send_payment_graphql () =
-    let send_payment_obj =
-      Queries.Send_test_payments.(
-        make
-        @@ makeVariables ~senders ~receiver:receiver_pub_key
-             ~amount:(Currency.Amount.to_uint64 amount)
-             ~fee:(Currency.Fee.to_uint64 fee)
-             ~repeat_count ~repeat_delay_ms ())
-    in
-    exec_graphql_request ~logger ~node_uri ~query_name:"send_payment_graphql"
-      send_payment_obj
-  in
-  let%map _ = send_payment_graphql () in
-  [%log info] "Sent test payments"
 
 let set_snark_worker ~logger node_uri ~new_snark_pub_key =
   [%log info] "Changing snark worker key"

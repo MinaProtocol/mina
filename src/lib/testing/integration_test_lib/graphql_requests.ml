@@ -40,10 +40,89 @@ let must_send_payment_with_raw_sig ~logger node_uri ~sender_pub_key
     ~raw_signature
   |> lift
 
-let must_send_test_payments ~repeat_count ~repeat_delay_ms ~logger t ~senders
-    ~receiver_pub_key ~amount ~fee =
-  send_test_payments ~repeat_count ~repeat_delay_ms ~logger t ~senders
-    ~receiver_pub_key ~amount ~fee
+(** Sign and send [repeat_count] payments, one every [repeat_delay_ms], taking
+    the [senders] in turn. Returns once all of them are sent. One that fails is
+    logged and skipped, except for the first: if it fails, so does the whole
+    call. *)
+let send_test_payments ~(repeat_count : Unsigned.UInt32.t)
+    ~(repeat_delay_ms : Unsigned.UInt32.t) ~logger ~signature_kind node_uri
+    ~(senders : Signature_lib.Private_key.t list)
+    ~(receiver_pub_key : Account.key) ~amount ~fee =
+  let open Core in
+  let open Async in
+  [%log info] "Sending a series of test payments"
+    ~metadata:[ ("node_uri", `String (Uri.to_string node_uri)) ] ;
+  (* Use a null logger, to avoid logging each request several times, for
+     potentially thousands of payments. *)
+  let request_logger = Logger.null () in
+  (* each sender has its own queue holding its next nonce, if known, so that
+     its payments are sent in nonce order *)
+  let senders =
+    Array.of_list_map senders ~f:(fun private_key ->
+        ( Signature_lib.Keypair.of_private_key_exn private_key
+        , Throttle.Sequencer.create (ref None) ) )
+  in
+  let send_payment i =
+    let sender_keypair, queue = senders.(i % Array.length senders) in
+    Throttle.enqueue queue (fun next_nonce ->
+        let%map.Deferred result =
+          let open Deferred.Or_error.Let_syntax in
+          let%bind nonce =
+            match !next_nonce with
+            | Some nonce ->
+                return nonce
+            | None ->
+                let account_id =
+                  Account_id.create
+                    (Signature_lib.Public_key.compress sender_keypair.public_key)
+                    Token_id.default
+                in
+                let%map { nonce; inferred_nonce; _ } =
+                  get_account_data ~logger:request_logger node_uri ~account_id
+                in
+                Option.value inferred_nonce ~default:nonce
+          in
+          let%map (_ : signed_command_result) =
+            sign_and_send_payment ~logger:request_logger node_uri
+              ~sender_keypair ~receiver_pub_key ~amount ~fee ~nonce ~memo:""
+              ~valid_until:Mina_numbers.Global_slot_since_genesis.max_value
+              ~signature_kind
+          in
+          Account.Nonce.succ nonce
+        in
+        (* after a failure, ask the node for the nonce again *)
+        next_nonce := Or_error.ok result ;
+        Or_error.map result ~f:ignore )
+  in
+  let start = Time.now () in
+  let repeat_delay =
+    Time.Span.of_ms (Float.of_int (Unsigned.UInt32.to_int repeat_delay_ms))
+  in
+  let%bind.Deferred.Or_error () = send_payment 0 in
+  [%log info] "Sent the first test payment" ;
+  let%map.Deferred () =
+    Deferred.List.iter ~how:`Parallel
+      (List.range 1 (Unsigned.UInt32.to_int repeat_count))
+      ~f:(fun i ->
+        let%bind.Deferred () =
+          at (Time.add start (Time.Span.scale repeat_delay (Float.of_int i)))
+        in
+        match%map.Deferred send_payment i with
+        | Ok () ->
+            ()
+        | Error err ->
+            [%log warn] "Could not send test payment $index: $error"
+              ~metadata:
+                [ ("index", `Int i); ("error", Error_json.error_to_yojson err) ]
+        )
+  in
+  [%log info] "Finished sending test payments" ;
+  Ok ()
+
+let must_send_test_payments ~repeat_count ~repeat_delay_ms ~logger
+    ~signature_kind t ~senders ~receiver_pub_key ~amount ~fee =
+  send_test_payments ~repeat_count ~repeat_delay_ms ~logger ~signature_kind t
+    ~senders ~receiver_pub_key ~amount ~fee
   |> lift
 
 let must_set_snark_worker ~logger t ~new_snark_pub_key =
