@@ -1175,6 +1175,85 @@ let%test_module "Bootstrap_controller tests" =
                      work_delay = constraint_constants.work_delay + 1
                    } ) ) )
 
+    let%test_unit "A peer's scan state, merkle root and protocol states are \
+                   checked" =
+      Quickcheck.test ~trials:1
+        Fake_network.Generator.(
+          gen ~precomputed_values ~verifier ~max_frontier_length
+            ~ledger_sync_config
+            [ fresh_peer
+            ; peer_with_branch
+                ~frontier_branch_size:((max_frontier_length * 2) + 2)
+            ])
+        ~f:(fun fake_network ->
+          let [ my_net; peer_net ] = fake_network.peer_networks in
+          let frontier = peer_net.state.frontier in
+          let root = Transition_frontier.root frontier in
+          let bootstrap =
+            make_non_running_bootstrap
+              ~genesis_root:
+                ( Transition_frontier.Breadcrumb.validated_transition root
+                |> Mina_block.Validated.remember )
+              ~network:my_net.network
+          in
+          let scan_state, merkle_root, pending_coinbases, protocol_states =
+            Sync_handler.get_staged_ledger_aux_and_pending_coinbases_at_hash
+              ~logger ~frontier
+              (Transition_frontier.Breadcrumb.state_hash root)
+            |> Option.value_exn
+          in
+          let handle ?(merkle_root = merkle_root)
+              ?(protocol_states = protocol_states) () =
+            Async.Thread_safe.block_on_async_exn (fun () ->
+                handle_scan_state_and_aux ~logger
+                  ~expected_staged_ledger_hash:
+                    (Transition_frontier.Breadcrumb.staged_ledger_hash root)
+                  ~temp_snarked_ledger:
+                    (Transition_frontier.root_snarked_ledger frontier)
+                  ~verifier ~constraint_constants
+                  ~signature_kind:Context.signature_kind
+                  ~proof_cache_db:Context.proof_cache_db bootstrap
+                  ( Staged_ledger.Scan_state.read_all_proofs_from_disk scan_state
+                  , merkle_root
+                  , pending_coinbases
+                  , protocol_states ) )
+            |> snd
+          in
+          let expect_error name result =
+            if Or_error.is_ok result then failwithf "%s was accepted" name ()
+          in
+          ( match handle () with
+          | Ok _ ->
+              ()
+          | Error e ->
+              failwithf "the honest parts were rejected: %s"
+                (Error.to_string_hum e) () ) ;
+          assert (not (List.is_empty protocol_states)) ;
+          let state_hash s = (Protocol_state.hashes s).state_hash in
+          let required = List.map protocol_states ~f:state_hash in
+          (* A valid protocol state that the scan state doesn't need. *)
+          let root_state =
+            List.find_exn
+              [ Transition_frontier.Breadcrumb.protocol_state root
+              ; With_hash.data
+                  (Precomputed_values.genesis_state_with_hashes
+                     precomputed_values )
+              ]
+              ~f:(fun s ->
+                not (List.mem required (state_hash s) ~equal:State_hash.equal)
+                )
+          in
+          expect_error "a wrong merkle root"
+            (handle ~merkle_root:Ledger_hash.empty_hash ()) ;
+          expect_error "an extra protocol state"
+            (handle ~protocol_states:(root_state :: protocol_states) ()) ;
+          expect_error "a missing protocol state"
+            (handle ~protocol_states:(List.tl_exn protocol_states) ()) ;
+          expect_error "a protocol state replaced by another"
+            (handle
+               ~protocol_states:(root_state :: List.tl_exn protocol_states)
+               () ) )
+
     let%test_unit "reconstruct staged_ledgers using \
                    of_scan_state_and_snarked_ledger" =
       Quickcheck.test ~trials:1
