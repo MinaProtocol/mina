@@ -46,6 +46,16 @@ module Make (Inputs : Intf.Inputs_intf) = struct
 
     let no_get_state _ = Or_error.error_string "work_selector: no frontier yet"
 
+    (* Whether the frontier's best tip, as it is now, still has [job] pending. *)
+    let is_pending frontier job =
+      let statement = SL.statement_of_job job in
+      Inputs.Transition_frontier.best_tip_staged_ledger frontier
+      |> SL.all_work_jobs
+      |> List.concat_map ~f:One_or_two.to_list
+      |> List.exists ~f:(fun job ->
+             [%equal: Transaction_snark.Statement.t option] statement
+               (SL.statement_of_job job) )
+
     type t =
       { mutable available_jobs : candidate list
             (** The pending work as (statement, job) pairs — the statement is all
@@ -60,6 +70,13 @@ module Make (Inputs : Intf.Inputs_intf) = struct
           Mina_base.State_hash.t -> Mina_state.Protocol_state.value Or_error.t
             (** Captured per best-tip, to build a job's proving spec when it is
                 dispatched. *)
+      ; mutable is_pending : SL.Available_job.t -> bool
+            (** Whether the best tip still has a job pending. The frontier can
+                change before [available_jobs] does, and may then no longer have
+                what is needed to build the spec of a job it has dropped. *)
+      ; monitor : Monitor.t
+            (** The daemon's monitor. Work is requested by RPC, which would catch
+                a fatal error raised there and leave the daemon running. *)
       }
 
     let init ~frontier_broadcast_pipe ~logger =
@@ -67,6 +84,8 @@ module Make (Inputs : Intf.Inputs_intf) = struct
         { available_jobs = []
         ; jobs_scheduled = Job_key.Set.empty
         ; get_state = no_get_state
+        ; is_pending = const false
+        ; monitor = Monitor.current ()
         }
       in
       Pipe_lib.Broadcast_pipe.Reader.iter frontier_broadcast_pipe
@@ -75,7 +94,8 @@ module Make (Inputs : Intf.Inputs_intf) = struct
           | None ->
               [%log debug] "No frontier, setting available work to be empty" ;
               t.available_jobs <- [] ;
-              t.get_state <- no_get_state
+              t.get_state <- no_get_state ;
+              t.is_pending <- const false
           | Some frontier ->
               Pipe_lib.Broadcast_pipe.Reader.iter
                 (Inputs.Transition_frontier.best_tip_pipe frontier) ~f:(fun _ ->
@@ -112,6 +132,7 @@ module Make (Inputs : Intf.Inputs_intf) = struct
                   in
                   t.available_jobs <- new_available_jobs ;
                   t.get_state <- get_state ;
+                  t.is_pending <- is_pending frontier ;
                   let new_job_keys =
                     List.map ~f:fst new_available_jobs |> Job_key.Set.of_list
                   in
@@ -176,17 +197,28 @@ module Make (Inputs : Intf.Inputs_intf) = struct
        here, for the single bundle being dispatched to a worker. *)
     let schedule_and_build_spec ~logger t ((_key, job) as candidate) =
       mark_scheduled ~logger t candidate ;
-      match
-        One_or_two.Or_error.map job
-          ~f:(SL.single_spec_of_job ~get_state:t.get_state)
-      with
-      | Ok spec ->
-          Some spec
-      | Error e ->
-          [%log error]
-            "Could not build the proving spec for a scheduled job: $error"
-            ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
-          None
+      let build_spec job =
+        SL.single_spec_of_job ~get_state:t.get_state job
+        |> Result.map_error ~f:(fun e ->
+               if t.is_pending job then (
+                 [%log fatal]
+                   "Could not build the proving spec for a scheduled job: \
+                    $error"
+                   ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+                 Monitor.send_exn t.monitor
+                   (Error.to_exn
+                      (Error.tag e
+                         ~tag:
+                           "Could not build the proving spec for a scheduled \
+                            job" ) ) )
+               else
+                 [%log info]
+                   "Not scheduling a job that the best tip no longer has \
+                    pending: $error"
+                   ~metadata:[ ("error", Error_json.error_to_yojson e) ] ;
+               e )
+      in
+      One_or_two.Or_error.map job ~f:build_spec |> Or_error.ok
   end
 
   let all_pending_work ~snark_pool statements =
