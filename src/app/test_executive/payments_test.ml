@@ -591,7 +591,12 @@ module Make (Inputs : Intf.Test.Inputs_intf) = struct
        in
        [%log info] "Replaying archive up to proof block $state_hash"
          ~metadata:[ ("state_hash", State_hash.to_yojson proof_state_hash) ] ;
-       let%bind () = wait_for t (Wait_condition.blocks_to_be_produced 1) in
+       let%bind () =
+         wait_for t
+           (Wait_condition.with_timeouts
+              ~soft_timeout:(Network_time_span.Slots 6)
+              (Wait_condition.blocks_to_be_produced 1) )
+       in
        let%bind logs =
          Network.Node.run_replayer ~target_state_hash:proof_state_hash ~logger
            (List.hd_exn @@ (Network.archive_nodes network |> Core.Map.data))
