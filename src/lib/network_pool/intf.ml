@@ -452,6 +452,13 @@ module type Base_ledger_intf = sig
   val location_of_account_batch :
     t -> Account_id.t list -> (Account_id.t * Location.t option) list
 
+  val location_of_hashed_account : t -> Hashed_account_id.t -> Location.t option
+
+  val location_of_hashed_account_batch :
+       t
+    -> Hashed_account_id.t list
+    -> (Hashed_account_id.t * Location.t option) list
+
   val get : t -> Location.t -> Account.t option
 
   val accounts : t -> Account_id.Set.t Deferred.t

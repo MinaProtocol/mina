@@ -491,11 +491,13 @@ let commit_to_pool ledger pool cmd expected_drops =
   apply_to_ledger ledger cmd ;
   let accounts_to_check =
     Transaction_hash.User_command_with_valid_signature.command cmd
-    |> User_command.accounts_referenced |> Account_id.Set.of_list
+    |> User_command.accounts_referenced
+    |> List.map ~f:Hashed_account_id.of_account_id
+    |> Hashed_account_id.Set.of_list
   in
   let pool, dropped =
     revalidate pool ~logger (`Subset accounts_to_check) (fun sender ->
-        match Mina_ledger.Ledger.location_of_account ledger sender with
+        match Mina_ledger.Ledger.location_of_hashed_account ledger sender with
         | None ->
             Account.empty
         | Some loc ->
@@ -655,7 +657,7 @@ let nonce_increment_side_effects () =
       let pool =
         List.fold_left [ kp1_cmd1; kp2_cmd1; kp2_cmd2 ] ~init:empty ~f:add_cmd
       in
-      let _pool = commit_to_pool ledger pool kp1_cmd1 [ kp2_cmd1; kp1_cmd1 ] in
+      let _pool = commit_to_pool ledger pool kp1_cmd1 [ kp1_cmd1; kp2_cmd1 ] in
       () )
 
 let nonce_invariant_violation () =
@@ -751,14 +753,20 @@ let transactions_from_many_senders_no_nonce_gaps () =
       |> Result.ok_or_failwith ;
       assert_pool_consistency pool )
 
+let find_account_exn account_map id =
+  Map.data account_map
+  |> List.find_exn ~f:(fun account ->
+         Public_key_hash.equal
+           (Hashed_account_id.public_key_hash id)
+           account.Account.public_key.hash )
+
 let revalidation_drops_nothing_unless_ledger_changed () =
   Quickcheck.test ~trials:1000 gen_accounts_and_transactions
     ~f:(fun (account_map, txns) ->
       let pool = pool_of_transactions ~init:empty ~account_map txns in
       let pool', dropped =
-        Indexed_pool.revalidate pool ~logger `Entire_pool (fun aid ->
-            Public_key.Compressed.Map.find_exn account_map
-              (Account_id.public_key aid) )
+        Indexed_pool.revalidate pool ~logger `Entire_pool
+          (find_account_exn account_map)
       in
       assert (Sequence.is_empty dropped) ;
       assert (Indexed_pool.equal pool pool') ;
@@ -807,9 +815,8 @@ let application_invalidates_applied_transactions () =
         pool_of_transactions ~init:empty ~account_map:initial_accounts txns
       in
       let _pool', dropped =
-        Indexed_pool.revalidate ~logger pool `Entire_pool (fun aid ->
-            Public_key.Compressed.Map.find_exn updated_accounts
-              (Account_id.public_key aid) )
+        Indexed_pool.revalidate ~logger pool `Entire_pool
+          (find_account_exn updated_accounts)
       in
       assert_pool_consistency pool ;
       [%test_eq: Transaction_hash.Set.t]
@@ -869,10 +876,10 @@ let transaction_replacement () =
       in
       assert_pool_consistency pool ;
       let queue, _ =
-        let open Account in
-        Public_key.decompress (public_key sender)
-        |> Option.value_exn |> Account_id.of_public_key
-        |> Account_id.Map.find_exn (Indexed_pool.For_tests.all_by_sender pool')
+        Map.find_exn
+          (Indexed_pool.For_tests.all_by_sender pool')
+          (Hashed_account_id.of_account_id
+             (Account_id.create (Account.public_key sender) Token_id.default) )
       in
       let eq = Transaction_hash.User_command_with_valid_signature.equal in
       let repl =
