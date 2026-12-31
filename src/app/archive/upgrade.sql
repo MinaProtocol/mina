@@ -5,6 +5,7 @@
 -- + genesis_accounts: the accounts of each era's genesis ledger
 -- + token_symbols.value, zkapp_uris.value: text -> bytea
 -- + internal_commands.fee_remainder: the part of a coinbase paid from fees
+-- + zkapp_accounts.verification_key_txn_version
 -- + record status in migration_history
 --
 -- Add further 5.0.0 schema changes here as they land, and bump
@@ -27,7 +28,7 @@ SET archive.create_schema_protocol_version = '4.0.0';
 -- Protocol version this script moves the database to.
 SET archive.target_protocol_version = '5.0.0';
 -- The version of this script. If you modify the script, please bump the version
-SET archive.migration_version = '0.0.4';
+SET archive.migration_version = '0.0.5';
 
 -- TODO: put below in a common script
 
@@ -102,7 +103,7 @@ BEGIN
         ) VALUES (
             target_protocol_version,
             target_migration_version,
-            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea.',
+            'Upgrade from protocol version 4.0.0 to 5.0.0. Index user_commands.{fee_payer_id,source_id,receiver_id}; add genesis_accounts; token_symbols/zkapp_uris value to bytea; add zkapp_accounts.verification_key_txn_version.',
             'starting'::migration_status
         );
     ELSIF
@@ -289,7 +290,19 @@ END $$;
 
 ALTER TABLE internal_commands ADD COLUMN IF NOT EXISTS fee_remainder text;
 
--- 6. Update schema_history
+-- 6. zkapp_accounts.verification_key_txn_version: the transaction version of
+-- the account's verification key, NULL when it has none. Every key already in
+-- the archive takes the Mesa version (4), as it does in the ledger.
+
+ALTER TABLE zkapp_accounts
+    ADD COLUMN IF NOT EXISTS verification_key_txn_version bigint;
+
+UPDATE zkapp_accounts
+SET verification_key_txn_version = 4
+WHERE verification_key_id IS NOT NULL
+  AND verification_key_txn_version IS NULL;
+
+-- 7. Update schema_history
 
 DO $$
 BEGIN

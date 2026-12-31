@@ -31,7 +31,7 @@ let zkapp_digest zkapp =
 
 let zkapp_of_untouched (zkapp : Zkapp_account.t) : Zkapp_account.Stable.V3.t =
   { app_state = zkapp.app_state
-  ; verification_key = zkapp.verification_key
+  ; verification_key = Zkapp_account.verification_key_wire zkapp
   ; zkapp_version = Mina_numbers.Zkapp_version.zero
   ; action_state = zkapp.action_state
   ; last_action_slot = zkapp.last_action_slot
